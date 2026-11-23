@@ -8,6 +8,13 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 11-23 이메일 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261123-email/`(파일 74개): `build/261123-email_win`의 `supervisor.exe`(`SUPERVISOR-EMAIL-261123`)·`worker.exe`(`WORKER-EMAIL-261123`, 코드 변경 없음·묶음 규칙상 포함)·`web/`(`index-xkDp1nEF.js` = test3용 `build/261123-email`과 같음) + 261112 계정 묶음의 `nexus-steps/` + **새 단계 `mailenv`**. updater 제외
+- **`mailenv` 단계(사용자 "api 키도 넣어서")**: copy 뒤·start 앞에 `nexus-steps/02-mail-env.ps1`(ASCII만)이 staging의 `nexus-steps/mail.env`(`BREVO_API_KEY`·`MAIL_FROM`·`PUBLIC_URL=https://nexus.irony1090.app`)를 `C:\Nexus\supervisor.env`에 넣음 — 같은 키 줄이 있으면 바꾸고 없으면 덧붙임, 고치기 전 `supervisor.env.bak-<DEPLOY_ID>`, UTF-8 BOM 없이 씀(PS 5.1 `Set-Content`는 BOM·한글 깨짐). **API 키가 묶음 안(`mail.env`)과 서버 `C:\Nexus\nexus-steps\mail.env`에 남음** — 묶음 폴더를 남에게 넘기지 말 것. 이 PC에 PowerShell이 없어 스크립트 실행 시험 못 함, `steps.json`은 `updstore.Check`로 오류 0
+- 내용 = 파트(이메일 인증·찾기)(`REF-email.md`). **새 마이그레이션 `00022`**(칸·표 추가만). 옛 빌드 쿼리는 칸 이름을 나열(sqlc)해서 **rollback = 파일 복원만으로 돎**(env에 남는 메일 줄은 옛 빌드가 무시). 기존 회원 = 이메일 없음·로그인 그대로, 찾기는 계정 탭에서 이메일 인증 뒤
+- 확인할 것: ① Brevo가 처음 보는 IP의 API 호출을 막을 수 있음(Brevo 보안 "Authorised IPs") -> 집 서버 첫 발송이 실패하면 Brevo에서 그 IP 허용 ② 배포 뒤 공개 `index.html` = `index-xkDp1nEF.js`(nexus·direct) · `POST /api/users/password/reset-request` 응답 · 서버 `supervisor.err.log`에 `[mail] 발송 켜짐=true`
+- **결과(11-23)**: 사용자가 배포, 집 서버에서 이메일 인증 성공(사용자 확인 — `mailenv` 단계·Brevo IP 문제 없음). 공개 `index.html` = `index-xkDp1nEF.js`(nexus·direct 둘 다) · 직전 `index-C_I6HIQo.js` = `text/html`(갈아치우기 동작) · `POST /api/users/password/reset-request` 빈 본문 = 400(새 API, 옛 빌드면 404). Claude가 curl로 확인
+
 ## 11-13 로그인 자동완성 묶음 — web만 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261113-login-autocomplete/`(파일 63개): `web/`(`index-C_I6HIQo.js`, `build/261113-login-autocomplete/web` = test3에 넣은 것과 같음) + 11-12 알림 찰떡 묶음의 `steps.json`(web 전용, `replace` 있음)·`nexus-steps/` 그대로(diff 같음). exe 없음 — 사용자 "web만"(11-13 선택)
 - 내용 = 로그인·가입·비밀번호 변경 칸 `autocomplete="off"`(`REF-account.md` "로그인 자동완성 끄기"). Go 변경·새 마이그레이션 없음(`00021` 그대로) -> rollback = restore만

@@ -39,3 +39,8 @@
 ## 2026-11-13 로그인 자동완성 web만
 - 사용자 "test3 빌드, 집서버용 updater 빌드 구성" -> 물음에 test3 = 지금 web만 교체 · 집 서버 = web만 선택 -> `scripts/build.sh 261113-login-autocomplete frontend`(`index-C_I6HIQo.js`) · test3 = `build/261112-account/web` 교체(재시작 없음, `web.bak-1141`, 8013 응답 확인) · 묶음 `build/home-update/261113-login-autocomplete`(63개, 11-12 web 전용 steps 승계) → `REF-home-deploy-updater.md` "11-13 로그인 자동완성 묶음"
 - 사용자 배포 -> Claude 확인: nexus·direct 공개 `index-C_I6HIQo.js`, 옛 js `text/html`, `/api/users/session` 401
+
+## 2026-11-23 이메일 빌드(test3·집 서버 묶음)
+- 사용자 "test3용 빌드파일과 집서버용 updater 빌드 파일, api 키도 넣어서" -> 태그 `EMAIL-261123`, `build/261123-email`(linux + web + `swap.sh`, 되돌림 = `261112-account`) · `261123-email_win` · 묶음 `home-update/261123-email`(새 단계 `mailenv`가 서버 env에 메일 3줄) -> `REF-home-deploy-updater.md` "11-23 이메일 묶음"
+- test3 env `build/supervisor.env`에 메일 3줄(`PUBLIC_URL=https://test3.falinux.com`) 덧붙임, 옛 것 `supervisor.env.bak-261123`, 둘 다 chmod 600
+- 사용자가 집 서버 배포 + 이메일 인증 성공 -> Claude curl 확인(nexus·direct `index-xkDp1nEF.js`, 옛 해시 `text/html`, reset-request 400). test3는 아직 `261112-account`
