@@ -44,3 +44,4 @@
 - 사용자 "test3용 빌드파일과 집서버용 updater 빌드 파일, api 키도 넣어서" -> 태그 `EMAIL-261123`, `build/261123-email`(linux + web + `swap.sh`, 되돌림 = `261112-account`) · `261123-email_win` · 묶음 `home-update/261123-email`(새 단계 `mailenv`가 서버 env에 메일 3줄) -> `REF-home-deploy-updater.md` "11-23 이메일 묶음"
 - test3 env `build/supervisor.env`에 메일 3줄(`PUBLIC_URL=https://test3.falinux.com`) 덧붙임, 옛 것 `supervisor.env.bak-261123`, 둘 다 chmod 600
 - 사용자가 집 서버 배포 + 이메일 인증 성공 -> Claude curl 확인(nexus·direct `index-xkDp1nEF.js`, 옛 해시 `text/html`, reset-request 400). test3는 아직 `261112-account`
+- test3: 사용자가 새로 시작(터미널, swap.sh 아님) -> Claude 확인: 8013 = `build/261123-email/supervisor`, `index-xkDp1nEF.js`, test3.falinux.com reset-request 400
