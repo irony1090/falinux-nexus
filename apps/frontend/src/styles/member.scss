@@ -233,3 +233,20 @@
 	@include vars.font('label-medium');
 	font-weight: vars.$weight-md;
 }
+// 성공 한 줄 = 초록 알약
+.mb-ok {
+	margin: 0;
+	padding: 8px 14px;
+	border-radius: 999px;
+	background: rgba(var(--v-theme-success), 0.12);
+	color: rgb(var(--v-theme-success));
+	@include vars.font('label-medium');
+	font-weight: vars.$weight-md;
+}
+// 끝난 상태 안내 문단(가입 메일 안내·인증 결과)
+.mb-msg {
+	margin: 0;
+	@include vars.font('body-medium');
+	line-height: 1.6;
+	overflow-wrap: anywhere; // 이메일 주소는 줄 바꿀 자리가 없어 폰 폭에서 타일 밖으로 넘침
+}

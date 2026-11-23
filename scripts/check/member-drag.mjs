@@ -17,8 +17,8 @@ const call = async (m, p, data) => {
     if (!r.ok()) throw new Error(`${m} ${p} ${r.status()} ${await r.text()}`)
     return r.json().catch(() => null)
 }
-await call('post', '/users', { identification: id, nickname: id, password: pw })
-if (sql(`update users set perms = '{worker_register,admin}', worker_limit = 20 where nickname = '${id}' returning id`) === '') throw new Error('권한 넣기 실패')
+await call('post', '/users', { identification: id, nickname: id, password: pw, email: `${id}@check.test` })
+if (sql(`update users set perms = '{worker_register,admin}', signup_expires_at = NULL, email_verified_at = NOW(), worker_limit = 20 where nickname = '${id}' returning id`) === '') throw new Error('권한 넣기 실패')
 await call('post', '/users/session', { identification: id, password: pw })
 for (let i = 1; i <= 8; i++) await call('post', '/devices', { mainKey: `dev-${i}` })
 

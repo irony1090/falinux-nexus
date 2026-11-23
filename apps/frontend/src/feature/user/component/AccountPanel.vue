@@ -5,10 +5,11 @@ import CtTextField from '@/feature/widget/component/CtTextField.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { VIcon } from 'vuetify/components';
 import { changeNickname, changePassword, endAllLogins, endLogin, listLogins, type LoginResponse } from '../api/account.api';
+import { changeEmail } from '../api/email.api';
 import { useAvailable } from '../hook/available.hook';
 import { useAuthStore } from '../store/auth.store';
 
-// 설정 창 계정 탭 — 닉네임 · 비밀번호 · 로그인한 기기 → REF-account.md 세션-5(설정 화면)
+// 설정 창 계정 탭 — 닉네임 · 이메일 · 비밀번호 · 로그인한 기기 → REF-account.md 세션-5(설정 화면), 이메일 = REF-email.md
 const { auth, refresh, ended } = useAuthStore();
 const { open: dialogOpen, openDialog } = useAppDialog();
 
@@ -31,6 +32,30 @@ const saveNick = () => {
     .then(() => nickMsg.value = { text: '바꿨습니다' })
     .catch(err => nickMsg.value = { text: err?.message || '바꾸지 못했습니다', err: true })
     .finally(() => nickBusy.value = false);
+}
+
+// ---- 이메일 ----
+// 인증 전 주소(첫 관리자)는 미리 채워 한 번에 다시 보낸다. 메일의 링크를 열어야 바뀐다
+const mail = ref(auth.value?.email && !auth.value.emailVerified ? auth.value.email : '');
+const mailCheck = useAvailable('email', mail, v => v.toLowerCase() === (auth.value?.email ?? '').toLowerCase());
+const mailBusy = ref(false);
+const mailMsg = ref<{ text: string, err?: boolean }>();
+const mailTodo = computed(() => {
+    const v = mail.value.trim();
+    return v !== '' && (v.toLowerCase() !== (auth.value?.email ?? '').toLowerCase() || !auth.value?.emailVerified);
+});
+const mailOff = computed(() => mailBusy.value || !mailTodo.value || mailCheck.state.value === 'bad' || mailCheck.state.value === 'checking');
+const mailHint = computed(() => mailMsg.value?.text
+    ?? (mailCheck.state.value === 'bad' ? mailCheck.message.value : mailCheck.state.value === 'checking' ? '확인 중…' : mailCheck.state.value === 'ok' ? '쓸 수 있는 이메일입니다' : '새 주소로 인증 메일을 보냅니다'));
+const mailErr = computed(() => mailMsg.value ? !!mailMsg.value.err : mailCheck.state.value === 'bad');
+watch(mail, () => mailMsg.value = undefined);
+const saveMail = () => {
+    if (mailOff.value) return;
+    mailBusy.value = true;
+    changeEmail(mail.value.trim())
+    .then(() => mailMsg.value = { text: '인증 메일을 보냈습니다. 메일의 링크를 열면 바뀝니다' })
+    .catch(err => mailMsg.value = { text: err?.message || '인증 메일을 보내지 못했습니다', err: true })
+    .finally(() => mailBusy.value = false);
 }
 
 // ---- 비밀번호 ----
@@ -108,6 +133,25 @@ const logoutAll = () => openDialog({
         </div>
         <span class="ct-grp ct-grp--r pick">
             <button type="submit" class="ct-seg ct-seg--primary" :disabled="nickOff">변경</button>
+        </span>
+    </form>
+
+    <p class="sec">이메일<span class="sub">아이디·비밀번호 찾기에 씁니다</span></p>
+    <div class="row">
+        <div class="lb">
+            <span class="name">
+                <v-icon v-if="auth?.email" size="14" :icon="auth.emailVerified ? 'mdi-check-circle' : 'mdi-circle-outline'" :color="auth.emailVerified ? 'success' : undefined" class="dot" />{{ auth?.email || '등록된 이메일 없음' }}
+            </span>
+            <span v-if="auth?.email" class="hint">{{ auth.emailVerified ? '인증됨' : '인증 전' }}</span>
+        </div>
+    </div>
+    <form class="row" novalidate @submit.prevent="saveMail">
+        <div class="lb">
+            <CtTextField v-model="mail" size="sm" type="email" autocomplete="off" placeholder="새 이메일" aria-label="새 이메일" :disabled="mailBusy" />
+            <span class="hint" :class="{ err: mailErr }" role="status">{{ mailHint }}</span>
+        </div>
+        <span class="ct-grp ct-grp--r pick">
+            <button type="submit" class="ct-seg ct-seg--primary" :disabled="mailOff">인증 메일 보내기</button>
         </span>
     </form>
 

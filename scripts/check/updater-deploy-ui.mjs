@@ -27,8 +27,8 @@ try {
         return r.json().catch(() => null)
     }
     const id = `dui${Date.now()}`, pw = 'Check1234!'
-    await call('post', '/users', { identification: id, nickname: id, password: pw })
-    sql(`update users set perms = '{admin}' where nickname = '${id}'`)
+    await call('post', '/users', { identification: id, nickname: id, password: pw, email: `${id}@check.test` })
+    sql(`update users set perms = '{admin}', signup_expires_at = NULL, email_verified_at = NOW() where nickname = '${id}'`)
     await call('post', '/users/session', { identification: id, password: pw })
 
     // 장비·빌드(API) + updater

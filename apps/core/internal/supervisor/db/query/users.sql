@@ -1,12 +1,3 @@
--- name: CreateUser :one
-INSERT INTO users (
-    identification,
-    password,
-    nickname,
-    perms
-) VALUES ( $1, $2, $3, @perms::text[] )
-RETURNING *;
-
 -- name: LockUserCreate :exec
 -- 가입 직렬화(트랜잭션 끝에 풀림) — 첫 회원 = 관리자 판정이 동시 가입에 두 번 걸리지 않게(회원-Q5(관리자 판정))
 SELECT pg_advisory_xact_lock(hashtext('users_create'));

@@ -34,6 +34,22 @@ const router = createRouter({
             component: () => import('@/pages/Signup.vue'),
             meta: { public: true },
         },
+        // 아이디·비밀번호 찾기(비로그인) · 메일 링크 인증/재설정 — REF-email.md. meta.open = 로그인 여부와 상관없이 열림
+        {
+            path: '/find',
+            component: () => import('@/pages/Find.vue'),
+            meta: { public: true },
+        },
+        {
+            path: '/verify',
+            component: () => import('@/pages/Verify.vue'),
+            meta: { open: true },
+        },
+        {
+            path: '/reset',
+            component: () => import('@/pages/Reset.vue'),
+            meta: { open: true },
+        },
         {
             path: '/devices',
             component: () => import('@/pages/Devices.vue'),

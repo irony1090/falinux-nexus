@@ -43,8 +43,8 @@ def psql(sql):
 def login():
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     ident = f"run-admin-{int(time.time()*1000)}"
-    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check"})
-    psql(f"UPDATE users SET perms = '{{admin}}' WHERE nickname = '{ident}'")
+    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check", "email": f"{ident}@check.test"})
+    psql(f"UPDATE users SET perms = '{{admin}}', signup_expires_at = NULL, email_verified_at = NOW() WHERE nickname = '{ident}'")
     s, b = call(op, "POST", "/users/session", {"identification": ident, "password": "pw-1234-check"})
     assert s == 200, (s, b)
     return op

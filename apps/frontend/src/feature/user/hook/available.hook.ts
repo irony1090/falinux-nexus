@@ -6,7 +6,7 @@ const DELAY = 400
 
 export type AvailableState = 'idle' | 'checking' | 'ok' | 'bad'
 
-// 아이디·닉네임 중복 자동 확인 — same(v)가 true면(자기 지금 값 등) 확인하지 않고 idle
+// 아이디·닉네임·이메일 중복 자동 확인 — same(v)가 true면(자기 지금 값 등) 확인하지 않고 idle
 export const useAvailable = (kind: AvailableKind, value: Ref<string>, same: (v: string) => boolean = () => false) => {
     const state = ref<AvailableState>('idle')
     const message = ref('')

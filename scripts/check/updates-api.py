@@ -46,8 +46,8 @@ def psql(sql):
 def login(nick, admin=False):
     op = client()
     ident = f"{nick}-{int(time.time()*1000)}"
-    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check"})
-    psql(f"UPDATE users SET perms = '{{{'admin' if admin else 'worker_register'}}}' WHERE nickname = '{ident}'")
+    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check", "email": f"{ident}@check.test"})
+    psql(f"UPDATE users SET perms = '{{{'admin' if admin else 'worker_register'}}}', signup_expires_at = NULL, email_verified_at = NOW() WHERE nickname = '{ident}'")
     s, b, _ = call(op, "POST", "/users/session", {"identification": ident, "password": "pw-1234-check"})
     assert s == 200, (s, b)
     return op
