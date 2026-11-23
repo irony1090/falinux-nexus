@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 끌기 판정 전수 + 브라우저 확인 + 업데이트 app(API·화면·updater 단계 실행·배포). 임시 DB·5051에서만 돌고 끝나면 지운다. 개발·빌드본(8011~8013, nexus*)은 건드리지 않는다
+# 이메일 인증(API·화면) + 끌기 판정 전수 + 브라우저 확인 + 업데이트 app(API·화면·updater 단계 실행·배포). 임시 DB·5051에서만 돌고 끝나면 지운다. 개발·빌드본(8011~8013, nexus*)은 건드리지 않는다
 # 필요: docker postgres15, 헤드리스 chromium, playwright-core(PW_DIR). 실행: scripts/check/run.sh
 set -euo pipefail
 
@@ -10,6 +10,7 @@ export CHROME="${CHROME:-$HOME/.cache/ms-playwright/chromium-1234/chrome-linux64
 export CHECK_DB=nexus_check_tmp
 export BASE=http://127.0.0.1:5051
 work="$(mktemp -d)"
+export SUP_LOG="$work/sup.log"   # 이메일 확인 스크립트가 발송 꺼짐 모드 메일(로그)을 읽는다
 psql() { docker exec postgres15 psql -U irony -d "$1" -v ON_ERROR_STOP=1 -qAtc "$2"; }
 
 sup=""
@@ -33,6 +34,7 @@ psql workspace "CREATE DATABASE $CHECK_DB OWNER irony"
 "$work/supervisor" -env "$work/sup.env" > "$work/sup.log" 2>&1 &
 sup=$!
 for _ in $(seq 1 40); do curl -s -o /dev/null "$BASE/" && break; sleep 0.25; done
+python3 "$here/email-api.py" || { tail -5 "$work/sup.log"; exit 1; }   # 첫 계정(관리자) 확인이 있어 DB가 빈 상태인 맨 처음에 돌려야 한다
 node "$here/member-drag.mjs" || { tail -5 "$work/sup.log"; exit 1; }
 python3 "$here/updates-api.py" || { tail -5 "$work/sup.log"; exit 1; }
 node "$here/updater-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
@@ -41,3 +43,4 @@ UPDATER="$work/updater" python3 "$here/updater-run.py" || { tail -5 "$work/sup.l
 UPDATER="$work/updater" python3 "$here/updater-deploy.py" || { tail -5 "$work/sup.log"; exit 1; }
 UPDATER="$work/updater" node "$here/updater-deploy-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
 UPDATER="$work/updater" node "$here/updater-trial-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
+node "$here/email-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }

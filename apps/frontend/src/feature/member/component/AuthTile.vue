@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { VIcon } from 'vuetify/components';
 
-// 로그인·가입 공통 타일 — 가운데 하나(최대 380), 머리 줄 제목(+ 가입은 왼쪽 벽 "‹ 로그인"), 아래 줄 = 왼쪽 안내 + 오른쪽 끝 블록 — 화-16(로그인·가입)
+// 로그인·가입 공통 타일 — 가운데 하나(최대 380), 머리 줄 제목(+ 가입은 왼쪽 벽 "‹ 로그인"), 아래 줄 = 왼쪽 안내 + 오른쪽 끝 블록(actions = 제출 버튼 앞에 더 놓는 버튼) — 화-16(로그인·가입)
 defineProps<{ title: string; submitLabel: string; busy?: boolean; back?: boolean }>();
 const emit = defineEmits<{ submit: []; back: [] }>();
 </script>
@@ -21,6 +21,7 @@ const emit = defineEmits<{ submit: []; back: [] }>();
         <div class="mb-foot foot">
             <span class="mb-note"><slot name="note" /></span>
             <div class="mb-end">
+                <slot name="actions" />
                 <button type="submit" class="mb-btn mb-btn--primary submit" :disabled="busy">{{ submitLabel }}</button>
             </div>
         </div>

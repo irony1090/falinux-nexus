@@ -29,6 +29,9 @@ type EnvVars struct {
 	WebDir      string // 빌드된 웹 파일 폴더(비면 서빙 안 함). 상대 경로 = 실행 파일 폴더 기준
 	ViewCache   string // 이미지 사본 폴더(빈 값 = 사본 안 만듦). 키가 없으면 ./view-cache, 상대 경로 = WEB_DIR과 같음(REF-view-tile.md)
 	UpdateStore string // 업데이트 app 보관소(빈 값 = 끔). 키가 없으면 ./update-store, 상대 경로 = WEB_DIR과 같음(REF-update-deploy.md)
+	BrevoKey    string // 메일 발송 API 키(빈 값 = 안 보내고 로그에 출력) — REF-email.md
+	MailFrom    string // 보내는 사람 "이름 <주소>"(BrevoKey가 있으면 필수)
+	PublicURL   string // 메일 링크 주소 앞부분(빈 값 = 요청의 Origin)
 }
 
 var env *EnvVars
@@ -162,6 +165,14 @@ func LoadEnv(envPath string, projectDir string) (*EnvVars, error) {
 		updateStore = filepath.Join(projectDir, updateStore)
 	}
 
+	brevoKey, mailFrom, publicURL := os.Getenv("BREVO_API_KEY"), os.Getenv("MAIL_FROM"), strings.TrimRight(os.Getenv("PUBLIC_URL"), "/")
+	if !isNil {
+		brevoKey, mailFrom, publicURL = keepOld(brevoKey, env.BrevoKey), keepOld(mailFrom, env.MailFrom), keepOld(publicURL, env.PublicURL)
+	}
+	if brevoKey != "" && mailFrom == "" {
+		return nil, fmt.Errorf("BREVO_API_KEY가 있으면 MAIL_FROM 필수")
+	}
+
 	if isNil {
 		// 환경 변수 값으로 구조체 초기화
 		env = &EnvVars{
@@ -183,11 +194,31 @@ func LoadEnv(envPath string, projectDir string) (*EnvVars, error) {
 	env.WebDir = webDir
 	env.ViewCache = viewCache
 	env.UpdateStore = updateStore
+	env.BrevoKey = brevoKey
+	env.MailFrom = mailFrom
+	env.PublicURL = publicURL
 
 	log.Printf("root path %s", projectDir)
-	log.Printf("Loaded %v", env)
+	shown := *env
+	shown.BrevoKey = mask(shown.BrevoKey) // 로그에 키 원문 금지
+	log.Printf("Loaded %v", shown)
 
 	return env, nil
+}
+
+// keepOld: 다시 읽을 때 비어 있으면 앞 값 유지(SESSION_KEY 등과 같은 규칙)
+func keepOld(v, old string) string {
+	if v == "" {
+		return old
+	}
+	return v
+}
+
+func mask(v string) string {
+	if v == "" {
+		return ""
+	}
+	return "***"
 }
 
 func LoadEnvFromString(envContent, projectDir string) (*EnvVars, error) {

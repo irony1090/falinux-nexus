@@ -14,6 +14,7 @@ import (
 	"nexus/internal/protocol"
 	"nexus/internal/subscribe"
 	superdb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/mail"
 	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/updproto"
@@ -57,6 +58,8 @@ type supervisorRouter struct {
 	unregistered   *unregisteredSet                              // 인스턴스별 미등록 process(workerMove.go)
 	blocked        *blockedUsers                                 // 정지·삭제된 회원(admin.go)
 	logins         *loginSessions                                // 로그인 세션(loginSessions.go)
+	mail           mail.Sender                                   // 인증·찾기 메일(email.go)
+	mailLimit      *mailLimiter                                  // 메일 발송 횟수 제한(email.go)
 	view           *viewCache                                    // 이미지 사본(viewCache.go)
 	upd            *updStore                                     // 업데이트 app 보관소·받는 중 파일(update.go)
 	updLinks       *updLinks                                     // 접속한 updater(updaterConn.go)
@@ -103,6 +106,8 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 		unregistered:   newUnregisteredSet(),
 		blocked:        loadBlockedUsers(),
 		logins:         loadLoginSessions(),
+		mail:           newMailSender(),
+		mailLimit:      newMailLimiter(),
 		view:           newViewCache(constants.GetEnv()),
 		upd:            newUpdStore(constants.GetEnv()),
 		updLinks:       newUpdLinks(),

@@ -17,6 +17,15 @@ type Device struct {
 	KeyIssuedAt pgtype.Timestamptz
 }
 
+type EmailToken struct {
+	TokenHash string
+	UserID    int64
+	Kind      string
+	Email     string
+	ExpiresAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type Node struct {
 	ID          int64
 	OwnerUserID int64
@@ -184,15 +193,18 @@ type Updater struct {
 }
 
 type User struct {
-	ID             int64
-	Identification string
-	Password       string
-	Nickname       string
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
-	Perms          []string
-	WorkerLimit    int32
-	SuspendedAt    pgtype.Timestamptz
+	ID              int64
+	Identification  string
+	Password        string
+	Nickname        string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	Perms           []string
+	WorkerLimit     int32
+	SuspendedAt     pgtype.Timestamptz
+	Email           string
+	EmailVerifiedAt pgtype.Timestamptz
+	SignupExpiresAt pgtype.Timestamptz
 }
 
 type UserSession struct {

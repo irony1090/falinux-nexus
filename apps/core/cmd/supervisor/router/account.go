@@ -103,6 +103,9 @@ func dbWriteErr(err error) web.ClientError {
 		if strings.Contains(pg.ConstraintName, "nickname") {
 			return web.Err(400, "이미 쓰는 닉네임입니다")
 		}
+		if strings.Contains(pg.ConstraintName, "email") {
+			return web.Err(400, "이미 쓰는 이메일입니다")
+		}
 		return web.Err(400, "이미 쓰는 아이디입니다")
 	}
 	return web.Err(500, "%v", err)
@@ -113,7 +116,7 @@ type availableResponse struct {
 	Message   string `json:"message"` // 못 쓰는 이유(쓸 수 있으면 "")
 }
 
-// checkAvailable: ?identification= 또는 ?nickname= 하나 — 가입 화면 입력 중 확인(로그인 없이). 저장 때 서버가 다시 확인한다
+// checkAvailable: ?identification= · ?email= · ?nickname= 중 하나 — 가입 화면 입력 중 확인(로그인 없이). 저장 때 서버가 다시 확인한다
 func (router *supervisorRouter) checkAvailable(c echo.Context) error {
 	if v, ok := c.QueryParams()["identification"]; ok {
 		s := strings.TrimSpace(strings.Join(v, ""))
@@ -122,6 +125,16 @@ func (router *supervisorRouter) checkAvailable(c echo.Context) error {
 		}
 		if loginIDTaken(c, s) {
 			return c.JSON(200, availableResponse{Message: "이미 쓰는 아이디입니다"})
+		}
+		return c.JSON(200, availableResponse{Available: true})
+	}
+	if v, ok := c.QueryParams()["email"]; ok {
+		s := strings.TrimSpace(strings.Join(v, ""))
+		if p := emailProblem(s); p != "" {
+			return c.JSON(200, availableResponse{Message: p})
+		}
+		if emailTaken(c, s, 0) {
+			return c.JSON(200, availableResponse{Message: "이미 쓰는 이메일입니다"})
 		}
 		return c.JSON(200, availableResponse{Available: true})
 	}

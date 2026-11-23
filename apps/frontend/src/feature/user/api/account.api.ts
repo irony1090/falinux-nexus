@@ -4,7 +4,7 @@ import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 type Empty = Record<string, never>
 
 export type AvailableResponse = { available: boolean, message: string }
-export type AvailableKind = 'identification' | 'nickname'
+export type AvailableKind = 'identification' | 'nickname' | 'email'
 
 export type LoginResponse = {
     key: string

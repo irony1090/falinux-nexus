@@ -43,8 +43,8 @@ def psql(sql):
 def login():
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     ident = f"dep-admin-{int(time.time()*1000)}"
-    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check"})
-    psql(f"UPDATE users SET perms = '{{admin}}' WHERE nickname = '{ident}'")
+    call(op, "POST", "/users", {"identification": ident, "nickname": ident, "password": "pw-1234-check", "email": f"{ident}@check.test"})
+    psql(f"UPDATE users SET perms = '{{admin}}', signup_expires_at = NULL, email_verified_at = NOW() WHERE nickname = '{ident}'")
     s, b = call(op, "POST", "/users/session", {"identification": ident, "password": "pw-1234-check"})
     assert s == 200, (s, b)
     return op
@@ -198,8 +198,7 @@ try:
     ok("되돌린 뒤 = 처음 내용(ver=0), 새 파일 지움", read(os.path.join(target, "app.conf")) == "ver=0\n" and read(os.path.join(target, "hello.sh")) is None)
     ok("설치본 이름 = 배포 전(빈 값)", wait(lambda: instance(admin, MAIN).get("installedVersion") == ""), instance(admin, MAIN))
     s, b = call(admin, "POST", f"/admin/updates/deployments/{D1}/rollback", {})
-    ok("되돌리기 다시 = 가능(같은 백업)", s == 200, (s, b))
-    done(admin, D1)
+    ok("되돌리기 다시 = 409(이미 되돌린 배포 — 11-04 안 A 최신만)", s == 409 and "이미 되돌린 배포" in b["message"], (s, b))
 
     # ---- 5. 취소 · 바쁨 ----
     call(admin, "POST", f"/admin/updates/bundles/build/{MAIN}", {"version": "v3", "from": {"owner": MAIN, "version": "v1"}})
@@ -235,10 +234,9 @@ try:
                 empty.append(r["id"])
     ok("반복 배포 5회: 끝난 뒤 실행 중 표시 없음", not stuck, stuck)
     ok("반복 배포 5회: 짧은 단계 로그 남음", not empty, empty)
-    # 백업은 최근 3회만 — D1 백업이 지워져 되돌리기는 이유와 함께 실패
-    s, b = call(admin, "POST", f"/admin/updates/deployments/{D1}/rollback", {})
-    d = done(admin, D1)
-    ok("백업이 지워진 배포 되돌리기 = fail + 이유", s == 200 and d and d["rollbackResult"] == "fail" and "백업이 없습니다" in d["msg"], d and (d["rollbackResult"], d["msg"]))
+    # 되돌리기는 마지막 배포부터만(11-04 안 A) — 나중 배포가 남은 D3(되돌린 적 없음)는 이유와 함께 409
+    s, b = call(admin, "POST", f"/admin/updates/deployments/{D3}/rollback", {})
+    ok("나중 배포가 남은 배포 되돌리기 = 409 + 이유", s == 409 and "나중 배포" in b["message"], (s, b))
 
     # ---- 6. 배포 중 updater 재시작 = 중단 ----
     s, items = deploy(admin, MAIN, "v3", [SUB])

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"nexus/internal/manager/session"
 	superdb "nexus/internal/supervisor/db/gen"
@@ -13,6 +14,7 @@ import (
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/labstack/echo/v4"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -33,6 +35,7 @@ func sessionLogin(sess *session.SessionElement[superdb.User]) string {
 type userCreateRequest struct {
 	Identification string `json:"identification"`
 	Nickname       string `json:"nickname"`
+	Email          string `json:"email"`
 	Password       string `json:"password" validate:"required"`
 }
 
@@ -49,6 +52,9 @@ type userResponse struct {
 	UpdatedAt      *int64   `json:"updatedAt"`
 	Perms          []string `json:"perms"` // 주소-3(권한 열) — 화면 메뉴 보이기용, 인가는 requirePerm이 DB에서 다시 읽음
 	WorkerLimit    int32    `json:"workerLimit"`
+	Email          string   `json:"email"`
+	EmailVerified  bool     `json:"emailVerified"`
+	SignupPending  bool     `json:"signupPending"` // 새 가입 인증 대기 — 가입 응답에서 화면이 "메일 확인" 안내를 띄움
 }
 
 func newUserResponse(u superdb.User) userResponse {
@@ -58,6 +64,9 @@ func newUserResponse(u superdb.User) userResponse {
 		Nickname:       u.Nickname,
 		Perms:          u.Perms,
 		WorkerLimit:    u.WorkerLimit,
+		Email:          u.Email,
+		EmailVerified:  u.EmailVerifiedAt.Valid,
+		SignupPending:  u.SignupExpiresAt.Valid,
 	}
 	if r.Perms == nil {
 		r.Perms = []string{}
@@ -140,6 +149,7 @@ func (router *supervisorRouter) mountUsers(e *echo.Group) {
 	g.DELETE("/session", router.signOut)
 	g.GET("/lookup", router.lookupUser)
 	router.mountAccount(g) // account.go
+	router.mountEmail(g)   // email.go
 }
 
 // userLookupResponse: 공유 대상 조회 결과 — 닉네임 + 내부 id만(SH4(공유 대상 찾기))
@@ -177,6 +187,7 @@ func (router *supervisorRouter) createUser(c echo.Context) error {
 
 	ident := requireLoginID(body.Identification)
 	nick := requireNickname(body.Nickname)
+	email := requireEmail(body.Email)
 	q := TxQueries(c)
 	ctx := c.Request().Context()
 
@@ -186,23 +197,33 @@ func (router *supervisorRouter) createUser(c echo.Context) error {
 	}
 	requireFreeLoginID(c, ident)
 	requireFreeNickname(c, nick)
+	requireFreeEmail(c, email, 0)
 	count, err := q.CountUsers(ctx)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	perms := []string{permWorkerRegister}
+	var expires pgtype.Timestamptz // 첫 회원(관리자) = 인증 면제(메일-Q7)
 	if count == 0 {
 		perms = append(perms, permAdmin)
+	} else {
+		router.limitIP(c)
+		expires = pgtype.Timestamptz{Time: time.Now().Add(signupTTL), Valid: true}
 	}
 
-	user, err := q.CreateUser(ctx, superdb.CreateUserParams{
-		Identification: ident,
-		Password:       hashPassword(body.Password),
-		Nickname:       nick,
-		Perms:          perms,
+	user, err := q.CreateUserWithEmail(ctx, superdb.CreateUserWithEmailParams{
+		Identification:  ident,
+		Password:        hashPassword(body.Password),
+		Nickname:        nick,
+		Perms:           perms,
+		Email:           email,
+		SignupExpiresAt: expires,
 	})
 	if err != nil {
 		panic(dbWriteErr(err)) // PanicMiddleware가 응답 + txMiddleware가 롤백
+	}
+	if expires.Valid {
+		router.sendVerifyMail(c, user, email, expires.Time, true)
 	}
 
 	return c.JSON(200, newUserResponse(user))
@@ -226,9 +247,13 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 	if err == nil {
 		ok, legacy = checkPassword(user.Password, body.Password)
 	}
-	if !ok {
-		// 계정 없음/비번 불일치를 같은 메시지로(존재 여부 노출 방지)
+	pending, expired := signupPending(user)
+	if !ok || expired {
+		// 계정 없음/비번 불일치/인증 기한 지난 가입을 같은 메시지로(존재 여부 노출 방지)
 		panic(web.Err(400, "존재하지 않는 계정입니다"))
+	}
+	if pending {
+		panic(web.Err(statusNeedVer, "이메일 인증이 필요합니다. 가입 때 보낸 메일의 링크를 열어 주세요"))
 	}
 	if user.SuspendedAt.Valid {
 		panic(web.Err(403, "정지된 계정입니다"))

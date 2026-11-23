@@ -1,25 +1,22 @@
 # CURRENT
 
 ## 현재 날짜
-2026-11-13
+2026-11-23
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
 
 ---
 
 ## ⚠️ 다음 세션 시작 시
+- **(2026-11-23) 파트(이메일 인증·찾기) — 마감**(사용자 "마감해도돼"), `feat/email` 커밋·master `--no-ff` 머지. 메일-1(DB `00022`)~메일-7(시험) 끝: `scripts/check/run.sh` 실패 0 + 실제 Gmail 시험(가입 인증·재설정·아이디 찾기 메일 3통, 사용자 "전부다 정상 동작") · 시험 서버 5051·임시 DB `nexus_mail_tmp` 정리함. 다음 = 메일-8(배포, 진행 중: 집 서버 env에 `BREVO_API_KEY`·`MAIL_FROM`·`PUBLIC_URL`, 마이그레이션 `00022`) → `REF-email.md` "구현" · `history/email.md`
 - **(2026-11-13) 로그인 자동완성 끄기 — 마감**(사용자 "이정도로 마감"), `fix/login-autocomplete` 커밋·master `--no-ff` 머지. 로그인·가입·비밀번호 변경 칸 = `autocomplete="off"`(방법 A). 확인용 8011·5051 끔. B·C는 `BACKLOG.md` → `REF-account.md` "로그인 자동완성 끄기" · `history/account.md` "11-13". **빌드·배포 = 아래 줄**
 - **(2026-11-13) 로그인 자동완성 빌드 — web만**: test3(8013) = `build/261112-account/web`을 새 web(`index-C_I6HIQo.js`, 원본 `build/261113-login-autocomplete/web`)으로 Claude가 교체(재시작 없음, 옛 것 = `web.bak-1141`) · 집 서버 = 묶음 `build/home-update/261113-login-autocomplete`(web + web 전용 steps, 재시작 없음) **사용자 배포 끝**, 공개 `index-C_I6HIQo.js` 확인(nexus·direct) → `REF-home-deploy-updater.md` "11-13 로그인 자동완성 묶음"
-- **(2026-11-12 23:14) test3 worker 교체 — 끝**(사용자 확인): 옛 빌드 폴더 `261111-column-flow` 삭제로 새 process 실행 실패 -> Claude가 worker를 `build/261112-account/worker`로 다시 띄움(pid 514088, 로그 `261112-account/worker.log`) → `history/build.md` "11-12" · 재발 방지 `INDEX-deploy.md` "옛 빌드 폴더 정리"
-- **(2026-11-12) 알림 찰떡 빌드 — web만**: test3(8013) = `build/261112-account/web`을 새 web(`index-DjIbCsCR.js`, 원본 `build/261112-notice/web`)으로 Claude가 교체(재시작 없음, 옛 것 = `web.bak-1714`) · 집 서버 = 묶음 `build/home-update/261112-notice`(web + web 전용 steps, 재시작 없음) **사용자 배포 끝**, 공개 `index-DjIbCsCR.js` 확인(nexus·direct) → `REF-home-deploy-updater.md` "11-12 알림 찰떡 묶음"
-- **(2026-11-12) 알림 drawer·토스트·전송 찰떡화 — 마감**(사용자 "확인했어"), `feat/notice-chaltteok` 커밋·master `--no-ff` 머지 → `history/design-chaltteok.md` "11-12" · `REF-design-chaltteok.md` 표. 프론트만 바뀜(web만 교체). 확인용 5051·8011 = 마감 때 Claude가 끔. 개발 DB에 계정 `ntc-*` 4개 남음
-- **(2026-11-12) 계정 빌드 — test3·집 서버 교체 끝**(사용자가 교체, Claude 확인): test3(8013) = `build/261112-account`(옛 되돌림 대상 `261111-column-flow`는 11-12 사용자가 지움 — 되돌릴 바이너리 없음, `nexus_build` `00021`) · 집 서버 = 묶음 `build/home-update/261112-account` 배포(배포 전 확인 SAFE), 공개 `index-Ca04n1MO.js`(nexus·direct) · 둘 다 전원 재로그인. rollback엔 DB 복원 필요 → `REF-home-deploy-updater.md` "11-12 계정 묶음"
-- **(2026-11-12) 파트(계정) — 마감**(사용자 test1 화면 확인 "확인했어"), `feat/account` 커밋·master `--no-ff` 머지. 개발 DB `nexus` 마이그레이션 `00021`까지(11-12 test1 확인 때 적용). **test3·집 서버 배포 전**: 전원 재로그인 + 집 서버 아이디 빌 계정 먼저 조회 → `REF-account.md` "배포 때". test1·test2는 확인 뒤 끔
+- (2026-11-12) test3 worker 교체·알림 찰떡 빌드·알림 마감·계정 빌드·파트(계정) 마감 줄 → `history/current-archive-8.md`(11-23 내려보냄)
 - (2026-11-07) 파트(공용 타일 틀) 마감 줄·test3/집 서버 11-07 빌드 줄 → `history/current-archive-7.md`(11-08 내려보냄)
 - (2026-11-08) 파트(설정 두 겹) 마감·배포 줄 → `history/current-archive-7.md`(11-12 내려보냄)
 - (2026-11-11) 미니맵 진행도·칼럼 흐름 마감·빌드 줄 + 11-12 푸터 배지 줄 → `history/current-archive-8.md`(11-12 내려보냄)
 - 다음 파트 = `BACKLOG.md`에서 고름(사용자 예정 "타일 ESC로 닫기")
-- **사용자 할 일 남음**: master push
+- master push 끝(2026-11-13 사용자, origin과 같음)
 - **(2026-11-04) 집 서버 최신 배포 — 끝(14:33)** · supervisor·worker·web = updater 배포 #2 성공(빌드 `supervisor-url-261104` 잠김), updater = Nexus 디렉토리 타일에서 `setup.ps1` -> `UPDATER-FILES-261104` online. 남은 것 = `C:\Nexus\updater-new\` 삭제(사용자) → `REF-home-deploy-updater-setup.md` "11-04 최신 배포 계획"
 - 11-04 빌드 스크립트·로컬 updater 시험(주소 순위·되돌리기) 마감 줄 + 11-03 파트(업데이트 app) 진행 블록 원문 → `history/current-archive-7.md`(11-05 내려보냄). 구현 지도: `REF-update-p1.md`~`-p4.md` · 설계 `REF-update-deploy.md` · 규칙 `REF-update-rules.md` · `REF-build-scripts.md`
 - **(2026-11-02) 10-30 작업 점검·수정 마감** — `fix/member-drag-review` master 머지. 코드 항목 수정 + 사용자 실기기 확인 끝 → `REF-review-1030.md` · `history/review-1030.md`. 확인 스크립트 = `scripts/check/run.sh`

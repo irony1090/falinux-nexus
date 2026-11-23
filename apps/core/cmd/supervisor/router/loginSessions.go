@@ -97,6 +97,7 @@ func (r *supervisorRouter) runLoginSweep() {
 	for {
 		time.Sleep(loginFlushEvery)
 		r.sweepLogins()
+		r.sweepSignups()
 	}
 }
 

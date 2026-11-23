@@ -2,7 +2,7 @@ import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 import type { Replace } from '@/common/util/index.type'
 
 // 백엔드: apps/core/cmd/supervisor/router/user.go (group "/users")
-// userResponse{identification, nickname, createdAt(unix sec), updatedAt(*unix sec), perms}
+// userResponse{identification, nickname, createdAt(unix sec), updatedAt(*unix sec), perms, email, emailVerified, signupPending}
 
 export type UserResponse = {
     id: number
@@ -12,6 +12,9 @@ export type UserResponse = {
     updatedAt: Date | null // nullable
     perms: string[]        // 계정 권한 이름 — 주소-3(권한 열), 화면 메뉴 보이기용(인가는 서버)
     workerLimit: number    // 등록할 수 있는 장비 이름 수 — REF-member.md
+    email: string
+    emailVerified: boolean
+    signupPending: boolean // 가입 직후 인증 메일 대기 — true면 로그인하지 않고 메일 안내 화면 — REF-email.md
 }
 type UserResponseDto = Replace<UserResponse, {
     createdAt: number
@@ -22,6 +25,7 @@ type UserResponseDto = Replace<UserResponse, {
 export type CreateUserRequest = {
     identification: string
     nickname: string
+    email: string
     password: string
 }
 
