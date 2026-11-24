@@ -19,10 +19,11 @@ const sending = ref(false);
 const bad = ref(false);
 const lock = ref<CodeLock>();
 const error = ref<string>();
-const resent = ref(false);
+const resent = ref(false);   // 새 번호 안내 줄(다음 확인 때 사라짐)
+const fresh = ref(false);    // 이 화면에서 새 번호를 받은 적 있음 — 로그인 쪽 문구가 "가입할 때 보낸"에서 바뀜
 watch(code, v => { if (v) { error.value = undefined; bad.value = false; } });
 
-const note = computed(() => lock.value ? '' : props.from === 'login' && !resent.value ? '번호가 없거나 30분이 지났으면 새로 받으세요' : '30분 안에 입력');
+const note = computed(() => lock.value ? '' : props.from === 'login' && !fresh.value ? '없으면 [새 번호 받기]를 누르세요' : '30분 안에 입력');
 
 const submit = () => {
     if (busy.value || lock.value || code.value.length < 6) return;
@@ -51,7 +52,7 @@ const resend = () => {
         code.value = '';
         lock.value = undefined;
         bad.value = false;
-        resent.value = true;
+        resent.value = fresh.value = true;
         start();
         pin.value?.focus();
     })
@@ -66,7 +67,7 @@ const resend = () => {
 <template>
 <auth-tile title="이메일 인증" submit-label="확인" back :busy="busy" :off="!!lock || code.length < 6" @submit="submit" @back="emit('back')">
     <p v-if="from === 'signup'" class="mb-msg full"><b>{{ email }}</b>(으)로 인증번호 6자리를 보냈습니다. 입력하면 가입이 끝납니다.</p>
-    <p v-else class="mb-msg full">아직 이메일 인증을 마치지 않았습니다. <b>{{ email }}</b>(으)로 온 인증번호를 입력하면 로그인됩니다.</p>
+    <p v-else class="mb-msg full">{{ fresh ? '' : '가입할 때 ' }}<b>{{ email }}</b>(으)로 보낸 {{ fresh ? '새 ' : '' }}인증번호를 입력하세요.</p>
     <CtOtpField ref="pin" v-model="code" class="full" autofocus :error="bad" :disabled="!!lock" @finish="submit" />
     <p v-if="error" role="alert" class="mb-err full">{{ error }}</p>
     <p v-else-if="resent" role="status" class="mb-ok full">새 번호를 보냈습니다. 전에 받은 번호는 쓸 수 없습니다</p>
