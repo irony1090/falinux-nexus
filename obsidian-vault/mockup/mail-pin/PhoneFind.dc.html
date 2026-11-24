@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>폰 찾기 번호</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx " style="width: 360px; height: 460px">
+<div class="tile"><div class="head"><div class="start"><button type="button" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>로그인</button></div><h1>비밀번호 재설정</h1></div>
+<div class="fields"><p class="msg full"><b>gildong@example.com</b>(이)가 등록된 이메일이면 인증번호를 보냈습니다.</p><div class="full"><dc-import name="Pin" value="73" tone="" idle="false" size="" hint-size="100%,48px"></dc-import></div><label class="lbl" for="np">새 비밀번호</label><div><input class="inp" id="np" type="password" value="newpass1"></div><label class="lbl" for="np2">비밀번호 확인</label><div><input class="inp" id="np2" type="password" value="newpass1"></div></div>
+<div class="foot"><span class="note">30분 안에 입력</span><div class="end"><button type="button" class="btn off">새 번호 (41초)</button><button type="button" class="btn pri">바꾸기</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

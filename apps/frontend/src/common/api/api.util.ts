@@ -10,6 +10,7 @@ export type CommonResponse<T = {}> = {
 export type CatchErrorResponse = {
     message: string;
     status?: number;    // HTTP 상태 — 서버 응답이 있을 때만
+    data?: Record<string, unknown>;    // 서버 응답 본문(message 말고 더 실린 값) — 서버 응답이 있을 때만
     stack: string | undefined;
 }
 export const throwThen = <T>(response: AxiosResponse<CommonResponse>): T => {
@@ -33,7 +34,7 @@ export const throwCatch = (error: AxiosError | CommonResponse) => {
         if (axiosError.response) {
             const { data } = axiosError.response || {};
             const message = (data?.result || data.message || data.error) ?? '서버 에러가 발생했습니다';
-            throw { message, status: axiosError.response.status } as CatchErrorResponse;
+            throw { message, status: axiosError.response.status, data } as unknown as CatchErrorResponse;
         } else {
             console.log('[THROW] isAxiosError', error);
             throw { 

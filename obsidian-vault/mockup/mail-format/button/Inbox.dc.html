@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>받은편지함과 알림 미리보기</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0369a1}a:hover{color:#075985}
+</style>
+</helmet>
+<div style="width: 720px; min-height: 640px; box-sizing: border-box; padding: 40px; background: #ffffff; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; color: #1f2933; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #3b4654">받은편지함 한 줄</h2>
+    <div style="border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden">
+      <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+        <div style="display: flex; gap: 14px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid #eef2f6; font-size: 14px; white-space: nowrap; overflow: hidden">
+          <span style="font-weight: 700; color: #10161e; width: 56px; flex-shrink: 0">Nexus</span>
+          <span style="font-weight: 700; color: #10161e; flex-shrink: 0">{{ row.subject }}</span>
+          <span style="color: #5b6673; overflow: hidden; text-overflow: ellipsis">— {{ row.snippet }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #3b4654">메신저 알림 미리보기 (예: 카카오톡으로 메일 알림)</h2>
+    <div style="width: 360px; background: #eef2f6; border-radius: 14px; padding: 16px; display: flex; gap: 12px">
+      <img src="/_blob/2994a63b6594e2ae3b5795b45b62ec0e" alt="" style="width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0">
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <span style="font-size: 13px; font-weight: 700; color: #10161e">[Nexus] 이메일 인증</span>
+        <span style="font-size: 13px; line-height: 1.5; color: #3b4654">길동님, 가입을 마치려면 아래 버튼을 눌러 이메일을 인증해 주세요. 인증 전에는 로그인할 수 없습니다. 이 버튼은 2026-11-25 15:04까지…</span>
+      </div>
+    </div>
+    <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #5b6673">미리보기에 긴 주소가 없으니, 잘린 주소를 눌러 실패하는 일이 없습니다. 인증은 메일을 열어 버튼으로만 합니다.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+rows: [
+{ subject: '[Nexus] 이메일 인증', snippet: '길동님, 가입을 마치려면 아래 버튼을 눌러 이메일을 인증해 주세요.' },
+{ subject: '[Nexus] 비밀번호 재설정', snippet: '길동님, 아래 버튼을 눌러 새 비밀번호를 정해 주세요.' },
+{ subject: '[Nexus] 아이디 안내', snippet: '길동님의 로그인 아이디는 아래와 같습니다. gildong01' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -2,14 +2,14 @@ package router
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"html"
 	"log"
+	"math/big"
 	netmail "net/mail"
 	"strings"
 	"sync"
@@ -26,24 +26,30 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// 이메일 인증·비밀번호 재설정·아이디 찾기 → REF-email.md 메일-3(가입·인증)·메일-4(찾기)·메일-5(계정 탭)
+// 이메일 인증·비밀번호 재설정·아이디 찾기 → REF-email.md, 6자리 인증번호 → REF-email-pin.md. 메일 서식 = emailMail.go
 
 const (
-	signupTTL     = 24 * time.Hour   // 새 가입 인증 기한 = 인증 링크 기한(메일-Q6)
-	verifyTTL     = 24 * time.Hour   // 계정 탭에서 주소 등록·변경 링크
-	resetTTL      = 30 * time.Minute // 비밀번호 재설정 링크
+	signupTTL     = 24 * time.Hour   // 새 가입 인증 기한(메일-Q6)
+	codeTTL       = 30 * time.Minute // 인증번호 기한(인증·재설정)
+	codeTries     = 5                // 번호 하나를 틀릴 수 있는 횟수 — 번호-Q4(틀린 횟수)
+	dayTries      = 20               // 계정당 24시간 동안 틀릴 수 있는 횟수(인증 + 재설정) — 서버-Q1(세는 범위)
+	passwordMax   = 72               // bcrypt 상한(바이트)
 	emailMax      = 254
 	tokenKindVer  = "verify"
 	tokenKindRst  = "reset"
 	statusNeedVer = 428 // 로그인 거절 — 이메일 인증 전(정지 403과 구분해 화면이 재발송 버튼을 띄움)
-	tokenGone     = "링크가 만료되었거나 이미 사용되었습니다"
-	findSent      = "등록된 이메일이면 메일을 보냈습니다" // 계정이 있든 없든 같은 응답(주소 존재 여부 노출 방지)
+	codeGone      = "5번 틀렸거나 30분이 지났습니다. 새 번호를 받으세요"
+	codeDayOver   = "오늘은 더 시도할 수 없습니다. 내일 다시 시도하세요"
+	resetFailed   = "인증번호가 맞지 않거나 만료되었습니다" // 계정 없음·틀림·만료·횟수 초과 모두 같은 문구(번호-Q3(재설정 화면))
+	findSent      = "등록된 이메일이면 메일을 보냈습니다"  // 계정이 있든 없든 같은 응답(주소 존재 여부 노출 방지)
 )
 
 func (router *supervisorRouter) mountEmail(g *echo.Group) {
 	g.POST("/verify", router.verifyEmail)
 	g.POST("/verify/resend", router.resendSignupMail)
 	g.PUT("/email", router.changeEmail)
+	g.POST("/email/verify", router.verifyChangedEmail)
+	g.DELETE("/email/pending", router.cancelChangeEmail)
 	g.POST("/password/reset-request", router.requestPasswordReset)
 	g.POST("/password/reset", router.resetPassword)
 	g.POST("/identification/find", router.findIdentification)
@@ -89,58 +95,146 @@ func requireFreeEmail(c echo.Context, s string, exceptID int64) {
 	}
 }
 
-// ===== 토큰·링크 =====
+// ===== 인증번호 =====
 
-func hashToken(t string) string {
-	sum := sha256.Sum256([]byte(t))
-	return hex.EncodeToString(sum[:])
+// codeHash: 회원·종류·주소를 같이 섞어 다른 자리의 번호로 못 쓰게 한다
+func codeHash(userID int64, kind, email, code string) string {
+	h := hmac.New(sha256.New, []byte(constants.GetEnv().KeySecret))
+	fmt.Fprintf(h, "email-code\x00%d\x00%s\x00%s\x00%s", userID, kind, strings.ToLower(email), code)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
-// issueToken: 새 토큰 원문(메일에만 들어감). 같은 종류의 옛 토큰은 지운다 — 마지막 메일 링크만 유효
-func issueToken(c echo.Context, userID int64, kind, email string, expires time.Time) string {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
+func newCode() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	raw := base64.RawURLEncoding.EncodeToString(b)
-	q, ctx := TxQueries(c), c.Request().Context()
-	if err := q.DeleteEmailTokensOfUser(ctx, superdb.DeleteEmailTokensOfUserParams{UserID: userID, Kind: kind}); err != nil {
-		panic(web.Err(500, "%v", err))
+	return fmt.Sprintf("%06d", n.Int64())
+}
+
+// issueCode: 새 번호(메일에만 들어감). 같은 종류의 옛 번호는 덮는다 — 마지막에 보낸 번호만 유효
+func issueCode(c echo.Context, u superdb.User, kind, email string) string {
+	expires := time.Now().Add(codeTTL)
+	if u.SignupExpiresAt.Valid && u.SignupExpiresAt.Time.Before(expires) {
+		expires = u.SignupExpiresAt.Time
 	}
-	if err := q.CreateEmailToken(ctx, superdb.CreateEmailTokenParams{
-		TokenHash: hashToken(raw), UserID: userID, Kind: kind, Email: email,
+	code := newCode()
+	if err := TxQueries(c).PutEmailToken(c.Request().Context(), superdb.PutEmailTokenParams{
+		UserID: u.ID, Kind: kind, CodeHash: codeHash(u.ID, kind, email, code), Email: email,
 		ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
 	}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	return raw
+	return code
 }
 
-// takeToken: 1회용 — 맞는 토큰을 지우며 돌려준다. 없음·만료 = 400
-func takeToken(c echo.Context, raw, kind string) superdb.EmailToken {
-	if raw == "" {
-		panic(web.Err(400, tokenGone))
+func requireCode(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) != 6 || strings.Trim(s, "0123456789") != "" {
+		panic(web.Err(400, "인증번호 6자리를 입력하세요"))
 	}
-	t, err := TxQueries(c).TakeEmailToken(c.Request().Context(), superdb.TakeEmailTokenParams{TokenHash: hashToken(raw), Kind: kind})
-	if errors.Is(err, pgx.ErrNoRows) {
-		panic(web.Err(400, tokenGone))
+	return s
+}
+
+// codeFail: 번호가 안 맞은 이유 — 가입·로그인·계정 탭은 그대로 알리고, 재설정은 resetFailed 하나로 뭉갠다
+type codeFail struct {
+	lock string // "" = 틀림 · "code" = 이 번호는 끝(5번·만료·없음) · "day" = 24시간 횟수 초과
+	left int    // lock ""일 때 이 번호의 남은 횟수
+}
+
+func (f *codeFail) err() web.ClientError {
+	switch f.lock {
+	case "code":
+		return web.ErrData(400, map[string]any{"lock": f.lock}, codeGone)
+	case "day":
+		return web.ErrData(400, map[string]any{"lock": f.lock}, codeDayOver)
 	}
+	return web.ErrData(400, map[string]any{"left": f.left}, "인증번호가 맞지 않습니다 · %d번 남음", f.left)
+}
+
+// takeCode: 번호 대조. 맞으면 번호·시도 행을 요청 트랜잭션에서 지우고 돌려준다(뒤에서 400이면 같이 되돌아감)
+//
+// 순서 의존: EndTx로 요청 트랜잭션을 먼저 닫고, 횟수는 따로 커밋한 뒤 대조한다.
+//   - 요청 트랜잭션에서 세면 틀림(400 = panic)이 롤백해 횟수가 안 남는다
+//   - 닫지 않고 세면 요청 하나가 DB 연결 2개를 잡아 동시 요청이 서로 기다린다
+//   - 잠금은 늘 회원 행 -> 번호 행(reserveTry와 같게). 번호부터 지우면 뒤의 users UPDATE와 엇갈려 데드락(40P01)
+func takeCode(c echo.Context, userID int64, kind, code string) (superdb.EmailToken, *codeFail) {
+	EndTx(c)
+	t, attemptID, used, fail := reserveTry(c.Request().Context(), userID, kind)
+	if fail != nil {
+		return t, fail
+	}
+	if !hmac.Equal([]byte(t.CodeHash), []byte(codeHash(userID, kind, t.Email, code))) {
+		switch {
+		case used >= dayTries:
+			return t, &codeFail{lock: "day"}
+		case t.Attempts >= codeTries:
+			return t, &codeFail{lock: "code"}
+		}
+		return t, &codeFail{left: codeTries - int(t.Attempts)}
+	}
+	q, ctx := TxQueries(c), c.Request().Context()
+	if _, err := q.LockUserForCode(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+		return t, &codeFail{lock: "code"} // 그 사이 지워진 계정
+	} else if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	n, err := q.TakeEmailToken(ctx, superdb.TakeEmailTokenParams{UserID: userID, Kind: kind, CodeHash: t.CodeHash})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	return t
+	if n == 0 {
+		return t, &codeFail{lock: "code"}
+	}
+	if err := q.DeleteEmailAttempt(ctx, attemptID); err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return t, nil
 }
 
-// pageLink: 메일 링크 = 프론트 페이지(PUBLIC_URL, 없으면 요청 Origin). API 직접 링크가 아닌 이유 = 메일 보안 검사기가 GET을 미리 열어 토큰을 써 버림
-func pageLink(c echo.Context, path, token string) string {
-	base := constants.GetEnv().PublicURL
-	if base == "" {
-		base = strings.TrimRight(c.Request().Header.Get("Origin"), "/")
+// reserveTry: 시도 하나를 먼저 세고 커밋한다(자기 트랜잭션). used = 이 시도까지 24시간 수
+func reserveTry(ctx context.Context, userID int64, kind string) (t superdb.EmailToken, attemptID int64, used int, fail *codeFail) {
+	tx := store.GetStorePool().Transaction()
+	if err := tx.Begin(ctx); err != nil {
+		panic(web.Err(500, "%v", err))
 	}
-	if base == "" {
-		base = c.Scheme() + "://" + c.Request().Host
+	defer func() { _ = tx.Rollback(context.Background(), nil) }() // 커밋했으면 아무것도 안 함
+	must := func(err error) {
+		if err != nil {
+			panic(web.Err(500, "%v", err))
+		}
 	}
-	return base + path + "?token=" + token
+	q := tx.QueriesPanic()
+	if _, err := q.LockUserForCode(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+		return t, 0, 0, &codeFail{lock: "code"} // 그 사이 지워진 계정
+	} else {
+		must(err)
+	}
+	n, err := q.CountEmailAttempts(ctx, userID)
+	must(err)
+	if n >= dayTries {
+		return t, 0, 0, &codeFail{lock: "day"}
+	}
+	t, err = q.BumpEmailToken(ctx, superdb.BumpEmailTokenParams{UserID: userID, Kind: kind, MaxTries: codeTries})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, 0, 0, &codeFail{lock: "code"}
+	}
+	must(err)
+	attemptID, err = q.AddEmailAttempt(ctx, userID)
+	must(err)
+	must(tx.Commit(ctx))
+	return t, attemptID, int(n) + 1, nil
+}
+
+// requireTriesLeft: 24시간 횟수를 다 썼으면 새 번호를 보내도 못 쓰므로 보내지 않는다
+func requireTriesLeft(c echo.Context, userID int64) {
+	n, err := TxQueries(c).CountEmailAttempts(c.Request().Context(), userID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	if n >= dayTries {
+		panic((&codeFail{lock: "day"}).err())
+	}
 }
 
 // ===== 발송 =====
@@ -158,31 +252,22 @@ func (router *supervisorRouter) mailAfterCommit(c echo.Context, m mail.Message) 
 	})
 }
 
-func mailBody(to, subject string, lines []string, link, linkLabel string) mail.Message {
-	text := strings.Join(lines, "\n\n")
-	var h strings.Builder
-	for _, l := range lines {
-		fmt.Fprintf(&h, "<p>%s</p>", html.EscapeString(l))
-	}
-	if link != "" {
-		text += "\n\n" + link
-		fmt.Fprintf(&h, `<p><a href="%s">%s</a></p><p style="color:#888;font-size:12px">%s</p>`,
-			html.EscapeString(link), html.EscapeString(linkLabel), html.EscapeString(link))
-	}
-	foot := "본인이 요청하지 않았다면 이 메일을 무시하세요."
-	text += "\n\n" + foot
-	fmt.Fprintf(&h, `<p style="color:#888;font-size:12px">%s</p>`, foot)
-	return mail.Message{To: to, Subject: "[Nexus] " + subject, Text: text, HTML: h.String()}
-}
+// 번호를 입력할 화면 — 메일 첫 줄에 적는다
+const (
+	placeSignup  = "가입"
+	placeLogin   = "로그인"
+	placeAccount = "설정의 계정"
+)
 
-func (router *supervisorRouter) sendVerifyMail(c echo.Context, u superdb.User, email string, expires time.Time, signup bool) {
-	link := pageLink(c, "/verify", issueToken(c, u.ID, tokenKindVer, email, expires))
-	first := u.Nickname + "님, 이메일 주소 등록을 마치려면 아래 링크를 열어 주세요."
-	if signup {
-		first = u.Nickname + "님, 가입을 마치려면 아래 링크를 열어 이메일을 인증해 주세요. 인증 전에는 로그인할 수 없습니다."
+func (router *supervisorRouter) sendVerifyMail(c echo.Context, u superdb.User, email, place string) {
+	code := issueCode(c, u, tokenKindVer, email)
+	line := fmt.Sprintf("%s님, %s 화면에 아래 인증번호 6자리를 입력해 주세요. ", u.Nickname, place)
+	if place == placeAccount {
+		line += "입력하면 이 주소로 등록됩니다."
+	} else {
+		line += "인증 전에는 로그인할 수 없습니다."
 	}
-	until := "링크는 " + expires.Local().Format("2006-01-02 15:04") + "까지 쓸 수 있습니다."
-	router.mailAfterCommit(c, mailBody(email, "이메일 인증", []string{first, until}, link, "이메일 인증하기"))
+	router.mailAfterCommit(c, verifyMail(email, line, code))
 }
 
 // ===== 발송 횟수 제한 =====
@@ -246,7 +331,7 @@ func (router *supervisorRouter) limitAddr(email string) bool {
 
 // ===== 새 가입 정리 =====
 
-// sweepSignups: 기한 지난 새 가입 삭제 + 만료 토큰 정리(runLoginSweep 주기)
+// sweepSignups: 기한 지난 새 가입 삭제 + 만료 번호·24시간 지난 시도 정리(runLoginSweep 주기)
 func (router *supervisorRouter) sweepSignups() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -257,7 +342,10 @@ func (router *supervisorRouter) sweepSignups() {
 		log.Printf("[mail] 미인증 가입 %d개 삭제: %v", len(ids), ids)
 	}
 	if err := q.DeleteExpiredEmailTokens(ctx); err != nil {
-		log.Printf("[mail] 만료 토큰 정리 실패: %v", err)
+		log.Printf("[mail] 만료 번호 정리 실패: %v", err)
+	}
+	if err := q.DeleteOldEmailAttempts(ctx); err != nil {
+		log.Printf("[mail] 지난 번호 시도 정리 실패: %v", err)
 	}
 	router.mailLimit.prune()
 }
@@ -272,8 +360,13 @@ func signupPending(u superdb.User) (pending, expired bool) {
 
 // ===== 핸들러 =====
 
-type tokenRequest struct {
-	Token string `json:"token"`
+type signupVerifyRequest struct {
+	userSignRequest
+	Code string `json:"code"`
+}
+
+type codeRequest struct {
+	Code string `json:"code"`
 }
 
 type emailRequest struct {
@@ -281,32 +374,13 @@ type emailRequest struct {
 }
 
 type resetRequest struct {
-	Token    string `json:"token"`
+	Email    string `json:"email"`
+	Code     string `json:"code"`
 	Password string `json:"password" validate:"required"`
 }
 
-// verifyEmail: 링크 페이지가 부른다(로그인 없이). 새 가입이면 대기 해제, 아니면 주소 확정
-func (router *supervisorRouter) verifyEmail(c echo.Context) error {
-	var body tokenRequest
-	if err := c.Bind(&body); err != nil {
-		panic(web.Err(400, "%v", err))
-	}
-	t := takeToken(c, body.Token, tokenKindVer)
-	u := requireUser(c, t.UserID)
-	signup, _ := signupPending(u)
-	requireFreeEmail(c, t.Email, u.ID)
-	if _, err := TxQueries(c).SetUserEmailVerified(c.Request().Context(), superdb.SetUserEmailVerifiedParams{ID: u.ID, Email: t.Email}); err != nil {
-		panic(dbWriteErr(err))
-	}
-	return c.JSON(200, map[string]any{"signup": signup})
-}
-
-// resendSignupMail: 로그인 화면의 재발송 — 아이디·비밀번호가 맞아야 함(남의 주소로 반복 발송 방지)
-func (router *supervisorRouter) resendSignupMail(c echo.Context) error {
-	var body userSignRequest
-	if err := c.Bind(&body); err != nil {
-		panic(web.Err(400, "%v", err))
-	}
+// pendingUser: 아이디·비밀번호가 맞는 인증 전 계정(남의 계정에 번호를 넣거나 반복 발송하지 못하게)
+func pendingUser(c echo.Context, body userSignRequest) superdb.User {
 	if err := c.Validate(&body); err != nil {
 		panic(web.Err(400, "아이디·비밀번호를 입력하세요"))
 	}
@@ -322,12 +396,56 @@ func (router *supervisorRouter) resendSignupMail(c echo.Context) error {
 	if !pending {
 		panic(web.Err(400, "이미 인증된 계정입니다"))
 	}
+	return u
+}
+
+// confirmEmail: 번호가 맞은 주소를 확정(새 가입이면 대기 해제)
+func confirmEmail(c echo.Context, userID int64, email string) superdb.User {
+	requireFreeEmail(c, email, userID)
+	u, err := TxQueries(c).SetUserEmailVerified(c.Request().Context(), superdb.SetUserEmailVerifiedParams{ID: userID, Email: email})
+	if errors.Is(err, pgx.ErrNoRows) {
+		panic(web.Err(400, "존재하지 않는 계정입니다"))
+	}
+	if err != nil {
+		panic(dbWriteErr(err))
+	}
+	return u
+}
+
+// verifyEmail: 가입 직후·로그인 428 화면 — 번호가 맞으면 인증하고 바로 로그인(번호-Q2(입력하는 곳))
+func (router *supervisorRouter) verifyEmail(c echo.Context) error {
+	var body signupVerifyRequest
+	if err := c.Bind(&body); err != nil {
+		panic(web.Err(400, "%v", err))
+	}
+	code := requireCode(body.Code)
+	u := pendingUser(c, body.userSignRequest)
+	if u.SuspendedAt.Valid {
+		panic(web.Err(403, "정지된 계정입니다"))
+	}
+	t, fail := takeCode(c, u.ID, tokenKindVer, code)
+	if fail != nil {
+		panic(fail.err())
+	}
+	u = confirmEmail(c, u.ID, t.Email)
+	router.startSession(c, u)
+	return c.JSON(200, newUserResponse(u))
+}
+
+// resendSignupMail: 가입 직후·로그인 428 화면의 "새 번호 받기"
+func (router *supervisorRouter) resendSignupMail(c echo.Context) error {
+	var body userSignRequest
+	if err := c.Bind(&body); err != nil {
+		panic(web.Err(400, "%v", err))
+	}
+	u := pendingUser(c, body)
+	requireTriesLeft(c, u.ID)
 	router.limitUser(u.ID)
-	router.sendVerifyMail(c, u, u.Email, u.SignupExpiresAt.Time, true)
+	router.sendVerifyMail(c, u, u.Email, placeLogin)
 	return c.JSON(200, map[string]any{})
 }
 
-// changeEmail: 계정 탭 — 새 주소로 인증 메일. 인증 전까지 지금 주소 그대로(메일-Q2(기존 회원))
+// changeEmail: 계정 탭 — 새 주소로 인증번호. 인증 전까지 지금 주소 그대로(메일-Q2(기존 회원))
 func (router *supervisorRouter) changeEmail(c echo.Context) error {
 	sess := router.requireSession(c)
 	var body emailRequest
@@ -340,8 +458,32 @@ func (router *supervisorRouter) changeEmail(c echo.Context) error {
 		panic(web.Err(400, "이미 인증된 주소입니다"))
 	}
 	requireFreeEmail(c, email, u.ID)
+	requireTriesLeft(c, u.ID)
 	router.limitUser(u.ID)
-	router.sendVerifyMail(c, u, email, time.Now().Add(verifyTTL), false)
+	router.sendVerifyMail(c, u, email, placeAccount)
+	return c.JSON(200, map[string]any{})
+}
+
+// verifyChangedEmail: 계정 탭 — 번호가 맞으면 주소를 바꾼다
+func (router *supervisorRouter) verifyChangedEmail(c echo.Context) error {
+	sess := router.requireSession(c)
+	var body codeRequest
+	if err := c.Bind(&body); err != nil {
+		panic(web.Err(400, "%v", err))
+	}
+	t, fail := takeCode(c, sess.Data.ID, tokenKindVer, requireCode(body.Code))
+	if fail != nil {
+		panic(fail.err())
+	}
+	return c.JSON(200, newUserResponse(confirmEmail(c, sess.Data.ID, t.Email)))
+}
+
+// cancelChangeEmail: 계정 탭 번호 줄의 취소 — 보낸 번호도 못 쓰게(시안-4(취소))
+func (router *supervisorRouter) cancelChangeEmail(c echo.Context) error {
+	sess := router.requireSession(c)
+	if err := TxQueries(c).DeleteEmailTokensOfUser(c.Request().Context(), superdb.DeleteEmailTokensOfUserParams{UserID: sess.Data.ID, Kind: tokenKindVer}); err != nil {
+		panic(web.Err(500, "%v", err))
+	}
 	return c.JSON(200, map[string]any{})
 }
 
@@ -365,29 +507,34 @@ func (router *supervisorRouter) findTarget(c echo.Context) (superdb.User, bool) 
 
 func (router *supervisorRouter) requestPasswordReset(c echo.Context) error {
 	if u, ok := router.findTarget(c); ok {
-		expires := time.Now().Add(resetTTL)
-		link := pageLink(c, "/reset", issueToken(c, u.ID, tokenKindRst, u.Email, expires))
-		router.mailAfterCommit(c, mailBody(u.Email, "비밀번호 재설정", []string{
-			u.Nickname + "님, 아래 링크에서 새 비밀번호를 정해 주세요. 링크는 30분 동안 한 번만 쓸 수 있습니다.",
-			"비밀번호를 바꾸면 로그인한 모든 기기에서 로그아웃됩니다.",
-		}, link, "비밀번호 재설정하기"))
+		router.mailAfterCommit(c, resetMail(u.Email, u.Nickname, issueCode(c, u, tokenKindRst, u.Email)))
 	}
 	return c.JSON(200, map[string]any{"message": findSent})
 }
 
-// resetPassword: 토큰 확인 -> 저장 -> 모든 기기 로그아웃(setPassword keep="")
+// resetPassword: 번호 확인 -> 저장 -> 모든 기기 로그아웃(setPassword keep=""). 새 비밀번호 모양은 횟수를 쓰기 전에 본다
 func (router *supervisorRouter) resetPassword(c echo.Context) error {
 	var body resetRequest
 	if err := c.Bind(&body); err != nil {
 		panic(web.Err(400, "%v", err))
 	}
+	email, code := requireEmail(body.Email), requireCode(body.Code)
 	if err := c.Validate(&body); err != nil {
 		panic(web.Err(400, "새 비밀번호를 입력하세요"))
 	}
-	t := takeToken(c, body.Token, tokenKindRst)
-	u := requireUser(c, t.UserID)
-	if !strings.EqualFold(u.Email, t.Email) || !u.EmailVerifiedAt.Valid { // 요청 뒤 주소가 바뀜
-		panic(web.Err(400, tokenGone))
+	if len(body.Password) > passwordMax {
+		panic(web.Err(400, "비밀번호가 너무 깁니다"))
+	}
+	u, err := TxQueries(c).GetUserByVerifiedEmail(c.Request().Context(), email)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && u.SuspendedAt.Valid) {
+		panic(web.Err(400, resetFailed))
+	}
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	t, fail := takeCode(c, u.ID, tokenKindRst, code)
+	if fail != nil || !strings.EqualFold(u.Email, t.Email) { // 주소 다름 = 요청 뒤 주소가 바뀜
+		panic(web.Err(400, resetFailed))
 	}
 	router.setPassword(c, u.ID, body.Password, "")
 	return c.JSON(200, map[string]any{})
@@ -395,10 +542,7 @@ func (router *supervisorRouter) resetPassword(c echo.Context) error {
 
 func (router *supervisorRouter) findIdentification(c echo.Context) error {
 	if u, ok := router.findTarget(c); ok && u.Identification != "" {
-		router.mailAfterCommit(c, mailBody(u.Email, "아이디 안내", []string{
-			u.Nickname + "님의 로그인 아이디는 아래와 같습니다.",
-			u.Identification,
-		}, "", ""))
+		router.mailAfterCommit(c, findIDMail(u.Email, u.Nickname, u.Identification))
 	}
 	return c.JSON(200, map[string]any{"message": findSent})
 }

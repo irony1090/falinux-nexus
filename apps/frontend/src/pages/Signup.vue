@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import AuthTile from '@/feature/member/component/AuthTile.vue';
 import { createUser } from '@/feature/user/api/user.api';
+import SignupCodeTile from '@/feature/user/component/SignupCodeTile.vue';
 import { useAvailable } from '@/feature/user/hook/available.hook';
 import { useAuthStore } from '@/feature/user/store/auth.store';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import CtTextField from '@/feature/widget/component/CtTextField.vue';
 
-// 회원가입 — 로그인 아이디 · 공개 닉네임 · 이메일, 입력이 멈추면 중복 확인. 인증 대기(signupPending)면 메일 안내, 첫 계정(관리자)은 바로 로그인 — 아이디-2(가입 분리)·아이디-3(가입 화면), 모양 = 화-16(로그인·가입), 메일 = REF-email.md
+// 회원가입 — 로그인 아이디 · 공개 닉네임 · 이메일, 입력이 멈추면 중복 확인. 인증 대기(signupPending)면 인증번호 칸, 첫 계정(관리자)은 바로 로그인 — 아이디-2(가입 분리)·아이디-3(가입 화면), 모양 = 화-16(로그인·가입), 인증번호 = REF-email-pin.md
 const { login } = useAuthStore();
 const router = useRouter();
 
@@ -18,7 +19,7 @@ const pw = ref('');
 const pw2 = ref('');
 const busy = ref(false);
 const error = ref<string>();
-const sentTo = ref<string>();   // 인증 메일을 보낸 주소 — 값이 있으면 안내 화면
+const sentTo = ref<string>();   // 인증번호를 보낸 주소 — 값이 있으면 번호 화면
 watch([id, nick, email, pw, pw2], () => error.value = undefined);
 const mismatch = computed(() => !!pw2.value && pw.value !== pw2.value);
 
@@ -29,7 +30,7 @@ const errorOf = (c: ReturnType<typeof useAvailable>) => c.state.value === 'bad' 
 const hintOf = (c: ReturnType<typeof useAvailable>, idle: string, ok: string) =>
     c.state.value === 'checking' ? '확인 중…' : c.state.value === 'ok' ? ok : idle;
 
-// 인증 대기 = 로그인하지 않고 안내 화면. 인증 면제(첫 계정)는 로그인하면 이동은 라우터(authGuard)가 한다
+// 인증 대기 = 로그인하지 않고 번호 화면. 인증 면제(첫 계정)는 로그인하면 이동은 라우터(authGuard)가 한다
 const submit = () => {
     if (!id.value.trim() || !nick.value.trim() || !email.value.trim() || !pw.value) { error.value = '아이디·닉네임·이메일·비밀번호를 입력하세요'; return; }
     if (idCheck.state.value === 'bad' || nickCheck.state.value === 'bad' || emailCheck.state.value === 'bad') { error.value = '아이디·닉네임·이메일을 바꿔 주세요'; return; }
@@ -46,9 +47,7 @@ const submit = () => {
 </script>
 
 <template>
-<auth-tile v-if="sentTo" title="회원가입" submit-label="로그인으로" @submit="router.push('/login')">
-    <p class="mb-msg full" role="status">인증 메일을 <b>{{ sentTo }}</b>(으)로 보냈습니다. 24시간 안에 메일의 링크를 열면 가입이 끝납니다.</p>
-</auth-tile>
+<SignupCodeTile v-if="sentTo" from="signup" :identification="id.trim()" :password="pw" :email="sentTo" @back="router.push('/login')" />
 <auth-tile v-else title="회원가입" submit-label="가입" back :busy="busy" @submit="submit" @back="router.push('/login')">
     <label for="au-id" class="mb-lbl">아이디</label>
     <CtTextField id="au-id" v-model="id" size="sm" autocomplete="off" :disabled="busy"
@@ -58,13 +57,13 @@ const submit = () => {
         :error-messages="errorOf(nickCheck)" :hint="hintOf(nickCheck, '화면에 이름으로 보입니다', '쓸 수 있는 닉네임입니다')" persistent-hint />
     <label for="au-email" class="mb-lbl">이메일</label>
     <CtTextField id="au-email" v-model="email" size="sm" type="email" autocomplete="off" :disabled="busy"
-        :error-messages="errorOf(emailCheck)" :hint="hintOf(emailCheck, '인증 메일을 받을 주소입니다', '쓸 수 있는 이메일입니다')" persistent-hint />
+        :error-messages="errorOf(emailCheck)" :hint="hintOf(emailCheck, '인증번호를 받을 주소입니다', '쓸 수 있는 이메일입니다')" persistent-hint />
     <label for="au-pw" class="mb-lbl">비밀번호</label>
     <CtTextField id="au-pw" v-model="pw" size="sm" type="password" autocomplete="off" :disabled="busy" />
     <label for="au-pw2" class="mb-lbl">비밀번호 확인</label>
     <CtTextField id="au-pw2" v-model="pw2" size="sm" type="password" autocomplete="off" :disabled="busy" :error-messages="mismatch ? '비밀번호가 서로 다릅니다' : undefined" />
     <p v-if="error" role="alert" class="mb-err full">{{ error }}</p>
-    <template #note>가입 뒤 이메일 인증을 마쳐야 로그인할 수 있습니다</template>
+    <template #note>가입 뒤 이메일로 온 번호를 입력해야 로그인할 수 있습니다</template>
 </auth-tile>
 </template>
 

@@ -11,27 +11,54 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createEmailToken = `-- name: CreateEmailToken :exec
-INSERT INTO email_tokens (token_hash, user_id, kind, email, expires_at) VALUES ($1, $2, $3, $4, $5)
+const addEmailAttempt = `-- name: AddEmailAttempt :one
+INSERT INTO email_attempts (user_id) VALUES ($1) RETURNING id
 `
 
-type CreateEmailTokenParams struct {
-	TokenHash string
-	UserID    int64
-	Kind      string
-	Email     string
-	ExpiresAt pgtype.Timestamptz
+func (q *Queries) AddEmailAttempt(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, addEmailAttempt, userID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
-func (q *Queries) CreateEmailToken(ctx context.Context, arg CreateEmailTokenParams) error {
-	_, err := q.db.Exec(ctx, createEmailToken,
-		arg.TokenHash,
-		arg.UserID,
-		arg.Kind,
-		arg.Email,
-		arg.ExpiresAt,
+const bumpEmailToken = `-- name: BumpEmailToken :one
+UPDATE email_tokens SET attempts = attempts + 1
+WHERE user_id = $1 AND kind = $2 AND attempts < $3::int AND expires_at > NOW()
+RETURNING user_id, kind, code_hash, email, attempts, expires_at, created_at
+`
+
+type BumpEmailTokenParams struct {
+	UserID   int64
+	Kind     string
+	MaxTries int32
+}
+
+// 시도 +1. 없음·만료·횟수를 다 씀 = 행 없음
+func (q *Queries) BumpEmailToken(ctx context.Context, arg BumpEmailTokenParams) (EmailToken, error) {
+	row := q.db.QueryRow(ctx, bumpEmailToken, arg.UserID, arg.Kind, arg.MaxTries)
+	var i EmailToken
+	err := row.Scan(
+		&i.UserID,
+		&i.Kind,
+		&i.CodeHash,
+		&i.Email,
+		&i.Attempts,
+		&i.ExpiresAt,
+		&i.CreatedAt,
 	)
-	return err
+	return i, err
+}
+
+const countEmailAttempts = `-- name: CountEmailAttempts :one
+SELECT COUNT(*) FROM email_attempts WHERE user_id = $1 AND created_at > NOW() - INTERVAL '24 hours'
+`
+
+func (q *Queries) CountEmailAttempts(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countEmailAttempts, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createUserWithEmail = `-- name: CreateUserWithEmail :one
@@ -76,6 +103,15 @@ func (q *Queries) CreateUserWithEmail(ctx context.Context, arg CreateUserWithEma
 		&i.SignupExpiresAt,
 	)
 	return i, err
+}
+
+const deleteEmailAttempt = `-- name: DeleteEmailAttempt :exec
+DELETE FROM email_attempts WHERE id = $1
+`
+
+func (q *Queries) DeleteEmailAttempt(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteEmailAttempt, id)
+	return err
 }
 
 const deleteEmailTokensOfUser = `-- name: DeleteEmailTokensOfUser :exec
@@ -126,6 +162,15 @@ func (q *Queries) DeleteExpiredSignups(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const deleteOldEmailAttempts = `-- name: DeleteOldEmailAttempts :exec
+DELETE FROM email_attempts WHERE created_at < NOW() - INTERVAL '24 hours'
+`
+
+func (q *Queries) DeleteOldEmailAttempts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldEmailAttempts)
+	return err
+}
+
 const emailTaken = `-- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email <> '' AND lower(email) = lower($1::text) AND id <> $2::bigint)
 `
@@ -169,6 +214,44 @@ func (q *Queries) GetUserByVerifiedEmail(ctx context.Context, email string) (Use
 	return i, err
 }
 
+const lockUserForCode = `-- name: LockUserForCode :one
+SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// 번호 시도 직렬화 — 같은 회원의 동시 시도가 횟수 제한을 넘지 못하게
+func (q *Queries) LockUserForCode(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockUserForCode, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const putEmailToken = `-- name: PutEmailToken :exec
+INSERT INTO email_tokens (user_id, kind, code_hash, email, expires_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (user_id, kind) DO UPDATE
+SET code_hash = EXCLUDED.code_hash, email = EXCLUDED.email, expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()
+`
+
+type PutEmailTokenParams struct {
+	UserID    int64
+	Kind      string
+	CodeHash  string
+	Email     string
+	ExpiresAt pgtype.Timestamptz
+}
+
+// 새 번호 — 같은 종류의 옛 번호를 덮는다(틀린 횟수도 0부터)
+func (q *Queries) PutEmailToken(ctx context.Context, arg PutEmailTokenParams) error {
+	_, err := q.db.Exec(ctx, putEmailToken,
+		arg.UserID,
+		arg.Kind,
+		arg.CodeHash,
+		arg.Email,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const setUserEmailVerified = `-- name: SetUserEmailVerified :one
 UPDATE users SET email = $2::text, email_verified_at = NOW(), signup_expires_at = NULL, updated_at = NOW()
 WHERE id = $1
@@ -201,26 +284,21 @@ func (q *Queries) SetUserEmailVerified(ctx context.Context, arg SetUserEmailVeri
 	return i, err
 }
 
-const takeEmailToken = `-- name: TakeEmailToken :one
-DELETE FROM email_tokens WHERE token_hash = $1 AND kind = $2 AND expires_at > NOW() RETURNING token_hash, user_id, kind, email, expires_at, created_at
+const takeEmailToken = `-- name: TakeEmailToken :execrows
+DELETE FROM email_tokens WHERE user_id = $1 AND kind = $2 AND code_hash = $3
 `
 
 type TakeEmailTokenParams struct {
-	TokenHash string
-	Kind      string
+	UserID   int64
+	Kind     string
+	CodeHash string
 }
 
-// 1회용 — 찾으면서 지운다. 만료된 건 안 돌려줌(지우는 건 sweep)
-func (q *Queries) TakeEmailToken(ctx context.Context, arg TakeEmailTokenParams) (EmailToken, error) {
-	row := q.db.QueryRow(ctx, takeEmailToken, arg.TokenHash, arg.Kind)
-	var i EmailToken
-	err := row.Scan(
-		&i.TokenHash,
-		&i.UserID,
-		&i.Kind,
-		&i.Email,
-		&i.ExpiresAt,
-		&i.CreatedAt,
-	)
-	return i, err
+// 1회용 — 맞은 번호를 지운다. 0 = 그 사이 다른 요청이 썼거나 새 번호로 바뀜
+func (q *Queries) TakeEmailToken(ctx context.Context, arg TakeEmailTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeEmailToken, arg.UserID, arg.Kind, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

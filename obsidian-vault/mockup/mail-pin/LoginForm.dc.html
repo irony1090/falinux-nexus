@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>로그인</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx " style="width: 412px; height: 460px">
+<div class="tile"><div class="head"><h1>NEXUS</h1></div>
+<div class="fields"><label class="lbl" for="lid">아이디</label><div><input class="inp" id="lid" type="text" value="gildong01"></div><label class="lbl" for="lpw">비밀번호</label><div><input class="inp" id="lpw" type="password" value="password1"></div><span></span><button type="button" class="remember">아이디 저장</button></div>
+<div class="foot"><span class="note"><span>처음이면 <a href="SignupForm.dc.html">회원가입</a></span><a href="FindEmail.dc.html">아이디·비밀번호 찾기</a></span><div class="end"><button type="button" class="btn pri">로그인</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

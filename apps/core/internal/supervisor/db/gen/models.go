@@ -17,11 +17,18 @@ type Device struct {
 	KeyIssuedAt pgtype.Timestamptz
 }
 
+type EmailAttempt struct {
+	ID        int64
+	UserID    int64
+	CreatedAt pgtype.Timestamptz
+}
+
 type EmailToken struct {
-	TokenHash string
 	UserID    int64
 	Kind      string
+	CodeHash  string
 	Email     string
+	Attempts  int32
 	ExpiresAt pgtype.Timestamptz
 	CreatedAt pgtype.Timestamptz
 }

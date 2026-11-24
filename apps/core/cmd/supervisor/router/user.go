@@ -54,7 +54,7 @@ type userResponse struct {
 	WorkerLimit    int32    `json:"workerLimit"`
 	Email          string   `json:"email"`
 	EmailVerified  bool     `json:"emailVerified"`
-	SignupPending  bool     `json:"signupPending"` // 새 가입 인증 대기 — 가입 응답에서 화면이 "메일 확인" 안내를 띄움
+	SignupPending  bool     `json:"signupPending"` // 새 가입 인증 대기 — 가입 응답에서 화면이 인증번호 칸을 띄움
 }
 
 func newUserResponse(u superdb.User) userResponse {
@@ -223,7 +223,7 @@ func (router *supervisorRouter) createUser(c echo.Context) error {
 		panic(dbWriteErr(err)) // PanicMiddleware가 응답 + txMiddleware가 롤백
 	}
 	if expires.Valid {
-		router.sendVerifyMail(c, user, email, expires.Time, true)
+		router.sendVerifyMail(c, user, email, placeSignup)
 	}
 
 	return c.JSON(200, newUserResponse(user))
@@ -253,7 +253,7 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 		panic(web.Err(400, "존재하지 않는 계정입니다"))
 	}
 	if pending {
-		panic(web.Err(statusNeedVer, "이메일 인증이 필요합니다. 가입 때 보낸 메일의 링크를 열어 주세요"))
+		panic(web.ErrData(statusNeedVer, map[string]any{"email": user.Email}, "이메일 인증이 필요합니다. 메일로 받은 인증번호를 입력해 주세요"))
 	}
 	if user.SuspendedAt.Valid {
 		panic(web.Err(403, "정지된 계정입니다"))
@@ -265,6 +265,12 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 		}
 	}
 
+	router.startSession(c, user)
+	return c.JSON(200, newUserResponse(user))
+}
+
+// startSession: 로그인 세션 시작(쿠키 + user_sessions 행) — 로그인과 가입 인증 완료(email.go)가 같이 쓴다
+func (router *supervisorRouter) startSession(c echo.Context, user superdb.User) {
 	nonce, err := util.RandomKey(16, "", "")
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -273,7 +279,7 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 	sess.Data = &user
 	// 재발 방지: 쿠키 = date(초)|세션 값|mac 이라 같은 계정이 같은 초에 로그인하면 sid가 같아짐 — REF-process-sync-impl.md "발견"
 	sess.Session.Values[sessionNonceKey] = nonce
-	if err := q.CreateUserSession(ctx, superdb.CreateUserSessionParams{ID: nonce, UserID: user.ID, UserAgent: c.Request().UserAgent()}); err != nil {
+	if err := TxQueries(c).CreateUserSession(c.Request().Context(), superdb.CreateUserSessionParams{ID: nonce, UserID: user.ID, UserAgent: c.Request().UserAgent()}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	// 순서 의존: 메모리 등록은 커밋을 기다리지 않는다. 응답(쿠키)은 커밋 전에 나가므로
@@ -283,8 +289,6 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 	if err := sess.Save(); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-
-	return c.JSON(200, newUserResponse(user))
 }
 
 // checkSession은 현재 로그인 세션의 user를 DB에서 다시 읽어 반환한다(미로그인·지워진 계정=401).

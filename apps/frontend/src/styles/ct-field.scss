@@ -67,6 +67,57 @@
 	--ct-pad-round: 24px;   // 반지름 20
 }
 
+// 인증번호 6칸(CtOtpField = VOtpInput) — 칸은 알약이면 거의 원이 되어 12px 둥근 네모, 3칸 + 3칸(번호-Q9(칸 모양))
+.ct-otp.v-otp-input {
+	--otp-h: 48px;
+	--otp-r: 12px;
+	--otp-gap: 6px;
+	--otp-mid: 10px;
+	padding: 0;
+	justify-content: flex-start;
+	border-radius: 0;
+	> .v-otp-input__content {
+		height: var(--otp-h);
+		max-width: none;
+		padding: 0;
+		gap: var(--otp-gap);
+	}
+	.v-field {
+		flex: 1 1 0;
+		min-width: 0;
+		border-radius: var(--otp-r);
+		background: rgba(var(--v-theme-on-surface), 0.035);
+		&:nth-child(4) { margin-inline-start: var(--otp-mid); }
+	}
+	.v-field__outline {
+		--v-field-border-width: 1px;
+		--v-field-border-opacity: 0.18;
+	}
+	.v-field--focused .v-field__outline, .v-field--error .v-field__outline { --v-field-border-opacity: 1; }
+	.v-field--focused:not(.v-field--error) .v-field__outline { color: rgb(var(--v-theme-primary)); }
+	.v-otp-input__field { @include vars.font('title-large'); font-weight: vars.$weight-md; font-variant-numeric: tabular-nums; }
+	.v-otp-input__spacer { width: 0; min-width: 0; }   // 숨은 자리 채움 입력칸 — 기본 폭이 칸보다 넓어 부모를 옆으로 밀게 함
+	.v-otp-input__caret { background: rgb(var(--v-theme-primary)); }
+	// Vuetify는 실제 입력칸을 1px로 숨겨 길게 눌러·오른쪽 클릭 붙여넣기가 안 된다 — 6칸 위에 투명하게 덮는다(칸 고르기 = CtOtpField). body-large(16px) = iOS 확대 방지
+	.v-otp-input__input {
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: auto;
+		cursor: text;
+		@include vars.font('body-large');
+		z-index: 1;
+	}
+}
+.ct-otp--sm.v-otp-input {
+	--otp-h: 32px;
+	--otp-r: 10px;
+	--otp-gap: 4px;
+	--otp-mid: 8px;
+	max-width: 248px;
+	.v-otp-input__field { @include vars.font('title-medium'); }
+}
+
 // 옆 칸과 붙인 묶음 — 칸 사이 바탕색 1px(.ct-grp과 같음). 붙는 쪽 끝은 각 칸의 wall로 곧게
 .ct-join {
 	display: flex;
