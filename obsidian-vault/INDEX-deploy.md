@@ -19,7 +19,7 @@
 
 ## REF / history 목록
 - `REF-build-scripts.md` / `history/build-scripts.md` · `REF-build.md` / `history/build.md`(빌드본 분리 파트 = `INDEX-build.md`)
-- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·11-05~ 묶음) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
+- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·11-12~ 묶음) · `REF-home-deploy-updater-1105.md` / `history/home-deploy-updater-1105.md`(옛 묶음 11-05~11-11, 11-24 분할) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
 - `REF-home-direct.md` / `history/home-direct.md` · `REF-home-server.md` / `history/home-server.md`
 
 ## MEMORY 줄 · HISTORY 행 (원문)

@@ -64,4 +64,4 @@
 - updater 페이지(`/updater`)는 같은 틀이지만 관리자 계정이 없어 화면 확인 안 함
 
 ## 마감 (2026-11-11)
-- 사용자 "문제 없어 마감해도돼" → `feat/column-flow` 커밋·master `--no-ff` 머지. 같은 날 test3용 빌드·집 서버 묶음 → `REF-home-deploy-updater.md` "11-11 칼럼 흐름 묶음"
+- 사용자 "문제 없어 마감해도돼" → `feat/column-flow` 커밋·master `--no-ff` 머지. 같은 날 test3용 빌드·집 서버 묶음 → `REF-home-deploy-updater-1105.md` "11-11 칼럼 흐름 묶음"
