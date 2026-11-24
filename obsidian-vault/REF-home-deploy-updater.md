@@ -12,6 +12,7 @@
 - `build/home-update/261124-dropped/`(파일 72개): `build/261124-dropped_win`의 `supervisor.exe`(`SUPERVISOR-DROPPED-261124`)·`worker.exe`(`WORKER-DROPPED-261124`, worker 코드는 상태 값 추가뿐·묶음 규칙상 포함)·`web/`(`index-Dzq3rzfK.js` = test3용 `build/261124-dropped`와 같음) + 11-23 묶음의 `steps.json`·`nexus-steps/`에서 **`mailenv` 단계와 `02-mail-env.ps1`·`mail.env`(API 키)를 뺌** — 메일 env는 11-23에 서버 `supervisor.env`에 이미 들어갔고, `replace`로 서버 `nexus-steps/`의 키 파일도 지워짐. `updstore.Check` 오류 0. updater 제외
 - 내용 = 미접속 장비 강제 종료 내려 둠(`REF-process-kill.md` "내려 둠"). **새 마이그레이션 `00023`**(status CHECK 교체만). 옛 빌드도 DROPPED 문자열을 그대로 읽음 → rollback = 파일 복원만으로 돎(DROPPED 행은 남음)
 - 배포 뒤 확인 = 공개 `index.html`이 `index-Dzq3rzfK.js`(nexus·direct) · 직전 `index-xkDp1nEF.js` = `text/html`
+- **결과(11-24)**: 사용자가 배포. 공개 `index.html` = `index-Dzq3rzfK.js`(nexus·direct 둘 다) · 직전 `index-xkDp1nEF.js` = `text/html`(갈아치우기 동작). Claude가 curl로 확인
 
 ## 11-23 이메일 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261123-email/`(파일 74개): `build/261123-email_win`의 `supervisor.exe`(`SUPERVISOR-EMAIL-261123`)·`worker.exe`(`WORKER-EMAIL-261123`, 코드 변경 없음·묶음 규칙상 포함)·`web/`(`index-xkDp1nEF.js` = test3용 `build/261123-email`과 같음) + 261112 계정 묶음의 `nexus-steps/` + **새 단계 `mailenv`**. updater 제외
