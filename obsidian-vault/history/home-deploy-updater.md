@@ -28,3 +28,7 @@
 - test3 교체(Claude, 12:53): `build/261124-dropped/swap.sh 46691`(옛 = 사용자가 11-24 10:05 터미널에서 띄운 `261123-email/supervisor`) → 새 pid 1134256, 로그 `build/261124-dropped/supervisor.log`, 실패 시 `261123-email`로 되돌림. goose `00023` 적용, **12:54:23 시작 훑기로 node 241 `LsaxfuBTM97E7drp` = DROPPED**(남은 PENDING/PROCESS 0), 공개 `index-Dzq3rzfK.js`
 - 집 서버 묶음 `build/home-update/261124-dropped` → `REF-home-deploy-updater.md` "11-24 내려 둠(DROPPED) 묶음"(업로드·배포 = 사용자)
 - 집 서버 배포 끝(11-24 오후, 사용자): 공개 `index-Dzq3rzfK.js`(nexus·direct) · 직전 `index-xkDp1nEF.js` = `text/html`, Claude가 curl로 확인
+
+## 2026-11-24 인증번호(PIN) 묶음
+- 사용자 "커밋 머지 하고 build 파일들 만들어주고(회사컴/집서버)" -> 태그 `PIN-261124` · test3용 `build/261124-pin`(+ `swap.sh`, 되돌림 = `261124-dropped`) · `build/261124-pin_win` · 묶음 `build/home-update/261124-pin`(71개). 교체·업로드·배포는 안 함(사용자) → `REF-home-deploy-updater.md` "11-24 인증번호(PIN) 묶음"
+- 되돌림 확인: 임시 DB에 새 빌드로 `00024` 적용 뒤 옛 빌드(`261124-dropped`)를 띄움 = 로그인 200, 가입·재설정 요청 500. 새 빌드 시동·가입·428 확인, 임시 DB 삭제
