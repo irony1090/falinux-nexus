@@ -36,14 +36,14 @@
   - 끝(11-07 밤): 단계-3(설정 저장소·dialog)·단계-4(오른쪽 메뉴 통일) 구현 + 헤드리스 0 FAIL · `run.sh` 낡은 2건 외 통과. 착수 때 Q22(관리 페이지 알림) = 없음 · Q21(전송 자리) = 알림과 같은 레벨로 개정. 계획과 다르게 한 것 구현-1(설정 창 방식)~구현-4(폰 펼침 모양) → `REF-settings-footer.md` "구현 결과"
   - 사용자 화면 확인 "잘 동작해"(11-07 밤) -> **파트 마감**(커밋·master `--no-ff` 머지, push = 사용자) → `INDEX-tile-frame.md`(커밋·머지, MEMORY에 불변 결정 한 줄: 푸터 오른쪽 = `FootAccount` 공용 + 보드 전용 slot / 새 설정 = `settings.store` `SPECS`)
   - 확인 스크립트 `run.sh`의 FAIL 2건 = 낡은 기대값(→ `BACKLOG.md`), 이번 작업과 무관
-- **(2026-11-06) 소켓 재연결 + 끊김 표시 — 마감, `fix/socket-reconnect` 커밋·master `--no-ff` 머지(push = 사용자)** · 사용자 모바일 확인 "잘 동작해"(test3 `261106-socket-reconnect`). 재연결-1(포기 없음)·재연결-2(화면 복귀·`online` 때 바로)·재연결-3(복귀 때 PING 3초)·화면-1(다시 붙으면 스냅샷으로 다시 그림)·끊김 알약. 못 본 것 = supervisor 재시작 뒤 화면-1. 집 서버 묶음 = `build/home-update/261106-socket-reconnect/`(11-06 만듦, 업로드·배포 = 사용자 대기 → `REF-home-deploy-updater.md` "11-06 소켓 재연결 묶음") → `REF-socket-reconnect.md` · `history/socket-reconnect.md`
+- **(2026-11-06) 소켓 재연결 + 끊김 표시 — 마감, `fix/socket-reconnect` 커밋·master `--no-ff` 머지(push = 사용자)** · 사용자 모바일 확인 "잘 동작해"(test3 `261106-socket-reconnect`). 재연결-1(포기 없음)·재연결-2(화면 복귀·`online` 때 바로)·재연결-3(복귀 때 PING 3초)·화면-1(다시 붙으면 스냅샷으로 다시 그림)·끊김 알약. 못 본 것 = supervisor 재시작 뒤 화면-1. 집 서버 묶음 = `build/home-update/261106-socket-reconnect/`(11-06 만듦, 업로드·배포 = 사용자 대기 → `REF-home-deploy-updater-1105.md` "11-06 소켓 재연결 묶음") → `REF-socket-reconnect.md` · `history/socket-reconnect.md`
 - **(2026-11-05) 보드 닫기 + 종료 유예(S-b) — 마감, `feat/board-close` 커밋·master `--no-ff` 머지(push = 사용자)** · 사용자 화면 확인 "잘 동작해". 루트 타일 ×(기본 보드 제외)·보드 메뉴 "보드 삭제" = 같은 확인 창(취소 / 기본 보드로 보내기 / 모두 종료하고 닫기). 강제 종료 = 종료 요청 10초 뒤 서버 판정(2초 주기 검사, 남은 요청 없으면 쉼 = 안 A(메모리 표시)). 못 본 것 = 보기 권한 공유 터미널 → `REF-board-close.md` · `history/board-close.md`
-- **(2026-11-07) 집 서버 소켓 재연결 묶음 배포 끝** — 공개 `index-AJJLr_Z9.js` 일치(nexus·direct) → `REF-home-deploy-updater.md` "11-06 소켓 재연결 묶음"
-- **(2026-11-06) 집 서버 = 보드 닫기 빌드(`BOARD-CLOSE-261105`)** · 사용자가 Updater로 직접 업로드·배포, 공개 화면 해시 일치 확인 → `REF-home-deploy-updater.md` "11-05 보드 닫기 묶음"
+- **(2026-11-07) 집 서버 소켓 재연결 묶음 배포 끝** — 공개 `index-AJJLr_Z9.js` 일치(nexus·direct) → `REF-home-deploy-updater-1105.md` "11-06 소켓 재연결 묶음"
+- **(2026-11-06) 집 서버 = 보드 닫기 빌드(`BOARD-CLOSE-261105`)** · 사용자가 Updater로 직접 업로드·배포, 공개 화면 해시 일치 확인 → `REF-home-deploy-updater-1105.md` "11-05 보드 닫기 묶음"
 
 ## 2026-11-08 내려보냄 (CURRENT "다음 세션 시작 시"에서)
 - **(2026-11-07) 파트(공용 타일 틀) — 마감**, `refactor/tile-shell` 커밋·master `--no-ff` 머지 · 사용자 화면 확인 "잘 동작해". 단계-1(공용 틀)~단계-4(오른쪽 메뉴 통일) → `INDEX-tile-frame.md`. `run.sh` FAIL 2건 = 낡은 기대값(→ `BACKLOG.md`)
-- **(2026-11-07 밤) test3 = 공용 타일 틀 빌드로 교체 끝 · 집 서버 = 같은 빌드 배포 끝(공개 `index-BIm258Bp.js` 일치, nexus·direct)** → `REF-home-deploy-updater.md` "11-07 공용 타일 틀 묶음"
+- **(2026-11-07 밤) test3 = 공용 타일 틀 빌드로 교체 끝 · 집 서버 = 같은 빌드 배포 끝(공개 `index-BIm258Bp.js` 일치, nexus·direct)** → `REF-home-deploy-updater-1105.md` "11-07 공용 타일 틀 묶음"
 
 ## 2026-11-12 내려보냄
-- **(2026-11-08) 파트(설정 두 겹) — 마감**, `feat/settings-account` 커밋·master `--no-ff` 머지 · 사용자 화면 확인 "확인했어". 계정 설정(서버 `00019`·`/api/settings`·`SETTINGS:UPDATE`) + 이 브라우저에서만 + 계정 값 사본 → `REF-settings-account.md`. **test3 = `261108-settings-account`로 교체 끝(11:06) · 집 서버 = 같은 빌드 배포 끝(공개 `index-Ba5qQ-fM.js` 일치, nexus·direct, `web/` 갈아치우기 동작)** → `REF-home-deploy-updater.md` "11-08 설정 두 겹 묶음"
+- **(2026-11-08) 파트(설정 두 겹) — 마감**, `feat/settings-account` 커밋·master `--no-ff` 머지 · 사용자 화면 확인 "확인했어". 계정 설정(서버 `00019`·`/api/settings`·`SETTINGS:UPDATE`) + 이 브라우저에서만 + 계정 값 사본 → `REF-settings-account.md`. **test3 = `261108-settings-account`로 교체 끝(11:06) · 집 서버 = 같은 빌드 배포 끝(공개 `index-Ba5qQ-fM.js` 일치, nexus·direct, `web/` 갈아치우기 동작)** → `REF-home-deploy-updater-1105.md` "11-08 설정 두 겹 묶음"
