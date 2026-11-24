@@ -36,3 +36,10 @@
 - 조치(Claude, 23:13): `kill -TERM 36473` -> `build/`에서 `env -u CLAUDE* setsid nohup ./261112-account/worker -env ../worker.env >> 261112-account/worker.log` -> pid 514088, `CLAUDE*` 0개, `[hold] 다시 붙음` 2개·등록 성공. 옛 보관 프로세스 2개(37855·807976)는 부모가 `systemd --user`로 바뀌고 지워진 옛 바이너리로 계속 돎. 작업 폴더는 빌드 폴더 -> `build/`로 바뀜(env·sqlite는 같은 파일 읽음 확인)
 - 사용자 확인 "이제 된다"
 - 재발 방지: `REF-build.md` "정리할 때"에 이미 있던 규칙이 빌드·배포 때 보는 표에 없어서 놓침 -> `INDEX-deploy.md` 표에 "옛 빌드 폴더 정리" 줄(지우기 전 `ls -l /proc/<worker pid>/exe` 확인)
+
+## 2026-11-23 test3 worker 교체 (11-12와 같은 일 재발)
+- 증상(사용자, Nexus로 접속 중): 새 셸 -> `worker가 실행을 거부했습니다: fork/exec /home/jh-bae/irony/nexus/build/261112-account/worker: no such file or directory`
+- 원인: `build/261112-account/`가 14시 이후 지워짐(CURRENT에 "지우지 말 것" 적혀 있었음). test3 worker 13139(09:54, 사용자 터미널 pts/0)가 그 바이너리로 돌고 있었음. supervisor만 14:19 `261123-email`로 바뀐 상태
+- Claude 세션 위치: 보관 프로세스 38265(setsid, 자기 세션) PTY 안 -> worker만 SIGTERM해도 안전
+- 조치(Claude, 18:49): `setsid nohup`으로 worker 끄기 + `261123-email/worker -env ../worker.env` 실행 -> 등록 성공. **그런데 `CLAUDE*` 변수를 안 지우고 띄움**(`REF-build.md` "Claude가 띄운 빌드본" 규칙 놓침, 12개 상속) -> 18:50 `env -u CLAUDE*`로 다시 재시작, pid 3173487 `CLAUDE*` 0개·`[hold] 다시 붙음`·등록 성공. 작업 폴더 = `261123-email`, 로그 = `build/worker-261123.log`(`Loaded` 줄에 API 키 평문)
+- 교훈: Claude가 worker를 띄우기 전에 `REF-build.md` "Claude가 띄운 빌드본"을 먼저 연다. 근본 대책(코드) 후보 → BACKLOG "hold 실행 경로 = /proc/self/exe"

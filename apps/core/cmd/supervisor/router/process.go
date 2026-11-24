@@ -18,6 +18,7 @@ import (
 	"nexus/internal/transfer"
 	"nexus/internal/transport"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -250,9 +251,9 @@ func (r *supervisorRouter) applyStatus(uid string, status execute.CommandStatus,
 		row, err := q.MarkProcessDone(ctx, superdb.MarkProcessDoneParams{
 			Uid:      uid,
 			Status:   status.String(),
-			ExitCode: pgtype.Int4{Int32: int32(exit), Valid: true},
+			ExitCode: pgtype.Int4{Int32: int32(exit), Valid: status != execute.CommandDropped}, // 내려 둠 = 종료 코드 모름
 		})
-		if err != nil {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // 행 없음 = 내려 둔 행
 			log.Printf("[process] MarkProcessDone uid=%s: %v", uid, err)
 		}
 		r.releaseSizeOwner(uid)
@@ -300,10 +301,15 @@ func (r *supervisorRouter) applyStatus(uid string, status execute.CommandStatus,
 	}
 }
 
-// reconcileDisconnect: 끊긴 worker(deviceKey = InstanceKey)의 활성 process를 전부 PENDING으로(낙관적)
+// reconcileDisconnect: 끊긴 worker(deviceKey = InstanceKey)의 활성 process를 전부 PENDING으로(낙관적).
+// 강제 종료가 이미 정해진 것은 PENDING으로 뗀 뒤 바로 내려 둔다(processDrop.go)
 func (r *supervisorRouter) reconcileDisconnect(deviceKey string) {
 	q := store.GetStorePool().Queries()
 	ctx := context.Background()
+
+	r.drops.mu.Lock()
+	defer r.drops.mu.Unlock()
+	r.drops.gone[deviceKey] = time.Now()
 
 	rows, err := q.ListActiveByDevice(ctx, deviceKey)
 	if err != nil {
@@ -312,6 +318,9 @@ func (r *supervisorRouter) reconcileDisconnect(deviceKey string) {
 	}
 	for _, row := range rows {
 		r.applyStatus(row.Uid, execute.CommandPending, 0, 0)
+		if row.KillForced {
+			r.dropLocked(row.Uid)
+		}
 	}
 }
 
@@ -338,6 +347,10 @@ func (r *supervisorRouter) reconcileReconnect(deviceKey string, worker *transpor
 	q := store.GetStorePool().Queries()
 	ctx := context.Background()
 
+	r.drops.mu.Lock() // 내려 두기 판정과 한 줄로 — processDrop.go dropLocked
+	defer r.drops.mu.Unlock()
+	rejoin := r.drops.rejoined(deviceKey)
+
 	dbRows, err := q.ListActiveByDevice(ctx, deviceKey)
 	if err != nil {
 		log.Printf("[process] ListActiveByDevice(reconnect) deviceKey=%s: %v", deviceKey, err)
@@ -358,7 +371,7 @@ func (r *supervisorRouter) reconcileReconnect(deviceKey string, worker *transpor
 		if !ok {
 			// supervisor만 앎: worker 재부팅으로 소실 → 성공/실패 알 길 없어 Failed로 종결.
 			r.applyStatus(uid, execute.CommandFailed, 0, 502)
-			r.publishLost(uid)
+			r.publishEnded(uid, execute.CommandFailed, 502)
 			continue
 		}
 
@@ -388,12 +401,15 @@ func (r *supervisorRouter) reconcileReconnect(deviceKey string, worker *transpor
 		}
 	}
 	r.unregistered.set(deviceKey, unregistered)
+	if rejoin {
+		r.killDroppedRejoin(worker, unregistered)
+	}
 }
 
-// publishLost: relay 없이 끝난 process의 FAILED를 직접 발행 — 구독이 이미 정리됐을 수 있어 먼저 다시 구독한다
-func (r *supervisorRouter) publishLost(uid string) {
+// publishEnded: relay 없이 끝난 process의 종료 상태를 직접 발행 — 구독이 이미 정리됐을 수 있어 먼저 다시 구독한다
+func (r *supervisorRouter) publishEnded(uid string, status execute.CommandStatus, exit int) {
 	r.subscribeViewers(uid)
-	ev := protocol.StatusEvent{UID: uid, Status: execute.CommandFailed, ExitCode: 502}
+	ev := protocol.StatusEvent{UID: uid, Status: status, ExitCode: exit}
 	if err := r.subscribeHub.Publish(processTopic(uid), protocol.MsgStatus, ev); err != nil {
 		log.Printf("[process] Publish 실패 topic=%s: %v", processTopic(uid), err)
 	}

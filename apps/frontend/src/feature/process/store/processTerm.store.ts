@@ -22,7 +22,7 @@ type SizeOwnerEvent = { uid: string; lost?: boolean; by?: string }
 const ALT_SCREEN_ENTER = '\x1b[?1049h'
 const TAKEN_MS = 4000
 
-const STATUS_BY_CODE: ProcessStatus[] = ['PENDING', 'PROCESS', 'COMPLETED', 'FAILED']
+const STATUS_BY_CODE: ProcessStatus[] = ['PENDING', 'PROCESS', 'COMPLETED', 'FAILED', 'DROPPED'] // 서버 CommandStatus 순서와 같게
 
 export type TermHandle = { term: Terminal; fit: FitAddon }
 
@@ -54,6 +54,7 @@ export const STATUS_PILL: Record<ProcessStatus, { text: string; color?: string }
     PROCESS: { text: 'RUN', color: 'success' },
     COMPLETED: { text: 'DONE' },
     FAILED: { text: 'FAIL', color: 'error' },
+    DROPPED: { text: '내려 둠' }, // worker 미접속 중 강제 종료 — 이 supervisor 기록만 닫음(REF-process-kill.md "내려 둠")
 }
 
 // 종료 요청된 실행 중 process는 상태 값이 그대로라 칩만 바꾼다 — KP2(상태 표현)
@@ -218,7 +219,7 @@ export const provideProcessTerm = () => {
         const proc = procs_.value[ev.uid]
         const status = STATUS_BY_CODE[ev.status]
         if (!proc || !status) return
-        const done = status === 'COMPLETED' || status === 'FAILED'
+        const done = !isRunning(status)
         procs_.value[ev.uid] = {
             ...proc,
             status,
@@ -226,7 +227,7 @@ export const provideProcessTerm = () => {
             exitCode: done ? ev.exitCode : proc.exitCode,
         }
         // 실행 중 -> 끝남일 때만 — 복원 때 이미 쓴 종료 줄을 같은 상태 이벤트로 또 쓰지 않게
-        if (done && isRunning(proc.status)) writeNotice(ev.uid, `process exited: ${ev.exitCode}`)
+        if (done && isRunning(proc.status)) writeNotice(ev.uid, status === 'DROPPED' ? 'process dropped: worker offline' : `process exited: ${ev.exitCode}`)
     }
 
     offs.push(on<StatusEvent>('STATUS', ev => {
@@ -381,7 +382,7 @@ export const provideProcessTerm = () => {
                 }
                 register(p, snap?.off)
                 // 보관한 출력 뒤에 — 상태 이벤트는 실행 중 -> 끝남 전이 때만 종료 줄을 쓰므로 이미 끝난 건 여기서
-                if (!isRunning(p.status)) writeNotice(p.uid, `process exited: ${p.exitCode ?? '?'}`)
+                if (!isRunning(p.status)) writeNotice(p.uid, p.status === 'DROPPED' ? 'process dropped: worker offline' : `process exited: ${p.exitCode ?? '?'}`)
                 h.term.write('', () => replaying.delete(p.uid))     // 앞서 넣은 쓰기가 모두 해석된 뒤에 불림
             })
             restored_.value = true

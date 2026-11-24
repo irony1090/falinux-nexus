@@ -7,7 +7,7 @@ import type { TileSize } from '@/feature/widget/util/tile.type'
 //   exitCode, createdAt(unix sec), startedAt(*unix sec), finishedAt(*unix sec), updatedAt(*unix sec), sizeOwner?}
 
 export type ProcessType = 'EXEC' | 'EDIT'
-export type ProcessStatus = 'PENDING' | 'PROCESS' | 'COMPLETED' | 'FAILED'
+export type ProcessStatus = 'PENDING' | 'PROCESS' | 'COMPLETED' | 'FAILED' | 'DROPPED'
 
 export type ProcessResponse = {
     uid: string

@@ -22,6 +22,7 @@
 
 ## 다음 파트 후보 (기능)
 - **메일 관리 보강** · 2026-11-23 · 회원이 늘거나 발송 문제가 생기면 · 관리자 화면에 발송 실패 표시·회원 목록에 이메일 표시 · 이메일 변경 시 옛 주소에 알림 → `REF-email.md` "열린 질문"
+- **메일 서식 다듬기** · 2026-11-24 · 사용자 예정("추후에 제대로 잡아보자") · 버튼·로고 넣은 HTML 서식, 링크는 평문 대신 `<a>` 버튼 위주로(카카오톡 미리보기가 평문 링크를 잘라 인증 실패한 일 계기). 지금 `mailBody`는 평문 링크도 같이 보임 → `REF-email.md` "카카오톡 미리보기는 링크를 자른다"
 - **updater 웹 자기 교체** · 2026-11-04 · 수동 교체가 번거로워질 때 · 교체 단계(새 exe + `.old` 남김 + 예약 작업·systemd 재시작) + 지켜보는 스크립트(N분 안에 접속 표시 없으면 `.old`로 되돌림) + 보완-1(자기 폴더 보호) 예외 → `REF-home-deploy-updater-setup.md` "11-04 최신 배포 계획" · `REF-update-deploy.md` 설계-10-3
 - **타일 ESC로 닫기** · 2026-10-27 · **다음 파트로 예정(사용자)** · 타일별로 ESC 등 키를 누르면 그 타일을 끄는 동작. 착수 때 조율: ① 터미널 타일 안 ESC = 프로그램 입력(vim 등)과 충돌 ② "끄다" = 닫기인지 최소화인지 ③ "등" = 다른 키도? ④ 어느 타일이 대상인지(active 타일만?) ⑤ 앱 단축키 규칙(`appShortcutsOff` 검사 맨 앞, MEMORY "앱 단축키") · REF 없음, 착수 때 신설
 - **업로드 한계 보강** · 2026-10-23 · 필요해지면 · 대기 파일 목록 표시·탭 닫은 뒤 이어 올리기·폴더째 올리기(Q26)·worker 간 폴더 전송(Q36, → `REF-transfer-down.md`) → `REF-transfer-ext.md` "알려진 한계"
@@ -56,6 +57,7 @@
 - **저장 충돌 검사 없음** · 스크립트 내용 저장 때 나중에 저장한 쪽이 남음, 막으려면 백엔드 버전 검사 → `REF-node-ui-link.md`
 - **같은 메인키 worker 2개의 보관 소켓 폴더 공유** · 2026-10-22 · test1·test3이 `/tmp/nexus-hold-1000/<메인키>/`를 같이 씀. 지금은 sqlite 목록이 달라 무해, 폴더를 훑는 정리 코드를 넣거나 두 빌드를 계속 나란히 둘 때 다시 → `REF-process-keep.md` "test3 재배포"
 - **PTY 환경에서 `CLAUDE*` 빼기** · 2026-10-22 · Claude가 띄운 worker의 변수가 터미널로 넘어가 그 안의 Claude가 transcript 저장 안 함. worker가 PTY 환경을 만들 때 `CLAUDE*` 제거(코드 위치 미조사). 다음에 worker 실행 코드를 고칠 때 → `REF-build.md` "Claude가 띄운 빌드본"
+- **hold 실행 경로 = /proc/self/exe** · 2026-11-23 · 실행 중인 worker의 빌드 폴더를 지우면 새 process가 `fork/exec ... no such file`(11-12·11-23 두 번). Linux에서 `router/hold.go` spawn을 `/proc/self/exe`로 실행하면 지워져도 동작 · 사용자 판단 대기 → `history/build.md` "11-23"
 - **SendFile abort 구분** · 정상 중단 sentinel 에러는 필요해지면 → `REF-transfer.md`
 - **집 서버 Cloudflare Access** · 2026-10-25 미룸(사용자) · (2026-10-28) 직통 전환으로 Cloudflare를 안 거치므로 **Access는 걸 수 없음** — 막는 것 = 회원 로그인 + worker API 키. 더 막으려면 Caddy 쪽(basic auth·IP 제한)으로 다시 볼 것 · (2026-10-26) 파트(회원 관리)의 worker API 키가 배포되면 가짜 worker 등록은 막히므로 필요성 다시 볼 것(`REF-member.md`) · 집 서버를 다른 사람에게 알리기 전 / `/worker` 무인증이라 열어 둔 동안 가짜 worker 등록 가능 · 걸 때 회사 worker용 `/worker` 경로 예외 필요 · → `REF-home-server.md` "코드 쪽 확인 결과"
 

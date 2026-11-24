@@ -56,6 +56,7 @@ type supervisorRouter struct {
 	uploadDir      string                                        // 업로드 임시 파일(upload.go)
 	copySlots      chan struct{}                                 // worker 간 중계 동시 수(copy.go)
 	unregistered   *unregisteredSet                              // 인스턴스별 미등록 process(workerMove.go)
+	drops          *dropState                                    // 내려 두기 잠금·끊긴 시각(processDrop.go)
 	blocked        *blockedUsers                                 // 정지·삭제된 회원(admin.go)
 	logins         *loginSessions                                // 로그인 세션(loginSessions.go)
 	mail           mail.Sender                                   // 인증·찾기 메일(email.go)
@@ -104,6 +105,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 		uploadDir:      newUploadDir(),
 		copySlots:      make(chan struct{}, copyParallel),
 		unregistered:   newUnregisteredSet(),
+		drops:          newDropState(),
 		blocked:        loadBlockedUsers(),
 		logins:         loadLoginSessions(),
 		mail:           newMailSender(),
@@ -117,6 +119,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	go router.runLoginSweep()
 	go router.runPurge()     // 끝난 process 주기 삭제(K2(supervisor 정리))
 	go router.runKillSweep() // 종료 유예 지난 종료 요청 강제 종료(REF-board-close.md)
+	go router.runDropSweep() // 시작 뒤 한 번: 미접속 강제 종료 행 내려 두기(processDrop.go)
 	go router.runTransferSweep()
 	go router.runViewSweep()
 	go router.upd.runSweep()
