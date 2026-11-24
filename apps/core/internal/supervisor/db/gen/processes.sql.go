@@ -273,15 +273,67 @@ func (q *Queries) ListActiveByDevice(ctx context.Context, deviceKey string) ([]P
 	return items, nil
 }
 
+const listDroppedForced = `-- name: ListDroppedForced :many
+SELECT uid FROM processes
+WHERE uid = ANY($1::text[]) AND status = 'DROPPED' AND kill_forced
+`
+
+// 재접속-30: worker가 살아 있다고 보고한 uid 중 내려 둔 것
+func (q *Queries) ListDroppedForced(ctx context.Context, uids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listDroppedForced, uids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var uid string
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		items = append(items, uid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExpiredProcesses = `-- name: ListExpiredProcesses :many
 SELECT uid FROM processes
-WHERE status IN ('COMPLETED', 'FAILED')
+WHERE status IN ('COMPLETED', 'FAILED', 'DROPPED')
   AND COALESCE(finished_at, updated_at, created_at) < $1::timestamptz
 `
 
 // 끝난 지 오래된 process — K2(supervisor 정리, REF-process-keep.md)
 func (q *Queries) ListExpiredProcesses(ctx context.Context, before pgtype.Timestamptz) ([]string, error) {
 	rows, err := q.db.Query(ctx, listExpiredProcesses, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var uid string
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		items = append(items, uid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listForcedLive = `-- name: ListForcedLive :many
+SELECT uid FROM processes
+WHERE status IN ('PENDING','PROCESS') AND kill_forced
+`
+
+// 시작 뒤 훑기(내려 둠): 강제 종료가 정해졌는데 아직 닫히지 않은 것 — 호출부가 worker 미접속(memory 없음)만 내린다
+func (q *Queries) ListForcedLive(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listForcedLive)
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +444,7 @@ SET status      = $2,
     finished_at = NOW(),
     updated_at  = NOW()
 WHERE uid = $1
+  AND status <> 'DROPPED'
 RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
 `
 
@@ -401,6 +454,7 @@ type MarkProcessDoneParams struct {
 	ExitCode pgtype.Int4
 }
 
+// 내려 둔 행은 닫힌 그대로 — 뒤에 온 worker 종료 보고로 덮지 않는다(REF-process-kill.md "내려 둠")
 func (q *Queries) MarkProcessDone(ctx context.Context, arg MarkProcessDoneParams) (Process, error) {
 	row := q.db.QueryRow(ctx, markProcessDone, arg.Uid, arg.Status, arg.ExitCode)
 	var i Process

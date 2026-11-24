@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 이메일 인증(API·화면) + 끌기 판정 전수 + 브라우저 확인 + 업데이트 app(API·화면·updater 단계 실행·배포). 임시 DB·5051에서만 돌고 끝나면 지운다. 개발·빌드본(8011~8013, nexus*)은 건드리지 않는다
+# 이메일 인증(API·화면) + 끌기 판정 전수 + 브라우저 확인 + 업데이트 app(API·화면·updater 단계 실행·배포). 임시 DB·5051에서만 돌고 끝나면 지운다. 개발·빌드본(8011~8013, nexus*)은 건드리지 않는다 + 내려 둠(DROPPED, 끝에 따로)
 # 필요: docker postgres15, 헤드리스 chromium, playwright-core(PW_DIR). 실행: scripts/check/run.sh
 set -euo pipefail
 
@@ -44,3 +44,8 @@ UPDATER="$work/updater" python3 "$here/updater-deploy.py" || { tail -5 "$work/su
 UPDATER="$work/updater" node "$here/updater-deploy-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
 UPDATER="$work/updater" node "$here/updater-trial-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
 node "$here/email-ui.mjs" || { tail -5 "$work/sup.log"; exit 1; }
+
+# 내려 둠(DROPPED) — 자기 supervisor·worker·임시 DB를 따로 띄우므로 위 5051을 먼저 내린다(약 4분)
+kill "$sup" 2>/dev/null && wait "$sup" 2>/dev/null || true
+sup=""
+python3 "$here/dropped/dropped.py"

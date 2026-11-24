@@ -36,12 +36,14 @@ WHERE uid = $1
 RETURNING *;
 
 -- name: MarkProcessDone :one
+-- 내려 둔 행은 닫힌 그대로 — 뒤에 온 worker 종료 보고로 덮지 않는다(REF-process-kill.md "내려 둠")
 UPDATE processes
 SET status      = $2,
     exit_code   = $3,
     finished_at = NOW(),
     updated_at  = NOW()
 WHERE uid = $1
+  AND status <> 'DROPPED'
 RETURNING *;
 
 -- name: UpdateProcessLayout :one
@@ -108,10 +110,20 @@ SELECT EXISTS (
   WHERE status IN ('PENDING','PROCESS') AND kill_requested_at IS NOT NULL AND NOT kill_forced
 );
 
+-- name: ListForcedLive :many
+-- 시작 뒤 훑기(내려 둠): 강제 종료가 정해졌는데 아직 닫히지 않은 것 — 호출부가 worker 미접속(memory 없음)만 내린다
+SELECT uid FROM processes
+WHERE status IN ('PENDING','PROCESS') AND kill_forced;
+
+-- name: ListDroppedForced :many
+-- 재접속-30: worker가 살아 있다고 보고한 uid 중 내려 둔 것
+SELECT uid FROM processes
+WHERE uid = ANY(sqlc.arg(uids)::text[]) AND status = 'DROPPED' AND kill_forced;
+
 -- name: ListExpiredProcesses :many
 -- 끝난 지 오래된 process — K2(supervisor 정리, REF-process-keep.md)
 SELECT uid FROM processes
-WHERE status IN ('COMPLETED', 'FAILED')
+WHERE status IN ('COMPLETED', 'FAILED', 'DROPPED')
   AND COALESCE(finished_at, updated_at, created_at) < sqlc.arg(before)::timestamptz;
 
 -- name: DeleteProcesses :exec

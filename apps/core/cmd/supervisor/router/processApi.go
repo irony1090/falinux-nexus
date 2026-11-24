@@ -222,9 +222,12 @@ func (r *supervisorRouter) killProcess(c echo.Context) error {
 	return c.JSON(200, withProcessNames(c, sess.Data.ID, []processResponse{res}, []superdb.Process{row})[0])
 }
 
-// sendKill: 커밋된 종료 요청을 발행하고 접속 중인 worker에 보낸다(끊겨 있으면 안 보냄)
+// sendKill: 커밋된 종료 요청을 발행하고 접속 중인 worker에 보낸다(끊겨 있으면 안 보냄, 강제면 내려 둠 — processDrop.go)
 func (r *supervisorRouter) sendKill(row superdb.Process) {
 	r.publishProcess(row)
+	if row.KillForced && r.dropIfOffline(row.Uid) {
+		return
+	}
 	entry, ok := r.processManager.Get(row.Uid)
 	if !ok || entry.Inter == nil {
 		return
