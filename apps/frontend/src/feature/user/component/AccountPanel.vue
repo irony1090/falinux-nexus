@@ -2,14 +2,15 @@
 import { useAppDialog } from '@/feature/layout/store/appDialog.store';
 import { agoText, parseUserAgent } from '@/feature/node/util/presenceView.util';
 import CtTextField from '@/feature/widget/component/CtTextField.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import CtOtpField from '@/feature/widget/component/CtOtpField.vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { VIcon } from 'vuetify/components';
 import { changeNickname, changePassword, endAllLogins, endLogin, listLogins, type LoginResponse } from '../api/account.api';
-import { changeEmail } from '../api/email.api';
+import { cancelChangeEmail, changeEmail, codeFailOf, verifyChangedEmail, type CodeLock } from '../api/email.api';
 import { useAvailable } from '../hook/available.hook';
 import { useAuthStore } from '../store/auth.store';
 
-// 설정 창 계정 탭 — 닉네임 · 이메일 · 비밀번호 · 로그인한 기기 → REF-account.md 세션-5(설정 화면), 이메일 = REF-email.md
+// 설정 창 계정 탭 — 닉네임 · 이메일 · 비밀번호 · 로그인한 기기 → REF-account.md 세션-5(설정 화면), 이메일 = REF-email-pin.md
 const { auth, refresh, ended } = useAuthStore();
 const { open: dialogOpen, openDialog } = useAppDialog();
 
@@ -35,27 +36,81 @@ const saveNick = () => {
 }
 
 // ---- 이메일 ----
-// 인증 전 주소(첫 관리자)는 미리 채워 한 번에 다시 보낸다. 메일의 링크를 열어야 바뀐다
+// 인증 전 주소(첫 관리자)는 미리 채워 한 번에 보낸다. 받은 번호를 아래 줄에 입력해야 바뀐다(6칸이 차면 바로 확인)
 const mail = ref(auth.value?.email && !auth.value.emailVerified ? auth.value.email : '');
 const mailCheck = useAvailable('email', mail, v => v.toLowerCase() === (auth.value?.email ?? '').toLowerCase());
 const mailBusy = ref(false);
-const mailMsg = ref<{ text: string, err?: boolean }>();
+const mailMsg = ref<{ text: string, err?: boolean, ok?: boolean }>();
+const pinTo = ref<string>();     // 번호를 보낸 주소 — 값이 있으면 번호 줄
+const pin = ref<InstanceType<typeof CtOtpField>>();
+const pinCode = ref('');
+const pinBusy = ref(false);
+const pinBad = ref(false);
+const pinLock = ref<CodeLock>();
+const pinErr = ref<string>();
+watch(pinCode, v => { if (v) { pinErr.value = undefined; pinBad.value = false; } });
+const sameAsPin = computed(() => !!pinTo.value && mail.value.trim().toLowerCase() === pinTo.value.toLowerCase());
 const mailTodo = computed(() => {
     const v = mail.value.trim();
     return v !== '' && (v.toLowerCase() !== (auth.value?.email ?? '').toLowerCase() || !auth.value?.emailVerified);
 });
-const mailOff = computed(() => mailBusy.value || !mailTodo.value || mailCheck.state.value === 'bad' || mailCheck.state.value === 'checking');
+const mailOff = computed(() => mailBusy.value || pinBusy.value || pinLock.value === 'day' || (sameAsPin.value && !pinLock.value) || !mailTodo.value || mailCheck.state.value === 'bad' || mailCheck.state.value === 'checking');
 const mailHint = computed(() => mailMsg.value?.text
-    ?? (mailCheck.state.value === 'bad' ? mailCheck.message.value : mailCheck.state.value === 'checking' ? '확인 중…' : mailCheck.state.value === 'ok' ? '쓸 수 있는 이메일입니다' : '새 주소로 인증 메일을 보냅니다'));
-const mailErr = computed(() => mailMsg.value ? !!mailMsg.value.err : mailCheck.state.value === 'bad');
+    ?? (sameAsPin.value ? '번호를 입력해야 바뀝니다' : undefined)
+    ?? (mailCheck.state.value === 'bad' ? mailCheck.message.value : mailCheck.state.value === 'checking' ? '확인 중…' : mailCheck.state.value === 'ok' ? '쓸 수 있는 이메일입니다' : '새 주소로 인증번호를 보냅니다'));
+const mailErr = computed(() => mailMsg.value ? !!mailMsg.value.err : !sameAsPin.value && mailCheck.state.value === 'bad');
 watch(mail, () => mailMsg.value = undefined);
 const saveMail = () => {
     if (mailOff.value) return;
     mailBusy.value = true;
-    changeEmail(mail.value.trim())
-    .then(() => mailMsg.value = { text: '인증 메일을 보냈습니다. 메일의 링크를 열면 바뀝니다' })
-    .catch(err => mailMsg.value = { text: err?.message || '인증 메일을 보내지 못했습니다', err: true })
+    mailMsg.value = undefined;
+    const to = mail.value.trim();
+    changeEmail(to)
+    .then(() => {
+        closePin();
+        pinTo.value = to;
+        pin.value?.focus();
+    })
+    .catch(err => {
+        mailMsg.value = { text: err?.message || '인증번호를 보내지 못했습니다', err: true };
+        if (pinTo.value && codeFailOf(err).lock) pinLock.value = codeFailOf(err).lock;
+    })
     .finally(() => mailBusy.value = false);
+}
+const closePin = () => {
+    pinTo.value = pinLock.value = pinErr.value = undefined;
+    pinCode.value = '';
+    pinBad.value = false;
+}
+const submitPin = () => {
+    if (pinBusy.value || pinLock.value) return;
+    pinBusy.value = true;
+    const first = !auth.value?.emailVerified;
+    verifyChangedEmail(pinCode.value)
+    .then(() => refresh())
+    .then(async () => {
+        closePin();
+        mail.value = '';
+        await nextTick();   // mail watch가 문구를 지운 뒤에
+        mailMsg.value = { text: first ? '이메일을 등록했습니다' : '이메일을 바꿨습니다', ok: true };
+    })
+    .catch(err => {
+        const fail = codeFailOf(err);
+        pinErr.value = err?.message || '확인하지 못했습니다';
+        if (!fail.failed) return;
+        pinCode.value = '';
+        pinLock.value = fail.lock;
+        pinBad.value = !fail.lock;
+        pin.value?.focus();
+    })
+    .finally(() => pinBusy.value = false);
+}
+const cancelPin = () => {
+    pinBusy.value = true;
+    cancelChangeEmail()
+    .then(closePin)
+    .catch(err => pinErr.value = err?.message || '취소하지 못했습니다')
+    .finally(() => pinBusy.value = false);
 }
 
 // ---- 비밀번호 ----
@@ -148,12 +203,22 @@ const logoutAll = () => openDialog({
     <form class="row" novalidate @submit.prevent="saveMail">
         <div class="lb">
             <CtTextField v-model="mail" size="sm" type="email" autocomplete="off" placeholder="새 이메일" aria-label="새 이메일" :disabled="mailBusy" />
-            <span class="hint" :class="{ err: mailErr }" role="status">{{ mailHint }}</span>
+            <span class="hint" :class="{ err: mailErr, ok: mailMsg?.ok }" role="status">{{ mailHint }}</span>
         </div>
         <span class="ct-grp ct-grp--r pick">
-            <button type="submit" class="ct-seg ct-seg--primary" :disabled="mailOff">인증 메일 보내기</button>
+            <button type="submit" class="ct-seg ct-seg--primary" :disabled="mailOff">인증번호 받기</button>
         </span>
     </form>
+    <div v-if="pinTo" class="row top">
+        <div class="lb pin">
+            <CtOtpField ref="pin" v-model="pinCode" size="sm" autofocus :error="pinBad" :disabled="!!pinLock" @finish="submitPin" />
+            <span v-if="pinErr" class="hint err" role="alert">{{ pinErr }}</span>
+            <span v-else class="hint mail" role="status">{{ pinTo }}(으)로 보냈습니다 · 30분 동안 쓸 수 있습니다</span>
+        </div>
+        <span class="ct-grp ct-grp--r pick">
+            <button type="button" class="ct-seg" :disabled="pinBusy" @click="cancelPin">취소</button>
+        </span>
+    </div>
 
     <p class="sec">비밀번호<span class="sub">바꾸면 다른 기기는 로그아웃</span></p>
     <form class="row top" novalidate @submit.prevent="savePw">
@@ -215,8 +280,9 @@ const logoutAll = () => openDialog({
     gap: 2px;
 }
 .fields { gap: vars.$spacing-sm; }
+.pin { gap: 6px; }
 .name { @include vars.font('body-medium'); font-weight: vars.$weight-md; display: flex; align-items: center; gap: 6px; }
 .dot { opacity: 0.8; }
-.hint { @include vars.font('body-small'); opacity: 0.7; &.err { color: rgb(var(--v-theme-error)); opacity: 1; } }
+.hint { @include vars.font('body-small'); opacity: 0.7; &.err { color: rgb(var(--v-theme-error)); opacity: 1; } &.ok { color: rgb(var(--v-theme-success)); opacity: 1; } &.mail { overflow-wrap: anywhere; } }
 .pick { height: 32px; flex: none; }
 </style>

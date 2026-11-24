@@ -14,9 +14,9 @@ export type UserResponse = {
     workerLimit: number    // 등록할 수 있는 장비 이름 수 — REF-member.md
     email: string
     emailVerified: boolean
-    signupPending: boolean // 가입 직후 인증 메일 대기 — true면 로그인하지 않고 메일 안내 화면 — REF-email.md
+    signupPending: boolean // 가입 직후 이메일 인증 대기 — true면 로그인하지 않고 인증번호 화면 — REF-email.md
 }
-type UserResponseDto = Replace<UserResponse, {
+export type UserResponseDto = Replace<UserResponse, {
     createdAt: number
     updatedAt: number | null
 }>
@@ -34,7 +34,7 @@ export type SignInRequest = {
     password: string
 }
 
-const toUserResponse = (res: UserResponseDto): UserResponse  => {
+export const toUserResponse = (res: UserResponseDto): UserResponse  => {
     const { createdAt, updatedAt, ...other } = res
     const rst: UserResponse = {
         ...other,

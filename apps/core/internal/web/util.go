@@ -8,8 +8,9 @@ import (
 )
 
 type ClientError struct {
-	Status int   `json:"status"`
-	Error  error `json:"error"`
+	Status int            `json:"status"`
+	Error  error          `json:"error"`
+	Data   map[string]any // 응답에 같이 실을 값(없으면 nil) — ErrData
 }
 
 func Err(status int, err string, opt ...any) ClientError {
@@ -17,6 +18,13 @@ func Err(status int, err string, opt ...any) ClientError {
 		Status: status,
 		Error:  fmt.Errorf(err, opt...),
 	}
+}
+
+// ErrData: 응답 JSON에 message·type 말고 값을 더 싣는 에러
+func ErrData(status int, data map[string]any, err string, opt ...any) ClientError {
+	e := Err(status, err, opt...)
+	e.Data = data
+	return e
 }
 
 // PanicMiddleware는 핸들러 내 panic을 recover하고 OnPanic을 호출함
@@ -33,10 +41,12 @@ func PanicMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
 						} else {
 							typ = "CLIENT"
 						}
-						_ = c.JSON(clientErr.Status, map[string]string{
-							"message": clientErr.Error.Error(),
-							"type":    typ,
-						})
+						body := map[string]any{}
+						for k, v := range clientErr.Data {
+							body[k] = v
+						}
+						body["message"], body["type"] = clientErr.Error.Error(), typ
+						_ = c.JSON(clientErr.Status, body)
 					} else {
 						_ = c.JSON(500, map[string]string{
 							"message": fmt.Sprintf("%v", rec),

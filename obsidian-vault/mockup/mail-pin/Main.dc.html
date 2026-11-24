@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>가입 인증번호 입력</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx" style="width: 412px; height: 460px">
+<div class="tile">
+<div class="head"><div class="start"><button type="button" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>로그인</button></div><h1>이메일 인증</h1></div>
+<div class="fields">
+<p class="msg full"><b>gildong@example.com</b>(으)로 인증번호 6자리를 보냈습니다. 입력하면 가입이 끝납니다.</p>
+<div class="{{ pinCls }}">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="6"><span class="{{ c.cls }}">{{ c.ch }}</span></sc-for>
+<input aria-label="인증번호 6자리" inputmode="numeric" autocomplete="one-time-code" ref="{{ inputRef }}" value="{{ value }}" onChange="{{ change }}" onClick="{{ click }}" onFocus="{{ focus }}" onBlur="{{ blur }}" onSelect="{{ select }}">
+</div>
+<sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><p class="err full" role="alert">{{ err }}</p></sc-if>
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><p class="okp full" role="status">맞음: 실제 화면은 여기서 바로 로그인되어 보드가 열립니다</p></sc-if>
+</div>
+<div class="foot"><span class="note">30분 안에 입력</span><div class="end"><button type="button" class="btn" onClick="{{ reset }}">새 번호 받기</button><button type="button" class="{{ okCls }}" onClick="{{ check }}">확인</button></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":460}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { v: '', err: '', done: false, busy: false, on: false, at: 0, left: 5 };
+this.inputRef = (el) => { this.el = el; };
+}
+submit(v) {
+this.setState({ busy: true, err: '' });
+setTimeout(() => {
+if (v === '482913') { this.setState({ busy: false, done: true }); return; }
+const left = this.state.left - 1;
+if (left <= 0) this.setState({ busy: false, v: '', at: 0, left: 0, err: '5번 틀렸습니다. 새 번호를 받으세요' });
+else this.setState({ busy: false, v: '', at: 0, left, err: '인증번호가 맞지 않습니다 · ' + left + '번 남음' });
+if (this.el) this.el.focus();
+}, 500);
+}
+renderVals() {
+const s = this.state;
+const locked = s.busy || s.done || s.left <= 0;
+const cells = [];
+for (let i = 0; i < 6; i++) {
+const on = s.on && !locked && i === Math.min(s.at, 5);
+cells.push({ ch: s.v[i] || '', cls: 'cell' + (i === 3 ? ' g' : '') + (s.v[i] ? ' fill' : ' empty') + (on ? ' on' : '') });
+}
+return {
+cells, value: s.v, err: s.err, done: s.done, inputRef: this.inputRef,
+pinCls: 'pin full' + (s.err ? ' bad' : '') + (locked ? ' off' : ''),
+okCls: 'btn pri' + (s.v.length < 6 || locked ? ' off' : ''),
+change: (e) => {
+if (locked) return;
+const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+this.setState({ v, at: v.length, err: '' });
+if (v.length === 6) this.submit(v);
+},
+click: (e) => {
+const r = e.target.getBoundingClientRect();
+const i = Math.min(Math.floor((e.clientX - r.left) / (r.width / 6)), s.v.length);
+if (i < s.v.length) e.target.setSelectionRange(i, i + 1); else e.target.setSelectionRange(s.v.length, s.v.length);
+this.setState({ at: i });
+},
+select: (e) => this.setState({ at: e.target.selectionStart || 0 }),
+focus: () => this.setState({ on: true }),
+blur: () => this.setState({ on: false }),
+check: () => { if (s.v.length === 6 && !locked) this.submit(s.v); },
+reset: () => { this.setState({ v: '', err: '', done: false, busy: false, at: 0, left: 5 }); if (this.el) this.el.focus(); },
+};
+}
+}
+</script>
+</body>
+</html>

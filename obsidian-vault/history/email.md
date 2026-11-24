@@ -18,3 +18,5 @@
 - 실제 Gmail 시험(사용자 "해보자"): 격리 supervisor 5051 + 임시 DB `nexus_mail_tmp` + 실제 Brevo 키, 관리자 계정 미리 만들어 둠. 사용자가 Gmail로 가입 -> 인증 -> 로그인 -> 찾기(재설정·아이디) 진행, 서버 로그 `[mail] 보냄` 3통(인증·재설정·아이디), 발송 실패 0 -> 사용자 "전부다 정상 동작해"
 - 시험 서버 끔, `nexus_mail_tmp` DROP, scratchpad `gmail/`(키 든 env) 삭제
 - 사용자 "마감해도돼" -> `feat/email` 커밋·master `--no-ff` 머지, BACKLOG로 3개(로그 비밀값·메일 관리 보강) -> 메일-8(배포) 착수
+
+## 2026-11-24~ 메일 서식·6자리 인증번호 → `history/email-pin.md`

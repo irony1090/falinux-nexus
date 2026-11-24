@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>번호를 더 못 씀</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx " style="width: 412px; height: 460px">
+<div class="tile"><div class="head"><div class="start"><button type="button" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>로그인</button></div><h1>이메일 인증</h1></div>
+<div class="fields"><p class="msg full"><b>gildong@example.com</b>(으)로 인증번호 6자리를 보냈습니다. 입력하면 가입이 끝납니다.</p><div class="full"><dc-import name="Pin" value="" tone="off" idle="false" size="" hint-size="100%,48px"></dc-import></div><p class="err full">5번 틀렸거나 30분이 지났습니다. 새 번호를 받으세요</p></div>
+<div class="foot"><span class="note"></span><div class="end"><button type="button" class="btn ">새 번호 받기</button><button type="button" class="btn pri off">확인</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

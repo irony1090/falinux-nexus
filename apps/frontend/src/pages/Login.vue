@@ -3,7 +3,8 @@ import { LazyListener } from '@/common/listener/lazy.listener';
 import { isNil } from '@/common/util/index.util';
 import AuthTile from '@/feature/member/component/AuthTile.vue';
 import CtTextField from '@/feature/widget/component/CtTextField.vue';
-import { resendVerify, STATUS_NEED_VERIFY } from '@/feature/user/api/email.api';
+import { STATUS_NEED_VERIFY } from '@/feature/user/api/email.api';
+import SignupCodeTile from '@/feature/user/component/SignupCodeTile.vue';
 import { useAuthStore } from '@/feature/user/store/auth.store';
 import Cookies from 'js-cookie';
 import { computed, ref, watch } from 'vue';
@@ -26,10 +27,8 @@ const pw = ref(import.meta.env.VITE_DEV_LOGIN_PW ?? '');
 const rememberId = ref(!isNil(Cookies.get(REMEMBER_ID_COOKIE_KEY)));
 
 const error = ref<string>();
-const needVerify = ref(false);   // 로그인이 428(가입 메일 인증 전) — 인증 메일 다시 보내기 버튼
-const resendBusy = ref(false);
-const resendMsg = ref<{ text: string, err?: boolean }>();
-watch([id, pw], () => { error.value = undefined; needVerify.value = false; resendMsg.value = undefined; });
+const verifyTo = ref<string>();     // 로그인이 428(가입 이메일 인증 전) — 값(번호를 보낸 주소)이 있으면 번호 화면
+watch([id, pw], () => error.value = undefined);
 const shownError = computed(() => error.value ?? (offline.value ? '서버에 연결할 수 없습니다' : undefined));
 
 const submit = () => {
@@ -38,28 +37,22 @@ const submit = () => {
         return;
     }
     login(id.value, pw.value)
-    .then(() => {
-        if (rememberId.value) Cookies.set(REMEMBER_ID_COOKIE_KEY, id.value, { expires: 7 });
-        else Cookies.remove(REMEMBER_ID_COOKIE_KEY);
-    })
+    .then(saveId)
     .catch(err => {
-        error.value = err?.message || '로그인에 실패했습니다';
-        needVerify.value = err?.status === STATUS_NEED_VERIFY;
+        if (err?.status === STATUS_NEED_VERIFY) verifyTo.value = String(err.data?.email ?? '');
+        else error.value = err?.message || '로그인에 실패했습니다';
     });
 }
 
-const resend = () => {
-    resendBusy.value = true;
-    resendMsg.value = undefined;
-    resendVerify(id.value, pw.value)
-    .then(() => resendMsg.value = { text: '인증 메일을 다시 보냈습니다' })
-    .catch(err => resendMsg.value = { text: err?.message || '인증 메일을 보내지 못했습니다', err: true })
-    .finally(() => resendBusy.value = false);
+const saveId = () => {
+    if (rememberId.value) Cookies.set(REMEMBER_ID_COOKIE_KEY, id.value, { expires: 7 });
+    else Cookies.remove(REMEMBER_ID_COOKIE_KEY);
 }
 </script>
 
 <template>
-<auth-tile title="NEXUS" submit-label="로그인" :busy="isLazyLoading" @submit="submit">
+<SignupCodeTile v-if="verifyTo !== undefined" from="login" :identification="id" :password="pw" :email="verifyTo" @back="verifyTo = undefined" @done="saveId" />
+<auth-tile v-else title="NEXUS" submit-label="로그인" :busy="isLazyLoading" @submit="submit">
     <label for="au-id" class="mb-lbl">아이디</label>
     <CtTextField id="au-id" v-model="id" size="sm" name="identification" autocomplete="off" :disabled="isLazyLoading" />
     <label for="au-pw" class="mb-lbl">비밀번호</label>
@@ -69,10 +62,6 @@ const resend = () => {
         <v-icon icon="mdi-check" size="14" class="chk" />아이디 저장
     </button>
     <p v-if="shownError" role="alert" class="mb-err full">{{ shownError }}</p>
-    <span v-if="needVerify" class="mb-grp full resend">
-        <button type="button" class="mb-btn mb-btn--accent" :disabled="resendBusy" @click="resend">인증 메일 다시 보내기</button>
-    </span>
-    <p v-if="resendMsg" :role="resendMsg.err ? 'alert' : 'status'" :class="resendMsg.err ? 'mb-err' : 'mb-ok'" class="full">{{ resendMsg.text }}</p>
     <template #note>
         <span class="notes">
             <span>처음이면 <button type="button" class="link" @click="router.push('/signup')">회원가입</button></span>
@@ -84,7 +73,6 @@ const resend = () => {
 
 <style scoped lang="scss">
 .full { grid-column: 1 / -1; }
-.resend { justify-self: start; }
 .notes { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; }
 // 아이디 저장 = 토글 알약
 .remember {

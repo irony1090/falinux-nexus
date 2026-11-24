@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>찾기</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx " style="width: 412px; height: 460px">
+<div class="tile"><div class="head"><div class="start"><button type="button" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>로그인</button></div><h1>아이디·비밀번호 찾기</h1></div>
+<div class="fields"><label class="lbl" for="fe">이메일</label><div><input class="inp" id="fe" type="text" value="gildong@example.com"><p class="hint">가입 때 인증한 이메일로만 보냅니다</p></div></div>
+<div class="foot"><span class="note"></span><div class="end"><button type="button" class="btn ">아이디 찾기</button><button type="button" class="btn pri">재설정 번호 받기</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

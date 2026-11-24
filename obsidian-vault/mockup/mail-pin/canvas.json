@@ -1,0 +1,29 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-24T10:00:00Z"},"title":"Nexus 인증번호 화면 시안","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":492,"y":0,"w":412,"h":460,"title":"가입 2 · 가입을 누르면 바로 번호 칸 (눌러 볼 수 있음, 맞는 번호 482913)","is_interactive":true},
+"SignupForm.dc.html":{"x":0,"y":0,"w":412,"h":460,"title":"가입 1 · 입력하고 [가입]"},
+"SignupWrong.dc.html":{"x":984,"y":0,"w":412,"h":460,"title":"가입 3 · 틀리면 칸이 비고 첫 칸으로"},
+"SignupLocked.dc.html":{"x":1476,"y":0,"w":412,"h":460,"title":"가입 4 · 5번 틀림 또는 30분 지남"},
+"LoginForm.dc.html":{"x":0,"y":820,"w":412,"h":460,"title":"로그인 1 · 인증 전 계정으로 [로그인]"},
+"LoginCode.dc.html":{"x":492,"y":820,"w":412,"h":460,"title":"로그인 2 · 같은 타일이 번호 칸으로"},
+"LoginResent.dc.html":{"x":984,"y":820,"w":412,"h":460,"title":"로그인 3 · [새 번호 받기]를 누름"},
+"FindEmail.dc.html":{"x":0,"y":1640,"w":412,"h":460,"title":"찾기 1 · 이메일 쓰고 [재설정 번호]"},
+"FindCode.dc.html":{"x":492,"y":1640,"w":412,"h":460,"title":"찾기 2 · 번호 + 새 비밀번호, [바꾸기]"},
+"FindWrong.dc.html":{"x":984,"y":1640,"w":412,"h":460,"title":"찾기 3 · 번호가 틀림"},
+"FindDone.dc.html":{"x":1476,"y":1640,"w":412,"h":460,"title":"찾기 4 · 바뀜"},
+"AccMail.dc.html":{"x":0,"y":2460,"w":472,"h":460,"title":"계정 탭 1 · 새 이메일 쓰고 [인증번호 받기]"},
+"AccCode.dc.html":{"x":552,"y":2460,"w":472,"h":460,"title":"계정 탭 2 · 아래에 번호 줄이 생김"},
+"AccDone.dc.html":{"x":1104,"y":2460,"w":472,"h":460,"title":"계정 탭 3 · 6칸이 차면 바뀜"},
+"PhoneSignup.dc.html":{"x":0,"y":3280,"w":360,"h":460,"title":"폰 360 · 가입 2 (다크)"},
+"PhoneFind.dc.html":{"x":440,"y":3280,"w":360,"h":460,"title":"폰 360 · 찾기 2"},
+"PhoneAcc.dc.html":{"x":880,"y":3280,"w":360,"h":460,"title":"폰 360 · 계정 탭 2"},
+"Pin.dc.html":{"x":1320,"y":3280,"w":412,"h":80,"title":"칸 부품"}
+},
+"order":["SignupForm.dc.html","Main.dc.html","SignupWrong.dc.html","SignupLocked.dc.html","LoginForm.dc.html","LoginCode.dc.html","LoginResent.dc.html","FindEmail.dc.html","FindCode.dc.html","FindWrong.dc.html","FindDone.dc.html","AccMail.dc.html","AccCode.dc.html","AccDone.dc.html","PhoneSignup.dc.html","PhoneFind.dc.html","PhoneAcc.dc.html","Pin.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-240,"text":"가입: 맞으면 바로 로그인되어 보드가 열림","kind":"title1","maxW":1888,"size":"xl"},
+"t2":{"x":0,"y":580,"text":"로그인: 번호 화면을 닫았다 돌아온 사람","kind":"title1","maxW":1888,"size":"xl"},
+"t3":{"x":0,"y":1400,"text":"비밀번호 찾기: 번호와 새 비밀번호를 한 번에","kind":"title1","maxW":1888,"size":"xl"},
+"t4":{"x":0,"y":2220,"text":"설정 창 계정 탭: 이메일 등록·변경","kind":"title1","maxW":1888,"size":"xl"},
+"t5":{"x":0,"y":3040,"text":"폰 폭","kind":"title1","maxW":1888,"size":"xl"}
+},"designSystems":[]}

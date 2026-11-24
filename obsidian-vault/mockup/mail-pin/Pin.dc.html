@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>인증번호 6칸</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{ cls }}" role="img" aria-label="인증번호 6칸">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="6"><span class="{{ c.cls }}">{{ c.ch }}</span></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"value":{"editor":"text","default":"482"},"tone":{"editor":"enum","options":["","bad","off"],"default":""},"size":{"editor":"enum","options":["","sm"],"default":""},"idle":{"editor":"boolean","default":false},"$preview":{"width":412,"height":80}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = String(this.props.value ?? '482').replace(/\D/g, '').slice(0, 6);
+const tone = this.props.tone ?? '';
+const idle = this.props.idle === true || this.props.idle === 'true';
+const cells = [];
+for (let i = 0; i < 6; i++) {
+const on = !idle && tone !== 'off' && i === v.length;
+cells.push({ ch: v[i] || '', cls: 'cell' + (i === 3 ? ' g' : '') + (v[i] ? ' fill' : ' empty') + (on ? ' on' : '') });
+}
+return { cells, cls: 'pin ' + tone + ' ' + (this.props.size ?? '') };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>폰 계정 탭 번호</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="nx.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="nx " style="width: 360px; height: 460px">
+<div class="dlg"><div class="dtop"><h1>계정</h1><span class="grp"><button type="button" class="seg">설정</button><button type="button" class="seg pri">계정</button></span></div>
+<p class="sec">이메일<span>아이디·비밀번호 찾기에 씁니다</span></p>
+<div class="row"><div class="lb"><span class="name"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgb(76,175,80)"></circle><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" stroke-width="2.4"></path></svg>gildong@example.com</span><span class="dh">인증됨</span></div></div>
+<div class="row top"><div class="lb"><input class="inp" aria-label="새 이메일" placeholder="새 이메일" value="new@example.com"><span class="dh ">번호를 입력해야 바뀝니다</span></div><span class="grp"><button type="button" class="seg pri off">인증번호 받기</button></span></div><div class="row top"><div class="lb pinlb"><div class="full"><dc-import name="Pin" value="482" tone="" idle="false" size="sm" hint-size="100%,48px"></dc-import></div><span class="dh">new@example.com(으)로 보냈습니다 · 30분 동안 쓸 수 있습니다</span></div><span class="grp"><button type="button" class="seg">취소</button></span></div>
+<div class="dact"><span class="grp"><button type="button" class="seg">닫기</button></span></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
