@@ -226,8 +226,8 @@ await scene('2. 로그인 428 번호 칸', async () => {
     ok('아이디 저장 켬', (await page.getByRole('button', { name: '아이디 저장' }).getAttribute('aria-pressed')) === 'true')
     await page.locator('button[type=submit]').click()
     await see('인증 전 로그인 = 번호 타일', page.locator('.ct-otp'))
-    ok('번호 타일 = 제목 이메일 인증 · 인증 전 안내 · 보낸 주소 · /login 그대로', (await page.locator('.AuthTile h1').textContent()) === '이메일 인증' && /아직 이메일 인증을 마치지 않았습니다/.test(await page.locator('.mb-msg').textContent()) && (await page.locator('.mb-msg b').textContent()) === mail && new URL(page.url()).pathname === '/login')
-    ok('번호 타일 = 첫 칸 포커스 · 안내 "번호가 없거나 30분이 지났으면 새로 받으세요"', await otpFocused(page) && (await page.locator('.mb-note').textContent()).includes('번호가 없거나 30분이 지났으면 새로 받으세요'), await page.locator('.mb-note').textContent())
+    ok('번호 타일 = 제목 이메일 인증 · 가입할 때 보낸 안내 · 보낸 주소 · /login 그대로', (await page.locator('.AuthTile h1').textContent()) === '이메일 인증' && /^가입할 때 .*로 보낸 인증번호를 입력하세요/.test(await page.locator('.mb-msg').textContent()) && (await page.locator('.mb-msg b').textContent()) === mail && new URL(page.url()).pathname === '/login')
+    ok('번호 타일 = 첫 칸 포커스 · 안내 "없으면 [새 번호 받기]를 누르세요"', await otpFocused(page) && (await page.locator('.mb-note').textContent()).includes('없으면 [새 번호 받기]를 누르세요'), await page.locator('.mb-note').textContent())
     await nap(1500)
     ok('428 = 자동 발송 없음(메일 수 그대로)', mailsTo(mail).length === n0, mailsTo(mail).length - n0)
     await shot(page, 'pin-03-login-code')
@@ -245,6 +245,7 @@ await scene('2. 로그인 428 번호 칸', async () => {
     await typeCode(page, code0)
     await see('옛 번호 = 틀림(4번 남음)', status(page, '인증번호가 맞지 않습니다 · 4번 남음'))
     await emptyBox('옛 번호 틀림 = 칸 비움', page)
+    ok('새 번호를 받은 뒤엔 틀려도 "보낸 새 인증번호" 문구 유지', /로 보낸 새 인증번호를 입력하세요/.test(await page.locator('.mb-msg').textContent()) && (await page.locator('.mb-note').textContent()).includes('30분 안에 입력'), await page.locator('.mb-msg').textContent())
 
     // ‹ 로그인으로 돌아가면 입력값 유지
     await page.locator('.mb-start').getByText('로그인').click()
