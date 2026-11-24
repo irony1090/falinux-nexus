@@ -32,3 +32,4 @@
 ## 2026-11-24 인증번호(PIN) 묶음
 - 사용자 "커밋 머지 하고 build 파일들 만들어주고(회사컴/집서버)" -> 태그 `PIN-261124` · test3용 `build/261124-pin`(+ `swap.sh`, 되돌림 = `261124-dropped`) · `build/261124-pin_win` · 묶음 `build/home-update/261124-pin`(71개). 교체·업로드·배포는 안 함(사용자) → `REF-home-deploy-updater.md` "11-24 인증번호(PIN) 묶음"
 - 되돌림 확인: 임시 DB에 새 빌드로 `00024` 적용 뒤 옛 빌드(`261124-dropped`)를 띄움 = 로그인 200, 가입·재설정 요청 500. 새 빌드 시동·가입·428 확인, 임시 DB 삭제
+- 사용자 "둘다 교체했어" -> Claude 확인: test3 8013 = `261124-pin/supervisor`(`swap.sh` 로그 없음 = 터미널에서 직접 켠 것으로 보임)·`nexus_build` `00024` · 공개 nexus·direct `index-BlpYkplY.js`, 옛 js `text/html`, 로고 png, 새 API 401

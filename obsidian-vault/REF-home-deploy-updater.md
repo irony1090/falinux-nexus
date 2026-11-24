@@ -13,7 +13,7 @@
 - 내용 = 메일 6자리 인증번호(`REF-email-pin.md`). **새 마이그레이션 `00024`**(`email_tokens` 다시 만듦 + `email_attempts`) — 배포 전에 보낸 메일 링크는 무효, 로그인 중인 사람은 그대로
 - **rollback 주의(임시 DB로 확인)**: 파일만 되돌리면 옛 빌드 시작·로그인은 되지만 **새 가입·재설정 메일이 500**(`token_hash` 칸 없음). 오래 되돌려 둘 거면 `00024`의 `-- +goose Down` 절 SQL을 돌리고 `goose_db_version`의 24 행을 지우거나 dbdump를 복원
 - 배포 뒤 확인 = 공개 `index.html`이 `index-BlpYkplY.js`(nexus·direct) · 직전 `index-Dzq3rzfK.js` = `text/html` · `/mail-logo.png` = `image/png` · `/api/users/email/verify` POST = 401(새 API) · 가입이나 재설정 메일 1통
-- 지금 공개(11-24 17시쯤) = `index-Dzq3rzfK.js`(아직 배포 전)
+- **결과(11-24)**: 사용자가 test3·집 서버 둘 다 교체. 공개 `index.html` = `index-BlpYkplY.js`(nexus·direct 둘 다) · 직전 `index-Dzq3rzfK.js` = `text/html`(갈아치우기 동작) · `/mail-logo.png` = `image/png` · `/api/users/email/verify` = 401(새 API). test3 = 8013 `261124-pin/supervisor`, `nexus_build` 마이그레이션 `00024`. Claude가 curl로 확인
 
 ## 11-24 내려 둠(DROPPED) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261124-dropped/`(파일 72개): `build/261124-dropped_win`의 `supervisor.exe`(`SUPERVISOR-DROPPED-261124`)·`worker.exe`(`WORKER-DROPPED-261124`, worker 코드는 상태 값 추가뿐·묶음 규칙상 포함)·`web/`(`index-Dzq3rzfK.js` = test3용 `build/261124-dropped`와 같음) + 11-23 묶음의 `steps.json`·`nexus-steps/`에서 **`mailenv` 단계와 `02-mail-env.ps1`·`mail.env`(API 키)를 뺌** — 메일 env는 11-23에 서버 `supervisor.env`에 이미 들어갔고, `replace`로 서버 `nexus-steps/`의 키 파일도 지워짐. `updstore.Check` 오류 0. updater 제외
