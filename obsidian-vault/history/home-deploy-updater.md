@@ -27,3 +27,4 @@
 - 파트 `fix/dropped-process` 머지 뒤 사용자 "제안대로": 태그 `SUPERVISOR-/WORKER-DROPPED-261124`, `scripts/build.sh 261124-dropped`(test3) · `261124-dropped_win supervisor worker frontend --os windows`(집 서버)
 - test3 교체(Claude, 12:53): `build/261124-dropped/swap.sh 46691`(옛 = 사용자가 11-24 10:05 터미널에서 띄운 `261123-email/supervisor`) → 새 pid 1134256, 로그 `build/261124-dropped/supervisor.log`, 실패 시 `261123-email`로 되돌림. goose `00023` 적용, **12:54:23 시작 훑기로 node 241 `LsaxfuBTM97E7drp` = DROPPED**(남은 PENDING/PROCESS 0), 공개 `index-Dzq3rzfK.js`
 - 집 서버 묶음 `build/home-update/261124-dropped` → `REF-home-deploy-updater.md` "11-24 내려 둠(DROPPED) 묶음"(업로드·배포 = 사용자)
+- 집 서버 배포 끝(11-24 오후, 사용자): 공개 `index-Dzq3rzfK.js`(nexus·direct) · 직전 `index-xkDp1nEF.js` = `text/html`, Claude가 curl로 확인
