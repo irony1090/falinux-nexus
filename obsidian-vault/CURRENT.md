@@ -8,7 +8,7 @@
 ---
 
 ## ⚠️ 다음 세션 시작 시
-- **(2026-11-24) 파트(메일 서식 = 6자리 인증번호) — 마감·배포 끝**: master 머지(`feat/mail-pin`·`fix/mail-pin-text`). 시험 = `run.sh` 전체 + 실제 메일·폰 붙여넣기(사용자 확인). 배포 = 사용자가 test3(8013 = `build/261124-pin/supervisor`, `nexus_build` `00024`)·집 서버(`build/home-update/261124-pin`) 교체, 공개 `index-BlpYkplY.js` 확인(nexus·direct) → `REF-email-pin.md` · `REF-home-deploy-updater.md` "11-24 인증번호(PIN) 묶음"
+- **(2026-11-24) 파트(메일 서식 = 6자리 인증번호) — 마감·배포 끝**: master 머지(`feat/mail-pin`·`fix/mail-pin-text`). 시험 = `run.sh` 전체 + 실제 메일·폰 붙여넣기(사용자 확인). 배포 = 사용자가 test3(8013 = `build/261124-pin/supervisor`, `nexus_build` `00024`)·집 서버(`build/home-update/261124-pin`) 교체, 공개 `index-BlpYkplY.js` 확인(nexus·direct) · 집 서버 메일 수신 사용자 확인 → `REF-email-pin.md` · `REF-home-deploy-updater.md` "11-24 인증번호(PIN) 묶음"
 - **(2026-11-24) 내려 둠(DROPPED) — 마감·test3 배포 끝**(`fix/dropped-process` 커밋·master `--no-ff` 머지): 옮겨 간·끊긴 worker의 강제 종료 = 이 supervisor DB 행만 DROPPED, 30초 안 재접속이면 강제 종료 이어 보냄, 시작 30초 뒤 훑기. 시험 `scripts/check/dropped/dropped.py`(run.sh 끝, run.sh 전체 통과) · 경합 1c 수정 전 90회 중 5 → 수정 후 70회 0. 시험 = herdr 탭 에이전트 `drop-test`(Sonnet, 11-24 끝나고 창 닫음). test3 = `build/261124-dropped`(node 241 행 DROPPED 확인) · 집 서버 묶음 `build/home-update/261124-dropped` = **사용자 배포 끝**, 공개 `index-Dzq3rzfK.js` 확인(nexus·direct) → `REF-process-kill.md` "내려 둠" · `REF-home-deploy-updater.md` "11-24 내려 둠(DROPPED) 묶음"
 - (2026-11-23) 파트(이메일 인증·찾기) 마감·배포 줄 → `history/current-archive-8.md`(11-24 내려보냄)
 - (2026-11-13) 로그인 자동완성 마감·web 빌드 줄 · (11-04) 집 서버 최신 배포 줄 · (10-29) 집 서버 drag 배포 줄 → `history/current-archive-8.md`(11-24 내려보냄)
