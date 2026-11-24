@@ -35,3 +35,5 @@
 - **VM에서 보이는 주소로 화면 시험(2026-10-23)**: `http://172.17.0.1:3001`은 보안 컨텍스트가 아니라 `crypto.randomUUID()`가 없음 -> 새 타일이 안 열림(콘솔 에러만). Chrome `--unsafely-treat-insecure-origin-as-secure=<주소>`로 띄움. 쿠키 때문에 API·화면을 같은 호스트(172.17.0.1)로 맞출 것 → `REF-worker-dir-list.md` "Windows 확인"
 
 - 함정(2026-10-27): `setsid cmd &`의 `$!` = setsid pid(실제 프로세스 아님) → 끄기는 `/proc/<pid>/exe` 경로로 고른다 · `pgrep -f '<문자열>'`은 그 문자열을 담은 **내 bash 명령도** 잡아 자기를 죽임 → exe가 node인지 확인 후 kill · 헤드리스 `<input readonly>`는 키보드 커서가 안 움직임(Chromium) → 상세 `REF-ui-chaltteok.md`
+- 함정(2026-11-24, `scripts/check/dropped/dropped.py` 작성 때): 보관 프로세스 소켓 경로 107바이트 제한 → scratchpad(~90자)를 TMPDIR로 못 씀, 짧은 `/tmp/dropchk-XXXX` · 장비 만들기 `POST /devices`는 admin만으론 403, perms에 `worker_register` 필요 · `GET /workers/:m/:s/unregistered`는 `?folderId=`(장비 폴더 id) 필수 · "강제 종료 기록됐는데 프로세스 살아 있는 채 worker 끊김" 재현 = worker에 SIGSTOP → kill `{force:true}` → worker SIGKILL(SQL 조작 없이)
+- 경합 시험 방법(2026-11-24 `dropped.py` 1c): 스레드로 kill과 worker SIGTERM을 ms 단위로 어긋나게 보내고(`RACE_OFFSETS`, `RACE_N`) 회차별 로그 줄 순서·소켓 STATUS 횟수를 센다. 겹치는 틈이 좁아 한 구간만 재현됨 → 먼저 넓게 훑고 재현 구간을 기본값으로

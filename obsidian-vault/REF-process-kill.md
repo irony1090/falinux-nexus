@@ -83,3 +83,19 @@
 - 대화형 셸은 종료 요청을 무시: bash는 SIGTERM 무시 / PowerShell 프롬프트는 Ctrl+C로 안 끝남 -> 10초 대기 뒤 SIGKILL·137(설계대로). DB 실측: `scroll-test`(215)·`scroll-test.ps1`(216) 요청 -> 약 10.4초 137 / 일반 스크립트 0.015초 143
 - `exec bash`로 끝나는 스크립트만 해당(스크립트 프로세스 자체가 대화형 bash가 됨). `exec` 없이 `bash`면 바깥 스크립트가 SIGTERM으로 끝나 바로 닫힘
 - 바꾸지 않음. 바꾸게 되면 후보 = Linux 종료 요청에 SIGHUP 추가 / Windows `ClosePseudoConsole`(CTRL_CLOSE_EVENT)
+
+## 내려 둠(DROPPED) — 미접속 장비의 강제 종료 (2026-11-24, 브랜치 `fix/dropped-process`)
+- 계기: 11-23 test3 worker가 재시작 때 주소 1순위(집 서버)로 옮겨 감 → test3 node 241 `move-falniux-home` 행이 PENDING·force로 남아 "종료 중"이 사라지지 않음. 끊긴 장비 행은 같은 worker가 돌아와야만 닫혔다
+- 결정(사용자): ① 강제 종료가 정해지는 **즉시** worker가 없으면 이 supervisor **DB 행만** 닫음, OS 프로세스는 안 죽임(새 supervisor가 쓰고 있을 수 있음) ② 상태 = 새 값 `DROPPED`(화면 "내려 둠", 종료 코드 NULL) ③ 다시 붙으면 미등록 process(재접속-B) ④ 단 끊긴 지 30초 안의 재접속이면 원래 강제 종료를 이어 보냄(재접속-30) ⑤ 주소 순서 로직은 유지
+
+| 언제 | 동작 | 코드 |
+|---|---|---|
+| 강제가 정해짐(force 버튼 · 10초 판정) + memory entry 없음 | `dropLocked` = `applyStatus(DROPPED)` + `PROCESS:UPDATE` + STATUS 4 | `processApi.go sendKill` → `processDrop.go` |
+| 강제가 이미 정해진 행의 worker가 끊김 | PENDING으로 뗀 뒤 바로 내려 둠 | `reconcileDisconnect` |
+| supervisor 시작 30초 뒤 한 번 | PENDING/PROCESS + force 중 entry 없는 것 내려 둠(그 사이 붙은 worker는 Rebind돼 빠짐) | `runDropSweep` · 쿼리 `ListForcedLive` |
+| 끊긴 지 30초 안에 재접속, 내려 둔 uid를 보고 | `MsgKill{force}` 직접(미등록 목록엔 worker 종료 STATUS로 빠짐) | `killDroppedRejoin` · 쿼리 `ListDroppedForced` |
+
+- 동시성: `drops.mu` 하나로 "entry 없음 판정 → 닫기"와 재접속(목록 조회 → Rebind)·끊김 처리를 한 줄로 세움. 끊긴 시각 = 메모리(`drops.gone`), supervisor 재시작이면 재접속-30 안 함(안전한 쪽)
+- 오래된 기록 정리(`ListExpiredProcesses`)에 DROPPED 포함 · 마이그레이션 `00023_process_dropped.sql`(CHECK 교체) · `CommandDropped` = 4(`IsCompleted` 포함, worker는 안 보냄) · 프론트 `STATUS_BY_CODE`에 5번째로
+- 경합(11-24 시험 1c로 재현): 끊김 처리가 먼저 내린 뒤 잠금을 기다리던 kill 요청이 entry 없음만 보고 또 내림 → STATUS 4 두 번(수정 전 70회 중 3회, kill이 SIGTERM보다 +3~+9ms 늦을 때). 수정 = `dropLocked`가 잠금 안에서 행을 다시 읽어 PENDING·PROCESS일 때만 · 덮어쓰기 막기 = `MarkProcessDone`에 `status <> 'DROPPED'`(재접속-30으로 죽인 프로세스의 종료 보고가 FAILED 137로 덮던 것)
+- 로그 `종료 전달 실패 ... call: correlator closed` = kill이 끊김 처리보다 먼저 도착한 정상 경로의 흔적(오류 아님)
