@@ -8,6 +8,13 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 11-24 인증번호(PIN) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261124-pin/`(파일 71개, 56M): `build/261124-pin_win`의 `supervisor.exe`(`SUPERVISOR-PIN-261124`)·`worker.exe`(`WORKER-PIN-261124`, 코드 변경 없음·묶음 규칙상 포함)·`web/`(`index-BlpYkplY.js` = test3용 `build/261124-pin`과 같음, `mail-logo.png` 있음) + 내려 둠 묶음의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음, 키 파일 없음). updater 제외. env 추가 없음(메일 env는 11-23에 들어감, 로고 = 서버 `PUBLIC_URL`의 `/mail-logo.png`)
+- 내용 = 메일 6자리 인증번호(`REF-email-pin.md`). **새 마이그레이션 `00024`**(`email_tokens` 다시 만듦 + `email_attempts`) — 배포 전에 보낸 메일 링크는 무효, 로그인 중인 사람은 그대로
+- **rollback 주의(임시 DB로 확인)**: 파일만 되돌리면 옛 빌드 시작·로그인은 되지만 **새 가입·재설정 메일이 500**(`token_hash` 칸 없음). 오래 되돌려 둘 거면 `00024`의 `-- +goose Down` 절 SQL을 돌리고 `goose_db_version`의 24 행을 지우거나 dbdump를 복원
+- 배포 뒤 확인 = 공개 `index.html`이 `index-BlpYkplY.js`(nexus·direct) · 직전 `index-Dzq3rzfK.js` = `text/html` · `/mail-logo.png` = `image/png` · `/api/users/email/verify` POST = 401(새 API) · 가입이나 재설정 메일 1통
+- 지금 공개(11-24 17시쯤) = `index-Dzq3rzfK.js`(아직 배포 전)
+
 ## 11-24 내려 둠(DROPPED) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261124-dropped/`(파일 72개): `build/261124-dropped_win`의 `supervisor.exe`(`SUPERVISOR-DROPPED-261124`)·`worker.exe`(`WORKER-DROPPED-261124`, worker 코드는 상태 값 추가뿐·묶음 규칙상 포함)·`web/`(`index-Dzq3rzfK.js` = test3용 `build/261124-dropped`와 같음) + 11-23 묶음의 `steps.json`·`nexus-steps/`에서 **`mailenv` 단계와 `02-mail-env.ps1`·`mail.env`(API 키)를 뺌** — 메일 env는 11-23에 서버 `supervisor.env`에 이미 들어갔고, `replace`로 서버 `nexus-steps/`의 키 파일도 지워짐. `updstore.Check` 오류 0. updater 제외
 - 내용 = 미접속 장비 강제 종료 내려 둠(`REF-process-kill.md` "내려 둠"). **새 마이그레이션 `00023`**(status CHECK 교체만). 옛 빌드도 DROPPED 문자열을 그대로 읽음 → rollback = 파일 복원만으로 돎(DROPPED 행은 남음)
