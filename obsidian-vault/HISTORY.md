@@ -70,19 +70,20 @@
 - 내 장비·관리자 타일 이동(마감, 10-30) → `INDEX-member-drag.md` (member-drag)
 - 업데이트 app(마감, 10-30~11-04, 설계·P1~P4·Files 타일·시험 실행·갈아치우기 + 10-30 점검) → `INDEX-update-app.md` (update-*·review-1030)
 - 공용 타일 틀(마감, 11-07, 공용 틀·메뉴 줄·설정·푸터 오른쪽) → `INDEX-tile-frame.md` (tile-frame·settings-footer)
+- 보드 닫기·종료 유예(마감, 11-05) → `INDEX-board-close.md` (board-close)
+- 소켓 재연결·끊김 표시(마감, 11-06) → `INDEX-socket-reconnect.md` (socket-reconnect)
+- 설정 두 겹(마감, 11-08) → `INDEX-settings-account.md` (settings-account)
+- 칼럼 흐름(마감, 11-11) → `INDEX-column-flow.md` (column-flow)
+- 계정(마감, 11-12) → `INDEX-account.md` (account)
+- 이메일 인증·찾기(마감, 11-23) → `INDEX-email.md` (email)
+- 메일 서식·6자리 인증번호(마감, 11-24) → `INDEX-email-pin.md` (email-pin)
 
 ## 주제별 history 색인 (공용 주제 · 진행 중 파트)
 > 날짜 엔트리는 각 파일에. 여기는 파일·주제·마지막 기록만.
 
 | 파일 | 주제 | 마지막 기록 |
 |---|---|---|
-| `history/account.md` | 계정: 로그인 기기·비밀번호 변경·평문 아이디(11-12 신설) ↔ `REF-account.md` | 11-12 조율 · 구현 · 확인(API 44·화면 23) · 사용자 확인 · 마감 · 11-13 로그인 자동완성 끄기(`fix/login-autocomplete`) |
-| `history/email.md` | 이메일 인증·비밀번호·아이디 찾기(11-23 신설·마감) ↔ `REF-email.md` | 11-23 서비스 비교 · Brevo 가입 · 구현 · 시험(run.sh·실제 Gmail) · 마감 · test3·집 서버 배포(키 넣는 단계 `mailenv`) |
-| `history/email-pin.md` | 6자리 인증번호·메일 서식(11-24 `email`에서 분할) ↔ `REF-email-pin.md` | 11-24 시안 · 결정 · 구현(서버·메일·화면) · 시험(run.sh 전체) · 실제 메일·폰 확인 · 마감 · 로그인 문구 개정 · 빌드(배포 전) |
-| `history/column-flow.md` | 칼럼 흐름: Grid 경계 걸침(11-11 신설) ↔ `REF-column-flow.md` | 11-11 조율·보드 구현·URL focus·관리 페이지·헤드리스 확인 · 사용자 확인 · 마감 |
-| `history/settings-account.md` | 설정 두 겹: 계정 + 이 브라우저(11-08 신설) ↔ `REF-settings-account.md` | 11-08 조율·구현·확인 24/24 · 사용자 확인 · 마감 · test3·집 서버 배포 |
-| `history/socket-reconnect.md` | 소켓 재연결 · 끊김 표시(11-06 신설) ↔ `REF-socket-reconnect.md` | 11-06 확인 14/14 · test3 교체 · 모바일 확인 · 마감 |
-| `history/board-close.md` | 보드 닫기 · 종료 유예(2026-11-05 신설) ↔ `REF-board-close.md` | 11-05 확인 13/13·9/9 · 사용자 확인 · 마감 |
+| `history/react-rework.md` | React 탁자 프론트(11-30 신설, 진행 중) ↔ `REF-react-rework.md` | 11-30 방향 확정(RR1(카드 방식 뜻) ~ RR6(배율 = 자유 확대·축소)) · RR3 고침(별도 supervisor + React) · 요구 원함-1(공유 구역) ~ 원함-4(카드 약속) · 1차 시안 3벌 -> 시안 가 + 짧은 꺾쇠 채택 · 12-01 서버 로직 서버-1(저장 단위)~서버-6(실시간 알림 범위) 확정(`-server`·`-server-rules`) · RR7(새 supervisor = 복사) · 계획 새로(`-plan`) |
 | `history/decisions.md` | 확정 결정 상세(2026-10-26 MEMORY 슬림화 때 신설) ↔ `REF-decisions.md` | 10-26 밤 MEMORY 9.9k -> 5.8k자 |
 | `history/decisions-ui.md` | 확정 결정 상세: 화면(2026-10-29 분할) ↔ `REF-decisions-ui.md` | 10-29 터치 제스처·끌기(파트(타일 끌기) 마감) |
 | `history/current-archive-8.md` | CURRENT에서 내려보낸 줄 원문(2026-11-12~) | 11-12: 11-11 미니맵·칼럼 흐름 마감·빌드 줄, 11-12 푸터 배지 줄 · 11-23: 11-12 계정·알림 마감·빌드 줄 |

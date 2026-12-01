@@ -95,13 +95,11 @@ sqlc.yaml  README.md  .gitignore
 
 ## reference 인덱스
 - **★ 반복 주제(프로젝트 무관, 다른 프로젝트에서도 생김)**: `REF-mobile-viewport.md`(모바일 키보드·뷰포트, Edge 하단 막대 오류 실측) / `REF-util.md`(범용 유틸)
-- 설계/재사용 지식(위 모듈 현황표에 있는 것 말고): `REF-decisions.md`·`REF-decisions-ui.md`(확정 결정 상세) · `REF-test-env.md`(테스트 환경·함정) · `REF-test-isolation.md`(격리 실행 = 임시 DB + 5051, 11-11 분할) · `REF-photo-upload.md`(폰 사진 올리기 도구, 11-02 분할) · `REF-test-scripts*.md`(확인 스크립트 재작성 명세, 날짜별 5개) · `REF-external-access.md`(외부 접속 test1~3 = 8011~8013) · `REF-demo.md`(시연 데이터) · `REF-worker-screen.md`(worker 화면 송출, 아이디어) · **집 서버(운영)**: `REF-home-server.md`(서버 PC·옛 터널) · `REF-home-direct.md`(지금 경로 = iptime + Caddy 직통) · `REF-home-deploy.md`(배포·업데이트) · **이메일 인증·찾기(11-23 마감)**: `REF-email.md`(Brevo, 보내는 도메인 = 루트 `irony1090.app`, 구현 표·DNS·API 키)
+- 설계/재사용 지식(위 모듈 현황표에 있는 것 말고): `REF-decisions.md`·`REF-decisions-ui.md`(확정 결정 상세) · `REF-test-env.md`(테스트 환경·함정) · `REF-test-isolation.md`(격리 실행 = 임시 DB + 5051, 11-11 분할) · `REF-photo-upload.md`(폰 사진 올리기 도구, 11-02 분할) · `REF-test-scripts*.md`(확인 스크립트 재작성 명세, 날짜별 5개) · `REF-external-access.md`(외부 접속 test1~3 = 8011~8013) · `REF-demo.md`(시연 데이터) · `REF-worker-screen.md`(worker 화면 송출, 아이디어) · **집 서버(운영)**: `REF-home-server.md`(서버 PC·옛 터널) · `REF-home-direct.md`(지금 경로 = iptime + Caddy 직통) · `REF-home-deploy.md`(배포·업데이트)
+- **React 탁자 프론트(진행 중, 11-30~)**: 지금 supervisor + Vue 프론트는 그대로 두고 **별도 supervisor + 카드 방식 React 프론트**를 새로 만듦(데이터 따로, worker는 그대로), community 보드 유틸 복사, 요구 = `-wants`, 시안 = `-mock` → `REF-react-rework.md`(결정) · `-plan`(계획) · `-board`(community 보드 제약) · `-inventory`(옮길 것) · `-server`·`-server-rules`(서버 로직, 12-01~)
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **진행 중 파트**: 없음 / 직전 마감 = 메일 서식·6자리 인증번호 11-24 `REF-email-pin.md`(배포 끝) / 이메일 인증·찾기 11-23 마감·배포 / 마감 파트 목록 = `HISTORY.md` "마감 파트"
-- **보드 닫기·종료 유예(11-05)**: `REF-board-close.md`(루트 ×·확인 창·`?mode=kill`·서버 10초 판정)
-- **소켓 재연결·끊김 표시(11-06)**: `REF-socket-reconnect.md`(포기 없음·화면 복귀 wake·PING 확인·다시 붙으면 터미널 스냅샷)
-- **설정 두 겹(11-08, 진행 중)**: `REF-settings-account.md`(계정 = 서버·push / 이 브라우저에서만 = userPrefs 우선 / 계정 값 사본)
+- **진행 중 파트**: React 탁자 프론트(11-30~, 위 줄) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"(11월 마감 7개 = 보드 닫기·소켓 재연결·설정 두 겹·칼럼 흐름·계정·이메일·메일 인증번호, 12-01 INDEX로 접음)
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - **마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터)**: 목록·최근 순서 = `HISTORY.md` "마감 파트"
