@@ -7,8 +7,8 @@
 | 자리 | 값 |
 |---|---|
 | 경로 | 브라우저 -> `125.143.1.21`(iptime, DDNS `irony1090.iptime.org`) :80·:443 -> 서버 PC `192.168.0.2` Caddy -> `localhost:8013` |
-| DNS(Cloudflare) | `nexus`·`direct` 둘 다 CNAME `irony1090.iptime.org`, **DNS 전용(회색)** |
-| Caddy | `C:\Caddy\`(v2.11.7) · 서비스 `caddy` 자동 시작 · 인증서 `C:\Caddy\data` · 로그 `C:\Caddy\caddy.log` · 사이트 `nexus.irony1090.app, direct.irony1090.app` |
+| DNS(Cloudflare) | `nexus`·`direct`·`atcha`(11-27) 모두 CNAME `irony1090.iptime.org`, **DNS 전용(회색)** |
+| Caddy | `C:\Caddy\`(v2.11.7) · 서비스 `caddy` 자동 시작 · 인증서 `C:\Caddy\data` · 로그 `C:\Caddy\caddy.log` · 사이트 `nexus.irony1090.app, direct.irony1090.app` -> `localhost:8013` / `atcha.irony1090.app` -> `localhost:8012`(11-27 추가, Nexus 아님) |
 | iptime | 서버 PC `192.168.0.2` DHCP 고정 할당(10-28) · 포트포워딩 `80`·`https`(TCP 80·443 -> `.2`), 기존 `front` 5173~5174는 비활성화 |
 | cloudflared | Stopped·Disabled(삭제 전). 되돌리기 = `주소-전환-명령.md` "되돌리기" |
 | 인증서 | Let's Encrypt, `direct` = tls-alpn-01 · `nexus` = http-01로 발급 -> 80·443 둘 다 밖에서 열림 |
@@ -23,6 +23,19 @@
 - 전환 직후 쓰던 브라우저는 옛 연결·DNS 기억으로 한동안 Cloudflare 경유(trace 열림). `nslookup`은 OS 캐시를 안 거침 -> 다른 브라우저 또는 `ipconfig /flushdns` + 브라우저 소켓 Flush
 - `nexus` 레코드는 구름만 회색으로 바꾸면 안 됨(대상 `cfargotunnel.com`은 공개 IP 없음) — 대상도 iptime으로
 - DNS가 바뀐 뒤에 Caddyfile에 이름 추가(먼저 하면 발급 실패 반복 -> Let's Encrypt 제한)
+
+## 도메인 추가 절차 (2026-11-27 `atcha`로 실제 수행)
+| 순서 | 할 일 |
+|---|---|
+| 1 | Cloudflare DNS: CNAME `<이름>` -> `irony1090.iptime.org`, DNS 전용(회색)·TTL 자동. 밖에서 `dig`로 집 IP 확인 |
+| 2 | 백업 `Copy-Item C:\Caddy\Caddyfile C:\Caddy\Caddyfile.bak-<날짜>` 뒤 **별도 사이트 블록**을 `Add-Content -Encoding ascii`로 덧붙임(기존 `nexus, direct` 줄에 이름을 붙이면 8013으로 감) |
+| 3 | `caddy.exe validate --config C:\Caddy\Caddyfile` -> `Valid configuration` |
+| 4 | `caddy.exe reload --config C:\Caddy\Caddyfile`(끊김 없음. `Restart-Service caddy`는 Nexus 접속이 잠깐 끊김) |
+| 5 | 밖에서 `curl`·`openssl s_client`로 인증서·응답 확인 |
+
+- 포트포워딩·방화벽은 그대로(80·443 공용). 뒤 서버가 안 떠 있어도 인증서는 발급되고 응답만 502
+- 인증서가 발급되면 공개 기록(Certificate Transparency)에 이름이 올라 **몇 분 안에 봇 요청이 옴**(11-27 `robots.txt`·`/` 요청이 `caddy.log`에 502로 찍힘) -> 서버를 띄울 때는 로그인 없이 열리는 화면이 없게
+- 11-27 결과: `atcha` 인증서 Let's Encrypt(11-27 ~ 2027-02-25), 밖에서 502(8012 아직 안 뜸)·`nexus` 200 유지. **8012는 사용자가 "할 것 같다"고 한 값** — 바뀌면 Caddyfile 숫자만 고치고 3·4
 
 ## 진행 기록 (2026-10-28 계획 -> 같은 날 밤 완료)
 - 방향: Cloudflare = DNS만(회색 구름), 트래픽 중계(cloudflared 터널) 뺌. iptime 포트포워딩 80·443 -> 서버 PC Caddy(HTTPS 자동) -> `localhost:8013`

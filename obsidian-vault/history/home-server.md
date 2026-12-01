@@ -18,3 +18,8 @@
 - 같은 날: 대안 비교(안 A Tailscale / 안 B 포트포워딩 / 안 C 유지) -> 사용자가 안 B 쪽 질문 진행(HTTPS = Caddy, 유동 IP = 이미 있는 iptime DDNS). 계획(안) → `REF-home-direct.md` "진행 기록"(2026-10-28 분할)
 - 같은 날: DNS `direct` 추가 완료(3단계). Caddy 설치 = PowerShell zip 직접 받기. 사용자 요청으로 user vault에 체크리스트 `user/home-server/직통-전환.md` 작성 + user vault 이미지 주제별 폴더 정리(`board-keyboard`·`phone-bug-1026`·`ct-field`·`term-ime`·`home-server`, `vrKeyboad` -> `vrKeyboard` 철자 수정), Claude vault 참조 11개 파일 경로 갱신
 - 같은 날 오후: 회사에서 4(방화벽)·Caddyfile 전역 설정 판(storage·log)·7(서비스 `caddy` 수동 등록, Stopped) 완료. 외부 접속 시험 = `125.143.1.21:443` 시간 초과(포트포워딩 전, 예상대로). 설명: Caddy 역할(리버스 프록시 + 인증서), CNAME 조회 순서, `nexus` 구름만 회색 금지. **사용자: 오늘 밤 집에서 1·2·6 진행 예정**
+
+## 2026-11-27 — Node.js 20 -> 24 LTS (사용자 실행)
+- 질문 "nvm을 깔까" -> Windows라 nvm-windows(기존 Node 제거 필요·`nvm use` 관리자)이고 Node 앱이 atcha 하나뿐이라 안 씀으로 결정(사용자)
+- 깔려 있던 것 = winget `OpenJS.NodeJS.20` 20.11.0(버전 고정 패키지라 upgrade해도 20.x까지) -> `winget uninstall OpenJS.NodeJS.20` + `winget install OpenJS.NodeJS.LTS` -> `node -v` = v24.22.1 · npm 11.19.1
+

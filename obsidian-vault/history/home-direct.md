@@ -11,3 +11,11 @@
 - REF-home-server가 10k자에 닿아 직통 부분을 `REF-home-direct.md`로 분할
 - 남은 것: 보드 `imx8mp-f24` online 확인 · 며칠 뒤 `cloudflared service uninstall` + Zero Trust 터널 삭제
 - 같은 밤: 1(내부 IP 고정) `192.168.0.2` 등록(사용자) · 재부팅 영향 질문 -> 자동 시작 전부 되어 있음, 열린 터미널만 사라짐
+
+## 2026-11-27 — 도메인 `atcha` 추가 (사용자 실행, Claude 밖에서 확인)
+- 사용자: Cloudflare에 `atcha` CNAME `irony1090.iptime.org`(DNS 전용·TTL 자동) 추가 -> Caddy에 넣어 달라는 요청. 뒤 서버 포트는 미정("8012로 할 것 같다"), 아직 안 뜸
+- Caddyfile에 `atcha.irony1090.app { reverse_proxy localhost:8012 }` 블록 덧붙임(백업 `Caddyfile.bak-261127`) -> `validate` Valid -> 반영
+- 확인(밖): 인증서 `CN = atcha.irony1090.app`, Let's Encrypt, 11-27 ~ 2027-02-25 · 응답 502(`dial tcp [::1]:8012 ... refused`, 예상대로) · `nexus` 200
+- `caddy.log`에 발급 직후 봇 요청(`AntiCloneBot` `/robots.txt` 등)이 찍힘 = 인증서 공개 기록을 보고 옴
+- 절차는 `REF-home-direct.md` "도메인 추가 절차"
+
