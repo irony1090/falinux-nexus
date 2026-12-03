@@ -45,7 +45,10 @@ export interface BoardHandle {
   view(): Rect | undefined // 지금 보이는 영역(보드 좌표). 탁자 위 창을 열 자리 고를 때(GT1)
 }
 
-/** C2-1 펼친 항목: w·h(보드 좌표) 크기로 맨 위 층, 집기·크기 조절 안 됨. id가 생기면 카메라를 저장하고 배율 1로 그 항목에(expandCam), 없어지면 저장한 카메라로. h만 바뀌면 카메라는 그대로 */
+/** N7: 키보드 위 보이는 영역(보드 화면 px). 세로 = top ~ h */
+export interface KeyboardView { w: number; h: number; top: number }
+
+/** C2-1 펼친 항목: w·h(보드 좌표) 크기로 맨 위 층, 집기·크기 조절 안 됨. id가 생기면 카메라를 저장하고 배율 1로 그 항목에(expandCam), 없어지면 저장한 카메라로. h만 바뀌면 카메라는 그대로, top이 바뀌면 다시 맞춤 */
 export interface BoardExpand extends ExpandInset { id: string; w: number; h: number }
 
 export interface BoardProps {
@@ -110,6 +113,7 @@ export interface BoardProps {
   under?(s: number): ReactNode // 보드 좌표 층(카드·점 격자 아래, 카메라를 따라감). s = 지금 배율. 누르기는 지나감
   over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). CSS 변수 --board-s = 지금 배율(다시 안 그려도 따라감)
   onKeyboard?(open: boolean): void // 모바일 키보드 열림·닫힘(N7 판정, 어느 입력칸이든)
+  keyboardFit?(el: Element, view: KeyboardView): Cam | null | undefined // N7 맞춤을 사용처가 정함: Cam = 그 카메라로, null = 안 움직임, undefined = 기본(입력칸 가운데). Nexus 터미널 카드(F6)
   style?: CSSProperties
 }
 
@@ -196,8 +200,9 @@ export function Board(p: BoardProps) {
   const boardCur = useRef<string | undefined>(undefined) // BU1: 보드가 마지막으로 맞춘 자석 카드(사용처가 바꾼 selected와 구별)
   const born = useRef<Map<string, number> | null>(null) // BU2: 항목 id -> 나타나기 시작한 시각(처음 그린 항목은 0)
   // N7 키보드 맞춤: base = 키보드 없을 때 보이는 높이, saved = 키보드 열리기 직전 카메라, restoring = 닫혀서 돌아가는 중
-  // fit = 마지막으로 맞춘 입력칸과 그때 보이는 높이(열린 동안 높이가 더 바뀌면 다시 맞춤, 사용자가 움직이면 지움)
-  const kb = useRef({ base: 0, w: 0, open: false, saved: undefined as Cam | undefined, wait: 0, restoring: false, fit: undefined as { el: Element; h: number } | undefined })
+  // fit = 마지막으로 맞춘 입력칸과 그때 보이는 높이(열린 동안 높이가 더 바뀌면 다시 맞춤, 사용자가 움직이면 지움), from = 열리기 직전 화면 높이
+  const kb = useRef({ base: 0, w: 0, open: false, saved: undefined as Cam | undefined, wait: 0, restoring: false, fit: undefined as { el: Element; h: number } | undefined, from: 0 })
+  const prevVp = useRef<Viewport>(undefined) // 화면 크기 변화의 기준(지난 크기)
   const zoom = p.zoom ?? DEFAULT_ZOOM // 제스처 처리기는 처음 값을 씀 -> 사용처는 상수로 넘길 것
   const tune = { ...DEFAULT_TUNE, ...p.tune }
   // PF1: 카메라는 보드 안 값이 기준. 사용처의 cam은 값이 바뀐 때만 따라간다(뒤로 가기 등), 늦게 돌려준 같은 값은 무시
@@ -420,15 +425,27 @@ export function Board(p: BoardProps) {
 
   // ---- N7 키보드 맞춤(터치 기기만) ----
   // 배율 = 1 미만이면 1까지, 1 이상이면 지금 배율 유지. 입력칸이 화면 가로 - 마진 x 2보다 넓어지면 그만큼만. 입력칸 가운데 = 키보드 위 보이는 영역 가운데
-  const fitInput = (el: Element, view: { w: number; h: number; top: number }) => {
+  const fitInput = (el: Element, view: KeyboardView): boolean => {
     const k = rendered.current, hb = host.current?.getBoundingClientRect()
-    if (!k || !hb) return
+    if (!k || !hb) return false
+    const own = S.current.p.keyboardFit?.(el, view)
+    if (own === null) return (kb.current.fit = undefined), false
+    if (own) {
+      kb.current.fit = { el, h: view.h }
+      animateTo(own)
+      return true
+    }
     const r = el.getBoundingClientRect(), q = screenScale(host.current!)
     const a = toWorld(k, { x: (r.left - hb.left) / q, y: (r.top - hb.top) / q }), b = toWorld(k, { x: (r.right - hb.left) / q, y: (r.bottom - hb.top) / q })
     const margin = S.current.magnet?.margin ?? DEFAULT_MAGNET.margin
     const s = clamp(Math.min((view.w - margin * 2) / Math.max(1, b.x - a.x), Math.max(1, k.s)), zoom.min, zoom.max)
     kb.current.fit = { el, h: view.h }
     animateTo({ s, tx: view.w / 2 - ((a.x + b.x) / 2) * s, ty: (view.top + view.h) / 2 - ((a.y + b.y) / 2) * s })
+    return true
+  }
+  const kbView = (): KeyboardView | undefined => {
+    const vv = window.visualViewport, el = host.current, vp = S.current.vp
+    return vv && el && vp ? { w: vp.w, h: vp.h, top: Math.max(0, (vv.offsetTop - el.getBoundingClientRect().top) / screenScale(el)) } : undefined
   }
   // 누른 칸의 보드 좌표: 글 편집 칸은 커서 줄, 나머지는 칸 전체
   const focusRect = (el: Element): Rect | undefined => {
@@ -442,7 +459,7 @@ export function Board(p: BoardProps) {
   }
   const boardInput = (el: Element | null) => (el && el.matches(FOCUS_INPUT) && el.closest('[data-board-host]') === host.current && el.closest('[data-board-item]') ? el : null) // 안쪽 창 보드의 입력칸은 그 보드가
   // 키보드 열림·닫힘 판정 = 기준 높이 방식(REF-mobile-viewport.md 2절). 기준은 닫힌 동안 올라가기만 한다(열리는 도중 줄어든 높이를 기준으로 삼지 않게)
-  const watchKeyboard = (vv: VisualViewport, view: { w: number; h: number; top: number }) => {
+  const watchKeyboard = (vv: VisualViewport, view: KeyboardView) => {
     const b = kb.current, full = vv.height * vv.scale, w = vv.width * vv.scale
     if (Math.abs(w - b.w) > 1) {
       b.w = w
@@ -450,7 +467,9 @@ export function Board(p: BoardProps) {
     }
     if (!b.open) {
       if (full >= b.base - KB_GAP) return void (b.base = Math.max(b.base, full))
+      if (!S.current.coarse) return void (b.base = full) // 터치 기기가 아니면 키보드가 아니라 창 크기 변화
       b.open = true
+      b.from = S.current.vp?.h ?? 0
       clearTimeout(b.wait)
       S.current.p.onKeyboard?.(true)
       const el = S.current.coarse ? boardInput(document.activeElement) : null
@@ -463,7 +482,12 @@ export function Board(p: BoardProps) {
       S.current.p.onKeyboard?.(false)
       const to = b.saved
       b.saved = undefined
-      if (!to) return
+      if (!to) {
+        // 재발 방지(시험-F6-5): 열린 동안 건너뛴 "가운데 고정"이 닫힐 때만 적용되면 키보드 높이의 절반만큼 밀린다
+        // -> 돌아갈 카메라가 없으면 기준 높이를 열리기 직전으로 되돌려, 닫힌 뒤 높이를 그것과 비교하게 한다
+        if (prevVp.current && b.from) prevVp.current = { ...prevVp.current, h: b.from }
+        return
+      }
       animateTo(to, () => (kb.current.restoring = false))
       b.restoring = true // animateTo 안의 stopMotion이 지우므로 그 뒤에 켠다
     } else if (b.fit && Math.abs(view.h - b.fit.h) > 1 && document.activeElement === b.fit.el) {
@@ -506,7 +530,6 @@ export function Board(p: BoardProps) {
   }, [vp, cam])
 
   // 화면 크기가 바뀌면: 자석 = 지금 카드 다시 맞춤, 그 밖 = resizeAnchor 지점 고정(+ 보기 모드는 범위 다시 맞춤). 키보드로 바뀐 건 N7이 맡는다
-  const prevVp = useRef<Viewport>(undefined)
   useEffect(() => {
     const prev = prevVp.current
     prevVp.current = vp
@@ -641,23 +664,30 @@ export function Board(p: BoardProps) {
 
   // C2-1: 펼치기 전 카메라를 기억했다가 접으면 돌아감(DQ10). 펼친 채 다른 항목으로 바꿔 펼쳐도 처음 기억한 카메라
   const expSaved = useRef<Cam>(undefined)
-  const expId = p.expanded?.id
+  const expId = p.expanded?.id, expTop = p.expanded?.top
   useEffect(() => {
     const s = S.current, e = s.p.expanded
     if (!s.vp || !s.cam) return
     if (!e) {
       const to = expSaved.current
       expSaved.current = undefined
-      if (to) animateTo(to)
+      if (!to) return
+      // 키보드가 열린 채 접힘(F6: 띄우기 -> 카메라 방식으로 바꿈) = 열기 전 카메라를 N7에 돌려주고 입력칸에 다시 맞춤
+      const b = kb.current, el = b.open && s.coarse ? boardInput(document.activeElement) : null, view = el ? kbView() : undefined
+      if (el && view) {
+        b.saved = to
+        if (fitInput(el, view)) return
+      }
+      animateTo(to)
       return
     }
     const it = s.p.items.find((x) => x.id === e.id)
     if (!it) return
-    expSaved.current ??= s.cam
+    expSaved.current ??= kb.current.saved ?? s.cam // N7이 이미 맞춘 뒤 펼침 = 돌아갈 곳은 키보드 열기 전 카메라
     kb.current.saved = undefined
     kb.current.fit = undefined
     animateTo(expandCam(sized(it), s.vp, e, zoom))
-  }, [expId, !!vp, !!cam])
+  }, [expId, expTop, !!vp, !!cam])
 
   // M5: 방향키로 다음 카드(입력칸에서는 무시). 넘치는 카드는 그 방향으로 먼저 이동
   useEffect(() => {
@@ -937,8 +967,8 @@ export function Board(p: BoardProps) {
         if (b.open) {
           // 열린 채 다른 입력칸으로: 저장한 카메라는 그대로, 새 입력칸에 맞춤
           focusTimer = window.setTimeout(() => {
-            const vv = window.visualViewport, hb = host.current?.getBoundingClientRect()
-            if (vv && hb && s.vp) fitInput(tg, { w: s.vp.w, h: s.vp.h, top: Math.max(0, (vv.offsetTop - hb.top) / screenScale(el)) })
+            const view = kbView()
+            if (view) fitInput(tg, view)
           }, 50)
           return
         }

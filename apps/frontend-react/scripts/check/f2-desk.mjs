@@ -58,6 +58,16 @@ async function waitFor(fn, ms = 4000, step = 100) {
 }
 const near = (a, b, tol = 1.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol
 const S = (id) => `[data-board-item="${id}"]`
+// 초점-1(머리 띠 두 번 누르기 = 가로 맞춤, F5부터): 좌우 12를 남기고 가로 가득(최대 200%), 세로는 남으면 가운데·넘치면 카드 위 끝이 12
+const fitWidthOk = (page, b, k) => {
+  const v = page.viewportSize()
+  if (!k || !b) return false
+  const wide = near(k.s, 2, 0.01) || (near(b.x, 12, 3) && near(b.x + b.width, v.width - 12, 3))
+  const upright = b.height > v.height - 23 ? near(b.y, 12, 3) : near(b.y + b.height / 2, v.height / 2, 3)
+  return wide && near(b.x + b.width / 2, v.width / 2, 3) && upright
+}
+const fitWidthCam = (page, id) => waitFor(async () => { const k = await settleCam(page); return fitWidthOk(page, await box(page, id), k) ? k : false }, 6000)
+const boxFmt = (b) => (b ? `x ${Math.round(b.x)}~${Math.round(b.x + b.width)} y ${Math.round(b.y)}~${Math.round(b.y + b.height)}` : '없음')
 const fmt = (o) => JSON.stringify(o)
 
 const camOf = (page) =>
@@ -530,7 +540,7 @@ async function gCam() {
   const sOf = async () => (await settleCam(page)).s
   const centerWorld = (k) => ({ x: (640 - k.tx) / k.s, y: (400 - k.ty) / k.s })
 
-  check('배율 알약 4칸: 축소 · % · 확대 · 전체', (await page.getByRole('button', { name: '축소' }).count()) === 1 && (await page.getByTitle('100%로').count()) === 1 && (await page.getByRole('button', { name: '확대' }).count()) === 1 && (await page.getByRole('button', { name: '전체' }).count()) === 1)
+  check('배율 알약 4칸: 축소 · % · 확대 · 전체', (await page.getByRole('button', { name: '축소' }).count()) === 1 && (await page.getByTitle('100%로').count()) === 1 && (await page.getByRole('button', { name: '확대' }).count()) === 1 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 1)
   check('처음 `100%`', (await pct()).trim() === '100%', await pct())
   let k = await camOf(page)
   const c0 = centerWorld(k)
@@ -546,7 +556,7 @@ async function gCam() {
   await page.getByTitle('100%로').click()
   const s3 = await sOf()
   check('% 칸을 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
-  await page.getByRole('button', { name: '전체' }).click()
+  await page.getByRole('button', { name: '전체', exact: true }).click()
   const k4 = await settleCam(page)
   const host = await hostBox(page)
   const boxes = await Promise.all(all.map((c) => box(page, c.id)))
@@ -584,7 +594,7 @@ async function gCam() {
   const tol = Math.max(15, 2 / kmini)
   check('지도를 누르면 그곳이 화면 가운데로(배율 그대로)', near(scr.x, 640, tol) && near(scr.y, 400, tol) && near(k5.s, 1, 0.003), `화면 ${Math.round(scr.x)},${Math.round(scr.y)} s=${k5.s} (허용 ±${Math.round(tol)})`)
 
-  // 머리 띠 두 번 누르기 = 그 카드가 가운데 100%
+  // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤
   await gotoBoard(page, hash, '0,0,0.6', 4)
   const t6 = page.locator(`${S(C2.id)} [data-card-title]`).first()
   await t6.waitFor({ state: 'visible', timeout: 8000 })
@@ -593,9 +603,9 @@ async function gCam() {
   await page.mouse.click(hp.x, hp.y)
   await sleep(80)
   await page.mouse.click(hp.x, hp.y)
-  const k6 = await waitFor(async () => { const k = await settleCam(page); return near(k.s, 1, 0.003) ? k : false }, 6000)
+  const k6 = await fitWidthCam(page, C2.id)
   const cb = await box(page, C2.id)
-  check('머리 띠 두 번 누르기 = 그 카드가 가운데 100%', !!k6 && near(cb.x + cb.width / 2, 640, 3) && near(cb.y + cb.height / 2, 400, 3), `s=${k6?.s} 카드 가운데 ${Math.round(cb.x + cb.width / 2)},${Math.round(cb.y + cb.height / 2)}`)
+  check('머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(최대 200%)', fitWidthOk(page, cb, k6), `s=${k6?.s} 카드 ${boxFmt(cb)}`)
   await ctx.close()
 }
 
@@ -1018,15 +1028,15 @@ async function gName() {
   check('비우고 Enter = 서버 이름이 null', await nameIs(C1.id, null), String(await nameOf(C1.id)))
   check('자동 제목으로 돌아오면 툴팁에서 "자동 제목:"이 사라짐', !(((await tip(pA, C1.id)) ?? '')).includes('자동 제목:'), await tip(pA, C1.id), true)
 
-  // ---- 머리 띠 빈 자리 두 번 누르기 = 예전처럼 카드 가운데 100% ----
+  // ---- 머리 띠 빈 자리 두 번 누르기 = 예전처럼 카메라가 그 카드로(가로 맞춤) ----
   await gotoBoard(pA, hash, '0,0,0.6', 4)
   const tb = await title(pA, C2.id).boundingBox(), xb = await pA.locator(`${S(C2.id)} [data-act="close"]`).boundingBox(), hb = await headBox(pA, C2.id)
   const gap = { x: (tb.x + tb.width + xb.x) / 2, y: hb.y + hb.height / 2 }
   check('(준비) 제목 끝과 닫기 버튼 사이에 빈 자리가 있음', xb.x - (tb.x + tb.width) >= 16, `빈 폭 ${Math.round(xb.x - (tb.x + tb.width))}px`)
   await dbl(pA, gap)
-  const kBlank = await waitFor(async () => { const k = await settleCam(pA); return near(k.s, 1, 0.003) ? k : false }, 6000)
+  const kBlank = await fitWidthCam(pA, C2.id)
   const cbl = await box(pA, C2.id)
-  check('머리 띠 빈 자리 두 번 누름 = 그 카드가 가운데 100%', !!kBlank && near(cbl.x + cbl.width / 2, 640, 3) && near(cbl.y + cbl.height / 2, 400, 3), `s=${kBlank?.s} 카드 가운데 ${Math.round(cbl.x + cbl.width / 2)},${Math.round(cbl.y + cbl.height / 2)}`)
+  check('머리 띠 빈 자리 두 번 누름 = 그 카드를 가로 맞춤(최대 200%)', fitWidthOk(pA, cbl, kBlank), `s=${kBlank?.s} 카드 ${boxFmt(cbl)}`)
   check('빈 자리 두 번 누름은 이름 입력칸을 안 띄움', (await inputCount(pA, C2.id)) === 0, `${await inputCount(pA, C2.id)}개`)
   // 같은 배율 0.6에서 제목 글자를 두 번 누르면 이름 고치기 — 카메라는 그대로
   await gotoBoard(pA, hash, '0,0,0.6', 4)
@@ -1087,10 +1097,10 @@ async function gName() {
     check(`${who}: 툴팁에 자동 제목은 있고 "두 번 눌러 이름 바꾸기"는 없음`, tv.includes(`자동 제목: ${auto1}`) && !tv.includes('두 번 눌러 이름 바꾸기'), tv)
     const k0 = await camOf(p)
     await dbl(p, await center(title(p, C1.id)))
-    const kv = await waitFor(async () => { const k = await settleCam(p); return near(k.s, 1, 0.003) ? k : false }, 6000)
+    const kv = await fitWidthCam(p, C1.id)
     const cv = await box(p, C1.id)
     check(`${who}: 제목을 두 번 눌러도 입력칸이 안 뜸`, (await inputCount(p, C1.id)) === 0 && (await p.locator('[data-card-name]').count()) === 0, `${await inputCount(p, C1.id)}개`)
-    check(`${who}: 제목 두 번 누름 = 빈 자리처럼 카드 가운데 100%`, !!kv && near(cv.x + cv.width / 2, 640, 3) && near(cv.y + cv.height / 2, 400, 3), `s=${kv?.s} 시작 ${fmt(k0)} 카드 가운데 ${Math.round(cv.x + cv.width / 2)},${Math.round(cv.y + cv.height / 2)}`)
+    check(`${who}: 제목 두 번 누름 = 빈 자리처럼 카드를 가로 맞춤`, fitWidthOk(p, cv, kv), `s=${kv?.s} 시작 ${fmt(k0)} 카드 ${boxFmt(cv)}`)
   }
   await A.must('PUT', `/cards/${C1.id}/name`, { name: '신호로 바뀜' })
   check('주인이 이름을 바꾸면 방문자 B·C 화면 제목이 바로 바뀜', (await titleIs(pB, C1.id, '신호로 바뀜', 6000)) && (await titleIs(pC, C1.id, '신호로 바뀜', 6000)), `${await titleText(pB, C1.id)} / ${await titleText(pC, C1.id)}`)

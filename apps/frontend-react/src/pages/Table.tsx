@@ -2,8 +2,8 @@ import { Box, Button, CircularProgress, Snackbar, Typography } from '@mui/materi
 import { mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type MenuItem, type Pt, type TapInfo } from '../board'
-import { useStore } from '../common/util/useStore'
+import { Board, bounds, useBoardUrl, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
+import { useStore, useStoreSel } from '../common/util/useStore'
 import type { Card, CardKind } from '../feature/desk/api/desk.api'
 import type { CardBodyProps } from '../feature/desk/cardBody'
 import { revealStore } from '../feature/desk/cardActs'
@@ -23,7 +23,10 @@ import { ARROW, nearestInDir, revealCam, revealShift } from '../feature/desk/nav
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
-import { ensure, prune } from '../feature/process/store/term.store'
+import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
+import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
+import { containCam } from '../feature/process/util/kbFit'
+import { ensure, prune, termStore } from '../feature/process/store/term.store'
 import { deskKeysOffAt } from '../feature/process/util/keysOff'
 import { boardLook, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
@@ -53,6 +56,7 @@ const viewCenter = (h: BoardHandle | null) => {
   return v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined
 }
 const inHead = (t: Element | null) => !!t?.closest(`[${HEAD_ATTR}]`) && !t.closest('[data-board-ui]')
+const ZOOM_MIN = 0.2 // 보드 기본 배율 하한(DEFAULT_ZOOM)
 
 export function Table() {
   const { hash: param } = useParams()
@@ -63,6 +67,9 @@ export function Table() {
   const guest = !!useStore(authStore).auth?.guest
 
   useEffect(() => void loadBoards(), [])
+  useEffect(watchKb, [])
+  // 터미널에 입력 중(키보드 열림)이면 아래 알약 띠를 숨김 — 키보드 위로 따라 올라와 키 줄 자리를 덮는다(F6-2)
+  const termKb = useStoreSel(kbStore, (k) => k.open && !!k.termUid)
   useEffect(() => view(hash), [hash])
   useEffect(() => () => view(null), [])
 
@@ -86,13 +93,14 @@ export function Table() {
           </Box>
         </Box>
       )}
-      <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+      <Box data-desk-foot="" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: termKb ? 'none' : 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
         <BoardPill />
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1 }}>
           <TransferPill />
           <AccountPill />
         </Box>
       </Box>
+      <TermKeyBar />
       <InstancePick />
       <ZoneSettings />
       <DragChip />
@@ -207,6 +215,29 @@ function Desk() {
     return () => window.removeEventListener('keydown', onKey)
   }, [pick])
 
+  // ---- 모바일 키보드(F6, vault REF-react-rework-f6.md): 포커스 터미널을 카메라 맞춤 또는 띄우기 ----
+  const kb = useStore(kbStore)
+  const kbMode = useStore(kbModeStore)
+  // 열림 판정은 보드(터치 기기에서 높이가 120 넘게 줄어듦). 여기서도 터치 기기일 때만 받는다
+  const onKeyboard = useCallback((open: boolean) => setKbOpen(open && window.matchMedia('(pointer: coarse)').matches), [])
+  useEffect(() => () => setKbOpen(false), [])
+  const kbCard = kb.open && kb.termUid ? shown.find((c) => c.processUid === kb.termUid && !isSeat(c)) : undefined
+  // 띄우기 = 보드의 제자리 펼침: 그 카드만 화면 가로 x (보이는 높이 - 키 줄)로 맨 위에, 배율 1. 서버 크기는 그대로(이 탭이 크기 주인이면 PTY 크기는 따라감)
+  const barOn = useStoreSel(termStore, () => keyBarOn(kb.termUid)) // 실행이 끝나 키 줄이 사라지면 상자를 다시 잡음
+  const floatH = kb.bottom - kb.top - (barOn ? KEY_BAR_H : 0)
+  const floatBox: BoardExpand | undefined = kbCard && kbMode === 'float' && kb.w > 0 && floatH > 80 ? { id: String(kbCard.id), w: kb.w, h: floatH, top: kb.top } : undefined
+  // 카메라 방식: 작은 화면만 카드 전체가 키보드 위에 보이게. 큰 화면·띄우기 = 카메라 그대로(null). 터미널이 아닌 입력칸 = 보드 기본(undefined)
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+  const keyboardFit = useCallback((el: Element, v: KeyboardView) => {
+    const uid = el.closest('[data-term-uid]')?.getAttribute('data-term-uid')
+    if (!uid) return undefined
+    const id = el.closest('[data-board-item]')?.getAttribute('data-board-item')
+    const it = itemsRef.current.find((x) => x.id === id)
+    if (!it || kbModeStore.get() === 'float' || v.w >= SMALL_W) return null
+    return containCam(it, { w: v.w, top: v.top, bottom: v.h - (keyBarOn(uid) ? KEY_BAR_H : 0) }, ZOOM_MIN)
+  }, [])
+
   const selectRef = useRef<(id?: string) => void>(() => {})
   const renderItem = useCallback(
     (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => {
@@ -242,7 +273,7 @@ function Desk() {
     if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
   }
   selectRef.current = (id) => id !== sel && onSelect(id) // 새-4(누르면 고름): 터미널 몸통은 data-board-ui라 보드가 누름을 안 봄
-  // 머리 띠 두 번 누르기 = 그 카드를 화면 가운데 100%로. 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
+  // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(초점-1). 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? card(t.id) : undefined
     if (!c || !inHead(t.target)) return
@@ -320,6 +351,9 @@ function Desk() {
         items={items}
         edges={edges}
         focusOver
+        expanded={floatBox}
+        onKeyboard={onKeyboard}
+        keyboardFit={keyboardFit}
         renderItem={renderItem}
         mode="edit"
         bounded={false}
@@ -350,7 +384,7 @@ function Desk() {
         onPick={onPick}
         pressHint={(id) => (id ? undefined : { tap: false, dbl: false, hold: '탁자' })}
         under={() => <ZoneUnder />}
-        over={(s) => (
+        over={(s) => floatBox ? null : ( // 띄운 터미널 위로 구역 손잡이·이름표가 올라오지 않게
           <>
             <CardOverlaps cards={overlaps} />
             <NameTags cards={shown} s={s} />
@@ -360,9 +394,11 @@ function Desk() {
         style={{ width: '100%', height: '100%' }}
       />
       <ZoneDraw board={board} />
-      <MiniMap board={board} cards={shown} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)' }}>
-        <ZoomPill board={board} cards={shown} />
+      <Box data-desk-tools="" sx={{ display: kb.open && kb.termUid ? 'none' : 'contents' }}>
+        <MiniMap board={board} cards={shown} />
+        <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
+          <ZoomPill board={board} cards={shown} />
+        </Box>
       </Box>
     </>
   )

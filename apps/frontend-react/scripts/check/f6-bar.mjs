@@ -1,0 +1,273 @@
+// F6 시험 묶음 bar: 키 줄(F6-2) — 표시 조건 · 위치 · 키별 바이트 · Ctrl·Alt · 가로 밀기 · 곁 화면 숨김 · 방문자 단계 · 태블릿
+import {
+  BAR, KB, KEYS, PHONE, TABLET, T, around, barOf, barScroll, blur, bytesCheck, check, cleanup, closeAll, count, disarm, finger, focusedUid, goBoard, info, item, kbClose, kbOpen, keyCenter, keyOn, keySel, look, must, newBoard, openPage, rectOf, round, runShell, sleep, startRaw, statusOf, step, stopRaw, tapKey, tapTerm, typeLine, waitFor,
+} from './f6-lib.mjs'
+
+// 손짓에서 키 줄이 받은 사건(실패 원인 구분: pointerup인지 pointercancel인지, scroll이 왔는지)
+const recordPointer = (page) =>
+  page.evaluate(() => {
+    window.__ev = []
+    if (window.__evBound) return
+    window.__evBound = true
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'scroll'])
+      window.addEventListener(type, (e) => e.target instanceof Element && e.target.closest('[data-term-keybar]') && window.__ev.at(-1) !== type && window.__ev.push(type), true)
+  })
+const pointerLog = (page) => page.evaluate(() => window.__ev.join(' '))
+
+export async function gBar() {
+  const hash = await newBoard('f6-bar')
+  const t1 = await runShell(hash, { x: 48, y: 48, w: 720, h: 448 })
+  const t2 = await runShell(hash, { x: 48, y: 528, w: 720, h: 240 }) // 끝낼 터미널
+  const CAM = '0,100,0.5'
+  const visH = PHONE.h - KB
+  let page
+
+  await step('표시 조건', async () => {
+    page = await openPage(PHONE, { who: 'bar-phone' })
+    await goBoard(page, hash, CAM, [t1, t2])
+    check('(준비) 터치 기기: 터미널 머리 띠에 방식 버튼', (await count(page, `${item(t1.id)} [data-act="kb-mode"]`)) === 1)
+    check('키보드가 열리기 전(포커스 전)에는 키 줄 없음', (await barOf(page)) === null)
+    check('(준비) 터미널을 눌러 포커스', await tapTerm(page, t1), await focusedUid(page))
+    await sleep(400)
+    check('터미널 포커스만으로는(키보드 닫힘) 키 줄 없음', (await barOf(page)) === null)
+    const before = await around(page, t1)
+    check('(준비) 키보드 전: 알약 띠·축소 지도 보임, PgUp·PgDn 버튼 둘', before.foot === 'flex' && before.tools !== 'none' && before.pg === 2, before)
+
+    await kbOpen(page)
+    const bar = await barOf(page)
+    check('키보드 열림 + 터미널 포커스 + 실행 중 = 키 줄 있음', !!bar)
+    check('키 줄 = 화면 고정, 아래 끝 = 보이는 영역 아래 끝', bar?.pos === 'fixed' && Math.abs(bar.bottom - visH) <= 1, { bar: round(bar), visH })
+    check('키 줄 높이 40, 가로 = 화면 가로', Math.abs(bar?.h - BAR) <= 0.5 && bar.x === 0 && Math.abs(bar.w - PHONE.w) <= 0.5, round(bar))
+    const labels = await page.locator('[data-term-keybar] [data-key]').evaluateAll((es) => es.map((e) => e.getAttribute('data-key')))
+    check('키 = Esc Tab Ctrl Alt ← ↑ ↓ → | ~ / - PgUp PgDn(순서대로)', JSON.stringify(labels) === JSON.stringify(KEYS), labels)
+    check('폰에서는 넘쳐서 가로 스크롤', bar.scrollW > bar.clientW, { scrollW: bar.scrollW, clientW: bar.clientW })
+    const c = await rectOf(page, keySel('Esc'))
+    check('키 줄 위에 다른 것이 덮지 않음(Esc 가운데 = Esc)', await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-key]')?.getAttribute('data-key') === 'Esc', [c.x + c.w / 2, c.y + c.h / 2]))
+    const open = await around(page, t1)
+    check('키보드 열림 + 터미널 포커스: 아래 알약 띠(data-desk-foot) 숨김', open.foot === 'none', open)
+    check('키보드 열림 + 터미널 포커스: 배율 알약·축소 지도(data-desk-tools) 숨김', open.tools === 'none', open)
+    check('키보드 열림 + 터미널 포커스: 카드의 PgUp·PgDn 버튼 숨김', open.pg === 0, open)
+    check('열려도 터미널 포커스 유지', (await focusedUid(page)) === t1.uid)
+    await look(page, 'bar-phone-open')
+
+    await blur(page)
+    await sleep(600)
+    const out = await around(page, t1)
+    check('터미널 밖 포커스(키보드는 열린 채) = 키 줄 없음', (await barOf(page)) === null)
+    check('터미널 밖 포커스 = 알약 띠·축소 지도·PgUp·PgDn 다시 보임', out.foot === 'flex' && out.tools !== 'none' && out.pg === 2, out)
+    check('(준비) 다시 터미널을 누름', await tapTerm(page, t1))
+    await sleep(500)
+    check('다시 터미널 포커스 = 키 줄 다시', !!(await barOf(page)))
+    await kbClose(page)
+    const closed = await around(page, t1)
+    check('키보드 닫힘 = 키 줄 없음(포커스는 터미널)', (await barOf(page)) === null && (await focusedUid(page)) === t1.uid)
+    check('닫힘 = 알약 띠·축소 지도·PgUp·PgDn 복귀', closed.foot === 'flex' && closed.tools !== 'none' && closed.pg === 2, closed)
+  })
+
+  await step('키별 바이트', async () => {
+    const uid = t1.uid
+    await kbOpen(page)
+    check('(준비) 받은 바이트를 찍는 프로그램 실행', await startRaw(page, uid))
+    let lost = []
+    const key = async (label) => {
+      await tapKey(page, label)
+      if ((await focusedUid(page)) !== uid) lost.push(label)
+    }
+    await bytesCheck('글자 c(걸린 것 없음)', page, uid, () => page.keyboard.type('c'), '63')
+    await bytesCheck('Esc', page, uid, () => key('Esc'), '1b')
+    await bytesCheck('Tab', page, uid, () => key('Tab'), '09')
+
+    await bytesCheck('Ctrl 탭만', page, uid, () => key('Ctrl'), '')
+    check('Ctrl 탭 -> 걸림 표시(data-on=1)', await keyOn(page, 'Ctrl'))
+    await look(page, 'bar-phone-ctrl-on')
+    await bytesCheck('Ctrl 탭 -> c', page, uid, () => page.keyboard.type('c'), '03')
+    check('한 글자 쓰면 걸림 표시 사라짐', !(await keyOn(page, 'Ctrl')))
+    await bytesCheck('다음 c', page, uid, () => page.keyboard.type('c'), '63')
+
+    const f = await finger(page)
+    let at = await keyCenter(page, 'Ctrl')
+    await f.down(at)
+    await sleep(100)
+    check('Ctrl 누르는 동안 걸림 표시', await keyOn(page, 'Ctrl'))
+    await bytesCheck('Ctrl 누른 채 c d', page, uid, () => page.keyboard.type('cd'), '03 04')
+    await f.up()
+    await sleep(150)
+    check('누른 채 입력하고 떼면 해제', !(await keyOn(page, 'Ctrl')))
+    await bytesCheck('뗀 뒤 c', page, uid, () => page.keyboard.type('c'), '63')
+    check('누른 채 뗀 뒤에도 터미널 포커스', (await focusedUid(page)) === uid, await focusedUid(page))
+    await f.down(at)
+    await sleep(900) // 길게 누름(브라우저 길게 누름 메뉴 시간 넘김)
+    await bytesCheck('Ctrl 길게(0.9초) 누른 채 c', page, uid, () => page.keyboard.type('c'), '03')
+    await f.up()
+    await sleep(150)
+    await bytesCheck('길게 누름 뗀 뒤 c', page, uid, () => page.keyboard.type('c'), '63')
+    await disarm(page)
+
+    at = await keyCenter(page, 'Ctrl')
+    await f.down(at)
+    await sleep(100)
+    await f.cancel()
+    await sleep(150)
+    check('누르는 중 pointercancel -> 걸린 채 남음', await keyOn(page, 'Ctrl'))
+    await bytesCheck('pointercancel 뒤 c', page, uid, () => page.keyboard.type('c'), '03')
+    await bytesCheck('그 다음 c', page, uid, () => page.keyboard.type('c'), '63')
+    await disarm(page)
+
+    await key('Ctrl')
+    await key('Ctrl')
+    check('Ctrl 두 번 탭 = 해제(표시 없음)', !(await keyOn(page, 'Ctrl')))
+    await bytesCheck('두 번 탭 뒤 c', page, uid, () => page.keyboard.type('c'), '63')
+
+    await key('Alt')
+    check('Alt 탭 -> 걸림 표시', await keyOn(page, 'Alt'))
+    await bytesCheck('Alt + x', page, uid, () => page.keyboard.type('x'), '1b 78')
+    check('Alt 쓴 뒤 해제', !(await keyOn(page, 'Alt')))
+    await key('Ctrl')
+    await bytesCheck('Ctrl + ㅊ(insertText)', page, uid, () => page.keyboard.insertText('ㅊ'), '03')
+    await disarm(page)
+
+    await bytesCheck('← (보통 모드)', page, uid, () => key('←'), '1b 5b 44')
+    await bytesCheck('↑ (보통 모드)', page, uid, () => key('↑'), '1b 5b 41')
+    await bytesCheck('↓ (보통 모드)', page, uid, () => key('↓'), '1b 5b 42')
+    await bytesCheck('→ (보통 모드)', page, uid, () => key('→'), '1b 5b 43')
+    await bytesCheck('(준비) 앱 커서 모드 켬(m)', page, uid, () => page.keyboard.type('m'), '6d')
+    await bytesCheck('↑ (앱 커서 모드)', page, uid, () => key('↑'), '1b 4f 41')
+    await bytesCheck('← (앱 커서 모드)', page, uid, () => key('←'), '1b 4f 44')
+    await key('Ctrl')
+    await bytesCheck('Ctrl + → (앱 커서 모드에서도 CSI)', page, uid, () => key('→'), '1b 5b 31 3b 35 43')
+    check('Ctrl + → 뒤 Ctrl 해제', !(await keyOn(page, 'Ctrl')))
+    await bytesCheck('(준비) 앱 커서 모드 끔(n)', page, uid, () => page.keyboard.type('n'), '6e')
+    await key('Ctrl')
+    await bytesCheck('Ctrl + → (보통 모드)', page, uid, () => key('→'), '1b 5b 31 3b 35 43')
+    await disarm(page)
+
+    await bytesCheck('|', page, uid, () => key('|'), '7c')
+    await bytesCheck('~', page, uid, () => key('~'), '7e')
+    await bytesCheck('/', page, uid, () => key('/'), '2f')
+    await bytesCheck('-', page, uid, () => key('-'), '2d')
+    await bytesCheck('PgUp', page, uid, () => key('PgUp'), '1b 5b 35 7e')
+    await bytesCheck('PgDn', page, uid, () => key('PgDn'), '1b 5b 36 7e')
+    check('키 줄을 눌러도 터미널 포커스 유지(모든 키)', lost.length === 0, lost)
+    await look(page, 'bar-phone-scrolled-end')
+    await barScroll(page, 0)
+  })
+
+  await step('가로로 미는 손짓', async () => {
+    const uid = t1.uid
+    const f = await finger(page)
+    const swipe = async (name, label, dx, { moves = true } = {}) => {
+      await barScroll(page, 0)
+      await disarm(page)
+      const r = await rectOf(page, keySel(label))
+      await recordPointer(page)
+      await bytesCheck(`${name}: 바이트`, page, uid, () => f.swipe({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, dx), '')
+      check(`${name}: Ctrl·Alt가 안 걸림`, !(await keyOn(page, 'Ctrl')) && !(await keyOn(page, 'Alt')), { ctrl: await keyOn(page, 'Ctrl'), alt: await keyOn(page, 'Alt'), events: await pointerLog(page) })
+      if (moves) check(`${name}: 키 줄이 가로로 밀림`, (await barOf(page)).left > 20, (await barOf(page)).left)
+    }
+    await swipe('Ctrl에서 왼쪽으로 밀기', 'Ctrl', -90)
+    await swipe('Alt에서 왼쪽으로 밀기', 'Alt', -130)
+    await swipe('Tab에서 왼쪽으로 밀기', 'Tab', -70)
+    await swipe('↓에서 왼쪽으로 밀기', '↓', -150)
+    // 밀 곳이 없는 방향(왼쪽 끝에서 오른쪽으로)도 "가로로 미는 손짓"
+    await swipe('왼쪽 끝에서 Ctrl을 오른쪽으로 밀기(밀 곳 없음)', 'Ctrl', 90, { moves: false })
+    await swipe('왼쪽 끝에서 Esc를 오른쪽으로 밀기(밀 곳 없음)', 'Esc', 120, { moves: false })
+    await barScroll(page, 0)
+    await disarm(page)
+    await tapKey(page, 'Ctrl')
+    const r = await rectOf(page, keySel('Ctrl'))
+    await f.swipe({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, -90)
+    check('(약속 밖) 걸린 Ctrl에서 밀기 = 걸린 채 그대로', await keyOn(page, 'Ctrl'))
+    await barScroll(page, 0)
+    await disarm(page)
+    check('밀기 뒤에도 터미널 포커스', (await focusedUid(page)) === uid, await focusedUid(page))
+    await bytesCheck('밀기 뒤 c', page, uid, () => page.keyboard.type('c'), '63')
+  })
+
+  await step('닫으면 걸린 것 해제', async () => {
+    const uid = t1.uid
+    await tapKey(page, 'Ctrl')
+    await kbClose(page)
+    check('(준비) 닫힘 = 키 줄 없음', (await barOf(page)) === null)
+    await bytesCheck('Ctrl 걸고 닫은 뒤 c(키보드 닫힘)', page, uid, () => page.keyboard.type('c'), '63')
+    await kbOpen(page)
+    check('다시 열면 Ctrl 표시 없음', !(await keyOn(page, 'Ctrl')))
+    await stopRaw(page, uid)
+    await kbClose(page)
+  })
+
+  await step('끝난 터미널', async () => {
+    await goBoard(page, hash, '0,-100,0.5', [t1, t2])
+    check('(준비) 둘째 터미널을 누름', await tapTerm(page, t2), await focusedUid(page))
+    await kbOpen(page)
+    check('(준비) 실행 중 = 키 줄', !!(await barOf(page)))
+    await typeLine(page, 'exit')
+    check('(준비) 셸이 끝남', !!(await waitFor(async () => (await statusOf(page, t2.uid)) === 'COMPLETED', 8000)), await statusOf(page, t2.uid))
+    await sleep(500)
+    check('키보드가 열린 채 실행이 끝나면 키 줄 없어짐', (await barOf(page)) === null)
+    await kbClose(page)
+    await blur(page)
+    await sleep(300)
+    check('(준비) 끝난 터미널을 다시 누름', await tapTerm(page, t2), await focusedUid(page))
+    await kbOpen(page)
+    check('끝난 터미널 = 키 줄 없음', (await barOf(page)) === null)
+    const a = await around(page, t2)
+    check('끝난 터미널이라도 키보드 + 터미널 포커스면 알약 띠 숨김', a.foot === 'none' && a.tools === 'none', a)
+    await kbClose(page)
+    await closeAll()
+  })
+
+  await step('태블릿(넘치지 않는 키 줄)', async () => {
+    const tb = await openPage(TABLET, { who: 'bar-tablet' })
+    await goBoard(tb, hash, '0,0,1', [t1])
+    check('(준비) 태블릿: 터미널 포커스', await tapTerm(tb, t1))
+    await kbOpen(tb)
+    const bar = await barOf(tb)
+    check('태블릿에서도 키 줄(아래 끝 = 보이는 아래 끝, 높이 40)', !!bar && Math.abs(bar.bottom - (TABLET.h - KB)) <= 1 && Math.abs(bar.h - BAR) <= 0.5, { bar: round(bar), visH: TABLET.h - KB })
+    check('태블릿: 키가 다 들어가 가로 스크롤 없음', bar?.scrollW <= bar?.clientW, bar && { scrollW: bar.scrollW, clientW: bar.clientW })
+    await look(tb, 'bar-tablet-open')
+    check('(준비) 바이트 프로그램', await startRaw(tb, t1.uid))
+    const f = await finger(tb)
+    for (const [label, dx] of [['Ctrl', 120], ['Ctrl', -90], ['Esc', 150], ['|', -150]]) {
+      await disarm(tb)
+      const r = await rectOf(tb, keySel(label))
+      await recordPointer(tb)
+      await bytesCheck(`태블릿: ${label}에서 ${dx > 0 ? '오른쪽' : '왼쪽'}으로 밀기(스크롤 없음)`, tb, t1.uid, () => f.swipe({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, dx), '')
+      check(`태블릿: ${label} ${dx > 0 ? '오른쪽' : '왼쪽'} 밀기 뒤 Ctrl 안 걸림`, !(await keyOn(tb, 'Ctrl')), { events: await pointerLog(tb) })
+    }
+    await disarm(tb)
+    await tapKey(tb, 'Ctrl')
+    await bytesCheck('태블릿: Ctrl 탭 -> c', tb, t1.uid, () => tb.keyboard.type('c'), '03')
+    await stopRaw(tb, t1.uid)
+    await kbClose(tb)
+    await closeAll()
+  })
+
+  await step('방문자 단계', async () => {
+    const zone = await must('POST', `/boards/${hash}/zones`, { name: 'f6-방문', x: 0, y: 0, w: 1200, h: 900 })
+    await must('PUT', `/zones/${zone.id}/members`, { members: [{ userId: T.O.uid, level: 20 }, { userId: T.V.uid, level: 10 }] })
+    const vp = await openPage(PHONE, { state: T.stateV, who: 'bar-viewer' })
+    await goBoard(vp, hash, CAM, [t1])
+    check('(준비) 보기 방문자: 터미널 포커스', await tapTerm(vp, t1), await focusedUid(vp))
+    await kbOpen(vp)
+    check('보기 단계 방문자 = 키 줄 없음', (await barOf(vp)) === null)
+    const a = await around(vp, t1)
+    check('보기 방문자: 알약 띠는 숨김(키보드 + 터미널 포커스)', a.foot === 'none', a)
+    info(`보기 방문자 키보드 열림 화면: 알약 띠 ${a.foot} · 축소 지도 ${a.tools} · PgUp·PgDn ${a.pg}`)
+    await look(vp, 'bar-viewer-open')
+    await kbClose(vp)
+    await vp.close()
+
+    const op = await openPage(PHONE, { state: T.stateO, who: 'bar-operator' })
+    await goBoard(op, hash, CAM, [t1])
+    check('(준비) 조작 방문자: 터미널 포커스', await tapTerm(op, t1), await focusedUid(op))
+    await kbOpen(op)
+    check('조작 단계 방문자 = 키 줄 있음', !!(await barOf(op)))
+    check('(준비) 바이트 프로그램', await startRaw(op, t1.uid))
+    await bytesCheck('조작 방문자: 키 줄 Esc가 PTY로', op, t1.uid, () => tapKey(op, 'Esc'), '1b')
+    await stopRaw(op, t1.uid)
+    await kbClose(op)
+  })
+
+  await closeAll()
+  await cleanup([hash], [])
+}

@@ -19,3 +19,7 @@
 - 사용자: Nexus 웹 터치 줌 막기(아이폰 포함, 앱 전체, master 바로) -> 줌-1(viewport)·줌-2(전역 touch-action)·줌-3(iOS gesturestart) → REF 7절. 크롬 헤드리스로 막기 전후·방법별 비교(전부 1.00), test3 `web` 교체(옛 것 `web.bak`, 그 전 `web.bak.press-pager-전`)
 - 사용자 확인 OK(아이폰은 미확인, "괜찮을 것 같다" → `BACKLOG.md`) -> test1 닫음
 - 사용자 요청으로 test3 웹 백업 `web.bak*` 4개 삭제(13M씩)
+
+## 2026-12-03 밤 — 스크롤 없는 화면의 주소창 막대 (Nexus React 탁자, Edge 폰 실기기)
+- 문서를 길게 + 어두운 막 -> 내리면 잠금 방식을 실험 페이지로 측정(사용자 Galaxy·Edge 하단 막대). 숨는 조건 = 사람이 올리기 -> 멈춤 -> 내리기, 스크립트 스크롤은 안 쳐 줌, 키보드를 닫으면 다시 나옴. 잠금은 `innerHeight >= lvh`로만 판정해야 함
+- 결론: 막 방식 버리고 화면에 항상 전체 화면 버튼(Nexus `CameraTools.tsx` `FullscreenSeg`). 전체 화면 + 키보드의 Edge 빈 띠 40은 다시 확인됨 → REF 8절

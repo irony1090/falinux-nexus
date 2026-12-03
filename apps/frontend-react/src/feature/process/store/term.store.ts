@@ -13,6 +13,7 @@ import { bindScaleMouse } from '../util/scaleMouse'
 import { afterOff, fromStart, liveCut, type Chunk } from '../util/seam'
 import { blockImeRecommit } from '../util/xtermIme'
 import { muteQueries } from '../util/xtermQuery'
+import { applyMods } from './keyMods'
 
 // 터미널 스토어(React 밖, 로그인 동안 하나 — 새-1(스토어 수명)). uid -> process 상태·크기 주인 여부·xterm.
 // 약속 = vault REF-react-rework-f3.md(지킴-1 ~ 지킴-10). 옛 Vue = apps/frontend processTerm.store.ts
@@ -106,7 +107,7 @@ function createHandle(uid: string): TermHandle {
   const clip = bindClipboard(term, { allow: () => !replaying.has(uid), passKey: (ev) => passDeskKey(ev, uid) })
   bindMouseKeep(term)
   muteQueries(term, () => isOwner(uid)) // 질의 응답은 크기 주인 탭만(지킴-4). term.dispose()가 같이 해제
-  term.onData((d) => sendInput(uid, utf8.encode(d)))
+  term.onData((d) => sendInput(uid, utf8.encode(applyMods(d)))) // 키 줄의 Ctrl·Alt(F6-2(키 줄))
   // 지킴-8(바이트 그대로): onBinary = 문자 하나가 바이트 하나(마우스 보고 등) — UTF-8로 다시 인코딩하면 안 됨
   term.onBinary((d) => sendInput(uid, Uint8Array.from(d, (ch) => ch.charCodeAt(0) & 0xff)))
   return { term, fit, mounts: [], opened: clip.opened }
@@ -417,6 +418,7 @@ export const takeSize = (uid: string) => api.takeSizeOwner(uid)
 
 export const handleOf = (uid: string) => handles.get(uid)
 export const sendText = (uid: string, text: string) => sendInput(uid, utf8.encode(text))
+export const appCursor = (uid: string) => !!handles.get(uid)?.term.modes.applicationCursorKeysMode // 방향키를 ESC O 로 보내는 모드
 
 // 화면에 붙은 xterm만 — 붙었으면 true
 export function focusTerm(uid: string) {

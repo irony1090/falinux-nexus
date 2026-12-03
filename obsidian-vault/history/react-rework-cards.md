@@ -30,3 +30,19 @@
 - 실제 화면 모음 아티팩트 https://claude.ai/artifact/RAbiJfSEiGhJKW4hYp1UFL
 - F5 마감 = `feat/react-desk` 브랜치에 커밋 한 번(S1~S5·F0~F5 전부, master 머지는 파트 마감 때)
 - 실수: 칸에서 `/model haiku`를 쳐 전역 기본 모델이 haiku로 저장됨 -> opus로 되돌리고 칸은 `claude --model`로 띄움 · 대기 루프의 `pgrep -f`가 자기 자신에 걸려 안 끝남(메모리 `herdr_agent_usage`)
+
+## 2026-12-03 밤 — 주소창 막대 실험 → 전체 화면 버튼 (F6 앞)
+- 사용자 문제 제기: 탁자처럼 스크롤 없는 화면은 폰 브라우저(Edge)가 주소창 막대를 숨기지 않음. 아이디어 = 문서를 길게 + 어두운 막 -> 살짝 내리면 잠금
+- test1(8011)에 따로 만든 실험 페이지(scratchpad `barlab/`, Python 서버 + 사진 올리기 `/up.html?k=`)로 사용자 Edge 실기기 측정. 숨으면 641 -> 751, 숨는 조건 = 사람이 올리기 -> 멈춤 -> 내리기(스크립트 스크롤·손짓 속도·문서 길이 무관), 키보드를 닫으면 다시 나옴 → `REF-mobile-viewport.md` 8절
+- 사용자 결정: 막 방식 버림 -> "그냥 화면에 항상 전체화면 버튼". 카메라에 맞춰 스크롤 움직이기도 Claude가 안 된다고 설명(스크립트 스크롤은 안 쳐 줌, 진짜 스크롤로 돌리면 올릴 때마다 막대가 나와 높이가 오감)
+- 구현(Opus 직접): `CameraTools.tsx` 배율 알약 띠 맨 오른쪽 `FullscreenSeg`(`data-fullscreen`, `fullscreenEnabled` 없으면 칸 없음) · 폰에선 "전체" 글자 숨김(띠가 두 줄로 꺾임) · `Table.tsx` 띠 감싸개 `width: max-content` · `f2-desk.mjs` "전체" 버튼 `exact: true`
+- 확인: tsc · vitest 201 · scratchpad `fs/fs1.mjs` 14/14. 실기기 아직(Q8). 커밋 안 함(파트 마감 때)
+
+## 2026-12-03 밤 — F6(모바일 키보드) 구현·시험·고침·실기기 (Fable 직접 + 칸 `f6-keyboard`(Sonnet xhigh)·`f6-rerun`(Sonnet high))
+- 약속·구현 = `REF-react-rework-f6.md`, 시험·찾은 것·고침 = `REF-react-rework-f6-test.md`
+- 사용자 결정: F6-Q1(터미널 맞춤 방식) = 카메라 이동 + 배율(가로 600 미만만, 최대 200%)과 띄우기 둘 다, 터미널 카드 머리 띠 버튼으로 고름(이 브라우저에 하나, 기본 카메라) · F6-Q2(키 목록) = PgUp·PgDn 추가 · F6-Q3(Edge 빈 띠 실험) = 안 함 · Q8(실기기 확인 방법) = F6-7에서 한꺼번에 · F6-Q4(고칠 모델) = 전부 Fable 직접 · F6-Q5(PC 창 높이 줄임) = PC는 늘 가운데 고정(시험 기대값을 고침)
+- 구현: `kb.store.ts`·`keyMods.ts`·`kbFit.ts`·`TermKeyBar.tsx` 새로, `Board.tsx`(`keyboardFit` prop · 펼침 이음) · `Table.tsx` · `TermCard.tsx` · `term.store.ts`
+- 시험: 새 `scripts/check/f6-keyboard.mjs`(묶음 bar·cam·float·input·pc·ios, 420항목). 첫 결과 실패 9(원인 다섯) -> 고침 -> 전체 다시 417·실패 2(시험-F6-6(PC에서 줄인 동안 카메라) = 고침이 PC 동작을 바꿈) -> 기대값 고침 -> pc 20/20. `f2-desk` 두 번 누르기 옛 기대값 4개도 가로 맞춤으로 고침(cam·name 77/77)
+- 실기기: test1(8011)에 두 번째 vite를 env로 띄워 연결, 사용자 "모바일에서 1~6 잘돼"(Edge·크롬). 실제 iPhone은 확인 없음
+- 그 밖: 칸 `f6-keyboard`가 git 금지를 어기고 `git diff` 두 번 실행(읽기), 그 칸이 써 둔 피드백 초안은 사용자 "버리고"
+

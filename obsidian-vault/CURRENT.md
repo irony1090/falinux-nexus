@@ -1,33 +1,30 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-03 오후, /vault)
-1. 없음 — F5 마감(브랜치 커밋) 끝. 다음 단계 고르기(F6(모바일 키보드)·F7(관리·업데이트·계정 화면))를 사용자와 정한다
-2. herdr 칸 `f5-zones`(w7:p2)가 끝났는지 본다: `herdr pane read w7:p2` + 대화 기록 `~/.claude/projects/-home-jh-bae-irony-nexus/a3e7774e-3e69-4328-a61f-cd387189fdfa.jsonl` 마지막 assistant 글(300자 넘는 것). 끝났으면 결과를 짧게 보고하고 찾은 것은 모아서 고칠 모델을 묻는다(바로 고치지 않음). 안 끝났으면 백그라운드 대기(최대 시간 둠)
-3. 그다음 "하던 일"의 다음 한 걸음
+## 세션 시작 시 먼저 할 것 (12-03 밤, F6 끝·커밋 · F7 조율 중)
+1. **F7(관리·업데이트·계정 화면) 조율 중**: 사용자 "다음 단계도 탁자 + 카드 형태면 좋겠어" -> 답 F7-Q1(관리 카드 자리) = **가) 관리 전용 탁자**(주소 `/devices`·`/admin`·`/updater` 그대로, 화면만 탁자 + 카드, 일반 탁자와 안 섞임) · F7-Q2(배치 저장) = **주소에 저장**(옛 Vue `?t=`처럼) · F7-Q3(카드 단위) = **옛 타일 하나 = 카드 하나 그대로**. 다음 = 조사(옛 Vue `feature/member`·`feature/updater` 약 3,700줄, desk 서버의 관리·updater API) 뒤 **계획 표(난이도·모델·빠른 진행안)를 보이고 진행 신호를 받음**. 계정 화면(창 그대로 / 카드)은 계획 때 같이 물음
+2. F6(모바일 키보드) 끝·**브랜치에 커밋함**(12-03 밤 사용자 "커밋") → `REF-react-rework-f6.md` · `-f6-test`
+3. **test1(8011) 개발 서버는 그대로 둠**(사용자 "개발 서버는 그대로 두고 내가 확인해야할때마다 다시 켜줘", 12-03 밤): 사용자가 폰 확인을 해야 할 때마다 떠 있는지 보고, 꺼져 있으면(재부팅 등) 다시 띄운다. 띄우는 명령 = `apps/frontend-react`에서 `env -u CLAUDE*·HERDR_* PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --bypass-lock`(지금 PID 3643402)
+4. herdr 칸: `f6-keyboard`(w7:p2)는 끝냄(셸만 남음) · `f6-rerun`(w7:p3, Sonnet high)은 쉬는 중(쓴 토큰 121k). 대화 모델 = Opus(12-03 밤 사용자가 되돌림)
 
 ## 열린 질문
-| 번호(이름) | 질문 원문 | 의도 · 답에 따라 달라지는 것 | 선택지 · 추천 | 맥락 |
-|---|---|---|---|---|
-| 없음 | | | | |
+없음(F6-Q7(F6 커밋) = 커밋 · F6-Q8(test1 서버) = 그대로 두고 필요할 때 다시 켬 · F7-Q1 ~ Q3 = 위 1번)
 
 ## 하던 일 / 다음 한 걸음
-- **실제 화면 모음(12-03, 사용자가 진행을 눈으로 보려고)**: https://claude.ai/artifact/RAbiJfSEiGhJKW4hYp1UFL = F1~F5 시험 스크린샷(원본 `apps/frontend-react/scripts/check/out/`, 페이지 원본 scratchpad `gallery/`)
-- **지금 = F5(구역·방문자 화면) 시험 단계**: 시안 v5 https://claude.ai/artifact/4sjQ1cuoKXTQeRL3cwK8Nr · 약속·결정 = `REF-react-rework-f5.md` · 구현 지도·확인·찾은 것·결과 = `REF-react-rework-f5-build.md`
-- **끝난 것(12-03)**: S5(서버 보강) · F5-1 ~ F5-7 전부. 오전 = Fable 직접 + herdr 칸(F5-4·F5-6), 오후 = Opus 직접 F5-5(방문자 화면)·F5-7(겹침·제스처) + 시험-S5-2·3·4 + 찾음-F5-1·2·3·5(찾음-F5-4 = BACKLOG). tsc(`-p tsconfig.app.json`)·vitest 195 통과, Claude headless `z5.mjs` 16항목·`z7.mjs` 8항목 통과
-- **도는 중**: 칸 `f5-zones`(w7:p2, Sonnet, 지시문 scratchpad `f5-agents/f5-zones.md`) = 저장소 프론트 시험 `apps/frontend-react/scripts/check/f5-zones.mjs`(+`f5-*.mjs`) 작성·실행, 묶음 `layer`·`snap`·`settings`·`visitor`·`invite`·`overlap`, 격리 환경 = `f4-env.mjs`(desk 5051·vite 5062). 이 칸에 걸어 둔 대기 작업은 없음
-- **끝난 칸**: `s5-fix1`(w7:p3, 대화 기록 `df754b42-…jsonl`) = 서버 시험 `zones.py`·`invites.py` 고치기·더하기 끝, 결과·찾은 것 셋 = `-f5-build` "서버 시험 고침 칸 결과"(재사용 전 `/context`, 70% 미만이면 `/clear`)
-- **Q4 답(12-03 오후) = 추천대로**: 시험-F5-1(장비 카드만 둔 구역의 장비 명부) 고침 = `workers.sql` 두 쿼리에 "내가 든 구역 위 카드의 인스턴스" 범위 더함(명부 = 그 인스턴스만, 알림 = 그 메인키) · 시험-F5-3(4000 넘는 카드에 같은 크기를 줌) 고침 = `placeCard`가 자리가 바뀌어도 `Fit` · desk 8022 다시 띄움(14:4x) · F5-2 = 칸 `s5-fix2`
-- **12-03 저녁 끝난 것**: Q5 = 시험-F5-4·5·6 고침 + 사용자 요청 구역 카메라(카메라-1~4, `-f5` "구역 카메라") 구현·시험 통과(`-f5-build` 마지막 절)
-- **다음**: (F5 마감 커밋 끝, 12-03 저녁) 그다음 단계 고르기(F6(모바일 키보드)·F7(관리·업데이트·계정 화면)) · 새 worker 배포는 손님 받기 전 사용자에게 물음
-- **지켜볼 것**: `z7.mjs` 두 번 누르기 단계에서 페이지가 240초 멈춘 적 한 번(뒤 4번 재현 안 됨, 옆 칸 시험 부하와 겹침) -> `f5-zones` `overlap` 결과에서 다시 볼 것
+- **지금 = F6(모바일 키보드) 끝(12-03 밤, 이력 `history/react-rework-cards.md`)**: 약속·구현 = `REF-react-rework-f6.md`. 직접 확인 폰·태블릿 21/21. 커밋 안 함. 정한 것 = F6-Q1(터미널 맞춤 방식) 카메라·띄우기 둘 다 만들고 머리 띠에서 고름 · F6-Q3(Edge 빈 띠 실험) 안 함 · F6-Q2(키 목록) PgUp·PgDn 추가 · Q8(실기기 확인 방법) F6-7에서 한꺼번에. 전체 화면 버튼은 넣었고(아래 줄) F6에서 다룰 몫 = 전체 화면 + 키보드일 때 Edge 키보드 위 빈 띠 40, 키 줄·포커스 카드를 키보드 위로(`REF-react-rework-plan.md` F6 줄)
+- **(12-03 저녁) 주소창 막대 실험 끝 -> 전체 화면으로 결정**(F6(모바일 키보드) 앞 확인): 사용자 아이디어(문서를 길게 + 어두운 막 -> 내리면 잠금)를 test1 실험 페이지로 Edge 실기기에서 봄. 숨는 조건이 "사람이 올리기 -> 멈춤 -> 내리기"라 까다롭고 키보드를 닫으면 다시 나와서 **사용자 "그냥 전체화면을 하는게 좋을것같다"**. 측정·규칙 = `REF-mobile-viewport.md` 8절. 이어서 사용자 "그냥 화면에 항상 전체화면 버튼을 띄워두는걸로하자"(막 없음, 카메라에 맞춰 스크롤 움직이기는 Claude가 안 된다고 설명: 스크립트 스크롤은 안 쳐 주고, 진짜 스크롤로 돌리면 올릴 때마다 막대가 나옴). **12-03 저녁 넣음(Opus 직접, 사용자 "지금 넣고 그뒤 F6하자")**: 배율 알약 띠 맨 오른쪽 칸 `FullscreenSeg`(`CameraTools.tsx`, `data-fullscreen=on|off`, `document.fullscreenEnabled`가 없으면 칸 없음 = iPhone Safari) · 폰에선 "전체" 글자를 숨기고 아이콘만(띠가 두 줄로 꺾여서) · 띠 감싸개 `width: max-content`(`Table.tsx`) · `f2-desk.mjs` "전체" 버튼 찾기를 `exact: true`로(새 "전체 화면"과 겹침). 확인 = tsc · vitest 201 · scratchpad `fs/fs1.mjs` 14/14(PC 켜기·끄기·바깥에서 나가기, 폰 탭, 미지원이면 칸 없음). 실기기 확인은 아직. 실험 서버 = scratchpad `barlab-serve.py` 0.0.0.0:8011(PID 3044510), 올리기 = `/up.html?k=<scratchpad/barlab-key>`, 다 쓰면 PID로 내림
+- **12-03 저녁 F5(구역·방문자 화면) 마감**: 커밋 `7beb64c`(브랜치 `feat/react-desk`, S1~S5·F0~F5 전부, push·master 머지 안 함 — 머지 = 파트(React 탁자 프론트) 마감 때 `--no-ff`, 사용자 "브랜치에 커밋만"). 약속·결정 = `REF-react-rework-f5.md`(맨 끝 쪽 "구역 카메라" 포함) · 구현·찾은 것·결과 = `REF-react-rework-f5-build.md`(마지막 절 = 시험 칸 결과·고침) · 이력 = `history/react-rework-cards.md` 12-03 저녁
+- **실제 화면 모음**: https://claude.ai/artifact/RAbiJfSEiGhJKW4hYp1UFL (F1~F5 시험 스크린샷, 원본 `apps/frontend-react/scripts/check/out/`)
+- **저장소 시험(이제 다시 돌릴 때 high로)**: 서버 `scripts/check/desk/zones.py`(1743)·`invites.py`(468)·`cards.py`·`procs.py` / 프론트 `apps/frontend-react/scripts/check/f5-zones.mjs`(묶음 layer·snap·settings·visitor·invite·overlap, 약 5분) — 모두 5051을 써서 동시에 못 돌림. 전체 한 번 + 실패 묶음만 다시
+- **사용자에게 말했지만 안 고친 것(원하면 고침)**: 축소 지도가 오른쪽 아래 꼭짓점 손잡이를 덮을 수 있음 · 이웃에 닿은 두 구역은 맞닿은 변 손잡이가 바짝 붙음 · `scripts/check/desk/__pycache__`가 gitignore에 없음(다음 커밋 때 한 줄)
+- **12-03 저녁 정한 것(어기면 안 됨)**: 구역 카메라 카메라-1(과녁 = 가로 맞춤)·카메라-2(변 두 번 누르기)·카메라-3(네 변 = 과녁)·카메라-4(다른 구역에서 멈춤), 여백 좌우 24·위 64·아래 72, 위 변 손잡이 = 구역 안쪽(상세 `-f5` "구역 카메라") · 서버: 구역 위 장비·이미지·영상 카드의 인스턴스는 그 구역 사람의 장비 명부·알림 범위(시험-F5-1)
 - **이번에 정한 것(어기면 안 됨, 상세 `-f5`)**: 구역 라벨 = 위 변 바깥 탭·왼쪽 · 구역 옮기기 = 위 카드 같이 · 크기 조절 = 맞춘 카드는 칸 다시 계산, 맞추지 않은 카드는 크기 그대로 밀려 들어옴·안 들어가면 구역 안 줄어듦 · 맞춤 = 카드 칸 + 구역 비율, 서버 저장 · 경계선 끌기 = 이웃도 같이·비율 유지, 맞춘 카드 손잡이도 경계선 · 맞춤 유지 48px · 두 번 누르기 = 가로 맞춤(최대 200%) · 두 손가락 = 어디서든 탁자(이미지 카드 핀치 없앰) · 가려진 부분 = 옅은 점선 + 옅은 면 · 메뉴 = 누른 채 밀어서 고름(+ 우클릭) · 폰도 F5에서 · 시험-S5-5(같은 칸에 카드 둘) = 그대로 둠
 - **Claude가 구현하며 정한 것(사용자에게 알림)**: 오전 = 구역 위 40px(이름표 자리)도 구역 자리 · 맞출 칸이 좁으면 경계선 자동 이동 · 맞춘 카드는 4000 넘을 수 있음 / 오후 = 구역 크기를 바꾸면 경계선 비율도 `Clamp`로 다시 저장(더 줄어드는 경우와 빈 쪽 15% 때문에 덜 줄어드는 경우 둘 다 있음) · `GET /workers/instances`를 손님에게 엶(S4 손님에게 여는 API 목록이 늘어남) · 구역 밖 끌기 판정에 같이 끌리는 카드 포함 · 주인 얼굴 = secondary 색 · 손님의 탁자 없음 버튼 = "볼 수 있는 탁자로"
 - **S4 때 정한 것(계속 지킴)**: 손님 = 보기까지·`requireSession` = 회원만, 손님에게 여는 API는 `requireVisitor`로 일부러 → `REF-react-rework-s4.md`
 - **남은 것(답 대기 아님)**: 새 worker 배포 전엔 링크 거절이 안 걸림(손님을 받기 전 배포, 그때 사용자에게 물음) · 안 본 것 = 손님의 터미널 항목, Windows 링크 판정(장비 항목 = 시험-F5-1)
-- **scratchpad(재부팅 때 사라짐)** `/tmp/claude-1000/-home-jh-bae-irony-nexus/cdce813d-4841-428a-ad22-5325348656a5/scratchpad/`: `f5-agents/`(지시문 `common.md`·`f5-4-settings.md`·`f5-6-invite.md`·`s5-test.md`·`s5-fix1.md`·`f5-zones.md`, 에이전트 결과 `f5-4/`·`f5-6/`·`s5-fix1/`) · `s5/`(Claude 확인 스크립트 `smoke.py`·`z2.mjs`·`z3.mjs`·`z4.mjs`·`z5.mjs`(방문자, 시험 계정을 개발 DB에 만들었다 지움)·`z7.mjs`(겹침·제스처) — 돌릴 땐 `apps/frontend-react`에 복사해서 `OUT=… node`) · `f5-mock/`(시안 원본)
 - **개발 worker 주의(12-03)**: herdr 칸 안에서 띄우면 터미널 카드 셸이 `HERDR_*` 변수를 물려받아 그 안에서 `herdr`가 "nested herdr" 거절. herdr 밖 터미널에서 띄우거나 `unset $(compgen -v HERDR_)` 뒤 띄움. 배포(서비스) worker는 해당 없음
-- **개발 서버**: desk 8022는 12-03 14:05에 마지막 코드로 다시 띄움(오후 서버 고침 전부 포함). 다시 띄우는 법 = PID로 내림(`ss -ltnp | grep 8022`, 부모 `go run`도) -> `cd apps/core/cmd/desk && env -u CLAUDE… setsid go run . -env dev.env > log/desk.log 2>&1 &`. 개발 DB 비밀번호는 `cmd/desk/dev.env`
 - **서버 빌드 확인은 `go build -o /dev/null ./cmd/desk/`**(그냥 `go build ./cmd/desk/`는 `apps/core/desk` 바이너리를 남김, gitignore됨)
+- **scratchpad(재부팅 때 사라짐)** `/tmp/claude-1000/-home-jh-bae-irony-nexus/cdce813d-4841-428a-ad22-5325348656a5/scratchpad/`: `f5-agents/`(지시문 `common.md`·`s5-fix1.md`·`s5-fix2.md`·`f5-zones.md` 등, 로그) · `s5/`(Claude 확인 스크립트 `z2`~`z5`·`z7`·`z8.mjs`(구역 카메라) — `apps/frontend-react`에 복사해서 `OUT=… node`) · `gallery/`(화면 모음 원본) · `f5-mock/`(시안 원본)
+- **개발 서버**: desk 8022는 12-03 14:4x에 다시 띄움(시험-F5-1·3 고침 포함, 그 뒤 서버 코드 안 바뀜). 다시 띄우는 법 = PID로 내림(`ss -ltnp | grep 8022`, 부모 `go run`도) -> `cd apps/core/cmd/desk && env -u CLAUDE… setsid go run . -env dev.env > log/desk.log 2>&1 &`. vite 8021은 그대로(프론트 고침은 바로 반영)
 
 ## 현재 날짜
 2026-12-03
@@ -37,7 +34,7 @@
 ---
 
 ## ⚠️ 다음 세션 시작 시
-- **(2026-12-02) 진행 중 파트(가칭 "React 탁자 프론트") — 서버 S0 ~ S3 끝 / 프론트 F0 ~ F2 끝, F3(터미널 카드) = 끝(찾은 문제 넷 고침, 시험 실패 0). 카드 이름 바꾸기 = 끝(시험 실패 0). 코드는 Claude가 씀**
+- **(2026-12-03 저녁) 진행 중 파트(가칭 "React 탁자 프론트") — 서버 S0 ~ S5 끝 / 프론트 F0 ~ F5 끝(F5 마감 커밋 `7beb64c`). 남은 단계 = F6(모바일 키보드)·F7(관리·업데이트·계정 화면)·M(옮기고 갈아타기·옛 것 지우기). 코드는 Claude가 씀**
   - **방향(확정)**: RR1(카드 방식 뜻 = 자유 배치 + 카메라) · RR2(React로 새로) · RR3(옛 것 그대로·새 것 따로 = 지금 supervisor + Vue는 얼려 두고 별도 supervisor + React, DB 따로, worker 그대로) · RR4(보드 유틸 = community 복사) · RR5(MUI) · RR6(배율 = 자유 확대·축소) · **RR7(새 supervisor = 복사: `cmd/desk`·DB `nexus_desk`, 다 되면 옛 supervisor·Vue 지움, 경계 규칙 = desk는 옛 supervisor 패키지 import 금지)** → `REF-react-rework.md`("옛 것 지우기")
   - **요구** → `REF-react-rework-wants.md`(원함-1(공유 구역) 구역-1~21 · 원함-2(카드 종류) · 원함-3(새 카드 자리와 이음선) · 원함-4(카드 약속): 12-02 약속-6(카드 위 휠)·약속-7(터미널 카드 단축키 끄기) 더함)
   - **시안** → `REF-react-rework-mock.md` · 링크 user vault `user/links.md`: 채택 = 시안 가(타일 그대로) v3 + 짧은 꺾쇠
@@ -54,8 +51,9 @@
     | F2(탁자·카드 틀) | 끝(12-02 아침) | `f2-desk.mjs` 157/157 | `-front` "F2"·"F2 시험" |
     | **F3(터미널 카드)** | **끝(12-02 낮)**: 찾은 문제 넷 고침. 카드 이름 바꾸기도 끝 | tsc · vitest 131 · `f3-term.mjs` 185 · 184 · 건너뜀 1 · `f2-desk.mjs` 157/157 · `procs.py` 182 · 178 · 건너뜀 4 · 실제 Claude Code 확인 | `-f3`(약속) · `-f3-build`(구현·고친 것·시험) |
     | F4(폴더·장비·이미지·영상 카드) | **끝(12-02 밤)** — F4-1(공용 바탕) -> F4-2~4 herdr 칸 셋 -> 공용 고침 1~8 -> F4-5(끌기)·미룬 9 -> F4-6(시험) `f4-cards.mjs` 422 · 421 · 건너뜀 1 · 실패 0, 찾은 것 시험-F4-1(끄는 동안 느림) ~ 6 고침, 7(`f2-desk` 멈춤) = BACKLOG | `f4-cards` 421 · `f2-desk` 216 + 고친 거름 | `-f4`·`-f4-build`·`-f4-test` |
-    | S5(서버 보강) · F5(구역·방문자 화면) | F5-1 ~ F5-7 구현 **끝(12-03)**, 시험 단계: 서버 `zones.py` 1731 · 1729 · 실패 1(시험 스크립트) · `invites.py` 468 · 467 · 1(시험-F5-1) / 프론트 `f5-zones.mjs` 작성 중(칸) | `-f5` · `-f5-build` |
-    | F6 이후 | 안 함 | — | `-plan` |
+    | S5(서버 보강) · F5(구역·방문자 화면) | **끝·마감(12-03 저녁, 커밋 `7beb64c`)**: F5-1 ~ F5-7 + 시험 고침(시험-S5-2~4·시험-F5-1~6·찾음-F5-1·2·3·5) + 사용자 요청 구역 카메라(카메라-1~4). 시험 = `zones.py` 1743·`invites.py` 468·`f5-zones.mjs`(422, 고친 묶음 layer 82·overlap 41) 실패 0, vitest 201 | `REF-react-rework-f5.md` · `-f5-build` |
+    | F6(모바일 키보드) | **끝·커밋(12-03 밤)**: 키 줄 · 카메라 방식·띄우기(머리 띠에서 고름) · 전체 화면 버튼 | `f6-keyboard.mjs` 420 · 419 · 건너뜀 1 · vitest 206 · 실기기 확인 | `-f6` · `-f6-test` |
+    | F7(관리·업데이트·계정 화면) · M(옮기고 갈아타기) | 남음 | - | `-plan` |
   - **떠 있는 것(12-03 낮 다시 띄움, migration `00007`)**: desk 8022(`cmd/desk`에서 `go run . -env dev.env`, `CLAUDE*` 변수 지우고 setsid, 로그 `cmd/desk/log/desk.log`) · desk worker(`cmd/worker`에서 `-env desk.env`, 장비 `desk-dev`) · vite 8021(`apps/frontend-react` `npm run dev`) · test3 8013 = systemd(**끄지 않음**) · 계정 `deskadmin`(비밀번호 `apps/frontend-react/.env.development.local`). 원문(띄우는 정확한 명령) → `history/current-archive-10.md`
   - **지킬 것(이 파트 작업 중)**: `pkill`·`killall` 금지(PID로만) · 띄울 때 `CLAUDE*` 변수 지움 · API 키를 찍지 않음(`pgrep -af` 금지, `cmd/worker/desk.env`에 키) · 8013·systemd 서비스·기존 worker를 끄지 않음 · 에이전트는 vault·git 금지 · 커밋은 파트 마감 때 한 번 · herdr 칸을 기다리는 백그라운드 작업엔 최대 시간
   - **대화 모델**: 12-03 오후부터 Opus(사용자가 `/model`로 바꿈, 기본값 저장). Fable은 최상 단계 일 앞에서 먼저 요청

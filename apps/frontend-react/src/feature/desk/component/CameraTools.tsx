@@ -1,7 +1,7 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import { mdiFitToScreenOutline, mdiMinus, mdiPlus } from '@mdi/js'
-import { useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus } from '@mdi/js'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
@@ -10,7 +10,7 @@ import type { Card } from '../api/desk.api'
 import { KINDS } from '../kinds'
 import { useCardTitle } from '../useCardTitle'
 
-// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [- | % | + | 전체] · 축소 지도 · 50% 아래 이름표.
+// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [- | % | + | 전체 | 전체 화면] · 축소 지도 · 50% 아래 이름표.
 // 카메라는 매 프레임 바뀌므로 Table 상태가 아니라 이 저장소로 받아, 이 도구들만 다시 그린다
 export const camStore = createStore<Cam | undefined>(undefined)
 
@@ -73,11 +73,32 @@ export function ZoomPill({ board, cards }: { board: RefObject<BoardHandle | null
       <ButtonBase aria-label="확대" title="확대" sx={segSx} onClick={() => zoomTo(board.current, (cam?.s ?? 1) * STEP)}>
         <MdiIcon path={mdiPlus} />
       </ButtonBase>
-      <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: 1.5, fontSize: 12 }} onClick={fitAll}>
+      <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: FS_OK ? 1 : 1.5, fontSize: 12 }} onClick={fitAll}>
         <MdiIcon path={mdiFitToScreenOutline} />
-        전체
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+          전체
+        </Box>
       </ButtonBase>
+      {FS_OK && <FullscreenSeg />}
     </Box>
+  )
+}
+
+// 전체 화면 칸: 폰 브라우저의 주소창 막대를 없애는 수단(12-03 사용자, REF-mobile-viewport.md 8절). iPhone Safari 등 미지원이면 칸 없음
+const FS_OK = typeof document !== 'undefined' && document.fullscreenEnabled
+function FullscreenSeg() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement)
+  useEffect(() => {
+    const f = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', f)
+    return () => document.removeEventListener('fullscreenchange', f)
+  }, [])
+  const label = on ? '전체 화면 나가기' : '전체 화면'
+  const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
+  return (
+    <ButtonBase data-fullscreen={on ? 'on' : 'off'} aria-label={label} title={label} sx={{ ...segSx, pr: 1.5 }} onClick={toggle}>
+      <MdiIcon path={on ? mdiFullscreenExit : mdiFullscreen} />
+    </ButtonBase>
   )
 }
 

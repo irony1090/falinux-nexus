@@ -1,7 +1,7 @@
-import { Box, ButtonBase, CircularProgress, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material'
-import { mdiArrowExpandAll, mdiChevronDoubleDown, mdiChevronDoubleUp, mdiKeyboardOffOutline, mdiKeyboardOutline } from '@mdi/js'
+import { Box, ButtonBase, CircularProgress, Dialog, DialogContent, DialogTitle, Typography, useMediaQuery } from '@mui/material'
+import { mdiArrowExpandAll, mdiChevronDoubleDown, mdiChevronDoubleUp, mdiDockTop, mdiFitToScreenOutline, mdiKeyboardOffOutline, mdiKeyboardOutline } from '@mdi/js'
 import { useEffect, useState } from 'react'
-import { useStore } from '@/common/util/useStore'
+import { useStore, useStoreSel } from '@/common/util/useStore'
 import { CtActions, CtGroup, CtSeg, type CtTone } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import type { Card } from '@/feature/desk/api/desk.api'
@@ -9,6 +9,7 @@ import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { LEVEL, withName, type CardTitle } from '@/feature/desk/kinds'
 import { closeCard, notify } from '@/feature/desk/store/desk.store'
 import type { ProcessResponse, ProcessStatus } from '../api/process.api'
+import { kbModeStore, kbStore, setKbMode } from '../store/kb.store'
 import { focusTerm, isRunning, kill, sendText, takeSize, termStore } from '../store/term.store'
 import { keysOffStore, setKeysOff } from '../util/keysOff'
 import { TermView } from './TermView'
@@ -62,6 +63,9 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
   const uid = card.processUid ?? ''
   const { procs, owners, takenBy, gone } = useStore(termStore)
   const keysOff = useStore(keysOffStore).includes(uid)
+  const touch = useMediaQuery('(pointer: coarse)', { noSsr: true }) // 가상 키보드가 뜨는 기기에서만 방식 버튼
+  const kbMode = useStore(kbModeStore)
+  const kbHere = useStoreSel(kbStore, (k) => k.open && k.termUid === uid) // 키 줄이 PgUp·PgDn을 맡음
   const proc = procs[uid]
   const title = titleOf(card, proc)
   const [ask, setAsk] = useState<'kill' | 'force' | null>(null)
@@ -107,6 +111,12 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
       }
       actions={
         <>
+          {touch && (
+            // pointerdown 기본 동작을 막아 터미널 포커스(= 열린 키보드)를 지킨다
+            <ButtonBase data-act="kb-mode" data-kb-mode={kbMode} title={kbMode === 'float' ? '키보드가 열리면: 띄우기 (누르면 카메라 맞춤으로)' : '키보드가 열리면: 카메라 맞춤 (누르면 띄우기로)'} onPointerDown={(e) => e.preventDefault()} onClick={() => setKbMode(kbMode === 'float' ? 'cam' : 'float')} sx={headBtn}>
+              <MdiIcon path={kbMode === 'float' ? mdiDockTop : mdiFitToScreenOutline} />
+            </ButtonBase>
+          )}
           <ButtonBase data-act="keys" aria-pressed={keysOff} title={keysOff ? '이 카드에서 탁자 단축키 꺼짐 (누르면 켬)' : '이 카드에서 탁자 단축키 끄기 (Ctrl+Alt+화살표·숫자를 터미널로)'} onClick={() => setKeysOff(uid, !keysOff)} sx={{ ...headBtn, color: keysOff ? 'warning.main' : 'text.secondary' }}>
             <MdiIcon path={keysOff ? mdiKeyboardOffOutline : mdiKeyboardOutline} />
           </ButtonBase>
@@ -139,7 +149,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
             </CtSeg>
           </CtGroup>
         )}
-        {selected && proc?.status === 'PROCESS' && canOp && (
+        {selected && proc?.status === 'PROCESS' && canOp && !kbHere && (
           // 찰떡: 카드 오른쪽 벽에 붙는 묶음 하나. pointerdown 기본 동작을 막아 xterm 포커스를 지킨다
           <CtGroup edge="r" sx={{ position: 'absolute', right: 0, bottom: 8, zIndex: 1, opacity: 0.6, '&:hover': { opacity: 1 } }}>
             {([[5, 'pgup', 'Page Up', mdiChevronDoubleUp], [6, 'pgdn', 'Page Down', mdiChevronDoubleDown]] as const).map(([code, act, label, icon]) => (
