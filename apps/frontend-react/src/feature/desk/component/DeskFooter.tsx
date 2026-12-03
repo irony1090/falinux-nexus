@@ -1,0 +1,158 @@
+import { Box, ButtonBase, Divider, ListSubheader, Menu, MenuItem, Typography } from '@mui/material'
+import { alpha } from '@mui/material/styles'
+import { mdiAccountOutline, mdiChevronDown, mdiPlus } from '@mdi/js'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { MdiIcon } from '@/components/MdiIcon'
+import { useStore } from '@/common/util/useStore'
+import { useAuth } from '@/feature/user/store/useAuth'
+import * as api from '../api/desk.api'
+import { boardsStore, deskStore, loadBoards, notify } from '../store/desk.store'
+
+// 아래 줄 알약(시안 가 v3): 왼쪽 모서리 = 탁자 고르기, 오른쪽 모서리 = 계정. 화면 모서리에 닿는 끝은 곧게(찰떡)
+// 초대 링크 손님 = 탁자 이름만 + 나가기(탁자 목록·만들기는 회원 전용 API라 403)
+export const boardPath = (hash: string) => `/b/${hash}`
+// 기본 탁자는 이름이 비어 있음(서버가 만들 때)
+export const boardName = (b: { name: string; isDefault: boolean }) => b.name || (b.isDefault ? '기본 탁자' : '이름 없는 탁자')
+
+// onClick이 없으면 누를 수 없는 라벨
+function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string }) {
+  const body = { gap: 0.75, pl: side === 'l' ? 1.75 : 2, pr: side === 'l' ? 2 : 1.75, fontSize: 12, fontWeight: 500 }
+  return (
+    <Box
+      data-board-ui=""
+      sx={(t) => ({
+        display: 'inline-flex', alignItems: 'stretch', height: 34, bgcolor: 'background.paper', border: 1, borderColor: t.palette.divider, borderBottom: 0, overflow: 'hidden',
+        ...(side === 'l' ? { borderLeft: 0, borderRadius: '0 999px 0 0' } : { borderRight: 0, borderRadius: '999px 0 0 0' }),
+      })}
+    >
+      {onClick ? (
+        <ButtonBase aria-label={label} onClick={(e) => onClick(e.currentTarget)} sx={{ ...body, '&:hover': { bgcolor: 'action.hover' } }}>
+          {children}
+        </ButtonBase>
+      ) : (
+        <Box component="span" sx={{ ...body, display: 'inline-flex', alignItems: 'center' }}>
+          {children}
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+export function BoardPill() {
+  const { guest } = useAuth()
+  return guest ? <GuestBoardPill /> : <MemberBoardPill />
+}
+
+// 손님: 지금 탁자 이름만. `/`(기본 탁자)로 오면 든 탁자로 보내고, 든 곳이 없으면 안내
+function GuestBoardPill() {
+  const desk = useStore(deskStore)
+  const { shared, loaded } = useStore(boardsStore)
+  const { hash: param } = useParams()
+  const navigate = useNavigate()
+  const first = shared[0]?.hash
+  useEffect(() => {
+    if (!param && loaded && first) navigate(boardPath(first), { replace: true })
+  }, [param, loaded, first, navigate])
+  const owner = shared.find((s) => s.hash === desk.hash)
+  return (
+    <>
+      <CornerPill side="l">
+        <b>NEXUS</b>
+        {desk.board && (
+          <Box component="span" data-guest-board="" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+            · {boardName(desk.board)}
+            {owner && ` (${owner.ownerNickname})`}
+          </Box>
+        )}
+      </CornerPill>
+      {!param && loaded && !first && (
+        <Typography data-guest-empty="" sx={{ position: 'fixed', top: '50%', left: 16, right: 16, textAlign: 'center', transform: 'translateY(-50%)', wordBreak: 'keep-all' }}>
+          볼 수 있는 탁자가 없습니다. 초대 링크로 다시 들어오세요.
+        </Typography>
+      )}
+    </>
+  )
+}
+
+function MemberBoardPill() {
+  const desk = useStore(deskStore)
+  const { mine, shared } = useStore(boardsStore)
+  const navigate = useNavigate()
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  const go = (hash: string) => {
+    setEl(null)
+    navigate(boardPath(hash))
+  }
+  const create = async () => {
+    setEl(null)
+    try {
+      const b = await api.createBoard(`탁자 ${mine.length + 1}`)
+      await loadBoards()
+      navigate(boardPath(b.hash))
+    } catch (e) {
+      notify((e as { message?: string })?.message ?? '탁자를 만들지 못했습니다')
+    }
+  }
+  const owner = shared.find((s) => s.hash === desk.hash)
+  return (
+    <>
+      <CornerPill side="l" label="탁자 고르기" onClick={setEl}>
+        <b>NEXUS</b>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+          · {desk.board ? boardName(desk.board) : '탁자'}
+          {owner && ` (${owner.ownerNickname})`}
+        </Box>
+        <MdiIcon path={mdiChevronDown} />
+      </CornerPill>
+      <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+        <ListSubheader sx={{ lineHeight: '32px' }}>내 탁자</ListSubheader>
+        {mine.map((b) => (
+          <MenuItem key={b.hash} selected={b.hash === desk.hash} onClick={() => go(b.hash)} sx={{ fontSize: 13 }}>
+            {boardName(b)}
+          </MenuItem>
+        ))}
+        <MenuItem onClick={() => void create()} sx={{ fontSize: 13, gap: 1 }}>
+          <MdiIcon path={mdiPlus} /> 새 탁자
+        </MenuItem>
+        {shared.length > 0 && <Divider />}
+        {shared.length > 0 && <ListSubheader sx={{ lineHeight: '32px' }}>나를 넣은 탁자</ListSubheader>}
+        {shared.map((b) => (
+          <MenuItem key={b.hash} selected={b.hash === desk.hash} onClick={() => go(b.hash)} sx={{ fontSize: 13 }}>
+            {boardName(b)}
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+              {b.ownerNickname}
+            </Typography>
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  )
+}
+
+export function AccountPill() {
+  const { auth, guest, logout, loading } = useAuth()
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <CornerPill side="r" label="계정" onClick={setEl}>
+        <MdiIcon path={mdiAccountOutline} />
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+          {auth?.nickname}
+        </Box>
+        {guest && (
+          <Box component="span" data-guest-tag="" sx={(t) => ({ px: 1, borderRadius: '999px', lineHeight: '20px', fontSize: 11, color: t.color.share, bgcolor: alpha(t.color.share, 0.14) })}>
+            손님
+          </Box>
+        )}
+      </CornerPill>
+      <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+        {guest && <ListSubheader sx={{ lineHeight: '32px' }}>{auth?.nickname} · 손님</ListSubheader>}
+        {/* 손님의 나가기도 같은 요청(DELETE /users/session) — 서버가 손님 계정까지 지움 */}
+        <MenuItem disabled={loading} data-guest-leave={guest ? '' : undefined} onClick={() => void logout()} sx={{ fontSize: 13 }}>
+          {guest ? '나가기' : '로그아웃'}
+        </MenuItem>
+      </Menu>
+    </>
+  )
+}

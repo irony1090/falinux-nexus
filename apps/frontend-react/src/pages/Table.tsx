@@ -1,0 +1,369 @@
+import { Box, Button, CircularProgress, Snackbar, Typography } from '@mui/material'
+import { mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type MenuItem, type Pt, type TapInfo } from '../board'
+import { useStore } from '../common/util/useStore'
+import type { Card, CardKind } from '../feature/desk/api/desk.api'
+import type { CardBodyProps } from '../feature/desk/cardBody'
+import { revealStore } from '../feature/desk/cardActs'
+import { InstancePick } from '../feature/desk/component/InstancePick'
+import { DragChip } from '../feature/desk/drag/DragChip'
+import { setDeskBoard } from '../feature/desk/drag/cellDrag'
+import { camStore, fitWidthOn, MiniMap, NameTags, ZoomPill } from '../feature/desk/component/CameraTools'
+import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
+import { DeviceCard } from '../feature/device/DeviceCard'
+import { TransferPill } from '../feature/device/TransferPill'
+import { FolderCard } from '../feature/folder/FolderCard'
+import { ImageCard } from '../feature/viewer/ImageCard'
+import { VideoCard } from '../feature/viewer/VideoCard'
+import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
+import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
+import { ARROW, nearestInDir, revealCam, revealShift } from '../feature/desk/nav'
+import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
+import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
+import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
+import { ensure, prune } from '../feature/process/store/term.store'
+import { deskKeysOffAt } from '../feature/process/util/keysOff'
+import { boardLook, cardShape } from '../theme/boardLook'
+import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
+import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
+import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
+import { SHARE_AT, shareIn, type Rect } from '../feature/desk/zone/snap'
+import { openZoneSettings, setZoneDrawing } from '../feature/desk/zone/zoneUi.store'
+import { MdiIcon } from '../components/MdiIcon'
+import { CardOverlaps, type OverlapCard } from '../feature/desk/component/CardOverlaps'
+import { authStore } from '../feature/user/store/auth.store'
+
+// 탁자 화면(F2(탁자·카드 틀)): 서버 카드 -> 보드 항목. 끌면 카메라, 머리 띠를 끌면 카드 이동, 꼭짓점·변 바깥을 끌면 크기(16px 단위).
+// 주소 = /b/:hash(없으면 기본 탁자) + ?cam=. 카드 내용은 F3·F4에서 붙음
+const canOperate = (c: Card) => c.level >= LEVEL.operate
+const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
+// 새 단축키는 이 검사를 맨 앞에(MEMORY "앱 단축키"). 단축키-1(카드별 단축키 끄기) = 입력 중인 터미널이 껐으면 탁자가 안 가져감
+// TODO(F7(관리·업데이트·계정 화면)): 설정 '앱 단축키 끄기'(appShortcutsOff)도 여기에 연결
+const shortcutsOff = (e: KeyboardEvent) => deskKeysOffAt(e.target)
+// 주인 자리 표시: 내가 치웠는데 다른 사람이 아직 보는 터미널 카드(탁자에 옅은 테두리로 남김)
+const isSeat = (c: Card) => !!c.hidden && (c.watchers ?? 0) > 0
+const listTitle = (c: Card) => (c.kind === 'terminal' ? <TermListTitle card={c} /> : undefined)
+// 종류 카드(스스로 CardFrame을 그림). 새 종류 = 한 줄 — F4(폴더·장비·이미지·영상 카드)
+const BODY: Partial<Record<CardKind, ComponentType<CardBodyProps>>> = { folder: FolderCard, device: DeviceCard, image: ImageCard, video: VideoCard }
+// 고른 카드가 없을 때 화살표의 출발점 = 화면 가운데(크기 0)
+const viewCenter = (h: BoardHandle | null) => {
+  const v = h?.view()
+  return v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined
+}
+const inHead = (t: Element | null) => !!t?.closest(`[${HEAD_ATTR}]`) && !t.closest('[data-board-ui]')
+
+export function Table() {
+  const { hash: param } = useParams()
+  const navigate = useNavigate()
+  const desk = useStore(deskStore)
+  const { mine, loaded } = useStore(boardsStore)
+  const hash = param ?? mine.find((b) => b.isDefault)?.hash ?? null
+  const guest = !!useStore(authStore).auth?.guest
+
+  useEffect(() => void loadBoards(), [])
+  useEffect(() => view(hash), [hash])
+  useEffect(() => () => view(null), [])
+
+  const ready = desk.status === 'ready' && desk.hash === hash
+  return (
+    <Box sx={{ position: 'fixed', inset: 0, bgcolor: (t) => t.color.ground }}>
+      {ready && <Desk key={hash} />}
+      {(desk.status === 'loading' || (!loaded && !param)) && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+          <CircularProgress size={28} />
+        </Box>
+      )}
+      {desk.status === 'missing' && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+          <Box>
+            <Typography sx={{ mb: 1.5 }}>탁자를 찾을 수 없습니다. 지워졌거나 더 이상 볼 수 없습니다.</Typography>
+            {/* 손님은 내 탁자가 없음: 목록을 다시 읽고 `/`로 가면 든 탁자로 보내거나 안내(GuestBoardPill) */}
+            <Button variant="contained" onClick={() => void (guest ? loadBoards() : Promise.resolve()).then(() => navigate('/'))}>
+              {guest ? '볼 수 있는 탁자로' : '내 기본 탁자로'}
+            </Button>
+          </Box>
+        </Box>
+      )}
+      <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+        <BoardPill />
+        <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1 }}>
+          <TransferPill />
+          <AccountPill />
+        </Box>
+      </Box>
+      <InstancePick />
+      <ZoneSettings />
+      <DragChip />
+      <Snackbar open={!!desk.notice} message={desk.notice} autoHideDuration={4000} onClose={() => notify(null)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />
+    </Box>
+  )
+}
+
+// 탁자 하나(탁자를 바꾸면 새로 마운트 -> 처음 카메라를 다시 맞춤: 주소 cam > 카드 전체)
+function Desk() {
+  const desk = useStore(deskStore)
+  const url = useBoardUrl()
+  const board = useRef<BoardHandle>(null)
+  // 칸 끌기가 빈 곳 좌표·가장자리 카메라에 씀(F4-5a(끌기 바탕))
+  useEffect(() => {
+    setDeskBoard(() => board.current)
+    return () => setDeskBoard(() => null)
+  }, [])
+  const [sel, setSel] = useState<string>()
+
+  // 내가 치운 터미널 카드는 탁자에서 빼고 모아 보기 카드 목록에만(흐리게). 남이 아직 보면 자리 표시로 남김
+  const all = useMemo(() => [...desk.cards.values()], [desk.cards])
+  const shown = useMemo(() => all.filter((c) => !c.hidden || isSeat(c)), [all])
+  // 이 탁자의 터미널 카드 -> 터미널 스토어에 등록(스냅샷), 카드가 사라진 끝난 터미널은 정리
+  const procUids = useMemo(() => all.map((c) => c.processUid).filter((u): u is string => !!u).sort().join(','), [all])
+  useEffect(() => {
+    if (!desk.hash) return
+    const uids = procUids ? procUids.split(',') : []
+    void ensure(desk.hash, uids)
+    prune(desk.hash, new Set(uids))
+  }, [desk.hash, procUids])
+  // 구역을 끄는 동안(옮기기·크기·경계선)은 그 위 카드가 갈 자리를 덮어씀(zone.store draft) — 놓으면 서버 값으로
+  const live = useStore(zoneLiveStore)
+  const items = useMemo<BoardItem[]>(
+    () =>
+      shown.map((c) => {
+        const to = live.draft?.cards.get(c.id)
+        // 맞춤에서 끌어낸 카드는 끄는 동안 맞추기 전 크기(분할-2(빼면 원래 크기))
+        const pre = live.lifted === c.id && c.snap ? { w: c.snap.preW, h: c.snap.preH } : undefined
+        return { id: String(c.id), x: c.x, y: c.y, w: c.w, h: c.h, z: c.z, limit: sizeLimit(c.kind), ...(to && { ...to, instant: true }), ...pre }
+      }),
+    [shown, live.draft, live.lifted],
+  )
+  // 가려진 부분 표시(겹침-1): 끄는 카드는 자리가 보드 안에만 있어 빼고, 놓으면 다시
+  const [dragging, setDragging] = useState<string | null>(null)
+  const overlaps = useMemo<OverlapCard[]>(
+    () => items.flatMap((it) => { const c = desk.cards.get(Number(it.id)); return c && it.id !== dragging && !isSeat(c) ? [{ id: c.id, kind: c.kind, x: it.x, y: it.y, w: it.w, h: it.h, z: it.z ?? 0 }] : [] }),
+    [items, desk.cards, dragging],
+  )
+  const edges = useMemo<BoardEdge[]>(() => {
+    const ids = new Set(shown.map((c) => c.id))
+    return shown.filter((c) => c.parentId !== null && ids.has(c.parentId)).map((c) => ({ id: `${c.parentId}-${c.id}`, from: String(c.parentId), to: String(c.id) }))
+  }, [shown])
+  const topZ = useMemo(() => Math.max(0, ...shown.map((c) => c.z)), [shown])
+
+  useEffect(() => {
+    if (sel && !desk.cards.has(Number(sel))) setSel(undefined)
+  }, [desk.cards, sel])
+  // 처음 맞춘 카메라는 onCamChange로 오지 않음 -> 보드가 화면 크기를 잴 때까지 프레임마다 읽어 도구에 알림(최대 1초)
+  useEffect(() => {
+    let raf = 0, n = 0
+    const seed = () => {
+      const k = board.current?.cam()
+      if (k) camStore.set(k)
+      else if (n++ < 60) raf = requestAnimationFrame(seed)
+    }
+    raf = requestAnimationFrame(seed)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  // 그 카드를 고르고, 화면 밖이면 보이는 만큼만 카메라를 옮김(배율 유지, 결정-E)
+  const cardsRef = useRef(desk.cards)
+  cardsRef.current = desk.cards
+  const pick = useCallback((id: number) => {
+    const c = cardsRef.current.get(id), h = board.current, k = h?.cam(), v = h?.view()
+    if (!c) return
+    if (c.hidden) return void showCard(id) // 내가 치운 터미널 카드 = 다시 보기(모음-5)
+    setSel(String(id))
+    if (!h || !k || !v) return
+    const d = revealShift(c, v, REVEAL_MARGIN / k.s)
+    if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
+  }, [])
+
+  // 카드 몸통이 연 카드·이미 있던 카드로 가기(cardActs.revealCard). 카드가 아직 안 왔으면 올 때까지 기다림
+  const reveal = useStore(revealStore)
+  const revealed = useRef(0) // 처리한 요청 번호(카드 목록이 바뀔 때마다 다시 고르지 않게)
+  useEffect(() => {
+    if (!reveal || reveal.seq === revealed.current || !desk.cards.has(reveal.id)) return
+    revealed.current = reveal.seq
+    pick(reveal.id)
+  }, [reveal, desk.cards, pick])
+
+  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판)
+  const navRef = useRef({ sel, shown, all })
+  navRef.current = { sel, shown, all }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || shortcutsOff(e)) return
+      const { sel: s, shown: list, all: every } = navRef.current
+      const dir = ARROW[e.code]
+      const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
+      let to: number | undefined
+      if (dir) {
+        const from = (s && list.find((c) => c.id === Number(s))) ?? viewCenter(board.current)
+        if (from) to = nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
+      } else if (digit) to = listNumbers(every.filter((c) => c.kind !== 'root'))[Number(digit) - 1]?.id
+      else return
+      e.preventDefault()
+      if (to !== undefined) pick(to)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pick])
+
+  const selectRef = useRef<(id?: string) => void>(() => {})
+  const renderItem = useCallback(
+    (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => {
+      const c = desk.cards.get(Number(it.id))
+      if (!c) return null
+      if (c.kind === 'terminal') return isSeat(c) ? <TermSeat card={c} onShow={() => void showCard(c.id)} /> : <TermCard card={c} selected={ctx.selected} onPick={() => selectRef.current(it.id)} />
+      const closable = KINDS[c.kind].closable && (canOperate(c) || KINDS[c.kind].holdsProc)
+      const Body = BODY[c.kind]
+      if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={closable ? () => void closeCard(c.id) : undefined} />
+      return (
+        <CardFrame card={c} onClose={closable ? () => void closeCard(c.id) : undefined}>
+          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} /> : <CardPlaceholder card={c} />}
+        </CardFrame>
+      )
+    },
+    [desk.cards, all, pick],
+  )
+
+  const card = (id: string) => desk.cards.get(Number(id))
+  const onItemsChange = (ps: ItemPatch[]) => {
+    for (const p of ps) {
+      const { id, z, ...rect } = p
+      const c = card(id)
+      // 맞춘 카드를 끌어내 놓음 = 맞춤이 풀리고 맞추기 전 크기로
+      if (c?.snap && rect.x !== undefined && rect.y !== undefined) void unsnapCard(c.id, rect.x, rect.y)
+      else if (Object.keys(rect).length) void moveCard(Number(id), rect)
+      else if (z !== undefined) void frontCard(Number(id)) // z는 서버가 매김(맨 앞으로)
+    }
+  }
+  const onSelect = (id?: string) => {
+    setSel(id)
+    const c = id ? card(id) : undefined
+    if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
+  }
+  selectRef.current = (id) => id !== sel && onSelect(id) // 새-4(누르면 고름): 터미널 몸통은 data-board-ui라 보드가 누름을 안 봄
+  // 머리 띠 두 번 누르기 = 그 카드를 화면 가운데 100%로. 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
+  const onDoubleTap = (t: TapInfo) => {
+    const c = t.id ? card(t.id) : undefined
+    if (!c || !inHead(t.target)) return
+    if (c.level >= LEVEL.owner && t.target?.closest(`[${TITLE_ATTR}]`)) return startNaming(c.id)
+    const it = items.find((x) => x.id === t.id) // 끄는 중·맞춤에서 뺀 크기 반영
+    fitWidthOn(board.current, it ?? c)
+  }
+
+  // 맞춤(F5-3): 카드를 끌어 구역 가장자리에 머물면 미리보기, 놓으면 그 칸에 맞춤. 맞춘 카드는 SNAP_KEEP 넘게 끌어야 풀림
+  const onDragOver = (d: DragInfo) => {
+    const h = board.current, k = h?.cam(), c = card(d.id)
+    if (c && k && canOperate(c)) hoverSnap(c.id, h?.clientToWorld(d.client), k.s)
+    setOut(zoneLiveStore.get().snap ? null : outOfZone(d))
+  }
+  const onDrop = (d: DragInfo) => {
+    setDragging(null)
+    const done = dropSnap(Number(d.id))
+    if (!done && zoneLiveStore.get().out) {
+      setOut(null)
+      setLifted(null)
+      notify('구역 밖으로는 주인만 꺼낼 수 있습니다')
+      return true // 자리 저장 안 함 = 제자리로
+    }
+    if (!done && !card(d.id)?.snap) setLifted(null) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
+    return done
+  }
+  // 방문자는 카드를 구역 밖으로 못 꺼냄(구역-10(방문자는 구역 안에서만)): 끄는 카드(같이 끌리는 카드 포함)가 제 구역에 절반 못 남으면 그 자리(보드 좌표)
+  const outOfZone = (d: DragInfo): Rect | null => {
+    const h = board.current, k = h?.cam(), c = card(d.id), p = h?.clientToWorld({ x: d.rect.x, y: d.rect.y })
+    if (desk.owner || !c || !k || !p) return null
+    const at = { x: p.x, y: p.y, w: d.rect.w / k.s, h: d.rect.h / k.s } // 그리는 자리 = 끄는 자리 그대로
+    const r = { ...at, x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID } // 판정 = 놓으면 저장될 자리(격자)
+    const out = (x: Card, rect: Rect) => {
+      const z = desk.zones.find((z) => z.id === x.zoneId)
+      return !z || shareIn(rect, z) < SHARE_AT
+    }
+    const dx = r.x - c.x, dy = r.y - c.y
+    return out(c, r) || d.group.some((id) => { const g = card(id); return g && out(g, { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h }) }) ? at : null
+  }
+  const onLift = (id: string) => {
+    setOut(null)
+    setDragging(id)
+    const c = card(id)
+    if (!c?.snap) return
+    setLifted(c.id)
+    return { w: c.snap.preW, h: c.snap.preH }
+  }
+
+  // 탁자 바탕을 길게 누르면(마우스는 오른쪽 클릭도) 메뉴: 누른 채 밀어서 고름(그리기-1(바탕 길게 누름 메뉴))
+  const zoneAt = (at: Pt) => desk.zones.find((z) => at.x >= z.x && at.x <= z.x + z.w && at.y >= z.y && at.y <= z.y + z.h)
+  const menuFor = (id: string | undefined, at: Pt): MenuItem[] => {
+    if (id) return []
+    const z = desk.owner ? zoneAt(at) : undefined
+    return [
+      ...(desk.owner ? [{ id: 'zone-draw', label: '공유 구역 그리기', icon: <MdiIcon path={mdiShapeSquarePlus} /> }] : []),
+      ...(z ? [{ id: 'zone-settings', label: `구역 설정 · ${z.name || '이름 없는 구역'}`, icon: <MdiIcon path={mdiCogOutline} /> }] : []),
+      { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
+    ]
+  }
+  const onPick = (_id: string | undefined, item: string, at: Pt) => {
+    if (item === 'zone-draw') setZoneDrawing(true)
+    else if (item === 'zone-settings') {
+      const z = zoneAt(at)
+      if (z) openZoneSettings(z.id)
+    } else if (item === 'fit') {
+      const b = bounds([...shown, ...desk.zones])
+      if (b) board.current?.show(b, 1)
+    }
+  }
+
+  return (
+    <>
+      <Board
+        ref={board}
+        items={items}
+        edges={edges}
+        focusOver
+        renderItem={renderItem}
+        mode="edit"
+        bounded={false}
+        cam={url.cam}
+        onCamChange={(k) => {
+          url.setCam(k)
+          camStore.set(k)
+        }}
+        selected={sel}
+        onSelect={onSelect}
+        onItemsChange={onItemsChange}
+        onDoubleTap={onDoubleTap}
+        canDrag={(id) => !!card(id) && canOperate(card(id)!)}
+        canResize={(id) => !!card(id) && canOperate(card(id)!) && !card(id)!.snap} // 맞춘 카드의 크기 = 경계선 끌기(F5-Q10)
+        grabSlop={(id) => (card(id)?.snap ? SNAP_KEEP : undefined)}
+        onLift={onLift}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        canLandAt={() => !zoneLiveStore.get().snap && !zoneLiveStore.get().out} // 맞춤 미리보기가 그림자를 대신함 / 구역 밖이면 놓아도 제자리
+        canGrab={(id, target) => inHead(target) && !!card(id) && canOperate(card(id)!)}
+        edgeResize
+        resizeMark
+        grid={GRID}
+        lineStyle="elbow"
+        look={boardLook}
+        shapeOf={cardShape}
+        menuFor={menuFor}
+        onPick={onPick}
+        pressHint={(id) => (id ? undefined : { tap: false, dbl: false, hold: '탁자' })}
+        under={() => <ZoneUnder />}
+        over={(s) => (
+          <>
+            <CardOverlaps cards={overlaps} />
+            <NameTags cards={shown} s={s} />
+            <ZoneOver board={board} />
+          </>
+        )}
+        style={{ width: '100%', height: '100%' }}
+      />
+      <ZoneDraw board={board} />
+      <MiniMap board={board} cards={shown} />
+      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)' }}>
+        <ZoomPill board={board} cards={shown} />
+      </Box>
+    </>
+  )
+}

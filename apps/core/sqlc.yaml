@@ -22,3 +22,13 @@ sql:
         package: "superdb"
         out: "internal/supervisor/db/gen"
         sql_package: "pgx/v5"
+
+  # desk — PostgreSQL (nexus_desk, 탁자·카드 방식 supervisor. 옛 supervisor 옆에 복사해 둔 것)
+  - engine: "postgresql"
+    schema: "internal/desk/db/migrations"
+    queries: "internal/desk/db/query"
+    gen:
+      go:
+        package: "deskdb"
+        out: "internal/desk/db/gen"
+        sql_package: "pgx/v5"

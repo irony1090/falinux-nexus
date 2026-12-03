@@ -1,0 +1,84 @@
+package router
+
+import (
+	"context"
+	"log"
+	"time"
+
+	deskdb "nexus/internal/desk/db/gen"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// 끝난 process 주기 삭제 — K2(supervisor 정리), REF-react-rework-s2.md "종료·정리"
+// 카드가 남아 있으면 끝난 지 7일 뒤(안 오는 사람 때문에 카드가 계속 남지 않게), 카드가 없으면 24시간 뒤. 카드는 FK로 같이 지워진다
+
+const (
+	purgeBareAge = 24 * time.Hour
+	purgeCardAge = 7 * 24 * time.Hour
+	purgeEvery   = time.Hour
+)
+
+func (r *supervisorRouter) runPurge() {
+	bare, carded, every := envDuration("DESK_PURGE_BARE_AGE", purgeBareAge), envDuration("DESK_PURGE_CARD_AGE", purgeCardAge), envDuration("DESK_PURGE_EVERY", purgeEvery)
+	for {
+		now := time.Now()
+		if err := r.purgeProcesses(now.Add(-bare), now.Add(-carded)); err != nil {
+			log.Printf("[purge] %v", err)
+		}
+		time.Sleep(every)
+	}
+}
+
+// purgeProcesses: 카드 없는 것은 bareBefore, 카드 있는 것은 cardedBefore보다 먼저 끝난 process를 지우고 사라진 카드를 알린다
+func (r *supervisorRouter) purgeProcesses(bareBefore, cardedBefore time.Time) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	gone := map[string][]int64{}  // 탁자 hash -> 사라진 카드
+	zones := map[string][]int64{} // 탁자 hash -> 그 카드들이 있던 구역(방문자에게 신호)
+	n := 0
+	err := inTx(ctx, func(q *deskdb.Queries) error {
+		rows, err := q.ListExpiredProcesses(ctx, deskdb.ListExpiredProcessesParams{
+			BareBefore:   pgtype.Timestamptz{Time: bareBefore, Valid: true},
+			CardedBefore: pgtype.Timestamptz{Time: cardedBefore, Valid: true},
+		})
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		uids := make([]string, 0, len(rows))
+		var boards []int64
+		for _, row := range rows {
+			uids = append(uids, row.Uid)
+			if row.CardID.Valid {
+				boards = append(boards, row.BoardID.Int64)
+				gone[row.Hash] = append(gone[row.Hash], row.CardID.Int64)
+				if row.ZoneID.Valid {
+					zones[row.Hash] = append(zones[row.Hash], row.ZoneID.Int64)
+				}
+			}
+		}
+		// 순서 의존: 탁자 행 -> 카드 행(FK로 지움). 카드가 같이 지워지므로 그 탁자 행을 먼저 잠근다(id 순서) — 열기·닫기와 한 줄로
+		if len(boards) > 0 {
+			if _, err := q.LockBoards(ctx, boards); err != nil {
+				return err
+			}
+		}
+		n = len(uids)
+		return q.DeleteProcesses(ctx, uids)
+	})
+	if err != nil {
+		return err
+	}
+	for hash, ids := range gone {
+		r.publishCardsTo(hash, "", zones[hash], ids...)
+	}
+	if n > 0 {
+		log.Printf("[purge] 끝난 process %d개 삭제(카드 %d장 같이)", n, func() (c int) {
+			for _, ids := range gone {
+				c += len(ids)
+			}
+			return
+		}())
+	}
+	return nil
+}

@@ -66,6 +66,7 @@ type FileInitRequest struct {
 	Resume     bool   `json:"resume,omitempty"`    // 송신자의 이어받기 의향
 	Abs        bool   `json:"abs,omitempty"`       // 장비 디렉토리 업로드: DestPath(폴더) + Name을 worker가 합침(OS 경로 규칙), ProcessRoot 검사 안 함, 폴더가 있어야 함
 	Exclusive  bool   `json:"exclusive,omitempty"` // 이미 있으면 거절(Code = FileErrExists) — Q23(같은 이름 파일)
+	Root       string `json:"root,omitempty"`      // 방문자의 공유 뿌리(PathRoot 설명) — 받을 폴더·.part가 밖이면 FileErrOutside
 }
 
 // FileInitResponse: 수락 여부 + ResumeOffset(받는 쪽이 이미 가진 바이트 수, 0 = 처음부터)
@@ -82,7 +83,11 @@ const (
 	FileErrIsDir    = "is_dir"    // 같은 이름 폴더가 있음
 	FileErrNoParent = "no_parent" // 받을 폴더 없음(Abs)
 	FileErrBadPath  = "bad_path"  // 경로 이탈·절대 경로 아님·잘못된 파일 이름
+	FileErrOutside  = DirErrOutside
 )
+
+// PathRoot — S4-1(링크 거절), REF-react-rework-s3.md. 경로 요청의 `Root` = 방문자에게 공유된 뿌리(절대 경로).
+// 빈 값 = 제한 없음(주인, 이 필드를 안 보내는 supervisor). 있으면 worker가 링크를 푼 실제 경로로 뿌리 아래인지 확인한다
 
 // ValidFileName: 장비 디렉토리에 만들 파일 이름 — 경로 구분자(`/`·`\`)·`.`·`..`·빈 값 금지(OS 공통 규칙)
 func ValidFileName(name string) bool {
@@ -132,6 +137,7 @@ type FileOpenRequest struct {
 	ReadID string   `json:"readId"`
 	Path   string   `json:"path"`
 	Names  []string `json:"names,omitempty"`
+	Root   string   `json:"root,omitempty"` // PathRoot — zip은 훑는 중 밖으로 풀리는 링크를 건너뜀
 }
 
 // FileOpenResponse: Err가 있으면 나머지는 빈 값(DirErr*). Size = -1이면 모름(zip)
@@ -170,6 +176,7 @@ type DirListRequest struct {
 	Path   string `json:"path,omitempty"` // 빈 값 = 최상위(Linux `/`, Windows 드라이브 목록)
 	Cursor string `json:"cursor,omitempty"`
 	Offset int    `json:"offset,omitempty"`
+	Root   string `json:"root,omitempty"` // PathRoot — 보관 목록에 남아 다음 페이지(Cursor)에도 적용. 밖을 가리키는 링크는 TargetPath·LinkTarget을 비움
 }
 
 // DirEntry: 항목 하나. Path는 worker가 이은 전체 경로(프론트는 구분자를 다루지 않음)
@@ -204,6 +211,7 @@ const MsgDirExists MsgType = "DIR_EXISTS" // sup→worker REQ: DirExistsRequest 
 type DirExistsRequest struct {
 	Path  string   `json:"path"` // 절대 폴더
 	Names []string `json:"names"`
+	Root  string   `json:"root,omitempty"` // PathRoot — 밖을 가리키는 링크는 크기·시각을 비움
 }
 
 // DirExistsResponse: Found = 이미 있는 이름만(Kind = DirKindDir | DirKindFile, 링크는 원본 기준). 잘못된 이름은 빠짐(올릴 때 거절됨)
@@ -234,6 +242,7 @@ type DirSuggestRequest struct {
 	Dir    string `json:"dir"` // 빈 값 = 최상위(Linux `/`, Windows 드라이브 목록)
 	Prefix string `json:"prefix,omitempty"`
 	Max    int    `json:"max,omitempty"`
+	Root   string `json:"root,omitempty"` // PathRoot
 }
 
 // DirSuggestResponse: Dir = worker가 정리한 경로. Items의 Path는 worker가 이은 전체 경로
@@ -252,6 +261,7 @@ const (
 	DirErrBadPath  = "bad_path"
 	DirErrExpired  = "expired" // 보관 목록이 만료됨 -> 처음부터 다시
 	DirErrIsDir    = "is_dir"  // FILE_OPEN: 파일 하나를 열려는데 폴더
+	DirErrOutside  = "outside" // 실제 경로가 Root 밖(PathRoot) — supervisor는 "없음"(404)으로 답한다
 	DirErrOther    = "other"
 )
 
@@ -308,6 +318,8 @@ type ProcessSpec struct {
 	Direct bool `json:"direct,omitempty"` // 장비 파일을 그대로 실행(형식 변환·확장자 강제 없음, 실행 가능한 파일만) — 폴더-4(실행)
 
 	Label string `json:"label,omitempty"` // 표시용 이름(스크립트 노드 이름) — worker가 보관 목록에 두고 미등록 process 표시에 씀(주소-4)
+
+	Root string `json:"root,omitempty"` // PathRoot — Direct만: Cwd·실행 파일·편집 대상이 밖이면 거절(Code = DirErrOutside)
 }
 
 // Kind: 빈 값 = EXEC
@@ -322,6 +334,7 @@ func (s ProcessSpec) Kind() ExecType {
 type ExecResponse struct {
 	Accept bool   `json:"accept"`
 	Reason string `json:"reason,omitempty"`
+	Code   string `json:"code,omitempty"` // 거부 코드(DirErrOutside만, 빈 값 = 그 밖의 거부)
 }
 
 // DataEvent: 입출력 바이트(MsgData, 방향 = 보내는 쪽). Data는 json 봉투라 base64

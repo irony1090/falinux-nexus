@@ -1,6 +1,7 @@
 package router
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"os"
@@ -30,6 +31,7 @@ type dirItem struct {
 
 type dirListing struct {
 	path   string
+	root   string // 이 목록을 만든 요청의 Root(PathRoot) — 다음 페이지에도 적용
 	parent *string
 	crumbs []protocol.DirCrumb
 	items  []dirItem
@@ -54,17 +56,21 @@ func (r *workerRouter) dirList(req protocol.Frame) (any, error) {
 		return nil, err
 	}
 	if body.Cursor != "" {
-		return r.dirs.page(body.Cursor, body.Offset), nil
+		return r.dirs.page(body.Cursor, body.Offset, body.Root), nil
+	}
+	if err := underRootOrTop(body.Root, body.Path); err != nil {
+		return dirFail(err), nil
 	}
 	l, err := readListing(body.Path)
 	if err != nil {
 		return dirFail(err), nil
 	}
+	l.root = body.Root
 	cursor, err := r.dirs.put(l)
 	if err != nil {
 		return dirFail(err), nil
 	}
-	return r.dirs.page(cursor, 0), nil
+	return r.dirs.page(cursor, 0, body.Root), nil
 }
 
 func dirFail(err error) protocol.DirListResponse {
@@ -240,7 +246,8 @@ func (c *dirCache) put(l *dirListing) (string, error) {
 	return cursor, nil
 }
 
-func (c *dirCache) page(cursor string, offset int) protocol.DirListResponse {
+// page: root = 이 요청의 Root. 목록을 만든 요청의 Root가 있으면 그쪽이 우선(다음 페이지는 supervisor가 경로를 몰라 빈 값)
+func (c *dirCache) page(cursor string, offset int, root string) protocol.DirListResponse {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l, ok := c.list[cursor]
@@ -248,13 +255,19 @@ func (c *dirCache) page(cursor string, offset int) protocol.DirListResponse {
 		delete(c.list, cursor)
 		return protocol.DirListResponse{Err: protocol.DirErrExpired, Reason: "목록 보관 시간이 지났습니다"}
 	}
+	root = cmp.Or(l.root, root)
+	if err := underRootOrTop(root, l.path); err != nil { // 목록을 만든 뒤 링크로 바뀌었을 수 있음
+		return dirFail(err)
+	}
 	l.used = time.Now()
 	offset = max(0, min(offset, len(l.items)))
 	end := min(offset+dirPageSize, len(l.items))
 	out := make([]protocol.DirEntry, 0, end-offset)
 	for i := offset; i < end; i++ {
 		l.items[i].fill()
-		out = append(out, l.items[i].entry)
+		e := l.items[i].entry // 복사본 — 보관 항목은 그대로 둔다
+		hideOutside(root, &e)
+		out = append(out, e)
 	}
 	return protocol.DirListResponse{Path: l.path, Parent: l.parent, Crumbs: l.crumbs, Cursor: cursor, Total: len(l.items), Offset: offset, Entries: out}
 }

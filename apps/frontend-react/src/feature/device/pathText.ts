@@ -1,0 +1,31 @@
+// 장비 경로 글자 규칙(Vue DeviceTileBody.vue를 옮김, REF-path-input.md). Windows에서만 `\`가 구분자(Linux에선 이름 글자)
+
+// Windows = 드라이브 경로이거나 드라이브 목록(cur === "")
+export const isWinPath = (cur: string | null, here: string) => cur === '' || /^[A-Za-z]:[\\/]/.test(here)
+
+export const sepEnd = (p: string, win: boolean) => ((win ? /[\\/]$/ : /\/$/).test(p) ? p : p + (win ? '\\' : '/'))
+
+// 입력 글자 -> 후보를 물을 폴더 + 이름 앞부분
+export const splitPath = (t: string, win: boolean) => {
+  const i = win ? Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\')) : t.lastIndexOf('/')
+  return i < 0 ? { dir: '', prefix: t } : { dir: t.slice(0, i + 1), prefix: t.slice(i + 1) }
+}
+
+// 루트(`/`·`C:\`) 뒤에는 구분자를 안 붙임(이름이 이미 구분자로 끝남)
+export const sepAfter = (name: string) => !/[\\/]$/.test(name)
+
+// 새 파일 이름에 경로를 넣을 수 없음
+export const badFileName = (name: string, win: boolean) => name === '.' || name === '..' || (win ? /[\\/]/ : /\//).test(name)
+
+// Enter: worker가 폴더인지 보고 정리한 경로로. 옛 worker(DIR_SUGGEST 모름 = 502)면 확인 없이 이동. 돌려준 글자 = 입력칸에 남을 오류
+export async function submitPath(text: string, win: boolean, check: (dir: string) => Promise<string>, go: (path: string) => void) {
+  const target = text.trim() || (win ? '' : '/')
+  try {
+    go(await check(target))
+  } catch (e) {
+    const err = e as { status?: number; message?: string }
+    if (err.status !== 502) return err.message || '이동할 수 없습니다'
+    go(target)
+  }
+  return undefined
+}

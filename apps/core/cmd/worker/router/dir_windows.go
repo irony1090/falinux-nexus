@@ -12,6 +12,27 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+const topPath = "" // 드라이브 목록은 경로가 아님
+
+// realPath: 링크를 다 푼 실제 경로. 재발 방지: junction은 EvalSymlinks가 안 따라가(Go 1.23+ ModeIrregular) 먼저 직접 푼다
+func realPath(path string) (string, error) {
+	p, err := followLinks(path, func(m fs.FileMode) bool { return m&(fs.ModeSymlink|fs.ModeIrregular) != 0 })
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(p) // 대소문자·8.3 짧은 이름 정리
+}
+
+// oddPath: Win32가 다른 이름으로 바꿔 읽는 조각(`:` 스트림 표기, 끝의 점·빈칸)
+func oddPath(path string) bool {
+	for _, part := range strings.FieldsFunc(path[len(filepath.VolumeName(path)):], func(c rune) bool { return c == '\\' || c == '/' }) {
+		if strings.Contains(part, ":") || (part != "." && (strings.HasSuffix(part, ".") || strings.HasSuffix(part, " "))) {
+			return true
+		}
+	}
+	return false
+}
+
 // topListing: 최상위 = 드라이브 목록(Q6(처음 여는 위치)). path·parent 빈 값
 func topListing() (*dirListing, error) {
 	mask, err := windows.GetLogicalDrives()

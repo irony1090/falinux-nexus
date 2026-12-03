@@ -83,10 +83,14 @@
 
 | 파일 | 주제 | 마지막 기록 |
 |---|---|---|
-| `history/react-rework.md` | React 탁자 프론트(11-30 신설, 진행 중) ↔ `REF-react-rework.md` | 11-30 방향 확정(RR1(카드 방식 뜻) ~ RR6(배율 = 자유 확대·축소)) · RR3 고침(별도 supervisor + React) · 요구 원함-1(공유 구역) ~ 원함-4(카드 약속) · 1차 시안 3벌 -> 시안 가 + 짧은 꺾쇠 채택 · 12-01 서버 로직 서버-1(저장 단위)~서버-6(실시간 알림 범위) 확정(`-server`·`-server-rules`) · RR7(새 supervisor = 복사) · 계획 새로(`-plan`) |
+| `history/react-rework.md` | React 탁자 프론트(11-30 신설, 진행 중) ↔ `REF-react-rework.md` | 11-30 방향 확정(RR1(카드 방식 뜻) ~ RR6(배율 = 자유 확대·축소)) · RR3 고침(별도 supervisor + React) · 요구 원함-1(공유 구역) ~ 원함-4(카드 약속) · 1차 시안 3벌 -> 시안 가 + 짧은 꺾쇠 채택 · 12-01 서버 로직 확정(`-server`·`-server-rules`) · RR7(새 supervisor = 복사) · 계획(`-plan`) |
+| `history/react-rework-build.md` | React 탁자 프론트 구현 이력(12-01 신설) ↔ `REF-react-rework-desk.md`·`-front`·`-s1`·`-s2`·`-s3`·`-s3-build` | 12-01 S0(desk 뼈대)·F0(프론트 뼈대)·F1(공통 기반)·S1(탁자 저장)·S2(프로세스 카드) 끝·S3(카드로 판정) 구현·시험(시험-1 ~ 시험-4 고침)·잠금 순서 고침 · 12-02 F2 시험 157/157 · 재부팅 · F3(터미널 카드) 조사(복사-1 원인)·구현·사용자 손 확인·시험-F3-1(쉬었다가 끌면 드래그가 안 됨) |
+| `history/react-rework-cards.md` | React 탁자 프론트 카드 구현 이력(12-02 `-build`에서 나눔: F2 끝·F3(터미널 카드)·카드 이름·F4(폴더·장비·이미지·영상 카드)) ↔ `REF-react-rework-f3.md`·`-f3-build`·`-f4`·`-f4-build`·`-f4-test` | 12-02 ~ · 12-03 F5(구역·방문자 화면) 조율·시안 v1~v5 확정·구현 계획 -> S5(서버 보강)·F5-2(구역 층)·F5-3(맞춤) 구현, F5-4·F5-6 herdr 칸 · 오후 F5-5(방문자 화면)·F5-7(겹침·제스처)·서버 시험 고침, 시험 단계 · 저녁 시험 고침·구역 카메라·F5 마감 커밋(↔ `REF-react-rework-f5.md`·`-f5-build`) |
 | `history/decisions.md` | 확정 결정 상세(2026-10-26 MEMORY 슬림화 때 신설) ↔ `REF-decisions.md` | 10-26 밤 MEMORY 9.9k -> 5.8k자 |
 | `history/decisions-ui.md` | 확정 결정 상세: 화면(2026-10-29 분할) ↔ `REF-decisions-ui.md` | 10-29 터치 제스처·끌기(파트(타일 끌기) 마감) |
 | `history/current-archive-8.md` | CURRENT에서 내려보낸 줄 원문(2026-11-12~) | 11-12: 11-11 미니맵·칼럼 흐름 마감·빌드 줄, 11-12 푸터 배지 줄 · 11-23: 11-12 계정·알림 마감·빌드 줄 |
+| `history/current-archive-10.md` | CURRENT 보관 10(12-03~) | 12-03 /vault: S4 끝 "하던 일" 블록·떠 있는 것(띄우는 명령)·다음 할 것(미커밋 목록) 원문 · 12-03 낮 /vault: F3·카드 이름 끝 줄·옛 진행 줄 포인터 |
+| `history/current-archive-9.md` | CURRENT 보관 9(12-01 · 12-02) | 11-24 인증번호 파트·내려 둠(DROPPED) 마감 줄 · 11-04 빌드 스크립트 줄 · 11-02 10-30 작업 점검 마감 줄 원문 · 12-02 React 탁자 프론트 블록의 옛 진행 줄(S3-4 시험 고침·12-01 사용자 결정·복사-1 조율·F2 첫 판 실패 경위) |
 | `history/current-archive-7.md` | CURRENT에서 내려보낸 줄 원문(2026-11-05~) | 11-08: 11-07 파트(공용 타일 틀) 마감 줄·11-07 빌드 줄 |
 | `history/current-archive-6.md` | CURRENT에서 내려보낸 줄 원문(2026-11-02~) | 11-02 업데이트 app 설계 줄 · 11-03 P1~P4 · 11-03 밤 Files 타일 개선 마감 때 진행 블록 |
 | `history/current-archive.md` | CURRENT에서 내려보낸 줄 원문(REF 없음) | 10-29 영상 파트 마감 때 10-28 밤 ~ 10-26 밤 줄 |

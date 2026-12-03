@@ -67,6 +67,10 @@ func (r *workerRouter) dirExists(req protocol.Frame) (any, error) {
 	if !filepath.IsAbs(body.Path) {
 		return protocol.DirExistsResponse{Err: protocol.DirErrBadPath, Reason: "절대 경로가 아닙니다"}, nil
 	}
+	if err := underRoot(body.Root, body.Path); err != nil {
+		f := dirFail(err)
+		return protocol.DirExistsResponse{Err: f.Err, Reason: f.Reason}, nil
+	}
 	found := []protocol.DirEntry{}
 	for _, name := range body.Names {
 		if !protocol.ValidFileName(name) {
@@ -81,7 +85,11 @@ func (r *workerRouter) dirExists(req protocol.Frame) (any, error) {
 		if st.IsDir() {
 			kind = protocol.DirKindDir
 		}
-		found = append(found, protocol.DirEntry{Name: name, Path: p, Kind: kind, Size: st.Size(), ModTime: st.ModTime().Unix()})
+		e := protocol.DirEntry{Name: name, Path: p, Kind: kind, Size: st.Size(), ModTime: st.ModTime().Unix()}
+		if underRoot(body.Root, p) != nil { // 밖을 가리키는 링크 = 이름이 있다는 것만
+			e.Size, e.ModTime = 0, 0
+		}
+		found = append(found, e)
 	}
 	return protocol.DirExistsResponse{Found: found}, nil
 }
@@ -103,10 +111,13 @@ func (r *workerRouter) fileInit(req protocol.Frame) (any, error) {
 	if err != nil {
 		return protocol.FileInitResponse{Accept: false, Reason: err.Error(), Code: protocol.FileErrBadPath}, nil
 	}
+	part := final + ".part"
+	if err := checkUploadRoot(body, final, part); err != nil {
+		return protocol.FileInitResponse{Reason: err.Error(), Code: protocol.FileErrOutside}, nil
+	}
 	if res, ok := checkDest(final, body.Abs, body.Exclusive); !ok {
 		return res, nil
 	}
-	part := final + ".part"
 
 	// 같은 transferId가 이미 등록돼 있으면(직전 시도의 잔재) 닫아 정리한다.
 	// .part는 Close로 지워지지 않으므로 이어받기 바이트는 보존된다.
@@ -146,6 +157,19 @@ func (r *workerRouter) fileInit(req protocol.Frame) (any, error) {
 	save.OnClose = func() { r.saves.Remove(body.TransferID) }
 
 	return protocol.FileInitResponse{Accept: true, ResumeOffset: resumeOffset}, nil
+}
+
+// checkUploadRoot: 받을 폴더와 .part가 Root 안인지(PathRoot). 재발 방지: .part가 밖을 가리키는 링크면 쓰기가 따라간다
+// (final은 rename이 링크 자체를 갈아 끼워 밖에 쓰지 않음)
+func checkUploadRoot(body protocol.FileInitRequest, final, part string) error {
+	dir := body.DestPath
+	if !body.Abs {
+		dir = filepath.Dir(final)
+	}
+	if err := underRoot(body.Root, dir); err != nil {
+		return err
+	}
+	return underRoot(body.Root, part)
 }
 
 // checkDest: 받을 자리 검사 — 같은 이름 폴더는 항상, 파일은 Exclusive일 때 거절. Abs면 받을 폴더가 있어야 함(MkdirAll로 아무 데나 만들지 않게)

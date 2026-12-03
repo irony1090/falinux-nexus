@@ -94,9 +94,14 @@ func (r *workerRouter) exec(req protocol.Frame) (any, error) {
 
 	// 장비 파일 편집 = Direct + 편집기 토큰 — 지역화하면 토큰이 사라지므로 그 전에 판정(파트(파일 편집기))
 	editFile := body.Direct && body.Cmd == protocol.PlaceholderWorkerEditor
+	// 토큰 Cmd(셸·편집기)는 뿌리 밖의 시스템 실행 파일 — 이것도 지역화 전에 판정
+	tokenCmd := editFile || body.Cmd == protocol.PlaceholderWorkerShell
 	// placeholder 지역화: Cmd/Args/Cwd/Env 전부. Cmd는 {WORKER_EDITOR}(EDIT)도 치환된다.
 	body = allLocalize(body)
 	// log.Printf("[WORKER-EXEC] %v", body)
+	if err := checkExecRoot(body, tokenCmd, editFile); err != nil { // 지역화 뒤 = 실제로 쓰는 경로를 확인
+		return protocol.ExecResponse{Accept: false, Reason: err.Error(), Code: protocol.DirErrOutside}, nil
+	}
 	kind := body.Kind()
 	var editPath string
 	var err error
@@ -126,6 +131,26 @@ func (r *workerRouter) exec(req protocol.Frame) (any, error) {
 	go r.state.forward(entry)
 
 	return protocol.ExecResponse{Accept: true}, nil
+}
+
+// checkExecRoot: 장비 파일 실행(Direct)의 Cwd·실행 파일·편집 대상이 Root 안인지(PathRoot)
+func checkExecRoot(body protocol.ProcessSpec, tokenCmd, editFile bool) error {
+	if body.Root == "" {
+		return nil
+	}
+	paths := []string{body.Cwd}
+	if !tokenCmd {
+		paths = append(paths, body.Cmd)
+	}
+	if editFile {
+		paths = append(paths, body.Args...)
+	}
+	for _, p := range paths {
+		if err := underRoot(body.Root, p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // resize: MsgResize(REQ). 터미널 창 크기를 변경한다(Layout).

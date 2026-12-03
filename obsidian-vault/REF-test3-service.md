@@ -27,4 +27,4 @@
 
 ## 남은 것
 - `build/261124-pin/swap.sh`(setsid 방식)는 이 구성과 안 맞음 — 링크 + `systemctl --user restart` 방식으로 고칠지 사용자 미정
-- 실제 재부팅 시험 안 함
+- 실제 재부팅 확인(12-02): PC가 09:57에 재부팅된 뒤 `nexus-supervisor`·`nexus-worker` 둘 다 active, 8013 LISTEN, `postgres15` 실행 중 — 손대지 않고 다시 뜸
