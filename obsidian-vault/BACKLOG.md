@@ -11,13 +11,11 @@
 - **탁자 알림(옛 "위치 알림" 종 다시 설계)** · 12-03 · F7 마감 뒤 조율(최상 = Fable) · 옛 = 타일 자리 이벤트 `TILES:NOTICE`, desk 서버엔 없음 -> 탁자에서 무엇을 알릴지부터 → `REF-react-rework-f7-7.md` ②
 - **F7 공용 부품 합치기·작은 것** · 12-03 · 관리 화면을 더 손볼 때 · 이름 입력 창·검색칸·쪽 넘김·`parts` 두 벌 · 다른 곳에서 회원을 지우면 회원 카드가 바로 안 닫힐 수 있음(실측 안 함) · 폰 새 카드 오른쪽 4px(서버 탁자도 같은 규칙) → `REF-react-rework-f7.md` "F7-5(시험) 결과"
 - **폰 전송 알약 겹침** · 12-04 · 탁자 알림 조율 때 같이(위 줄) · 폰 390폭에서 전송 알약("실패 1")이 확대·축소 묶음 오른쪽을 가림, F7-7 시험 칸이 곁다리로 봄 → `REF-react-rework-f7-7.md` "참고(안 셈)"
-- **이 PC worker를 새 실행 파일로** · 12-04 · 집 서버에서 손님을 받기 전(사용자 요청 때) · `build/CURR/worker` 링크를 `261204-desk/worker`로 바꾸고 `nexus-worker` 다시 띄움(지금 옛 `261124-pin/worker`라 이 장비에는 손님의 링크 거절이 안 걸림). 집 서버 Windows worker는 배포 15로 새 것
+- **다른 장비 worker 새로 바꾸기(뿌리 밖 거절)** · 12-04 · 손님(초대 링크)을 받기 전 · 이 PC(`nexus-worker`, 12-04 22:09)·집 서버 Windows(배포 15)는 새 worker. 나머지 장비(보드 등, 집 서버 장비 5개 중 linux 4)는 각 장비에서 바꿔야 함 → `REF-react-rework-m.md` "worker 호환"
 - **`cmd/desk` 이름 바꾸기(-> `cmd/supervisor`)** · 12-04 · 사용자가 꺼낼 때(M5-Q2 = 지금은 안 바꿈: import 경로·test3 서비스 이름·빌드 스크립트·vault 참조 수백 곳, 얻는 것은 이름뿐) · `REF-react-rework.md` "옛 것 지우기"
 - **갈아탄 뒤 정리(test3·집 서버)** · 12-04 · M-5(옛 코드 지우기) 끝남(12-04 밤), 이건 사용자가 "지워도 된다"고 할 때 · 집 서버 `C:\Nexus`의 `supervisor.env.bak-desk-d15`(되돌리기가 씀)·`deskmove.exe` · 옛 DB(`nexus_build`·집 `nexus`)·옛 빌드 `build/261124-pin`·옛 서비스 `nexus-supervisor` 지우기 · 집 서버 `irony` 권한 도로 빼기(`ALTER ROLE irony NOCREATEDB`, 선택) · `build/261204-desk/web`의 옛 해시 파일 → `REF-react-rework-m.md` "M-4a" · `-m-home`
-- **새 worker 배포(뿌리 밖 거절)** · 12-04 · 손님(초대 링크)을 받기 전 · 지금 장비들은 옛 worker로 desk에 붙음(프로토콜은 맞음, 방문자의 링크 거절만 안 걸림). test3 `nexus-worker` 서비스도 옛 빌드 → `REF-react-rework-m.md` "worker 호환"
 - **테마 남은 것** · 12-04 · 거슬리면 · JS 실행 전 빈 화면은 시스템 밝기 · 탁자를 줄였을 때 카드 이름표가 갈색 도는 주황 · 폰 설정 탭 테마 설명 두 줄 · 어둡게에서 로고 네모 테두리가 흐림 → `REF-react-rework-theme.md`
 - **로고 뒤 안 돌린 시험** · 12-04 · 다음에 프론트 시험을 돌릴 때 · 손님 알약(로고만 남으면 화면 읽기 이름 없음)·`f2-desk`·`f5` 묶음 → `REF-react-rework-theme.md` "고침 + 로고"
-- **시작 로그의 DB 비밀번호 평문** · 12-04 · 로그를 남에게 보일 일이 생기기 전 · desk·옛 supervisor 시작 줄 `Loaded {…}`에 env 값이 그대로 찍힘(journal에 남음) → `REF-react-rework-m.md` "M-4a" 주의
 - **갈아탄 뒤 넣을 것** · 12-04 · 집 서버 갈아탄 뒤 · 설정 "앱 단축키 끄기"(`pages/Table.tsx` TODO) · 탁자 알림(위 줄) — M-Q2에서 "테마만 먼저"로 정함
 - **시험-F4-7(`f2-desk` 멈춤)** · 12-02 · 다시 멈추면 · 기계 부하가 높을 때 `cam` 묶음이 출력 없이 멈춰 5분 제한에 걸림(재현 2/6) → `REF-react-rework-f4-test.md` "고친 것"
 
@@ -63,7 +61,6 @@
 - **PC 갑작스러운 재부팅** · 2026-10-21 13:03:43 · **다음 진행할 작업이 없을 때 다시 확인**(사용자 2026-10-22). 경고 없이 끊김(journal "uncleanly shut down"), OOM·커널 패닉·하드웨어 오류 기록 없음, 앱 버퍼 원인 아님. 직전 1초 RustDesk 정시 재시작·gnome-shell 커서 drm 오류만 -> 전원·하드웨어·GPU 멈춤 추정
 
 ## 알려진 한계 · 보안 (지금 손대지 않음)
-- **로그 평문 비밀값** · 2026-11-23 · 로그를 남에게 보여줄 일이 생기면 · supervisor 시작 "Loaded" 로그에 SESSION_KEY·KEY_SECRET·DB_PASS 평문(BREVO 키만 가림, `env.go` `mask`) → `REF-email.md` "열린 질문"
 - **패널 창 버튼이 빈 2번 타일** · 2026-10-28 · 다시 보이면(증상 상태를 그대로 두고 그 탭을 Claude in Chrome으로 읽기) · 사용자 브라우저에서만, 새로고침 뒤에도, 헤드리스 재현 못 함 → `REF-pager-head-btns.md` "미해결"
 - **Windows 터미널 출력 줄 빠짐** · 2026-10-26 · 원인 좁히기 중(번호 줄 시험 결과 대기) · 집 서버 `check.ps1` 3번 실행 중 2·3번째에서 5번 항목(`Get-ChildItem` 한꺼번에 약 20줄)이 화면·스크롤에 없음, 빠진 범위가 매번 다름 · 유력 = ConPTY가 한 프레임에 화면 높이 넘게 지나간 줄을 버림(`REF-windows-worker.md` 63행 "ConPTY 출력 = 다시 그린 화면") → `REF-windows-worker.md`
 - **서브키 위조** · RS6(위조 검증) 보류 · key-subkey 결속 검증 없음, 명부를 인가에 안 쓰는 동안 보류 → `REF-node-label.md`
@@ -101,4 +98,3 @@
 - **파트(파일 전송) 이름 정정** · 2026-10-21 제안 · 내부 전송 모듈 검증·수정까지였으니 "파일 전송 검증(내부 모듈)"로 바꾸자고 함. 답 받으면 MEMORY·HISTORY·CURRENT·INDEX 반영
 - **PowerShell 단계 스크립트 공부 이어 가기** · 2026-11-04 · 사용자가 다시 꺼낼 때 · `00-stop.ps1` 줄 단위 분석·Get-CimInstance·Where-Object·`$_` 속성 보기까지 대화로 답함. 남은 질문 = 분석을 vault에 기록할지 · 다음 `01-dbdump.ps1`로 넘어갈지(답 없음) · 스크립트 = `build/home-update/261105-board-close/nexus-steps/`
 - **찾음-C(거절된 재배포 뒤 첫 배포를 못 되돌림)** · 12-04 · 다시 볼 조건 = 집 서버 갈아탄 뒤 업데이트 app 손볼 때 · 성공 뒤 같은 묶음을 다시 배포 -> `precheck` 거절 -> `r0-guard`의 일부러 실패가 "되돌리기 실패"로 남아 순서 판정이 막힘. 고칠 곳 = 서버(백업 없는 배포는 되돌리기 순서 판정에서 제외). 그 전엔 같은 묶음 재배포 금지 → `REF-react-rework-m-home.md` "리허설 결과"
-- **찾음-E(단계 로그 4KB 자르기)** · 12-04 · 다시 볼 조건 = 위와 같이 · 로그 끝 4KB를 바이트로 잘라 한글이 끊기면 PostgreSQL이 저장 거절 -> 단계 기록이 `running`으로 남음(`updaterRun.go` `finish`, desk 한 파일 — 글자 경계로 자르기) → 같은 곳

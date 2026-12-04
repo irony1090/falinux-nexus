@@ -40,6 +40,10 @@ def psql(sql):
     subprocess.run(["docker", "exec", "postgres15", "psql", "-U", "irony", "-d", DB, "-v", "ON_ERROR_STOP=1", "-qAtc", sql], check=True)
 
 
+def psql_out(sql):
+    return subprocess.run(["docker", "exec", "postgres15", "psql", "-U", "irony", "-d", DB, "-v", "ON_ERROR_STOP=1", "-qAtc", sql], check=True, capture_output=True, text=True).stdout.strip()
+
+
 def login():
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     ident = f"run-admin-{int(time.time()*1000)}"
@@ -117,6 +121,9 @@ try:
     text(admin, B, "ask.sh", "#!/bin/sh\nprintf '이름? '\nread name\necho \"안녕 $name\"\n")
     text(admin, B, "noexec.sh", "#!/bin/sh\necho x\n")
     call(admin, "PATCH", B + "/mode", {"path": "noexec.sh", "mode": 0o644})
+    # 한글 6000바이트(줄바꿈 없음) 뒤에 잘못된 UTF-8·NUL·끝 표식
+    text(admin, B, "long.sh", "#!/bin/sh\ni=0\nwhile [ $i -lt 125 ]; do printf '가나다라마바사아자차카타파하거너'; i=$((i+1)); done\n"
+         "printf '\\n깨짐[\\377\\376] 널[\\000]\\n마지막줄-끝\\n'\n")
     steps = {"deploy": [
         {"id": "backup", "builtin": "backup"},
         {"id": "copy", "builtin": "copy"},
@@ -126,6 +133,7 @@ try:
         {"id": "ask", "script": "ask.sh", "interactive": True},
         {"id": "noexec", "script": "noexec.sh"},
         {"id": "hang", "script": "slow.sh"},
+        {"id": "long", "script": "long.sh"},
     ], "rollback": [{"id": "restore", "builtin": "restore"}]}
     text(admin, B, "steps.json", json.dumps(steps, indent=2) + "\n")
     s, b = call(admin, "GET", B)
@@ -176,6 +184,19 @@ try:
     ok("시간 제한 2s = timeout", s == 200 and r["result"] == "timeout" and "안 나와야 함" not in r["log"], r)
     s, r = run(admin, MAIN, SUB, "noexec")
     ok("권한 644 스크립트 = 실행 실패", s == 200 and r["result"] == "fail", r)
+
+    # 찾음-E: 고치기 전(끝 4096바이트를 그대로 저장)이면 PostgreSQL이 UPDATE를 거절해 결과가 running으로 남고 log_tail이 비어 실패한다
+    s, r = run(admin, MAIN, SUB, "long")
+    ok("긴 한글 로그: 끝난 결과로 저장(running 아님)", s == 200 and r["result"] == "ok" and r["exitCode"] == 0, (s, r.get("result"), r.get("exitCode")))
+    rid = r.get("id", 0)
+    raw_log = os.path.join(cfg_dir, "logs", f"{rid}.log") # updater 쪽 원문 바이트
+    cut = open(raw_log, "rb").read()[-4096:] if os.path.exists(raw_log) else b""
+    ok("긴 한글 로그 전제: 4096바이트 자리가 글자 중간 · 그 안에 잘못된 바이트·NUL", len(cut) == 4096 and cut[0] & 0xC0 == 0x80 and b"\xff\xfe" in cut and b"\x00" in cut, (len(cut), cut[:3]))
+    result, _, hexed = psql_out(f"SELECT result || '|' || encode(convert_to(log_tail, 'UTF8'), 'hex') FROM update_step_runs WHERE id = {int(rid)}").partition("|")
+    tail = bytes.fromhex(hexed).decode()
+    ok("긴 한글 로그: DB result = ok · log_tail 끝 글자 보존", result == "ok" and tail.endswith("마지막줄-끝\r\n") and "가나다라마바사" in tail, (result, len(tail), tail[-40:]))
+    want = cut.lstrip(bytes(range(0x80, 0xC0))).replace(b"\xff\xfe", "�".encode()).replace(b"\x00", b"").decode(errors="replace")
+    ok("긴 한글 로그: log_tail = 글자 경계에서 자름 · 잘못된 바이트 U+FFFD · NUL 지움", tail == want and "깨짐[�] 널[]" in tail and not tail.startswith("�"), (len(tail), len(want), tail[:10]))
 
     # interactive: 입력 중계
     s, rid = start_run(admin, MAIN, SUB, "ask")

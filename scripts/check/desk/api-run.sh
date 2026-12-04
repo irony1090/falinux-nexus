@@ -48,5 +48,38 @@ for t in "${all[@]}"; do
     echo "== $t"
     UPDATER="$work/updater" python3 "$here/$t.py" || { failed+=("$t"); tail -5 "$DESK_LOG"; }
 done
+echo "== secret-mask"
+# 로그 비밀값 가림: desk 로그에 env의 비밀값 원문이 없어야 함. 값·로그 줄은 절대 출력하지 않는다
+python3 -I - "$work/desk.env" "$DESK_LOG" <<'PY' || failed+=(secret-mask)
+import re, sys, urllib.parse
+
+env = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    m = re.match(r"\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*?)\s*$", line)
+    if m:
+        v = m.group(2)
+        env[m.group(1)] = v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'" else v
+log = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+loaded = [l for l in log.splitlines() if "Loaded {" in l]
+fails = 0
+
+
+def ok(name, cond):
+    global fails
+    print(("PASS " if cond else "FAIL ") + name)
+    fails += not cond
+
+
+ok("Loaded 줄이 있음", bool(loaded))
+ok("대조: 비밀 아닌 DB_NAME 값은 Loaded 줄에서 찾아짐(비교 방법 확인)", bool(env.get("DB_NAME")) and all(env["DB_NAME"] in l for l in loaded))
+ok("Loaded 줄에 *** 3개 이상", bool(loaded) and all(l.count("***") >= 3 for l in loaded))
+for key in ("DB_PASS", "SESSION_KEY", "KEY_SECRET"):
+    v = env.get(key, "")
+    in_loaded = any(v in l for l in loaded)
+    in_log = v in log or urllib.parse.quote(v, safe="") in log # DB 접속 문자열은 퍼센트 인코딩될 수 있음
+    state = "값을 못 읽음" if not v else f"Loaded 줄 {'들어 있음' if in_loaded else '없음'} · 로그 전체 {'들어 있음' if in_log else '없음'}"
+    ok(f"{key}: {state}", bool(v) and not in_loaded and not in_log)
+sys.exit(1 if fails else 0)
+PY
 if [[ ${#failed[@]} -gt 0 ]]; then echo "실패: ${failed[*]}" >&2; exit 1; fi
 echo "전부 통과"
