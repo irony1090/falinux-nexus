@@ -1,27 +1,25 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-04 12:30 — 리허설 끝·찾음 5개, 묶음 고치기 전)
-1. **열린 질문 M-Q12 · M-Q13 · M-Q14를 다시 묻는다**(아래). 답을 받기 전엔 묶음·서버 코드를 고치지 않는다
-2. **안 1 칸(`rootmark`) 결과를 읽는다**: 구역 위 "내 루트" 폴더 카드에 주인에게만 "손님에게 안 보임" 표시(Sonnet xhigh herdr 칸, 지시문 scratchpad `rootmark/task.md`). 끝났으면 시험 숫자 보고 -> 새 화면 빌드에 넣음
-3. 그 뒤 = 찾음-A 고침 -> 리허설 다시(`cutover.py`, Sonnet high 칸) -> 새 화면(안 1 포함) 묶음에 넣기 -> **M-Q11(집 서버 지금 적용)** 한 번 확인 -> 사용자가 업데이트 app으로 배포. 배포 뒤 확인 = 공개 주소 `index.html`의 js 이름 · `/mail-logo.png` · **다시 로그인**(찾음-B) · 노드 그대로 · 실행 중 터미널 4개가 카드로 · 업데이트 app 보관소 켜짐
-4. 대화 모델 = **Fable**. **M(집 서버까지)이 끝나면 Opus로 돌아가자고 말한다**
+## 세션 시작 시 먼저 할 것 (12-04 21:50 — M 마감 커밋, 집 서버·test3 둘 다 desk)
+1. 없음 — 사용자 지시를 기다린다. 다만 **M-Q17(master 머지)** 답을 못 받았으면 다시 묻는다(아래)
+2. 대화 모델: M(집 서버까지)이 끝나 **Opus로 돌아가자고 말함(21:30·21:50)**. 아직 Fable이면 한 번 더 말한다
+3. **같은 묶음 `261204-desk`를 집 서버에 다시 배포하지 않는다**(찾음-C(거절된 재배포 뒤 못 되돌림)). 되돌리기 = 업데이트 app의 되돌리기, `C:\Nexus\supervisor.env.bak-desk-d15`와 옛 DB `nexus`를 지우면 못 되돌림
 
 ## 열린 질문 (답을 못 받은 것)
-- **M-Q12(리허설에서 찾은 것 고칠 모델·범위)**: "찾음-A(보관소 표시 파일)는 묶음 ps1 2개 + `cutover.py` sh 단계를 고쳐야 집 서버에 올릴 수 있습니다. 누가 고칠까요? 찾음-C(거절된 재배포 뒤 못 되돌림)·찾음-E(로그 4KB 자르기)는 이번에 같이 고칠까요, 미룰까요?" · 의도 = 구현 뒤 테스트 규칙(문제 모아 보고 -> 모델 묻기). 찾음-A 없이는 갈아탄 집 서버에서 업데이트 app이 503 -> 다음 배포를 못 함 · 추천 = 찾음-A = Fable 직접(묶음은 내가 썼고 되돌리기 순서에 걸림) / 찾음-C·E = BACKLOG로 미룸(이번 갈아타기엔 해당 없음, "성공 뒤 같은 묶음 재배포 금지"만 지킴) · 맥락 = `REF-react-rework-m-home.md` "리허설 결과"
-- **M-Q13(다시 로그인 받아들이기)**: "갈아타면 로그인이 풀립니다(desk 쿠키 이름 `desk_sid` ≠ 옛 `sid`). 받아들일까요(안 1), desk 쿠키 이름을 `sid`로 바꿔 다시 빌드할까요(안 2)?" · 의도 = 회사에서 집 서버를 갈아타면 집 서버 계정 비밀번호를 알아야 함. 안 2는 서버 다시 빌드 + 이어지는지 확인 필요, test3는 이미 `desk_sid`로 로그인돼 있어 또 풀림 · 추천 = 안 1(비밀번호를 아시면) · 맥락 = `cmd/desk/router/supervisorRouter.go:77`
-- **M-Q14(test3 보관소 켜기)**: "test3도 업데이트 보관소·이미지 사본이 꺼져 있습니다. `build/update-store/.nexus-db`·`build/view-cache/.nexus-db`를 지우고 `nexus-desk`를 재시작할까요(끊김 몇 초, 터미널은 유지)?" · 의도 = 8013·systemd 서비스는 사용자 요청 없이 안 끔 · 추천 = 함(옛 서버로 되돌릴 땐 두 파일을 다시 지워야 함)
-- (다음에 물을 것) **M-Q11(집 서버 지금 적용)**: 찾음-A 고침·리허설 다시가 끝나면 적용 직전에 한 번 확인. 사용자 뜻 = "시간이 된다면 오늘 회사에서 다 끝내고 안된다면 집에서 직접 배포"(12-04)
-- **답 받은 것(12-04 12:20)**: M-Q10(PowerShell 스크립트 Windows 확인) = **바로 집 서버에 적용**(VM 확인 안 함 — 리허설 칸이 본 위험: `deskmove`가 성공 때도 표준 오류에 8줄, PowerShell 5.1이 오류로 다루면 `move` 실패 -> 자동 되돌리기에 기댐) · Q-커밋 = **커밋**(함) · Q-눈확인 = "맘에들어" · Q-루트카드 = **안 1(규칙 그대로 + 주인에게 표시)**(S3-Q2(루트 목록을 보는 폴더 카드) 규칙은 그대로)
+- **M-Q17(master 머지)**(12-04 21:50 물음): "파트 마감 커밋을 했습니다. `feat/react-desk`를 master에 `--no-ff`로 머지할까요?" · 의도 = 머지는 사용자가 정함(커밋만 요청받음). 추천 = 머지(test3·집 서버 둘 다 이 브랜치의 빌드로 돎, M-5(옛 것 지우기)는 BACKLOG의 별도 일). push는 요청 때만
+- **답 받은 것(12-04 밤)**: M-Q11(집 서버 지금 적용) = 적용(배포 14 실패 -> 고침 -> **배포 15 성공 21:23**) · M-Q15(문법 오류 고치기) = "바로 고쳐줘" · M-Q16(집 서버 확인) = **"터미널 잘보이고 3개도 살아있어. 파트 마감 커밋해도될것같아"** · 사용자가 이 PC worker를 15:17 test3로, 21:37 다시 집 서버로 옮김 · 집 서버 `C:\Nexus` 정리 목록을 알려 줌(지금 지워도 되는 것 = `261112-account-check.ps1`·`nexus-before-updater.dump`·`supervisor.env.bak-d11`·`test\`(내용 확인 뒤), 나머지 → BACKLOG "갈아탄 뒤 정리")
+- 경위(배포 14 실패 원인·고친 것) → `REF-react-rework-m-apply.md`
+- 낮의 답(M-Q10·Q-커밋·Q-눈확인·Q-루트카드·M-Q12·M-Q13·M-Q14) → `history/react-rework-m.md`, test3 보관소 표시 파일 주의(**옛 서버로 되돌릴 땐 두 `.nexus-db`를 다시 지우고 켠다**, 사본 `build/marks-bak-261204/`)
 
 ## 하던 일 / 다음 한 걸음
-- **지금 = M(옮기고 갈아타기·옛 것 지우기)** → `REF-react-rework-m.md`(단계·옮김 규칙·도구·test3) · `-m-home`(집 서버 묶음) · `-m-survey`(조사) · `-theme`(테마·로고) · 이력 `history/react-rework-m.md`
+- **지금 = M(옮기고 갈아타기·옛 것 지우기)** → `REF-react-rework-m.md`(단계·옮김 규칙·도구·test3) · `-m-home`(집 서버 묶음) · `-m-apply`(집 서버 적용 기록) · `-m-survey`(조사) · `-theme`(테마·로고) · 이력 `history/react-rework-m.md`
   | 단계 | 상태(12-04 낮) |
   |---|---|
   | M-0(조사) · M-1(옮김 규칙) · M-2(옮김 도구 `apps/core/cmd/deskmove`) · M-3a(빌드 스크립트) | 끝 |
   | M-4a(test3 갈아타기) | **끝(11:33)**, 사용자 확인("로그인과 노드는 그대로야") |
   | 테마(밝게·어둡게) + 로고 | 구현·시험 끝(실패 0), 새 화면 test3·집 서버 묶음에 넣음. **커밋 전** · 사용자 눈 확인 대기 |
   | M-3b(집 서버 묶음 `build/home-update/261204-desk/`) | 만듦(`web/` 포함) · 집 서버 미리 보기 `CHECK OK`(사용자가 `ALTER ROLE irony CREATEDB` 함) · Linux 리허설 끝(12:07, 찾음-A~E — **찾음-A 고치기 전엔 적용 금지**) · ps1은 Windows에서 안 돌려 봄(M-Q10 = 안 돌리고 적용) |
-  | M-4b(집 서버 갈아타기) | 남음(사용자가 업데이트 app으로 배포) |
+  | M-4b(집 서버 갈아타기) | **끝(12-04 21:23, 배포 15)** — 배포 14는 문법 오류로 `precheck` 실패 후 고침. 사용자 확인 끝 · **파트 마감 커밋(12-04 밤, `git log` "집 서버 갈아탐")** |
   | M-5(옛 것 지우기) | 남음 — 집 서버까지 갈아타고 안정된 뒤(BACKLOG) |
 - **이번 대화에서 정한 것(어기면 안 됨)**
   - M-Q3(타일·공유 옮기기) = **안 A(복사만)**: 옛 보드·타일·폴더 공유·process 공유는 안 옮김(test3·집 서버 둘 다). 구역-Q18도 이것으로 끝
@@ -30,10 +28,10 @@
   - 테마-Q1 = `system`|`light`|`dark`(기본 system) · 테마-Q2 = 두 겹 저장 · 테마-Q3 = 터미널 색 그대로
   - 집 서버 묶음: desk를 `supervisor.exe` 이름으로 · `autoRollback` 켬 · `precheck`·`backup`을 `stop`보다 앞 + rollback 첫 단계 `guard`(이유 = `REF-react-rework-m-home.md` "왜 이 순서인가")
   - 버린 방법: 안 B(타일·공유 자동 변환 = 공유 -> 구역 권한을 자동으로 만들다 틀리면 보안 문제, 옮길 양이 작음) · 안 2(다른 주소로 나란히 = 장비 주소를 다 바꿔야 함) · superuser가 새 DB를 미리 만들어 두기(다시 배포 때 `-drop` 뒤 CREATE가 막힘)
-- **지금 떠 있는 것**: test3 8013 = **`nexus-desk` 서비스**(DB `nexus_build_desk`, 빌드 `build/261204-desk`, 화면 `index-cI2d1HVk.js`) · 옛 `nexus-supervisor` 서비스 = disabled·꺼짐(DB `nexus_build` 보관, 되돌리기 = `systemctl --user disable --now nexus-desk && systemctl --user enable --now nexus-supervisor`) · `nexus-worker` 서비스 그대로(집 서버에 붙어 있음) · 개발 desk 8022 · desk worker · test1 vite 8011(12-04 10:00 재부팅 뒤 다시 띄움, 로그 scratchpad `dev/`). **8013·systemd 서비스·기존 worker를 끄지 않는다**
-- **커밋 안 된 것(12-04 낮)**: 테마(`src/theme/*`·`feature/settings/*`·`main.tsx`·`index.html` 등) · 로고(`public/favicon.*`·`mail-logo.png`·`src/assets/logo.svg`·`DeskFooter.tsx`·`AdminDesk.tsx`) · `apps/core/cmd/deskmove/` · `scripts/build.sh`·`scripts/build/desk.sh`·`deskmove.sh`·`frontend-react.sh` · `scripts/check/desk/cutover.py`(리허설 칸) · `f7-settings.mjs` · vault. 마지막 커밋 = F7 마감 `1a39c1e`(브랜치 `feat/react-desk`, push·master 머지 안 함, 머지 = 파트 마감 때 `--no-ff`)
-- **빌드본**: `build/261204-desk/`(Linux: desk·worker·deskmove·`web/` — web은 로고 고침 뒤 새 파일을 덮어 넣어 옛 해시 파일도 남아 있음) · `build/261204-desk-b/web`(깨끗한 새 화면) · `build/261204-desk_win/`(Windows exe) · `build/home-update/261204-desk/`(집 서버 묶음) · `build/desk.env`(600). embed env `cmd/desk/env` = 태그 `DESK-261204`, `cmd/worker/env` = `WORKER-DESK-261204`
-- **herdr 칸**: w7:p5 = `cutover`(리허설, 위 1번) · w7:p4 = `fix-logo`(Sonnet xhigh, 끝남 — 다시 쓰기 전 free space 확인, 앞서 같은 칸에서 `theme`(Opus)·`theme-test` 끝). `herdr agent start`는 "timed out waiting for agent startup"이라고 나와도 에이전트는 뜸 · 칸 보고 = 그 칸 cwd의 프로젝트 폴더 jsonl(`~/.claude/projects/-home-jh-bae-irony-nexus-apps-frontend-react/` 또는 `-home-jh-bae-irony-nexus/`) 마지막 assistant 글
+- **지금 떠 있는 것**: test3 8013 = **`nexus-desk` 서비스**(DB `nexus_build_desk`, 빌드 `build/261204-desk`, 화면 `index-cI2d1HVk.js`) · 옛 `nexus-supervisor` 서비스 = disabled·꺼짐(DB `nexus_build` 보관, 되돌리기 = `systemctl --user disable --now nexus-desk && systemctl --user enable --now nexus-supervisor`) · `nexus-worker` 서비스 = **12-04 21:37 사용자가 다시 집 서버(`wss://nexus.irony1090.app`, 이제 desk)로 옮김**(주소 목록 = 집 서버 -> `ws://localhost:8013` -> `direct`. test3에는 15:18에 받아들인 터미널 3개의 기록이 장비 꺼진 채 남음) / 앞서 12-04 15:17 주소 옮기기로 test3(`ws://localhost:8013`)에 붙였었음(껐다 켜지 않음, 실행 파일은 옛 `261124-pin/worker` 그대로. worker 주소 목록 = `ws://localhost:8013` -> `wss://nexus.irony1090.app` -> `wss://direct.irony1090.app`, 8013이 죽으면 집 서버로 돌아감. 15:18 test3 화면에서 미등록 터미널 3개 받아들임) -> 집 서버를 갈아타도 이 PC 터미널·Claude 세션은 안 끊김 · 개발 desk 8022 · desk worker · test1 vite 8011(12-04 10:00 재부팅 뒤 다시 띄움, 로그 scratchpad `dev/`). **8013·systemd 서비스·기존 worker를 끄지 않는다**
+- **커밋(12-04 12:30)**: `8c92139` = 테마·로고·`cmd/deskmove`·빌드 스크립트·`cutover.py`·vault(브랜치 `feat/react-desk`, push·master 머지 안 함, 머지 = 파트 마감 때 `--no-ff`). 그 뒤 안 1 표시·`cutover.py`·vault = **파트 마감 커밋(12-04 밤)에 들어감**
+- **빌드본**: `build/261204-desk/`(Linux: desk·worker·deskmove·`web/` — web은 로고 고침 뒤 새 파일을 덮어 넣어 옛 해시 파일도 남아 있음) · `build/261204-desk-b/web`(로고까지) · **`build/261204-desk-c/web`(12:40, 안 1 표시 포함 `index-DSkuiTCg.js` — test3와 집 서버 묶음에 넣음)** · `build/261204-desk_win/`(Windows exe) · `build/home-update/261204-desk/`(집 서버 묶음) · `build/desk.env`(600). embed env `cmd/desk/env` = 태그 `DESK-261204`, `cmd/worker/env` = `WORKER-DESK-261204`
+- **herdr 칸**: w7:p5 = `cutover2`(끝 12:42) · w7:p4 = `rootmark`(끝 12:28) — 다시 쓰기 전 free space 확인 / 옛 줄: w7:p5 `cutover2`, 앞서 `cutover`(끝 12:07) · w7:p4 = **`rootmark`(Sonnet xhigh, 12:35 시작 — 안 1 표시, 보고 jsonl = `~/.claude/projects/-home-jh-bae-irony-nexus-apps-frontend-react/` 최신)** · 앞서 w7:p4 = `fix-logo`(끝남 — 다시 쓰기 전 free space 확인, 앞서 같은 칸에서 `theme`(Opus)·`theme-test` 끝). `herdr agent start`는 "timed out waiting for agent startup"이라고 나와도 에이전트는 뜸 · 칸 보고 = 그 칸 cwd의 프로젝트 폴더 jsonl(`~/.claude/projects/-home-jh-bae-irony-nexus-apps-frontend-react/` 또는 `-home-jh-bae-irony-nexus/`) 마지막 assistant 글
 - **scratchpad(재부팅 때 사라짐)** `/tmp/claude-1000/s/478938239935/scratchpad/`: `theme-agents/`(지시문 theme·theme-test·fix-logo, 스크린샷 `shots/`, 찍는 스크립트 `shots.mjs`·`zoom.mjs`·`label.mjs`) · `m3b/rehearse.md`(리허설 지시문) · `m0/`(조사 임시 파일·리허설용 env) · `dev/`(개발 서버 로그)
 - **고치지 않고 모아 둔 것**: JS 실행 전 빈 화면은 시스템 밝기(테마) · 손님 알약 로고·`f2-desk`·`f5` 묶음은 로고 뒤 안 돌림 · 폰 알약은 로고만 남아 화면 읽기 이름이 없을 수 있음(손님 알약) · desk 시작 로그 `Loaded {…}` 줄에 DB 비밀번호 평문(옛 supervisor와 같음, `journalctl -u nexus-desk` 출력을 그대로 붙이지 말 것) → BACKLOG
 - **앞 단계(끝·커밋)**: F7(관리·업데이트·계정 화면) `1a39c1e` → `REF-react-rework-f7.md`·`-f7-7` · F6(모바일 키보드) `a4c0eef` · F5 `7beb64c`. F7에서 정한 것(관리 전용 탁자·주소 `?t=` 저장 등)과 코드 지도 원문 = `history/current-archive-10.md` "12-04 낮 /vault 내려보냄"
@@ -72,7 +70,7 @@
   - **지킬 것(이 파트 작업 중)**: `pkill`·`killall` 금지(PID로만) · 띄울 때 `CLAUDE*` 변수 지움 · API 키를 찍지 않음(`pgrep -af` 금지, `cmd/worker/desk.env`에 키) · 8013·systemd 서비스·기존 worker를 끄지 않음 · 에이전트는 vault·git 금지 · 커밋은 파트 마감 때 한 번 · herdr 칸을 기다리는 백그라운드 작업엔 최대 시간
   - **대화 모델**: 12-04부터 Fable(사용자가 `/model`로 바꿈, 기본값 저장 — M 단계용). M이 끝나면 Opus로 돌아가자고 말함
   - **다음 할 것**: 맨 위 "하던 일 / 다음 한 걸음"의 **다음** 줄을 따름(F5 마감 끝 -> 다음 단계 고르기)
-- **(2026-11-30) test3 = systemd 사용자 서비스로 옮김**(12-04부터 `nexus-desk`가 8013을 맡음, `nexus-supervisor`는 disabled / `nexus-supervisor`·`nexus-worker`, `build/CURR/` 링크 -> `261124-pin`, postgres15 `unless-stopped`). 확인 끝. 이 PC worker는 **집 서버에 붙여 쓰는 중(의도, 11-30 사용자)**. **열린 것**: `swap.sh` 고칠지(재부팅 자동 시작은 12-02 재부팅 때 확인됨) → `REF-test3-service.md`
+- **(2026-11-30) test3 = systemd 사용자 서비스로 옮김**(12-04부터 `nexus-desk`가 8013을 맡음, `nexus-supervisor`는 disabled / `nexus-supervisor`·`nexus-worker`, `build/CURR/` 링크 -> `261124-pin`, postgres15 `unless-stopped`). 확인 끝. 이 PC worker는 집 서버에 붙여 썼음(11-30 사용자) -> **12-04 15:17 test3로 옮김**(맨 위 "지금 떠 있는 것"). **열린 것**: `swap.sh` 고칠지(재부팅 자동 시작은 12-02 재부팅 때 확인됨) → `REF-test3-service.md`
 - **(2026-11-27) 집 서버 Caddy에 `atcha.irony1090.app` -> `localhost:8012` 추가**(Nexus 아님, 인증서 발급 끝·뒤 서버 아직 안 떠서 502). 포트 8012는 미정 값 → `REF-home-direct.md` "도메인 추가 절차"
 - 옛 마감 파트 포인터 줄(11-24 인증번호 ~ 10-29 영상 Range·보드 worker 교체·옛 archive 목록) → `history/current-archive-9.md` "12-02 밤 내려보냄"
 - **다음 파트** = `BACKLOG.md`에서 고름("타일 ESC로 닫기"는 사용자가 꺼낼 때만, 11-24)

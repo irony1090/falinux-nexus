@@ -54,8 +54,20 @@
 
 - ps1을 눈으로 본 것(실행 안 함): `deskmove`가 성공 때도 표준 오류에 8줄 -> PowerShell 5.1이 오류로 다루면 `move` 실패 가능 · `08-verify`는 화면 200만 봄 · `07-env-desk`는 env를 UTF-8로 읽음(CP949 한글 주석이면 깨짐, 백업은 남음) · 문법 문제는 못 찾음
 
+## 찾음-A 고침 (12-04 12:30, Fable 직접)
+- `desk-common.ps1`에 `Clear-StoreMarks(<DB 이름들>)`: 후보 폴더(env `UPDATE_STORE_DIR`·`VIEW_CACHE_DIR` 값(상대면 `TARGET_DIR` 기준) + `TARGET_DIR\update-store`·`view-cache` + `TARGET_DIR` 옆의 같은 이름)에서 `.nexus-db`를 읽어 **적힌 DB 이름이 넘겨받은 이름 중 하나일 때만** 지움(다른 서버 것이면 `store mark kept` 찍고 둠). 후보를 셋 보는 이유 = 폴더 위치가 env 키·키 없음(기본)·빌드에 박힌 env 값(`../update-store`) 세 갈래로 정해짐(`cmd/desk/constants/env.go`)
+- `07-env-desk.ps1`: env를 고친 뒤 `Clear-StoreMarks @(옛 DB, 새 DB)`(실패 = 단계 실패 -> 자동 되돌리기) · `r1-env-back.ps1`: env를 되돌린 뒤 같은 것(실패해도 **경고만** — 되돌리기는 서버를 다시 켜는 것이 먼저), 그 뒤 백업 env 삭제
+- 안전한 점: `desk-common.ps1`은 첫 단계 `precheck`가 먼저 읽음 -> 문법 오류면 서버를 끄기 전에 실패
+- `cutover.py`: sh 판 `clear_marks` 추가, 진단 변형(진-5·진-6) 없애고 리-5·리-6이 보관소 확인(`with_store`)까지. ps1 해시 표(`PORTED_FROM`) 갱신
+- test3: 12:31 `build/update-store/.nexus-db`·`build/view-cache/.nexus-db` 지우고 `nexus-desk` 재시작 -> 로그 "보관소 …"·"이미지 사본 폴더 …"(옛 표시 사본 `build/marks-bak-261204/`)
+- **다시 돌린 리허설(12:42, 칸 `cutover2` Sonnet high) = PASS 92 · FAIL 6 · SKIP 0, 새 실패 없음**: 리-1 보관소·리-5·리-6의 503이 통과로 바뀜 · 남은 실패 6 = 찾음-B 1(쿠키 401) · 찾음-D 3 · 찾음-E 1 · 찾음-C 1 · `KEEP=1 ONLY=2`로 직접 확인: `envdesk`가 옛 DB 표시 2개, `envback`이 새 DB 표시 2개를 `store mark removed:`로 지움 -> 되돌린 뒤 옛 서버 보관소·사본 켜짐(리-3b·추-7 뒤는 직접 안 봄) · 끊김 리-1 4.9초 · 추-7 82.8초 · 못 본 것 = ps1 실행, 표시 삭제 실패 경로(sh 판은 실패해도 성공으로 넘어감) · 로그 scratchpad `m3b/cutover2-full.log`
+- 묶음 `web/` = `build/261204-desk-c/web`(안 1 표시 포함, `index-DSkuiTCg.js`)로 바꿈(12:45). `steps.json`은 11시대 그대로(검사 통과한 것)
+
 ## 집 서버 미리 보기 (12-04 낮, 사용자가 Nexus 터미널에서 `deskmove.exe -check`)
 - 결과: `source=nexus target=nexus_desk` · 옛 DB goose 24 · 표 목록·`nodes.ord` 검사 통과(권한 검사까지 감) · **`role can create database = false` -> FAILED**(`irony`에 DB 만들 권한 없음). Windows에서 `deskmove.exe` 실행·DB 접속은 됨
 - 할 일(사용자, superuser 한 번): `& 'C:\Program Files\PostgreSQL\15\bin\psql.exe' -U postgres -h localhost -d postgres -c "ALTER ROLE irony CREATEDB;"`(비밀번호 물음) -> `-check` 다시. 갈아탄 뒤 권한을 도로 빼려면 `ALTER ROLE irony NOCREATEDB;`
 - 다른 길(안 고름): superuser가 `CREATE DATABASE nexus_desk OWNER irony`로 미리 만들기 — 첫 시도는 되지만 실패·되돌린 뒤 다시 배포할 때 `-drop`(DROP 뒤 CREATE)이 권한 없어 막힘
 - **다시 돌린 결과(12-04 낮)**: 사용자가 `ALTER ROLE irony CREATEDB` 뒤 `-check` -> `role can create database = true` · `CHECK OK (nothing changed)`. 집 서버 쪽 준비 끝
+
+## 집 서버 적용 기록 (12-04 밤)
+- 배포 14(문법 오류로 `precheck` 실패) -> 고침 -> 배포 15 성공 → `REF-react-rework-m-apply.md`

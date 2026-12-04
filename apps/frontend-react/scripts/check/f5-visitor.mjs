@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { allow } from './f4-lib.mjs'
 import {
   GONE_404,
-  A, T, WEB_URL, account, bodyText, cardRect, check, count, delBoard, deviceNode, drag, getCard, goBoard, headPoint, info, item, look, mkCard, mkZone, moveSteps,
+  A, T, WEB_URL, account, bodyText, cardRect, cardsOfBoard, check, count, delBoard, deviceNode, drag, folderNode, getCard, goBoard, headPoint, info, item, look, mkCard, mkZone, moveSteps,
   newBoard, open, patchCard, pick, png, press, putMembers, rectOf, same, setFocus, sleep, step, text, until, waitFor, zoneRect,
 } from './f5-lib.mjs'
 
@@ -250,6 +250,123 @@ export async function gVisitor() {
     check('보고 있던 탁자에서 바로 "탁자를 찾을 수 없습니다"', await waitFor(async () => (await bodyText(vb)).includes('탁자를 찾을 수 없습니다'), 8000), (await bodyText(vb)).slice(0, 120))
     check('구역·카드는 화면에서 없어짐', (await count(vb, '[data-zone]')) === 0 && (await count(vb, '[data-board-item]')) === 0)
     await look(vb, 'visitor-removed')
+  })
+
+  // ===== 루트 표시: 방문자에게 안 주는 "내 루트"·모아 보기 카드의 알림 띠(주인에게만) =====
+  const NOTE = '[data-zone-note="unshared"]'
+  const NOTE_FOLDER = '구역 사람에게 보이지 않는 카드입니다. 폴더 안으로 들어가면 공유됩니다.'
+  const NOTE_ROOT = '구역 사람에게 보이지 않는 카드입니다.'
+  const noteOf = (id) => `${item(id)} ${NOTE}`
+  const crumbsOf = async (page, id) => (await text(page, `${item(id)} [data-crumbs]`)).replace(/\s+/g, '')
+  const hr = await newBoard('f5-rootmark')
+  hashes.push(hr)
+  const zr = await mkZone(hr, { x: 32, y: 96, w: 704, h: 560 }, '표시 구역')
+  await putMembers(zr.id, [{ userId: b.uid, level: 20 }])
+  const rl = await mkCard(hr, 64, 128, 320, 240, { kind: 'folder' })
+  const fz = await mkCard(hr, 400, 128, 320, 240)
+  const ro = await mkCard(hr, 800, 400, 320, 240, { kind: 'folder' })
+  const root = (await cardsOfBoard(hr)).find((k) => k.kind === 'root')
+  let ow
+  const shot = async (name) => {
+    if (process.env.SHOT_DIR) await ow.screenshot({ path: join(process.env.SHOT_DIR, `${name}.png`), clip: { x: 0, y: 64, width: 768, height: 616 } })
+  }
+
+  await step('루트 표시: 주인 화면의 띠', async () => {
+    check('루트 표시: 전제 = 구역 위 둘(zoneId), 밖 하나', rl.zoneId === zr.id && fz.zoneId === zr.id && ro.zoneId === null && rl.nodeId === null, [rl.zoneId, fz.zoneId, ro.zoneId])
+    ow = await open({ state: a.state, who: 'rootmark-owner' })
+    await goBoard(ow, hr, '0,0,1', [rl.id, fz.id, ro.id])
+    check('루트 표시: 구역 위 "내 루트" 카드에 띠 + 문구', (await waitFor(async () => (await count(ow, noteOf(rl.id))) === 1, 5000)) && (await text(ow, noteOf(rl.id))) === NOTE_FOLDER, await text(ow, noteOf(rl.id)))
+    check('루트 표시: role="note"', (await ow.locator(noteOf(rl.id)).getAttribute('role')) === 'note')
+    check('루트 표시: 구역 밖 "내 루트" 카드에는 없음', (await count(ow, noteOf(ro.id))) === 0)
+    check('루트 표시: 구역 위 폴더(nodeId 있음) 카드에는 없음', (await count(ow, noteOf(fz.id))) === 0)
+  })
+
+  await step('루트 표시: 폴더로 들어가면 사라지고 루트로 오면 다시', async () => {
+    const dir = await folderNode()
+    await ow.locator(`${item(rl.id)} [data-node-id="${dir}"]`).dblclick()
+    check('루트 표시: 들어가면 띠 없음', (await waitFor(async () => (await crumbsOf(ow, rl.id)) === '기본/f5-공유폴더' && (await count(ow, noteOf(rl.id))) === 0, 5000)) && (await getCard(rl.id)).nodeId === dir, await crumbsOf(ow, rl.id))
+    await ow.locator(`${item(rl.id)} [data-crumbs] button`).first().click()
+    check('루트 표시: 루트로 올라오면 다시 보임', await waitFor(async () => (await crumbsOf(ow, rl.id)) === '기본' && (await count(ow, noteOf(rl.id))) === 1, 5000), await crumbsOf(ow, rl.id))
+  })
+
+  // 띠 = 카드 본문 안, 목록 바로 위(메뉴 줄이 위면 경로 줄 바로 아래)
+  const layout = (page, id) =>
+    page.locator(item(id)).first().evaluate((el) => {
+      const r = (s) => el.querySelector(s).getBoundingClientRect()
+      const n = el.querySelector('[data-zone-note]'), nr = n.getBoundingClientRect(), list = r('[data-board-scroll]'), bar = r('[data-path-bar]'), box = el.getBoundingClientRect()
+      return { noteTop: nr.top, noteBottom: nr.bottom, listTop: list.top, barTop: bar.top, barBottom: bar.bottom, inside: nr.left >= box.left && nr.right <= box.right, over: n.scrollWidth - n.clientWidth }
+    })
+  await step('루트 표시: 자리·좁은 카드·메뉴 줄 아래', async () => {
+    const top = await layout(ow, rl.id)
+    check('루트 표시: 경로 줄 아래, 목록 위', top.noteTop >= top.barBottom - 1 && top.noteTop - top.barBottom < 4 && Math.abs(top.noteBottom - top.listTop) < 1.5, top)
+    await patchCard(rl.id, { w: 240, h: 160 })
+    await waitFor(async () => Math.abs((await cardRect(ow, rl.id)).w - 240) < 2, 5000)
+    const narrow = await layout(ow, rl.id)
+    check('루트 표시: 가장 좁은 카드에서도 안 넘침', narrow.inside && narrow.over <= 0, narrow)
+    await patchCard(rl.id, { w: 320, h: 240 })
+    await ow.evaluate(() => localStorage.setItem('nexus.user.settings.tileBarAt', '"bottom"'))
+    await goBoard(ow, hr, '0,0,1', [rl.id])
+    await ow.locator(noteOf(rl.id)).waitFor()
+    const low = await layout(ow, rl.id)
+    check('루트 표시: 메뉴 줄이 아래여도 목록 위', Math.abs(low.noteBottom - low.listTop) < 1.5 && low.barTop > low.noteBottom, low)
+    await ow.evaluate(() => localStorage.removeItem('nexus.user.settings.tileBarAt'))
+    await goBoard(ow, hr, '0,0,1', [rl.id, fz.id])
+  })
+
+  await step('루트 표시: 모아 보기 카드', async () => {
+    check('루트 표시: 구역 밖 모아 보기 카드에는 없음', root.zoneId === null && (await count(ow, noteOf(root.id))) === 0, root.zoneId)
+    const on = await patchCard(root.id, { x: 64, y: 400, w: 320, h: 240 })
+    check('루트 표시: 서버가 모아 보기 카드에도 zoneId를 채움', on.zoneId === zr.id, on.zoneId)
+    check('루트 표시: 구역 위 모아 보기 카드에 띠 + 문구', (await waitFor(async () => (await count(ow, noteOf(root.id))) === 1, 5000)) && (await text(ow, noteOf(root.id))) === NOTE_ROOT, await text(ow, noteOf(root.id)))
+  })
+
+  // 계산한 색을 canvas에 칠해 읽음(color-mix·rgba 표기에 상관없게)
+  const contrast = (page, sel) =>
+    page.locator(sel).first().evaluate((el) => {
+      const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+      const paint = (...colors) => {
+        for (const c of colors) {
+          g.fillStyle = c
+          g.fillRect(0, 0, 1, 1)
+        }
+        return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3)
+      }
+      const s = getComputedStyle(el)
+      const bg = paint('#fff', s.backgroundColor), fg = paint('#fff', s.backgroundColor, s.color)
+      const lum = (c) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+      const [lo, hi] = [lum(bg), lum(fg)].sort((x, y) => x - y)
+      return { ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100, bg, fg }
+    })
+  await step('루트 표시: 밝게·어둡게 대비', async () => {
+    await ow.mouse.move(1200, 780)
+    const light = await contrast(ow, noteOf(rl.id))
+    await shot('rootmark-light')
+    await ow.emulateMedia({ colorScheme: 'dark' })
+    await waitFor(async () => (await contrast(ow, noteOf(rl.id))).bg[0] < 128, 5000)
+    const dark = await contrast(ow, noteOf(rl.id))
+    await shot('rootmark-dark')
+    await ow.emulateMedia({ colorScheme: 'light' })
+    info(`띠 대비 밝게 ${JSON.stringify(light)} · 어둡게 ${JSON.stringify(dark)}`)
+    check('루트 표시: 밝게 = 밝은 바탕, 대비 3 이상', light.bg[0] > 128 && light.ratio >= 3, light)
+    check('루트 표시: 어둡게 = 어두운 바탕, 대비 3 이상', dark.bg[0] < 128 && dark.ratio >= 3, dark)
+  })
+
+  await step('루트 표시: 방문자에게는 안 옴', async () => {
+    const v = await open({ state: b.state, who: 'rootmark-visitor' })
+    await goBoard(v, hr, '0,0,1', [fz.id])
+    await sleep(800)
+    check('루트 표시: 방문자 = 구역 위 "내 루트"·모아 보기 카드 없음, 띠 없음', JSON.stringify(await ids(v)) === JSON.stringify([fz.id]) && (await count(v, NOTE)) === 0, { got: await ids(v), rl: rl.id, root: root.id })
+    await v.close()
+    setFocus(ow)
+  })
+
+  await step('루트 표시: 구역 밖으로 옮기면 사라짐', async () => {
+    const h = await headPoint(ow, rl.id)
+    await drag(ow, h, { x: h.x + 736, y: h.y })
+    const got = await until(() => getCard(rl.id), (k) => k.zoneId === null)
+    check('루트 표시: 끌어서 구역 밖에 놓으면 띠 없음', got.ok && (await waitFor(async () => (await count(ow, noteOf(rl.id))) === 0, 5000)), got.v && { ...pick(got.v), zoneId: got.v.zoneId })
+    await patchCard(root.id, { x: -4000, y: -4000 })
+    check('루트 표시: 모아 보기 카드도 밖으로 가면 띠 없음', await waitFor(async () => (await count(ow, NOTE)) === 0, 5000), await count(ow, NOTE))
   })
 
   for (const h of hashes) await delBoard(h)

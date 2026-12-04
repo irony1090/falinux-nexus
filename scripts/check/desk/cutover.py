@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # 집 서버 갈아타기 리허설(Linux) — 업데이트 app 배포 흐름 그대로: 옛 supervisor(임시 DB) + updater + 묶음(build/home-update/261204-desk의 steps.json, ps1은 sh로 옮김)
 # 실행: python3 scripts/check/desk/cutover.py   (필요: docker postgres15, go, curl, build/261124-pin, build/261204-desk, build/supervisor.env)
-# 환경변수: ONLY=1,2,3a,3b,4,5,6,7,d5,d6(골라 실행) KEEP=1(작업 폴더·DB 남김)
-# 포트 5071, DB nexus_cut_old·nexus_cut_new만 씀. d5·d6 = 진단(실제 묶음에 없는 "표시 파일 지우기"를 envdesk·envback에 넣고 그 뒤를 봄)
+# 환경변수: ONLY=1,2,3a,3b,4,5,6,7(골라 실행) KEEP=1(작업 폴더·DB 남김)
+# 포트 5071, DB nexus_cut_old·nexus_cut_new만 씀. envdesk·envback이 보관소·사본 폴더의 주인 표시(.nexus-db)를 지움(찾음-A 고침)
 import hashlib, http.cookiejar, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.request
 from pathlib import Path
 
@@ -31,14 +31,14 @@ PORTED_FROM = {  # 이름: 옮길 때 본 ps1의 sha256 앞 12자
     "00-stop": "84497ac84b2e",
     "01-dbdump": "a593cbc52bb2",
     "03-start": "04fbad9215f1",
-    "05-precheck": "b7b790744e84",
-    "06-move": "2f476986102d",
-    "07-env-desk": "68e51a1e891e",
+    "05-precheck": "4d88a08a6d39",
+    "06-move": "44cebf814274",
+    "07-env-desk": "712b9ab336bd",
     "08-verify-desk": "cde1fd9e9014",
     "90-prune-old": "50141f52b27e",
-    "desk-common": "8b1e82c5503a",
+    "desk-common": "8391ff968a31",
     "r0-guard": "e4b2e4f529a7",
-    "r1-env-back": "cff19e940461",
+    "r1-env-back": "2c46c1dcee13",
 }
 
 RESULTS = []  # (시나리오, 항목, PASS|FAIL|SKIP, 상세, 추가)
@@ -252,6 +252,19 @@ sup_pids() {
     case "$e" in "$T/supervisor"|"$T/supervisor (deleted)") echo "${p#/proc/}" ;; esac
   done
 }
+# Clear-StoreMarks: remove .nexus-db owner marks that name one of the given DB names
+clear_marks() {
+  for pair in UPDATE_STORE_DIR:update-store VIEW_CACHE_DIR:view-cache; do
+    v=$(get_env "${pair%%:*}"); def="${pair##*:}"
+    case "$v" in "") cand="" ;; /*) cand="$v" ;; *) cand="$T/$v" ;; esac
+    for d in "$cand" "$T/$def" "$(dirname "$T")/$def"; do
+      [ -n "$d" ] && [ -f "$d/.nexus-db" ] || continue
+      owner=$(tr -d '[:space:]' < "$d/.nexus-db"); db="${owner##*/}"; hit=0
+      for n in "$@"; do [ "$db" = "$n" ] && hit=1; done
+      if [ $hit = 1 ]; then rm -f "$d/.nexus-db" && echo "store mark removed: $d/.nexus-db (was $owner)"; else echo "store mark kept: $d/.nexus-db (owner $owner)"; fi
+    done
+  done
+}
 """
 
 HEAD = '#!/bin/sh\n. "$(dirname "$0")/desk-common.sh"\n'
@@ -309,6 +322,7 @@ echo "move OK: $cur -> $NEW_DB"
 sed -i -E "s/^([ \t]*DB_NAME[ \t]*=[ \t]*)[^\r]*(\r?)$/\1$NEW_DB\2/" "$ENVFILE"
 now=$(get_env DB_NAME)
 [ "$now" = "$NEW_DB" ] || { echo "DB_NAME is '$now' after the edit"; exit 1; }
+clear_marks "$cur" "$NEW_DB"
 echo "supervisor.env DB_NAME: $cur -> $now (backup $ENVBAK)"
 """,
     "08-verify-desk": HEAD + r"""port=$(get_env PORT)
@@ -339,18 +353,11 @@ echo "backup found: $b"
 """,
     "r1-env-back": HEAD + r"""[ -e "$ENVBAK" ] || { echo "no $ENVBAK: supervisor.env was not changed by this deployment (DB_NAME = $(get_env DB_NAME))"; exit 0; }
 cp -pf "$ENVBAK" "$ENVFILE"
+clear_marks "$NEW_DB" "$(get_env DB_NAME)" || echo "WARNING: store marks not cleared"
 rm -f "$ENVBAK"
 echo "supervisor.env restored, DB_NAME = $(get_env DB_NAME)"
 """,
 }
-
-# 진단용(실제 묶음에 없음): 서버를 켜기 전에 보관소·사본 폴더의 주인 표시를 지움 -> 켜지는 서버가 자기 이름으로 다시 씀
-DIAG_MARK = r"""for k in UPDATE_STORE_DIR VIEW_CACHE_DIR; do
-  d=$(get_env $k)
-  [ -n "$d" ] && rm -f "$d/.nexus-db" && echo "DIAG removed $d/.nexus-db"
-done
-"""
-
 
 def bundle_scripts(variant):
     sc = {f"nexus-steps/{k}.sh": v for k, v in STEPS_SH.items()}
@@ -360,9 +367,6 @@ def bundle_scripts(variant):
     if "move-fail" in variant:  # precheck 뒤에 모르는 표가 생김 -> move만 실패
         sc["nexus-steps/01-dbdump.sh"] += ('docker exec postgres15 psql -U irony -d "$db" -qAtc "CREATE TABLE zz_cut_extra (id int)"'
                                            ' && echo "injected: unknown table in $db"\n')
-    if "diag-mark" in variant:
-        sc["nexus-steps/07-env-desk.sh"] += DIAG_MARK
-        sc["nexus-steps/r1-env-back.sh"] += DIAG_MARK
     return sc
 
 
@@ -888,13 +892,11 @@ def s7(env):
         chk("실패 단계 = start", dr.get("start") == "fail" and dr.get("verify") == "skip", runs_of(d, "deploy"))
 
 
-def diag_wrap(fn):
+def with_store(fn):
     def run(env):
-        note("진단: envdesk·envback이 서버를 켜기 전에 .nexus-db 표시 파일을 지운다고 가정(실제 묶음에는 없음)")
         fn(env)
-        if fn is s5 or fn is s6:
-            if probe() == "new":
-                store_checks(env)
+        if probe() == "new":
+            store_checks(env)
     return run
 
 
@@ -904,11 +906,9 @@ SCENARIOS = [
     ("3a", "리-3a(옮기기 실패 예시: 모르는 표를 미리 둠)", "", s3a),
     ("3b", "리-3b(옮기기 실패: precheck 뒤에 모르는 표)", "move-fail", s3b),
     ("4", "리-4(미리 보기 실패)", "", s4),
-    ("5", "리-5(성공 뒤 다시 배포)", "", s5),
-    ("6", "리-6(성공 뒤 손으로 되돌리기)", "", s6),
+    ("5", "리-5(성공 뒤 다시 배포)", "", with_store(s5)),
+    ("6", "리-6(성공 뒤 손으로 되돌리기)", "", with_store(s6)),
     ("7", "추-7(새 서버가 아예 안 뜸 -> 자동 되돌리기, 지시 밖)", "broken-server", s7),
-    ("d5", "진-5(표시 파일 지운다고 가정한 리-5)", "diag-mark", diag_wrap(s5)),
-    ("d6", "진-6(표시 파일 지운다고 가정한 리-6)", "diag-mark", diag_wrap(s6)),
 ]
 
 

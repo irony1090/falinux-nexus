@@ -12,6 +12,7 @@ import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { CardNav, CardScroll, Crumb, CrumbSep, PathBar, type PathEdit } from '@/feature/desk/component/dir/CardBody'
 import { DirGrid } from '@/feature/desk/component/dir/DirGrid'
+import { ZoneNote } from '@/feature/desk/component/ZoneNote'
 import { useFlip } from '@/feature/desk/drag/useFlip'
 import { InfoRows, RowMenu, type RowMenuItem } from '@/feature/desk/component/dir/RowMenu'
 import { useItemPress } from '@/feature/desk/component/dir/useItemPress'
@@ -373,6 +374,7 @@ function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean;
         card={card}
         busy={busy || pasting}
         onPick={onPick}
+        note={isOwner && nodeId === null && card.zoneId !== null ? <ZoneNote text="구역 사람에게 보이지 않는 카드입니다. 폴더 안으로 들어가면 공유됩니다." /> : undefined}
         sx={drag.cardInto ? (t) => ({ boxShadow: `inset 0 0 0 2px ${t.palette.primary.main}` }) : undefined}
         bar={
           <Box

@@ -70,7 +70,7 @@
 - supervisor PostgreSQL = docker 컨테이너 **`postgres15`**(`docker start postgres15` — `postgres`는 이미지명). user `irony` / pass `!Fa1289` / `5432`. 기본 DB `workspace`(구 PortBridge), `nexus` DB는 수동 생성(2026-06-26)
 - supervisor 띄우면 `init()`의 mountStore가 goose 마이그레이션 자동 적용(멱등)
 - **포트**: supervisor 8012(0.0.0.0) · 프론트 8011 · worker -> localhost:8012(외부 접속 설정, 되돌리는 법 → `REF-external-access.md`)
-- **빌드본 = 사용용**: 8013(test3) = **12-04부터 desk**(서비스 `nexus-desk`, DB `nexus_build_desk`, 빌드 `build/261204-desk`; 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 보관, 되돌리기 → `REF-react-rework-m.md` "M-4a"). 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 개발 실행 = `go run ./cmd/supervisor -env dev.env` 필수. 빌드·배포 방법 → `INDEX-deploy.md`
+- **빌드본 = 사용용**: 8013(test3) = **12-04부터 desk**(서비스 `nexus-desk`, DB `nexus_build_desk`, 빌드 `build/261204-desk`; 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 보관, 되돌리기 → `REF-react-rework-m.md` "M-4a") · **집 서버(`nexus.irony1090.app`)도 12-04 21:23부터 desk**(DB `nexus_desk`, 옛 DB `nexus` 보관, 같은 묶음 `261204-desk` 다시 배포 금지 → `REF-react-rework-m-apply.md`). 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 개발 실행 = `go run ./cmd/supervisor -env dev.env` 필수. 빌드·배포 방법 → `INDEX-deploy.md`
 - **Windows VM `nexus-win` = 시험할 때만 켠다**(코드 작성 중엔 `docker stop`) (→ `REF-windows-vm.md`) / 포트 점유 함정(`bind: address already in use`) → `REF-test-env.md`
 
 ## apps/core 디렉토리

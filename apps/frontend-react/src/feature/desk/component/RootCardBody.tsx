@@ -10,6 +10,7 @@ import type { Card, CardKind } from '../api/desk.api'
 import { openFrom } from '../cardActs'
 import { KINDS, LEVEL } from '../kinds'
 import { useCardTitle } from '../useCardTitle'
+import { ZoneNote } from './ZoneNote'
 
 // 모아 보기 카드: 탭 둘(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점)
 type Tab = 'cards' | 'root'
@@ -28,6 +29,7 @@ export function RootCardBody({ card, cards, onPick, titleFor }: { card: Card; ca
           </CtSeg>
         </CtGroup>
       </Box>
+      {card.level >= LEVEL.owner && card.zoneId !== null && <ZoneNote text="구역 사람에게 보이지 않는 카드입니다." />}
       <Box data-board-scroll="" sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {tab === 'cards' ? <CardList cards={cards} onPick={onPick} titleFor={titleFor} /> : <RootList card={card} />}
       </Box>
