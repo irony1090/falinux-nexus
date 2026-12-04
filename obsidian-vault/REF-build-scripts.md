@@ -5,7 +5,7 @@
 ## 빌드 스크립트 (2026-11-04 대상별로 나눔, 브랜치 `feat/build-scripts`)
 | 파일 | 하는 일 |
 |---|---|
-| `scripts/build.sh <폴더명> [대상...] [--os linux\|windows] [--arch amd64\|arm64]` | 대상 스크립트를 차례로 부름. 대상 생략 = `supervisor worker frontend`(Q1(대상 생략 시)). supervisor·worker를 같이 빌드할 때만 두 태그 뒷부분 비교 경고 |
+| `scripts/build.sh <폴더명> [대상...] [--os linux\|windows] [--arch amd64\|arm64]` | 대상 스크립트를 차례로 부름. **M-5(12-04 밤)부터 대상 = `desk` `worker` `frontend-react` `updater` `deskmove`, 대상 생략 = `desk worker frontend-react`, 태그 비교 경고 없앰**(옛 `supervisor`·`frontend` 대상과 `scripts/build/{supervisor,frontend}.sh`는 지움). 아래 줄들의 supervisor·frontend 이야기는 옛 기록 |
 | `scripts/build/common.sh` | source 전용: 인자 해석(`build_parse`) · 태그 · 같은 태그 경고 · `go_build`(`go -C apps/core`, 교차 빌드면 `CGO_ENABLED=0`) · 실패 정리(`fail_clean`) |
 | `scripts/build/supervisor.sh`·`worker.sh` | `build/<폴더명>/<이름>[.exe]` |
 | `scripts/build/frontend.sh` | `build/<폴더명>/web/`(`VITE_API_URL=` 같은 출처, 타입 검사 + vite build). `--os`·`--arch` 무시 |

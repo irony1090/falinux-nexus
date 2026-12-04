@@ -2,7 +2,6 @@
 /bin/
 *.exe
 /worker
-/supervisor
 /desk
 
 # SQLite (worker)
@@ -17,10 +16,7 @@
 # embed env = 배포 값(비밀번호) -> git 제외, 개발 값은 dev.env (REF-build.md "env 내뱉기 계획")
 /cmd/*/env
 
-# 이미지 사본(VIEW_CACHE_DIR 기본값, 개발 실행 = 소스 폴더 기준)
-/cmd/supervisor/view-cache/
-/cmd/supervisor/update-store/
-# desk(탁자·카드 supervisor) — 이미지 사본·업데이트 보관소·로그, desk용 worker env·sqlite
+# desk(탁자·카드 supervisor) — 이미지 사본(VIEW_CACHE_DIR 기본값, 개발 실행 = 소스 폴더 기준)·업데이트 보관소·로그, desk용 worker env·sqlite
 /cmd/desk/view-cache/
 /cmd/desk/update-store/
 /cmd/desk/log/

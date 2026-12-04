@@ -1,7 +1,7 @@
 import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 import { toUserResponse, type UserResponseDto } from './user.api'
 
-// 백엔드: apps/core/cmd/supervisor/router/email.go — 가입 인증·이메일 변경·비밀번호 재설정·아이디 찾기 -> REF-email.md, 6자리 인증번호 -> REF-email-pin.md
+// 백엔드: apps/core/cmd/desk/router/email.go — 가입 인증·이메일 변경·비밀번호 재설정·아이디 찾기 -> REF-email.md, 6자리 인증번호 -> REF-email-pin.md
 type Empty = Record<string, never>
 
 // 로그인 응답 = 가입 이메일 인증 전(응답 data.email = 번호를 보낸 주소)

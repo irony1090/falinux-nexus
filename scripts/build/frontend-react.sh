@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# React 탁자 프론트 빌드: build/<폴더명>/web/ — 인자 = common.sh(--os·--arch는 상관없음). 옛 Vue(frontend.sh)와 같은 web/ 자리라 한 폴더에 하나만
+# React 탁자 프론트 빌드: build/<폴더명>/web/ — 인자 = common.sh(--os·--arch는 상관없음). 옛 Vue(frontend.sh, M-5에서 지움)와 같은 web/ 자리라 한 폴더에 하나만
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 build_parse "$@"

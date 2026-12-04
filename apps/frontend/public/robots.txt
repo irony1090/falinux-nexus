@@ -1,3 +1,0 @@
-# 크롤링은 막지 않는다 — 막으면 크롤러가 noindex(index.html meta·supervisor X-Robots-Tag)를 읽지 못한다. REF-external-access.md
-User-agent: *
-Allow: /
