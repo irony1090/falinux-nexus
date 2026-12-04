@@ -8,6 +8,14 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 12-04 제스처 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261204-gesture/`(파일 137개, 49M): `build/261204-gesture-win`의 `desk.exe`를 **`supervisor.exe`로 이름 바꿔** 넣음(집 서버는 갈아탄 뒤에도 `supervisor.exe`·`supervisor.env`·작업 `Nexus` 이름 그대로, 배포 15 묶음과 같음, 태그 `DESK-GESTURE-261204`) · `worker.exe`(`WORKER-GESTURE-261204`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BgKfNQra.js` = test3 `build/261204-gesture`와 같음) + **`261124-pin`의 `steps.json`(`replace` 있음)·`nexus-steps/` 4개(stop·dbdump·start·prune) 그대로**(배포 15 묶음의 같은 4개와 diff 같음). updater·deskmove 제외. 새 마이그레이션 없음, env 추가 없음
+- 내용 = master `c264966`: 찾음-E 고침(`dbTail`) · desk 시작 로그 비밀값 가림 · 보드 제스처 손질(`REF-board-gesture-fix.md`). **`261204-desk` 재배포 금지(찾음-C)** -> 새 이름
+- 찾음-E 주의: 이 배포의 단계 로그는 아직 옛 desk(배포 15)가 받음 -> 단계 출력은 짧은 영어(ASCII)라 4KB 자르기·한글 끊김 없음. 예외 = `90-prune` "skip (in use?)" 줄의 Windows 오류 메시지(한글·CP949일 수 있음) — 나면 그 단계 기록이 `running`으로 남을 수 있음(배포 자체는 진행)
+- dbdump = `supervisor.env`의 `DB_NAME`(갈아탄 뒤 = desk DB)을 덤프
+- 배포 뒤 확인(Claude가 curl) = 공개 `index.html`이 `index-BgKfNQra.js`(nexus·direct) · 직전 `index-DSkuiTCg.js` = `text/html`(갈아치우기) · 집 서버 `supervisor.err.log`(표준 오류 = `log.Printf`, `supervisor.log`는 표준 출력 = echo 배너만) 마지막 `Loaded` 줄에 DB 비밀번호가 가려졌는지(사용자 확인)
+- **결과(12-05 0시대)**: 사용자 배포 끝. 공개 `index.html` = `index-BgKfNQra.js`(nexus·direct 둘 다) · 직전 `index-DSkuiTCg.js` = `text/html`(갈아치우기 동작) · 새 js = 200 `text/javascript`. Claude가 curl로 확인. 로그 비밀값 가림 = 사용자가 `supervisor.err.log` 00:01:56 `Loaded` 줄로 확인(비밀값 4개 `***`)
+
 ## 11-24 인증번호(PIN) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261124-pin/`(파일 71개, 56M): `build/261124-pin_win`의 `supervisor.exe`(`SUPERVISOR-PIN-261124`)·`worker.exe`(`WORKER-PIN-261124`, 코드 변경 없음·묶음 규칙상 포함)·`web/`(`index-BlpYkplY.js` = test3용 `build/261124-pin`과 같음, `mail-logo.png` 있음) + 내려 둠 묶음의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음, 키 파일 없음). updater 제외. env 추가 없음(메일 env는 11-23에 들어감, 로고 = 서버 `PUBLIC_URL`의 `/mail-logo.png`)
 - 내용 = 메일 6자리 인증번호(`REF-email-pin.md`). **새 마이그레이션 `00024`**(`email_tokens` 다시 만듦 + `email_attempts`) — 배포 전에 보낸 메일 링크는 무효, 로그인 중인 사람은 그대로

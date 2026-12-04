@@ -34,3 +34,8 @@
 - 되돌림 확인: 임시 DB에 새 빌드로 `00024` 적용 뒤 옛 빌드(`261124-dropped`)를 띄움 = 로그인 200, 가입·재설정 요청 500. 새 빌드 시동·가입·428 확인, 임시 DB 삭제
 - 사용자 "둘다 교체했어" -> Claude 확인: test3 8013 = `261124-pin/supervisor`(`swap.sh` 로그 없음 = 터미널에서 직접 켠 것으로 보임)·`nexus_build` `00024` · 공개 nexus·direct `index-BlpYkplY.js`, 옛 js `text/html`, 로고 png, 새 API 401
 - 사용자 "집서버에서도 메일이 오는거 확인했어" — 배포 확인 끝
+
+## 2026-12-04 밤 제스처 묶음
+- `build/home-update/261204-gesture` 만듦(desk.exe -> supervisor.exe, worker.exe, web, `261124-pin` steps 4개). 같은 때 test3도 `261204-gesture`로 교체. 업로드·배포 = 사용자 → `REF-home-deploy-updater.md` "12-04 제스처 묶음"
+- 12-05 0시대 사용자 집 서버 배포 끝 -> 공개 해시 `index-BgKfNQra.js`(nexus·direct) 확인, BACKLOG "집 서버에 서버 수정 넣기" 지움
+- 사용자 확인: 집 서버 `supervisor.err.log` `Loaded` 줄 비밀값 4개 가려짐(로그 비밀값 가림 집 서버 반영 끝)
