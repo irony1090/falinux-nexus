@@ -50,7 +50,7 @@
 | 찾음-B(쿠키 이름) | desk `desk_sid` / 옛 `sid` -> 갈아타면 다시 로그인. 회사에서 집 서버를 갈아타면 비밀번호를 알아야 함 | 받아들이기 또는 desk 쿠키 이름을 `sid`로(개발 desk 8022와 옛 서버를 같은 localhost에서 띄울 때 덮이지 않게 하려던 것) |
 | 찾음-C(거절된 재배포 뒤 못 되돌림) | 성공 뒤 같은 묶음을 다시 배포하면 `precheck` 거절 -> `r0-guard`의 일부러 실패가 "되돌리기 실패"로 남아 첫 배포를 업데이트 app에서 못 되돌림 | 서버 코드(백업 없는 배포는 되돌리기 순서 판정에서 제외). 그 전엔 **성공 뒤 같은 묶음 재배포 금지** |
 | 찾음-D(옛 서버의 단계 기록) | 새 서버가 떠 있는 동안의 단계 결과는 새 DB에만 -> 되돌린 뒤 옛 화면 기록이 실제와 다름(`skip`·"실행 중"). 서버 상태는 정상 | 안 고침(자세한 로그 = updater 폴더 `logs\<기록 id>.log`) |
-| 찾음-E(로그 4KB 자르기) | 로그 끝 4KB를 바이트로 잘라 한글이 끊기면 PostgreSQL이 저장 거절 -> 단계 기록이 `running`으로 남음(`updaterRun.go` `finish`, 옛 서버·desk 같음) | desk 한 파일(이번 갈아타기의 `precheck`는 옛 서버가 기록 -> 이번엔 해당 없음) |
+| 찾음-E(로그 4KB 자르기) | 로그 끝 4KB를 바이트로 잘라 한글이 끊기면 PostgreSQL이 저장 거절 -> 단계 기록이 `running`으로 남음(`updaterRun.go` `finish`, 옛 서버·desk 같음) | desk 한 파일(이번 갈아타기의 `precheck`는 옛 서버가 기록 -> 이번엔 해당 없음) | **-> 12-04 밤 고침**(`dbTail`: 글자 경계에서 자르고 잘못된 UTF-8은 U+FFFD, NUL은 지움 — PostgreSQL text가 둘 다 거절. 시험 = `scripts/check/desk/updater-run.py` `long` 단계, `dbtail_test.go`)
 
 - ps1을 눈으로 본 것(실행 안 함): `deskmove`가 성공 때도 표준 오류에 8줄 -> PowerShell 5.1이 오류로 다루면 `move` 실패 가능 · `08-verify`는 화면 200만 봄 · `07-env-desk`는 env를 UTF-8로 읽음(CP949 한글 주석이면 깨짐, 백업은 남음) · 문법 문제는 못 찾음
 

@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/desk/store"
@@ -202,12 +204,20 @@ func (s *updRunSet) replaceLog(l *updLink, g updproto.Log) {
 		u.total = int64(len(g.Data))
 	}
 	if row.Result != "running" && row.Result != "wait" {
-		db := tail
-		if len(db) > runDBTailMax {
-			db = db[len(db)-runDBTailMax:]
-		}
-		_ = q.SetStepRunLogTail(ctx, deskdb.SetStepRunLogTailParams{ID: g.RunID, LogTail: string(db)})
+		_ = q.SetStepRunLogTail(ctx, deskdb.SetStepRunLogTailParams{ID: g.RunID, LogTail: dbTail(tail)})
 	}
+}
+
+// dbTail: DB log_tail 값 — 끝 runDBTailMax 바이트. 찾음-E(REF-react-rework-m-home.md): 바이트로 자르면 한글이 끊기고,
+// PostgreSQL text는 잘못된 UTF-8·NUL을 거절해 결과 저장이 실패 -> 단계가 running으로 남았다. 글자 경계에서 자르고 둘 다 걸러 낸다
+func dbTail(b []byte) string {
+	if len(b) > runDBTailMax {
+		b = b[len(b)-runDBTailMax:]
+		for len(b) > 0 && !utf8.RuneStart(b[0]) {
+			b = b[1:]
+		}
+	}
+	return strings.ReplaceAll(strings.ToValidUTF8(string(b), "\uFFFD"), "\x00", "")
 }
 
 // finish: 결과 기록 — 한 번만(updater가 응답을 못 받아 다시 보내도 같은 결과)
@@ -227,9 +237,6 @@ func (s *updRunSet) finish(l *updLink, e updproto.End) {
 		tail = u.tail
 		u.mu.Unlock()
 	}
-	if len(tail) > runDBTailMax {
-		tail = tail[len(tail)-runDBTailMax:]
-	}
 	var code pgtype.Int4
 	if e.ExitCode != nil {
 		code = pgtype.Int4{Int32: int32(*e.ExitCode), Valid: true}
@@ -240,7 +247,7 @@ func (s *updRunSet) finish(l *updLink, e updproto.End) {
 	if row, err := q.GetStepRun(ctx, e.RunID); err != nil || row.MainKey != l.main || row.SubKey != l.sub || (row.Result != "running" && row.Result != "wait") {
 		return
 	}
-	if err := q.FinishStepRun(ctx, deskdb.FinishStepRunParams{ID: e.RunID, Result: e.Result, ExitCode: code, LogTail: string(tail)}); err != nil {
+	if err := q.FinishStepRun(ctx, deskdb.FinishStepRunParams{ID: e.RunID, Result: e.Result, ExitCode: code, LogTail: dbTail(tail)}); err != nil {
 		log.Printf("[updater] 실행 %d 결과 저장 실패: %v", e.RunID, err)
 	}
 	// 끝난 실행은 파일만 닫고 메모리는 잠깐 둔다(바로 조회하는 화면·확인 스크립트) — 10분 뒤 비움

@@ -200,7 +200,7 @@ func LoadEnv(envPath string, projectDir string) (*EnvVars, error) {
 
 	log.Printf("root path %s", projectDir)
 	shown := *env
-	shown.BrevoKey = mask(shown.BrevoKey) // 로그에 키 원문 금지
+	shown.BrevoKey, shown.DBPass, shown.SessionKey, shown.KeySecret = mask(shown.BrevoKey), mask(shown.DBPass), mask(shown.SessionKey), mask(shown.KeySecret) // 로그에 비밀값 원문 금지(journal에 남음)
 	log.Printf("Loaded %v", shown)
 
 	return env, nil
