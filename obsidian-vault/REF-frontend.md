@@ -1,5 +1,8 @@
 # REF: frontend (apps/frontend)
 
+> **옛 Vue 프론트(`apps/frontend`)는 M-5(옛 것 지우기, 12-04 밤)에서 지움.** MEMORY "기술 스택"에 있던 줄(원문):
+> - **프론트**: Vue3 + TS + Vuetify4 (scratch preset, Router=standard / **Pinia 미사용**, CSS framework 없음). 상태공유=provide/inject(+컴포넌트 밖 필요 시 reactive 모듈 패턴). 기본폰트=Noto Sans Korean. **색 = Vuetify 테마 색 이름 의존, hex 금지**(2026-09-29), 공유 표시 = 테마 `share`(청록). **글자 크기 = Vuetify(MD3) 단계 이름 `@include vars.font('body-small')`, px 금지**(2026-10-23, 단계 값 한 곳 `styles/_typography.scss`·전체 배율 `$font-scale`, → `INDEX-typography`) (→ `REF-frontend.md`)
+
 > supervisor용 프론트엔드. 상세 이력 → `history/frontend.md` / 로그인·API·다이얼로그 → `REF-frontend-auth.md`(+resize/다이얼로그 `history/process-resize.md`) / 현재 진행 → `CURRENT.md`
 > node 카탈로그 관련 백엔드 설계 → `REF-node-label.md`. node 카탈로그 UI 컨셉(배치도/트리/모바일) → `REF-node-ui.md`. process resize 백엔드 배선 → `REF-process-resize.md`.
 

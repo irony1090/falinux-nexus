@@ -21,7 +21,7 @@ export type Mode = 'light' | 'dark'
 
 const ON: Record<Mode, string> = { light: '0, 0, 0', dark: '255, 255, 255' } // 글자·선의 바탕 색
 
-// Vuetify 기본 + Nexus 등록 색(apps/frontend/src/plugins/vuetify.ts)
+// Vuetify 기본 + Nexus 등록 색(옛 Vue 프론트 plugins/vuetify.ts에서 옮김)
 const LIGHT = {
   primary: '#1867C0', onPrimary: '#FFFFFF', primaryDark: '#1F5592',
   secondary: '#48A9A6',

@@ -2,14 +2,16 @@
 
 Nexus의 Go 코어. 단일 모듈(`module nexus`), 멀티 cmd.
 
-- **supervisor** — 다수 worker agent를 관리하는 총괄 서버 (PostgreSQL / pgx/v5)
+- **desk** — supervisor. 다수 worker agent를 관리하는 총괄 서버, 탁자·카드 방식 (PostgreSQL / pgx/v5). 옛 `cmd/supervisor`는 M-5에서 지움
+- **updater** — 장비에 묶음을 배포하는 업데이트 에이전트 · **deskmove** — 옛 supervisor DB를 desk DB로 옮기는 도구(갈아탈 때 한 번)
 - **worker** — 장치에 배포되어 자기 process를 관리하는 에이전트 (SQLite / modernc.org/sqlite)
 
 ## 디렉토리
 
 ```
 cmd/
-  supervisor/       총괄 서버 진입점 (main.go, router/, constants/)
+  desk/             총괄 서버(supervisor) 진입점 (main.go, router/, constants/, process/)
+  updater/ deskmove/
   worker/           장치 에이전트 진입점 (main.go, router/, constants/)
 internal/
   protocol/         공유: 메시지/프레임 정의 (단일 진실)
@@ -24,15 +26,14 @@ internal/
   web/              재사용: 에러·미들웨어 등 HTTP 유틸
   util/             재사용: 공용 유틸
   worker/
-    manager/        worker process 휘발성 관리
     store/          worker 스토어
     db/{migrations,query,gen}   goose(SQLite) / sqlc 쿼리 / 생성코드(workerdb)
-  supervisor/
-    registry/       연결된 worker 관리 (메모리, 라우팅 authority)
+  desk/
     bind/           process ↔ client 중계
-    subscribe/      supervisor 전용 구독
-    store/          supervisor 스토어 (PG, tx)
-    db/{migrations,query,gen}   goose(PostgreSQL) / sqlc 쿼리 / 생성코드(superdb)
+    board/          탁자·카드·구역 규칙
+    store/          desk 스토어 (PG, tx)
+    mail/ updstore/ 메일 발송 / 업데이트 보관소
+    db/{migrations,query,gen}   goose(PostgreSQL) / sqlc 쿼리 / 생성코드(deskdb)
 ```
 
 ## 도구 설치
@@ -56,8 +57,8 @@ sqlc generate
 # worker (SQLite)
 goose -dir internal/worker/db/migrations sqlite3 ./worker.db up
 
-# supervisor (PostgreSQL)
-goose -dir internal/supervisor/db/migrations postgres "postgres://user:pass@localhost:5432/nexus?sslmode=disable" up
+# desk (PostgreSQL)
+goose -dir internal/desk/db/migrations postgres "postgres://user:pass@localhost:5432/nexus_desk?sslmode=disable" up
 
 # 새 마이그레이션 생성
 goose -dir internal/worker/db/migrations create add_something sql
@@ -70,7 +71,7 @@ goose -dir internal/worker/db/migrations create add_something sql
 ```sh
 go build ./...
 # clone 직후: cmd/*/env(embed, 배포 값, git 제외)가 없으면 컴파일이 안 된다 -> dev.env를 env로 복사해 배포 값으로 채울 것
-go run ./cmd/supervisor -env dev.env
+go run ./cmd/desk -env dev.env
 go run ./cmd/worker -env dev.env
 ```
 

@@ -60,3 +60,11 @@
 - 화면만 바꿀 때(테마·로고 고침 뒤): `build/261204-desk/web`을 다시 빌드해 바꿈(desk는 `web/`을 요청 때 디스크에서 읽음 — 재시작 불필요한지는 바꿀 때 확인)
 - 주의: desk 시작 로그의 `Loaded {…}` 줄에 DB 비밀번호가 평문으로 찍힘(옛 supervisor와 같은 동작) -> `journalctl -u nexus-desk` 출력을 그대로 붙이지 말 것
 
+## M-5(옛 것 지우기) 결과 (12-04 밤, 브랜치 `chore/m5-remove-old`)
+- 사용자 답: M5-Q1(옛 API 시험) = desk로 옮김 · M5-Q2(`cmd/desk` 이름 바꾸기) = 안 바꿈(BACKLOG) · M5-Q3(git 밖 파일) = 폴더째 지움 · 진행 = 빠른 진행안
+- **지움**: `cmd/supervisor` · `internal/supervisor` · `apps/frontend`(Vue, git 밖 `.env`·`node_modules` 포함) · `internal/broadcaster`·`internal/worker/manager`(이미 아무도 안 씀) · `internal/desk/boundary_test.go`(경계 규칙 검사 — 지킬 대상이 사라짐) · `scripts/build/{supervisor,frontend}.sh` · 옛 시험 `scripts/check/*`(화면 시험·`dropped/`·`run.sh`·API 시험 4개)
+- **고침**: `sqlc.yaml`(superdb 뺌) · `build.sh`(대상 = desk·worker·frontend-react·updater·deskmove, 생략 = desk worker frontend-react, 태그 비교 경고 뺌) · `.gitignore` · README 2개 · `cmd/desk/main.go` 안내 문구 · React 주석의 옛 경로 5곳
+- **옮김(herdr `port-tests`, Sonnet xhigh)**: `scripts/check/desk/{email-api,updates-api,updater-run,updater-deploy}.py` + 실행기 `api-run.sh`(임시 DB `nexus_deskapi_tmp`·5051, 인자로 시험 하나만, 끝까지 돌고 실패 이름 모음). 확인 항목 수 옛 것과 같음 · **230 · 44 · 34 · 49 전부 PASS** · desk 코드 고칠 일 없었음 · `pkill -f`를 PID 종료로 바꿈
+- **시험(herdr `m5-check`, Sonnet high)**: go build·vet · go test 64(+하위 16) · sqlc compile · tsc·vitest 240 · `build.sh` Linux(desk·worker·web)·Windows(.exe 4개) · `go mod tidy -diff` 바뀔 것 없음 → 전부 통과
+- 손대지 않음(BACKLOG "갈아탄 뒤 정리"): 옛 빌드 폴더 · 옛 DB(`nexus_build`·집 `nexus`·개발 `nexus`) · test3 `nexus-supervisor` 서비스
+

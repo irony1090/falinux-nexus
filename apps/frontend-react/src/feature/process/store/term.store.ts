@@ -16,7 +16,7 @@ import { muteQueries } from '../util/xtermQuery'
 import { applyMods } from './keyMods'
 
 // 터미널 스토어(React 밖, 로그인 동안 하나 — 새-1(스토어 수명)). uid -> process 상태·크기 주인 여부·xterm.
-// 약속 = vault REF-react-rework-f3.md(지킴-1 ~ 지킴-10). 옛 Vue = apps/frontend processTerm.store.ts
+// 약속 = vault REF-react-rework-f3.md(지킴-1 ~ 지킴-10). 옛 Vue = processTerm.store.ts(M-5에서 지움, git 기록)
 //
 // 재발 방지 — 지킴-1(xterm은 스토어에): xterm은 컴포넌트가 아니라 여기서 가진다. 카드는 끌 때 사본이 생기고 탁자를 바꾸면
 // 다시 마운트되므로 컴포넌트가 가지면 화면이 사라진다. 컴포넌트는 attach/detach로 DOM만 붙였다 뗀다

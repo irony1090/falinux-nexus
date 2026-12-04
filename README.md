@@ -10,8 +10,8 @@
 ```
 nexus/
 ├── apps/
-│   ├── core/       Go 코어 — supervisor / worker (단일 모듈, 멀티 cmd)
-│   └── frontend/   프론트엔드 — Vue3 + TS + Vuetify (supervisor용 UI)
+│   ├── core/            Go 코어 — supervisor(desk) / worker / updater (단일 모듈, 멀티 cmd)
+│   └── frontend-react/  프론트엔드 — React + TS + MUI (탁자·카드 화면)
 └── obsidian-vault/   설계·진행 기록
 ```
 
@@ -20,7 +20,7 @@ nexus/
 | 영역 | 선택 |
 |------|------|
 | 언어 | Go (단일 모듈 `nexus`) |
-| 프론트 | Vue 3 + TypeScript + Vuetify 4 (Vite, Pinia 미사용) |
+| 프론트 | React + TypeScript + MUI (Vite, 정적 빌드를 supervisor가 내보냄) |
 | worker DB | SQLite (`modernc.org/sqlite`) |
 | supervisor DB | PostgreSQL (`pgx/v5`) |
 | 쿼리 코드 생성 | sqlc |
@@ -46,11 +46,11 @@ nexus/
 cd apps/core
 go build ./...
 # clone 직후: cmd/*/env(embed, 배포 값, git 제외)가 없으면 컴파일이 안 된다 -> dev.env를 env로 복사해 배포 값으로 채울 것
-go run ./cmd/supervisor -env dev.env
+go run ./cmd/desk -env dev.env
 go run ./cmd/worker -env dev.env
 
 # 프론트엔드
-cd apps/frontend
+cd apps/frontend-react
 npm install
 npm run dev
 ```

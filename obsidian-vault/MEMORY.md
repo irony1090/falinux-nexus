@@ -58,11 +58,11 @@
 - **git 머지**: 파트 브랜치 -> master = `--no-ff`(브랜치 기록을 남김, 2026-11-07 사용자)
 
 ## 기술 스택 (확정)
-- **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend`(프론트, 스캐폴딩 완료 2026-06-30)
-- **프론트**: Vue3 + TS + Vuetify4 (scratch preset, Router=standard / **Pinia 미사용**, CSS framework 없음). 상태공유=provide/inject(+컴포넌트 밖 필요 시 reactive 모듈 패턴). 기본폰트=Noto Sans Korean. **색 = Vuetify 테마 색 이름 의존, hex 금지**(2026-09-29), 공유 표시 = 테마 `share`(청록). **글자 크기 = Vuetify(MD3) 단계 이름 `@include vars.font('body-small')`, px 금지**(2026-10-23, 단계 값 한 곳 `styles/_typography.scss`·전체 배율 `$font-scale`, → `INDEX-typography`) (→ `REF-frontend.md`)
-- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/supervisor`, `cmd/worker`), Go 1.26
+- **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend-react`(React + MUI, 12-04부터 유일한 프론트). **옛 `apps/frontend`(Vue)·`cmd/supervisor`·`internal/supervisor`는 M-5(옛 것 지우기, 12-04 밤)에서 지움**
+- **프론트**: React + TS + MUI(`apps/frontend-react`) → `REF-react-rework-front.md`·`-theme`. 옛 Vue 줄(색 이름 의존·글자 단계 규칙의 유래) → `REF-frontend.md` 맨 위
+- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/desk` = supervisor, `cmd/worker`, `cmd/updater`, `cmd/deskmove`), Go 1.26
 - **DB**: worker → SQLite(`modernc.org/sqlite`, CGO 없음) / supervisor → PostgreSQL(`pgx/v5`)
-- **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`superdb` 분리 생성
+- **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`deskdb` 분리 생성(옛 `superdb`는 M-5에서 지움)
 - **마이그레이션**: goose (스키마 단일 진실 = goose 파일, sqlc가 schema로 읽음)
 - **터미널 출력**: xterm.js (프론트 착수 시)
 
@@ -70,7 +70,7 @@
 - supervisor PostgreSQL = docker 컨테이너 **`postgres15`**(`docker start postgres15` — `postgres`는 이미지명). user `irony` / pass `!Fa1289` / `5432`. 기본 DB `workspace`(구 PortBridge), `nexus` DB는 수동 생성(2026-06-26)
 - supervisor 띄우면 `init()`의 mountStore가 goose 마이그레이션 자동 적용(멱등)
 - **포트**: supervisor 8012(0.0.0.0) · 프론트 8011 · worker -> localhost:8012(외부 접속 설정, 되돌리는 법 → `REF-external-access.md`)
-- **빌드본 = 사용용**: 8013(test3) = **12-04부터 desk**(서비스 `nexus-desk`, DB `nexus_build_desk`, 빌드 `build/261204-desk`; 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 보관, 되돌리기 → `REF-react-rework-m.md` "M-4a") · **집 서버(`nexus.irony1090.app`)도 12-04 21:23부터 desk**(DB `nexus_desk`, 옛 DB `nexus` 보관, 같은 묶음 `261204-desk` 다시 배포 금지 → `REF-react-rework-m-apply.md`). 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 개발 실행 = `go run ./cmd/supervisor -env dev.env` 필수. 빌드·배포 방법 → `INDEX-deploy.md`
+- **빌드본 = 사용용**: 8013(test3) = **12-04부터 desk**(서비스 `nexus-desk`, DB `nexus_build_desk`, 빌드 `build/261204-desk`; 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 보관, 되돌리기 → `REF-react-rework-m.md` "M-4a") · **집 서버(`nexus.irony1090.app`)도 12-04 21:23부터 desk**(DB `nexus_desk`, 옛 DB `nexus` 보관, 같은 묶음 `261204-desk` 다시 배포 금지 → `REF-react-rework-m-apply.md`). 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 개발 실행 = `go run ./cmd/desk -env dev.env` 필수(옛 `cmd/supervisor`는 M-5에서 지움). 빌드·배포 방법 → `INDEX-deploy.md`
 - **Windows VM `nexus-win` = 시험할 때만 켠다**(코드 작성 중엔 `docker stop`) (→ `REF-windows-vm.md`) / 포트 점유 함정(`bind: address already in use`) → `REF-test-env.md`
 
 ## apps/core 디렉토리

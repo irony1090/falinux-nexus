@@ -54,7 +54,7 @@ go_build() {
     env "${envs[@]}" go -C "$root/apps/core" build -o "$2" "./cmd/$1"
 }
 
-# supervisor·worker 공용: build/<폴더명>/<이름>[.exe]. 실패하면 그 파일만 지움
+# desk·worker·updater·deskmove 공용: build/<폴더명>/<이름>[.exe]. 실패하면 그 파일만 지움
 build_go_target() {
     local bin="$out/$1$ext" t
     t="$(tag "$1")"
