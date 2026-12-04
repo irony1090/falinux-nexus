@@ -87,6 +87,7 @@
 |---|---|---|
 | `history/decisions.md` | 확정 결정 상세(2026-10-26 MEMORY 슬림화 때 신설) ↔ `REF-decisions.md` | 10-26 밤 MEMORY 9.9k -> 5.8k자 |
 | `history/decisions-ui.md` | 확정 결정 상세: 화면(2026-10-29 분할) ↔ `REF-decisions-ui.md` | 10-29 터치 제스처·끌기(파트(타일 끌기) 마감) |
+| `history/board-gesture-fix.md` | 보드 제스처 손질(파트 사이) ↔ `REF-board-gesture-fix.md` | 12-04 밤 두 손가락 판정 고정, 사용자 "매우 맘에 든다", 커밋·머지(master) |
 | `history/windows-vm.md` | Windows VM `nexus-win`(2026-10-23 `windows-worker`에서 분할) | 10-23 경로 직접 입력 확인, win-dev를 test3에 다시 붙임 |
 | `history/demo.md` | 시연 데이터(2026-10-16 신설) | 10-16 안 C(생산 지그 시나리오) 등록, 브라우저 경유 실행 미확인 |
 | `history/design-chaltteok.md` | 찰떡 규칙(디자인 규칙, 2026-10-25 신설) | 11-12 알림 drawer·토스트·전송 찰떡(`feat/notice-chaltteok`), `.tile-btn-row-end` 빠뜨림 정정 |

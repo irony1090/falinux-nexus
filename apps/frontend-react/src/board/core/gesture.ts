@@ -8,6 +8,7 @@ import type { Pt } from './types'
 //   · data-board-scroll(안에서 스크롤 먼저) · data-board-tap(누르면 집기 없이 탭만, 예: 카드 안 링크 글귀)
 // 이동·크기 상태 항목(carry) 안의 글자 입력칸·버튼 = 탭은 그 칸, 8px 넘게 끌면 항목 끌기(수정 상태의 제목 칸, 2026-11-16). 글 편집(contenteditable)은 늘 브라우저
 // 두 번 탭 끌기(R4): 탭 직후 같은 자리를 다시 눌러 세로로 끌면 확대(아래)/축소(위), 끌지 않고 떼면 dblTap(DE2)
+// 탁자 끌기(휠-B, 2026-12-04): 마우스 휠 버튼 또는 Alt+왼쪽 버튼으로 누르면 어디서든(카드·입력칸 위도) 바로 화면 이동
 
 export interface GestureHandlers {
   down(dbl: boolean): void // 누르는 순간(관성·애니메이션 멈춤). dbl = 두 번 탭 후보(앞 탭에 이어 누름)
@@ -47,9 +48,23 @@ export const DBL_MS = 300 // 두 번 탭 판정
 const DBL_TOL = 40 // 두 번째 누름이 첫 탭에서 이 안이면 두 번 탭 후보(px)
 const DTZOOM_GAIN = 0.01 // 두 번 탭 끌기: 1px당 log 배율
 const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이상 멈췄다 떼면 0
+// 관성 튕김 막기(2026-12-04): 기록이 MIN_VEL_MS보다 짧으면 속도 0(몇 ms에 몇 px = 수천 px/s로 부풂).
+// 두 손가락 동작에서 한 손가락이 남은 끌기는 AFTER_PINCH_MS 넘게 끌어야 그 손가락 속도로 관성(남은 손가락의 핀치 움직임이 관성으로 가지 않게).
+// 그 전에 다 떼면 = 두 손가락 동작을 뗀 것 -> 이동으로 정해졌으면 첫 손가락을 떼기 직전의 가운데 점 속도로 관성, 확대·축소면 0(Q6·Q7)
+// 두 손가락 판정(Q8(판정 고정)): 처음 DECIDE_PX 움직이는 동안 화면은 그대로, 넘으면 거리 변화 > 가운데 점 이동 = 확대·축소만(Q9(확대 중 이동) = 이동 없음), 아니면 이동만. 다 뗄 때까지 고정
+const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 10
 const MOVE_TOL = 8
 export const WHEEL_GAIN = 0.0022
 const TRACKPAD_GAIN = 0.01, LINE_PX = 16
+const NOTCH_LOG = WHEEL_GAIN * 100 // 마우스 휠 한 칸(100px)의 확대량(log)
+/** 휠 1px당 확대 배율(log). 창 확대(BoardWindow)도 같이 씀.
+ *  휠-A: 터치패드 핀치(브라우저가 작은 값의 Ctrl+휠로 보냄)는 크게, Ctrl+마우스 휠 한 칸은 Ctrl 없이와 같게.
+ *  한 번 확대량 = min(TRACKPAD·d, max(한 칸, WHEEL·d)) — d가 커져도 확대량이 줄지 않게 이음(Q5(40 경계), 옛 40px 문턱은 39 -> 40에서 확대량이 뚝 떨어짐) */
+export const wheelGain = (e: Pick<WheelEvent, 'ctrlKey' | 'deltaMode' | 'deltaY'>) => {
+  const d = Math.abs(e.deltaY)
+  if (!e.ctrlKey || e.deltaMode !== 0 || !d) return WHEEL_GAIN
+  return Math.min(TRACKPAD_GAIN * d, Math.max(NOTCH_LOG, WHEEL_GAIN * d)) / d
+}
 // 입력칸·버튼 등은 브라우저 기본 동작에 맡긴다(가입 폼 카드, H5)
 // 늘 브라우저에 맡김(글 편집·스크롤 칸) / 컨트롤 = panFromControls면 끌기만 보드가 가져감
 const NATIVE = 'textarea, [contenteditable=""], [contenteditable="true"], [data-board-ui]'
@@ -107,6 +122,13 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let downType = '' // 마지막 누름의 포인터 종류(터치 길게 누르기 메뉴는 늘 막음)
   let scrollK = 1 // 스크롤 칸의 화면 px / 레이아웃 px(보드 배율): 손가락과 내용이 같이 움직이게
   let scrolled = false // 이번 끌기가 스크롤 칸을 움직임 -> 뗄 때 보드 관성 없음
+  let pinchLeft = 0 // 두 손가락 중 하나를 뗀 시각(그 뒤 남은 손가락 끌기), 0 = 아님
+  let pinchV: Pt = { x: 0, y: 0 } // 그때의 두 손가락 끌기 속도(가운데 점)
+  let pinchKind: 'wait' | 'pan' | 'zoom' = 'wait' // 두 손가락 판정(Q8), wait = 아직 DECIDE_PX 안
+  // 판정·속도 기록은 두 손가락이 다 움직인 상태로만(또는 PINCH_SAMPLE_MS 지남, 한 손가락이 가만히 있는 핀치).
+  // pointermove는 손가락마다 따로(실제로 약 10ms 어긋나게도) 와서, 한 손가락만 움직인 반쪽 상태를 보면 나란히 끌기도 거리가 바뀐 것으로 읽힘(f6-gesture F)
+  const pinchMoved = new Set<number>()
+  let pinchRoundT = 0 // 이번 차례(두 손가락이 다 움직이기를 기다리는 동안) 첫 움직임 시각. 시간 기준은 여기서 잼(핀치 시작부터 재면 늦게 온 첫 반쪽 상태로 판정함, f6 F)
   const isolate = () => opt.isolateScroll?.() ?? true
   // 스크롤 칸 관성(2026-11-14 사용자): 칸 안에서만 미끄러지고 끝에 닿거나 다시 누르면 멈춤. 멈추려고 누른 탭은 클릭으로 안 보냄
   let coast = 0
@@ -145,9 +167,9 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   }
   const velocity = (): Pt => {
     const t = performance.now(), a = samples[0], b = samples[samples.length - 1]
-    if (!a || !b || a === b || t - b.t > STILL_MS) return { x: 0, y: 0 }
+    if (!a || !b || a === b || t - b.t > STILL_MS || b.t - a.t < MIN_VEL_MS) return { x: 0, y: 0 }
     const dt = (b.t - a.t) / 1000
-    return dt > 0 ? { x: (b.p.x - a.p.x) / dt, y: (b.p.y - a.p.y) / dt } : { x: 0, y: 0 }
+    return { x: (b.p.x - a.p.x) / dt, y: (b.p.y - a.p.y) / dt }
   }
 
   // 누름을 탭·hold 아닌 것으로 끝냄(지시자 닫힘)
@@ -155,6 +177,13 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (timer) clearTimeout(timer)
     timer = 0
     if (mode === 'press') h.pressEnd(zoom)
+  }
+  const startPinch = () => {
+    mode = 'pinch'
+    pinch = two()
+    pinchKind = 'wait'
+    pinchMoved.clear()
+    samples = [{ t: performance.now(), p: pinch.m }]
   }
   const two = () => {
     const [a, b] = [...pts.values()]
@@ -177,9 +206,24 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (fresh) h.down(false)
     else clearPress()
     pts.set(e.pointerId, p)
-    mode = 'pinch'
-    pinch = two()
+    startPinch()
     return true
+  }
+  // 휠-B(탁자 끌기): 카드 안 동작(글자 선택·xterm 누름·항목 끌기)보다 먼저 가져감. pointerdown을 막으면 뒤따르는 mousedown·mouseup도 안 감
+  const grabPan = (e: PointerEvent, p: Pt) => {
+    e.preventDefault()
+    e.stopPropagation()
+    el.setPointerCapture(e.pointerId)
+    h.down(false)
+    pts.set(e.pointerId, p)
+    start = last = p
+    samples = [{ t: performance.now(), p }]
+    itemId = undefined
+    target = null
+    scroller = null
+    scrolled = false
+    fromControl = false
+    mode = 'pan'
   }
   // 작게 볼 때 터치는 브라우저가 누름 대상을 가까운 버튼으로 옮겨 준다(찾음-F5-3(작게 볼 때 터치로 카드 끌기)) -> 손가락 자리의 요소로 되돌림
   const touchTarget = (e: PointerEvent): EventTarget | null => {
@@ -199,6 +243,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       if (pts.size + spare.size === 1 && (pts.size === 0 || mode === 'press' || mode === 'pan' || mode === 'idle') && takeTwo(e0, p)) return
       spare.set(e.pointerId, p) // 보드가 아래에서 가져가면 지움
     }
+    if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && e0.altKey))) return grabPan(e0, local(e))
     if (isNative(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return
     const tid = attr(e.target, 'data-board-item')
     carryCtl = pts.size === 0 && (isText(e.target) || isControl(e.target)) && !!tid && !!opt.carry?.(tid, e.target instanceof Element ? e.target : null)
@@ -217,8 +262,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (pts.size === 2) {
       if (mode === 'press' || mode === 'pan' || mode === 'idle') {
         clearPress()
-        mode = 'pinch'
-        pinch = two()
+        startPinch()
       }
       return
     }
@@ -272,9 +316,22 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     pts.set(e.pointerId, p)
     if (mode === 'pinch') {
       if (pts.size < 2) return
-      const n = two()
-      h.zoom(n.d / pinch.d, n.m)
-      h.pan(n.m.x - pinch.m.x, n.m.y - pinch.m.y)
+      const n = two(), now = performance.now()
+      if (!pinchMoved.size) pinchRoundT = now
+      pinchMoved.add(e.pointerId)
+      const full = pinchMoved.size >= pts.size || now - pinchRoundT >= PINCH_SAMPLE_MS
+      if (full) pinchMoved.clear()
+      if (pinchKind === 'wait') {
+        // pinch = 시작 상태 그대로 둠 -> 정해지는 순간 시작부터의 움직임을 한 번에 반영(잃는 움직임 없음)
+        const dd = Math.abs(n.d - pinch.d), dm = Math.hypot(n.m.x - pinch.m.x, n.m.y - pinch.m.y)
+        if (!full || Math.max(dd, dm) < DECIDE_PX) return
+        pinchKind = dd > dm ? 'zoom' : 'pan'
+      }
+      if (pinchKind === 'zoom') h.zoom(n.d / pinch.d, n.m)
+      else {
+        h.pan(n.m.x - pinch.m.x, n.m.y - pinch.m.y)
+        if (full) sample(n.m)
+      }
       pinch = n
       return
     }
@@ -325,12 +382,15 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     pts.delete(e.pointerId)
     if (mode === 'pinch') {
       if (pts.size === 1) {
+        pinchV = pinchKind === 'pan' ? velocity() : { x: 0, y: 0 }
         mode = 'pan'
+        pinchLeft = performance.now()
         scroller = null
         last = [...pts.values()][0]
         samples = [{ t: performance.now(), p: last }]
       } else if (pts.size === 0) {
         mode = 'idle'
+        pinchLeft = 0
         h.release()
       }
       return
@@ -351,12 +411,14 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     } else if (mode === 'hold') h.holdEnd(last, cancel)
     else if (mode === 'pan') {
       const v = velocity()
-      h.panEnd(cancel || scrolled || (scroller && isolate()) ? { x: 0, y: 0 } : v)
+      const early = pinchLeft !== 0 && performance.now() - pinchLeft < AFTER_PINCH_MS
+      h.panEnd(cancel || scrolled || (scroller && isolate()) ? { x: 0, y: 0 } : early ? pinchV : v)
       if (scroller && isolate() && !cancel) coastScroll(scroller, v.y, scrollK)
     }
     else if (mode === 'drag') h.drop()
     else if (mode === 'resize') h.resizeEnd()
     mode = 'idle'
+    pinchLeft = 0
     h.release()
   }
   const onUp = (e: PointerEvent) => end(e, false)
@@ -366,14 +428,26 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const onWheel = (e: WheelEvent) => {
     if (foreign(el, e.target)) return
     stopCoast()
-    if (isNative(e.target) && !e.ctrlKey) return // 입력칸 위 휠은 보드가 처리(입력칸은 스크롤 안 함)
+    const zk = e.ctrlKey || e.altKey // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04)
+    if (isNative(e.target) && !zk) return // 입력칸 위 휠은 보드가 처리(입력칸은 스크롤 안 함)
     const sc = scrollerOf(e.target)
-    if (sc && !e.ctrlKey && canScroll(sc, e.deltaY)) return
-    if (sc && !e.ctrlKey && isolate()) return void e.preventDefault() // 스크롤 칸 끝의 휠 = 아무것도 안 함(보드로 안 넘김). 핀치(ctrl+휠)는 보드
+    if (sc && !zk && canScroll(sc, e.deltaY)) return
+    if (sc && !zk && isolate()) return void e.preventDefault() // 스크롤 칸 끝의 휠 = 아무것도 안 함(보드로 안 넘김). 핀치(ctrl+휠)는 보드
     e.preventDefault()
     const k = e.deltaMode === 1 ? LINE_PX : 1
-    if (h.wheel?.({ x: e.deltaX * k, y: e.deltaY * k }, e.ctrlKey, local(e))) return
-    h.zoom(Math.exp(-e.deltaY * k * (e.ctrlKey ? TRACKPAD_GAIN : WHEEL_GAIN)), local(e))
+    if (h.wheel?.({ x: e.deltaX * k, y: e.deltaY * k }, zk, local(e))) return
+    h.zoom(Math.exp(-e.deltaY * k * wheelGain(e)), local(e))
+  }
+  // 휠-C(카드 위 Ctrl+휠·Alt+휠): 카드 안 요소보다 먼저 받는다(xterm 스크롤 칸 등이 휠을 멈춰도 탁자 확대).
+  // 창(data-board-window) 안은 그 창이 받는다(IC2 창 크기) -> 거기선 지금처럼 거품 단계
+  const onCtrlWheel = (e: WheelEvent) => {
+    if (!(e.ctrlKey || e.altKey) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
+    e.stopPropagation()
+    onWheel(e)
+  }
+  // 휠-B: 휠 버튼 누름의 브라우저 기본 동작(자동 스크롤·리눅스 붙여넣기·새 탭) 막기
+  const noAux = (e: MouseEvent) => {
+    if (e.button === 1 && !foreign(el, e.target)) e.preventDefault()
   }
   // 입력칸 길게 눌러 붙여넣기 메뉴는 살림. 마우스 오른쪽 클릭은 카드 안 이미지·글자 위만(DQ11), 터치 길게 누르기는 막음(E3와 겹침)
   const noMenu = (e: MouseEvent) => {
@@ -388,7 +462,9 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   el.addEventListener('pointerup', onUp)
   el.addEventListener('pointercancel', onCancel)
   el.addEventListener('wheel', onWheel, { passive: false })
+  el.addEventListener('wheel', onCtrlWheel, { passive: false, capture: true })
   el.addEventListener('contextmenu', noMenu)
+  for (const t of ['mousedown', 'mouseup', 'auxclick'] as const) el.addEventListener(t, noAux, true)
   const win = el.ownerDocument?.defaultView // 단위 시험의 가짜 요소엔 없음
   win?.addEventListener('pointerup', dropSpare, true)
   win?.addEventListener('pointercancel', dropSpare, true)
@@ -402,6 +478,8 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     el.removeEventListener('pointerup', onUp)
     el.removeEventListener('pointercancel', onCancel)
     el.removeEventListener('wheel', onWheel)
+    el.removeEventListener('wheel', onCtrlWheel, { capture: true })
     el.removeEventListener('contextmenu', noMenu)
+    for (const t of ['mousedown', 'mouseup', 'auxclick'] as const) el.removeEventListener(t, noAux, true)
   }
 }
