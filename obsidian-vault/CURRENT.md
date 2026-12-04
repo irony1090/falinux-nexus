@@ -1,22 +1,22 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-04 밤 /vault — 파트 사이, 다음 기능 대기)
-1. 없음 — 사용자 지시를 기다린다. 사용자가 마지막에 "추가 기능 몇 개 더 만들고 (집 서버 배포) 진행해도 되나?" -> Claude "된다, 추가할 기능을 말해 주면 조율부터". **다음 메시지 = 사용자가 말하는 새 기능 -> 바로 만들지 말고 이해 되짚기·표·질문으로 조율**(전역 규칙)
-2. 대화 모델 = Opus(12-04 밤 사용자가 Fable -> Opus로 되돌림). 새 기능이 "최상" 난이도(새 설계·동시성·데이터 모양)면 시작 전에 Fable 전환을 요청
+## 세션 시작 시 먼저 할 것 (12-05 0시대 마무리 — 파트 사이, 할 일 없음)
+1. 없음 — 사용자 지시를 기다린다. 새 기능을 말하면 바로 만들지 말고 이해 되짚기·표·질문으로 조율(전역 규칙). 남은 후보는 BACKLOG(탁자 알림 다시 설계 = 최상 -> 시작 전 Fable 전환 요청 · 갈아탄 뒤 정리 = 사용자가 "지워도 된다" 할 때 · 다른 장비 worker 교체 = 손님 받기 전)
+2. 대화 모델 = Opus
 
 ## 열린 질문 (답을 못 받은 것)
-- 없음. 12-04 밤에 닫힌 것: M5-Q1(옛 API 시험) = desk로 옮김 · M5-Q2(`cmd/desk` 이름 바꾸기) = 안 바꿈(BACKLOG) · M5-Q3(git 밖 파일) = 지움 · M5-Q4(M-5 커밋·머지) = 함 · Q-손질커밋 = 커밋·머지·push 함 · "모델을 바꿀까?" = 안 바꿈 · "갈아탄 뒤 정리" = 조금 더 써 본 뒤(BACKLOG) · 집 서버에 서버 수정 넣기 = 다음 기능 배포 때 같이(BACKLOG)
+- 없음. 12-04 밤~12-05에 닫힌 것: Q1(남은 손가락 끌기)~Q10(적용 범위) 모두 추천대로 · Alt+휠 = 더하기 · 커밋·머지·push·test3 교체·집 서버 배포 = 함
 
-## 하던 일 / 다음 한 걸음 (12-04 밤)
-- **보드 제스처 손질(12-04 밤, 브랜치 `fix/board-gesture`, 커밋 전)**: 핀치 뒤 튕김 · Ctrl+휠 양 · 휠 버튼/Alt 끌기 · 터미널 위 Ctrl+휠 구현·시험 PASS → `REF-board-gesture-fix.md` · `history/board-gesture-fix.md`. Q5(40 경계) = 추천대로 고침(이어지는 공식). Alt+휠 추가 완료(사용자 확인 '괜찮다' 뒤). 두 손가락 끌기 관성(Q6·Q7) + 두 손가락 판정 고정(Q8~Q10: 이동만/확대·축소만) 구현·시험 PASS, 사용자 폰 확인 "매우 맘에 든다". 커밋·master 머지 완료(push 안 함 — 요청 때 master·dev 둘 다). 집 서버에는 다음 기능 배포 묶음 때 같이 -> 괜찮으면 커밋은 요청 때 **다음 = 사용자가 test1(https://test1.falinux.com, 8011 vite, 작업 트리 그대로)에서 실제 마우스·터치패드·폰으로 확인** -> 문제 있으면 모아서 받고, 괜찮으면 커밋은 사용자 요청 때
-- **지금 = 파트 사이**(React 탁자 프론트 마감 → `INDEX-react-rework.md`). 12-04 밤에 끝낸 것: M-5(옛 것 지우기) · 파트 마감 정리(INDEX 접기) · 이 PC worker 새 실행 파일(22:09) · "갈아탄 뒤 손질"(찾음-E `dbTail` + 시작 로그 비밀값 가림, 시험 전부 PASS) · GitHub push. 상세 → `history/react-rework-m.md` 끝 줄들 · `REF-react-rework-m.md` "M-5 결과"
-- **다음 한 걸음**: 사용자가 말할 새 기능 조율. 그 뒤 기능이 쌓이면 **집 서버 배포 묶음**(BACKLOG "집 서버에 서버 수정 넣기": 새 이름, `261204-desk` 재배포 금지(찾음-C), 옮기기 단계 없이 stop -> dbdump -> backup -> copy -> start -> prune, 단계 출력 짧게 — 그 배포는 아직 찾음-E가 있는 옛 서버가 받음)
+## 하던 일 / 다음 한 걸음 (12-05 0시대)
+- **보드 제스처 손질 끝**(12-04 밤~12-05): 핀치 뒤 튕김 · Ctrl+휠 양 · 휠 버튼/Alt 끌기 · 카드 위 Ctrl/Alt+휠 · 두 손가락 끌기 관성 · 두 손가락 판정 고정. 사용자 폰 확인 "매우 맘에 든다" -> 커밋·master 머지·push(master·dev `c264966`) -> test3 `261204-gesture`로 교체 -> 집 서버 `261204-gesture` 묶음 배포·확인(공개 해시 `index-BgKfNQra.js`, `supervisor.err.log` 비밀값 `***`). 상세 → `REF-board-gesture-fix.md` · `history/board-gesture-fix.md` · `REF-home-deploy-updater.md` "12-04 제스처 묶음"
+- 브라우저 제스처 시험 = `apps/frontend-react/scripts/check/f6-gesture.mjs`(test1 8011, `ONLY=A,F` 골라 실행, 전체 40여 개)
+- **다음 한 걸음**: 없음(사용자가 다음 기능을 말할 때 조율)
 - 지금 코드 = `apps/core`(`cmd/desk` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
-- **git**: master `9b625a9` = GitHub master·dev(같은 커밋), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
-- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 `build/261204-desk` — 찾음-E 고침 전 빌드) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = 새 `261204-desk/worker`(22:09), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것) · 집 서버 = desk(배포 15, 찾음-E 고침 전) · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
-- **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(test3는 아직 `Loaded` 줄에 DB 비밀번호 — 고친 빌드 전) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
-- **herdr 칸**: w7:p4 `m5-check`(끝) · w7:p5 `fix-test`(끝) — 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
-- 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · 빌드 태그 `DESK-261204`가 기존 빌드와 같다는 경고(다음 배포 빌드 때 `cmd/desk/env`·`cmd/worker/env` 첫 줄 태그를 바꿈) · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
+- **git**: GitHub master·dev = `c264966`(보드 제스처 머지), 그 뒤 vault 마무리 머지는 로컬 master에만(push 안 함), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
+- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 `build/261204-gesture` = master `c264966`, 12-04 23:49 사용자 요청으로 교체 — 찾음-E 고침·로그 비밀값·보드 제스처 포함) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261204-gesture/worker`(23:49 재시작, 보관 터미널 다시 붙음), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261204-gesture` 묶음(12-05 0시대 배포 끝)**(찾음-E 고침·로그 비밀값·보드 제스처, 공개 해시 `index-BgKfNQra.js` 확인) · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
+- **herdr 칸**: w7:p4 `f6-gesture`(끝) · w7:p5 `fix-test`(끝) — 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
+- 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · 다음 빌드 때 `cmd/desk/env`·`cmd/worker/env` 첫 줄 태그를 바꿀 것(지금 `DESK-GESTURE-261204`·`WORKER-GESTURE-261204`) · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜
 2026-12-04
