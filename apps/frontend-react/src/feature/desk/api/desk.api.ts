@@ -1,0 +1,128 @@
+import type { AxiosResponse } from 'axios'
+import { BaseAxios, throwCatch } from '@/common/api/api.util'
+
+// 백엔드: apps/core/cmd/desk/router/board.go·card.go·zone.go — 약속 = vault REF-react-rework-s1.md·-s2.md·-s3.md
+
+export type CardKind = 'root' | 'folder' | 'device' | 'image' | 'video' | 'terminal'
+
+export interface Board {
+  id: number
+  hash: string
+  name: string
+  ord: number
+  isDefault: boolean
+}
+
+export interface SharedBoard {
+  hash: string
+  name: string
+  isDefault: boolean
+  ownerId: number
+  ownerNickname: string
+}
+
+export interface Card {
+  id: number
+  boardId: number
+  kind: CardKind
+  parentId: number | null
+  x: number
+  y: number
+  w: number
+  h: number
+  z: number
+  rev: number
+  zoneId: number | null
+  nodeId: number | null
+  processUid: string | null
+  instance: string | null
+  path: string | null
+  rootNodeId: number | null
+  rootPath: string | null
+  state: { back?: string[]; fwd?: string[] } & Record<string, unknown>
+  name: string | null // 탁자 주인이 붙인 이름, null = 종류의 자동 제목
+  snap: CardSnap | null // 구역(zoneId)의 칸에 맞춰 둔 카드 — 자리·크기 = 구역 + 비율 + 칸(zone/snap.ts slotRect)
+  createdBy: number | null
+  updatedAt: string
+  level: number // 이 카드에서 내 단계(주인 40, 보기 10·조작 20·편집 30)
+  hidden?: boolean // 터미널 카드만: 내가 치웠나
+  watchers?: number // 터미널 카드·주인만: 아직 안 치운 다른 사람 수
+}
+
+// 맞춤 칸: 왼쪽·오른쪽 반, 꽉, 네 귀 — 서버 internal/desk/board/snap.go와 같게
+export type SnapSlot = 'l' | 'r' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
+
+export interface CardSnap {
+  slot: SnapSlot
+  preW: number // 맞추기 전 크기(맞춤을 풀 때 이 크기로, 분할-2(빼면 원래 크기))
+  preH: number
+}
+
+export interface ZoneMember {
+  userId: number
+  nickname: string
+  level: number
+  guest: boolean // 초대 링크 손님(늘 보기)
+  inviteId?: number // 손님이 들어온 링크
+}
+
+export interface Zone {
+  id: number
+  name: string
+  x: number
+  y: number
+  w: number
+  h: number
+  level: number // 내 단계(주인 40)
+  splitX: number // 경계선 비율(0 ~ 1): 세로 경계선
+  splitYl: number // 왼쪽 열의 가로 경계선
+  splitYr: number // 오른쪽 열의 가로 경계선
+  members?: ZoneMember[] // 주인에게만
+}
+
+export interface BoardRead {
+  board: Board
+  cards: Card[]
+  zones: Zone[]
+}
+
+export interface OpenCardRequest {
+  kind: Exclude<CardKind, 'root' | 'terminal'>
+  parentId?: number
+  nodeId?: number
+  instance?: string
+  path?: string
+  at?: { x: number; y: number }
+}
+
+export interface PatchCardRequest {
+  x?: number
+  y?: number
+  w?: number
+  h?: number
+  front?: boolean
+  snap?: { zoneId: number; slot: SnapSlot } // 구역의 칸에 맞춤(x·y·w·h와 같이 못 줌). 풀기 = x·y·w·h를 줌
+}
+
+export type GoCardRequest = { nodeId: number } | { root: true } | { path: string } | { step: 'back' | 'fwd' }
+
+// 2xx 전부 성공(열기 = 201)
+const data = <T>(r: AxiosResponse<T>): T => r.data
+
+export const listBoards = () => BaseAxios.get<Board[]>('/boards').then(data).catch(throwCatch)
+export const listSharedBoards = () => BaseAxios.get<SharedBoard[]>('/boards/shared').then(data).catch(throwCatch)
+export const createBoard = (name: string) => BaseAxios.post<Board>('/boards', { name }).then(data).catch(throwCatch)
+export const renameBoard = (hash: string, name: string) => BaseAxios.patch<Board>(`/boards/${hash}`, { name }).then(data).catch(throwCatch)
+export const deleteBoard = (hash: string) => BaseAxios.delete(`/boards/${hash}`).then(data).catch(throwCatch)
+export const readBoard = (hash: string) => BaseAxios.get<BoardRead>(`/boards/${hash}`).then(data).catch(throwCatch)
+
+export const getCard = (id: number) => BaseAxios.get<Card>(`/cards/${id}`).then(data).catch(throwCatch)
+export const openCard = (hash: string, body: OpenCardRequest) => BaseAxios.post<Card>(`/boards/${hash}/cards`, body).then(data).catch(throwCatch)
+export const patchCard = (id: number, body: PatchCardRequest) => BaseAxios.patch<Card>(`/cards/${id}`, body).then(data).catch(throwCatch)
+export const goCard = (id: number, body: GoCardRequest) => BaseAxios.post<Card>(`/cards/${id}/go`, body).then(data).catch(throwCatch)
+// 닫기 = 부모가 올라간 자식 id. 터미널 카드는 내 화면에서만 치움(각자 닫음), all = 주인이 모두에게서 치움
+export const closeCard = (id: number, all = false) =>
+  BaseAxios.delete<{ id: number; raised?: number[] }>(`/cards/${id}`, { params: all ? { all: 1 } : undefined }).then(data).catch(throwCatch)
+export const showCard = (id: number) => BaseAxios.post<Card>(`/cards/${id}/show`).then(data).catch(throwCatch)
+// 카드 이름(탁자 주인만). "" = 자동 제목으로 되돌림
+export const nameCard = (id: number, name: string) => BaseAxios.put<Card>(`/cards/${id}/name`, { name }).then(data).catch(throwCatch)

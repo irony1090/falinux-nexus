@@ -27,6 +27,10 @@ func (r *workerRouter) dirSuggest(req protocol.Frame) (any, error) {
 
 func suggestDir(body protocol.DirSuggestRequest) protocol.DirSuggestResponse {
 	max := min(body.Max, suggestMax)
+	// `C:`만 온 경우의 보정은 resolveReal에도 있어 원문 그대로 확인
+	if err := underRootOrTop(body.Root, body.Dir); err != nil {
+		return suggestFail(err)
+	}
 	if body.Dir == "" {
 		l, err := topListing()
 		if err != nil {

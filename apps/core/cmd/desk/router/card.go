@@ -1,0 +1,727 @@
+package router
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"nexus/internal/desk/board"
+	deskdb "nexus/internal/desk/db/gen"
+	"nexus/internal/web"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/labstack/echo/v4"
+)
+
+// 카드 API(열기·자리와 크기·카드 안 이동·닫기) — S1(탁자 저장), REF-react-rework-s1.md
+// 터미널 카드(실행·각자 닫음) = procCard.go, S2(프로세스 카드)
+
+const cardPathMax = 4096
+
+type cardResponse struct {
+	ID         int64           `json:"id"`
+	BoardID    int64           `json:"boardId"`
+	Kind       string          `json:"kind"`
+	ParentID   *int64          `json:"parentId"`
+	X          int32           `json:"x"`
+	Y          int32           `json:"y"`
+	W          int32           `json:"w"`
+	H          int32           `json:"h"`
+	Z          int64           `json:"z"`
+	Rev        int64           `json:"rev"`
+	ZoneID     *int64          `json:"zoneId"`
+	NodeID     *int64          `json:"nodeId"`
+	ProcessUID *string         `json:"processUid"`
+	Instance   *string         `json:"instance"`
+	Path       *string         `json:"path"`
+	RootNodeID *int64          `json:"rootNodeId"` // 공유 뿌리(구역-14(공유 뿌리는 주인 기준)): 방문자는 이 아래에서만 이동
+	RootPath   *string         `json:"rootPath"`
+	State      json.RawMessage `json:"state"`
+	Name       *string         `json:"name"` // 탁자 주인이 붙인 이름, null = 종류의 자동 제목
+	Snap       *cardSnap       `json:"snap"` // 구역에 맞춰 둔 카드(구역 = zoneId), null = 안 맞춤
+	CreatedBy  *int64          `json:"createdBy"`
+	UpdatedAt  time.Time       `json:"updatedAt"`
+	// 요청한 사람 기준 값(procCard.go cardViews). level = 이 카드에서의 단계(주인 40)
+	// process를 담는 카드만: hidden = 내가 치웠나 · watchers = 주인에게만, 아직 안 치운 다른 사람 수
+	Level    int16 `json:"level"`
+	Hidden   *bool `json:"hidden,omitempty"`
+	Watchers *int  `json:"watchers,omitempty"`
+}
+
+// cardSnap: 맞춘 칸과 맞추기 전 크기(맞춤을 풀 때 프론트가 이 크기로 되돌림, 분할-2(빼면 원래 크기))
+type cardSnap struct {
+	Slot string `json:"slot"`
+	PreW int32  `json:"preW"`
+	PreH int32  `json:"preH"`
+}
+
+func nullText(v pgtype.Text) *string {
+	if !v.Valid {
+		return nil
+	}
+	return &v.String
+}
+
+func newCardResponse(c deskdb.Card) cardResponse {
+	var snap *cardSnap
+	if c.SnapSlot.Valid {
+		snap = &cardSnap{Slot: c.SnapSlot.String, PreW: c.PreW.Int32, PreH: c.PreH.Int32}
+	}
+	return cardResponse{
+		Snap: snap,
+		ID:   c.ID, BoardID: c.BoardID, Kind: c.Kind, ParentID: nullID(c.ParentID),
+		X: c.X, Y: c.Y, W: c.W, H: c.H, Z: c.Z, Rev: c.Rev, ZoneID: nullID(c.ZoneID),
+		NodeID: nullID(c.NodeID), ProcessUID: nullText(c.ProcessUid), Instance: nullText(c.Instance), Path: nullText(c.Path),
+		RootNodeID: nullID(c.RootNodeID), RootPath: nullText(c.RootPath),
+		State: json.RawMessage(c.State), Name: nullText(c.Name), CreatedBy: nullID(c.CreatedBy), UpdatedAt: c.UpdatedAt.Time,
+	}
+}
+
+type cardPoint struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type cardOpenRequest struct {
+	Kind     string     `json:"kind" validate:"required"`
+	ParentID *int64     `json:"parentId"`
+	NodeID   *int64     `json:"nodeId"`
+	Instance *string    `json:"instance"`
+	Path     *string    `json:"path"`
+	At       *cardPoint `json:"at"` // 프론트가 놓을 자리를 직접 줌(끌어다 놓아 열기 등)
+}
+
+type cardNameRequest struct {
+	Name string `json:"name" validate:"max=64"` // "" = 자동 제목으로 되돌림
+}
+
+type cardPlaceRequest struct {
+	X     *int             `json:"x"`
+	Y     *int             `json:"y"`
+	W     *int             `json:"w"`
+	H     *int             `json:"h"`
+	Front bool             `json:"front"`
+	Snap  *cardSnapRequest `json:"snap"` // 구역의 칸에 맞춤(x·y·w·h와 같이 못 줌). 맞춤 풀기 = x·y·w·h를 줌
+}
+
+type cardSnapRequest struct {
+	ZoneID int64  `json:"zoneId"`
+	Slot   string `json:"slot"`
+}
+
+// cardGoRequest: 폴더 = nodeId 또는 root / 장비 = path / 둘 다 = step("back"·"fwd")
+type cardGoRequest struct {
+	NodeID *int64  `json:"nodeId"`
+	Root   bool    `json:"root"`
+	Path   *string `json:"path"`
+	Step   string  `json:"step" validate:"omitempty,oneof=back fwd"`
+}
+
+type cardCloseResponse struct {
+	ID     int64   `json:"id"`
+	Raised []int64 `json:"raised"` // 부모가 올라간 자식 카드
+}
+
+// requireCard: 카드 인가 — 그 카드에서의 단계가 min 이상(주인 40 / 카드가 놓인 구역에서의 단계). 볼 수 없으면 없는 것과 같게 404, 모자라면 403
+func requireCard(c echo.Context, userID, id int64, min int16) (deskdb.Card, deskdb.Board, boardAccess) {
+	q, ctx := TxQueries(c), c.Request().Context()
+	card, err := q.GetCard(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		panic(web.Err(500, "%v", err))
+	}
+	if err != nil {
+		panic(web.Err(404, "카드를 찾을 수 없습니다"))
+	}
+	b, err := q.GetBoard(ctx, card.BoardID)
+	if err != nil {
+		panic(web.Err(404, "카드를 찾을 수 없습니다"))
+	}
+	acc, err := loadBoardAccess(ctx, q, userID, b)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	checkPerm(acc.cardLevel(card), min, "카드를 찾을 수 없습니다")
+	noteZone(c, card.ZoneID)
+	return card, b, acc
+}
+
+// lockCard: 고치기 전에 카드 행을 잠그고 지금 값을 다시 읽는다. 탁자 행도 잠글 일이면 lockBoard를 먼저.
+// 잠그는 사이 카드가 구역을 나갔을 수 있으니 방문자 요청은 뒤에 relevel로 단계를 다시 본다
+func lockCard(c echo.Context, id int64) deskdb.Card {
+	card, err := TxQueries(c).LockCard(c.Request().Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		panic(web.Err(500, "%v", err))
+	}
+	noteZone(c, card.ZoneID)
+	return card
+}
+
+// relevel: 탁자 행·카드 행을 잠근 뒤 단계를 다시 확인한다. 잠그는 사이 사람 목록이 바뀌었을 수 있어(putZoneMembers도 탁자 행을 잠금)
+// 방문자의 자격도 다시 읽어 acc에 적는다(시험-S5-4(맞춤·이동의 잠금 전 자격)). 주인은 바뀌지 않으므로 그대로
+func relevel(c echo.Context, acc *boardAccess, userID int64, b deskdb.Board, card deskdb.Card, min int16) int16 {
+	if !acc.owner {
+		fresh, err := loadBoardAccess(c.Request().Context(), TxQueries(c), userID, b)
+		if err != nil {
+			panic(web.Err(500, "%v", err))
+		}
+		*acc = fresh
+	}
+	level := acc.cardLevel(card)
+	checkPerm(level, min, "카드를 찾을 수 없습니다")
+	return level
+}
+
+// cardRoots: 새 카드·주인이 이동한 카드의 공유 뿌리 = 지금 자리(구역-14(공유 뿌리는 주인 기준))
+func cardRoots(kind board.Kind, nodeID pgtype.Int8, path pgtype.Text) (pgtype.Int8, pgtype.Text) {
+	switch {
+	case kind.NodeRoot:
+		return nodeID, pgtype.Text{}
+	case kind.PathRoot:
+		return pgtype.Int8{}, path
+	}
+	return pgtype.Int8{}, pgtype.Text{}
+}
+
+func nodeUnder(c echo.Context, nodeID, rootID int64) bool {
+	under, err := TxQueries(c).NodeUnder(c.Request().Context(), deskdb.NodeUnderParams{NodeID: nodeID, RootID: rootID})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return under
+}
+
+// requireUnderParent: 방문자가 여는 카드는 부모 카드의 공유 뿌리 아래여야 한다 — 공유된 범위 밖을 탁자에 올리지 못하게(재공유 막음, 서버-5(공유 판정)).
+// 폴더 카드는 폴더 카드에서, 장비·이미지·영상 카드는 같은 장비의 장비 카드에서만
+func requireUnderParent(c echo.Context, parent deskdb.Card, kind board.Kind, refs board.Refs) {
+	pk, ok := cardKind(parent), false
+	switch {
+	case kind.NodeRoot:
+		ok = pk.NodeRoot && parent.RootNodeID.Valid && refs.NodeID != nil && nodeUnder(c, *refs.NodeID, parent.RootNodeID.Int64)
+	case kind.PathRoot:
+		ok = pathUnderParent(parent, refs)
+	}
+	if !ok {
+		panic(web.Err(403, "공유된 범위 밖입니다"))
+	}
+}
+
+// pathUnderParent: 장비 경로의 글자 확인 — 같은 폴더·인스턴스의 장비 카드이고 그 뿌리 아래
+func pathUnderParent(parent deskdb.Card, refs board.Refs) bool {
+	pk := cardKind(parent)
+	return pk.PathRoot && !pk.ShowsFile && parent.RootPath.Valid && parent.NodeID.Valid &&
+		refs.NodeID != nil && *refs.NodeID == parent.NodeID.Int64 &&
+		refs.Instance != nil && *refs.Instance == parent.Instance.String &&
+		refs.Path != nil && board.PathUnder(parent.RootPath.String, *refs.Path)
+}
+
+// checkVisitorRoot: 방문자가 여는 장비 카드의 새 뿌리(refs.Path)가 부모 뿌리의 실제 경로 아래인지 worker에게 확인 — 밖이면 404.
+// 재발 방지: 새 카드의 뿌리 = 연 자리라, 밖을 가리키는 링크를 열면 이후 확인 기준이 링크 원본이 된다(PathRoot).
+// 그래서 확인할 worker가 없으면 열지 않는다(409). 부모를 볼 수 없거나 글자 확인에서 떨어질 요청은 checked=false로 지나감(뒤의 검사가 거절).
+// 반환 root = 확인에 쓴 부모 뿌리(잠근 뒤 지금 것과 대조)
+func (r *supervisorRouter) checkVisitorRoot(c echo.Context, b deskdb.Board, acc boardAccess, parentID int64, refs board.Refs) (root string, checked bool) {
+	parent, err := TxQueries(c).GetCard(c.Request().Context(), parentID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		panic(web.Err(500, "%v", err))
+	}
+	if err != nil || parent.BoardID != b.ID || acc.cardLevel(parent) < deskdb.PermOperate || !pathUnderParent(parent, refs) {
+		return "", false
+	}
+	requireCardPath(*refs.Path)
+	conn, ok := r.workers.Get(*refs.Instance)
+	if !ok {
+		panic(web.Err(409, "장비가 접속해 있지 않습니다"))
+	}
+	EndTx(c) // worker 응답을 기다리는 동안 DB 연결을 잡지 않게
+	requireRealDir(c.Request().Context(), conn, parent.RootPath.String, *refs.Path)
+	return parent.RootPath.String, true
+}
+
+func cardKind(card deskdb.Card) board.Kind { return board.Kinds[card.Kind] }
+
+func cardRect(card deskdb.Card) board.Rect {
+	return board.Rect{X: int(card.X), Y: int(card.Y), W: int(card.W), H: int(card.H)}
+}
+
+// requireOwnFolder: 폴더 카드가 보여 줄 노드 — 탁자 주인의 폴더만(재공유 막음, 서버-5(공유 판정))
+func requireOwnFolder(c echo.Context, ownerID, nodeID int64) {
+	n, err := TxQueries(c).GetNode(c.Request().Context(), deskdb.GetNodeParams{ID: nodeID, OwnerUserID: ownerID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		panic(web.Err(500, "%v", err))
+	}
+	if err != nil {
+		panic(web.Err(404, "폴더를 찾을 수 없습니다"))
+	}
+	if n.Kind != deskdb.NodeKindFolder {
+		panic(web.Err(400, "폴더가 아닙니다"))
+	}
+}
+
+func requireCardPath(path string) {
+	if len(path) > cardPathMax || strings.ContainsRune(path, 0) {
+		panic(web.Err(400, "잘못된 경로입니다"))
+	}
+}
+
+// requireCardRefs: 카드가 가리키는 것이 탁자 주인의 것인지 — 내 탁자의 카드는 내 노드·내 장비만
+func requireCardRefs(c echo.Context, ownerID int64, kind string, refs board.Refs) {
+	switch kind {
+	case board.KindFolder:
+		if refs.NodeID != nil {
+			requireOwnFolder(c, ownerID, *refs.NodeID)
+		}
+	case board.KindDevice, board.KindImage, board.KindVideo:
+		main, _ := splitInstanceKey(*refs.Instance)
+		requireDeviceFolder(c, ownerID, *refs.NodeID, main)
+		requireCardPath(*refs.Path)
+	}
+}
+
+// GET /cards/:id — 신호를 받은 뒤 다시 읽기. 404 = 화면에서 지움
+func (r *supervisorRouter) readCard(c echo.Context) error {
+	sess := r.requireVisitor(c) // 손님도 카드 신호 뒤 다시 읽음(초대-5)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// POST /boards/:hash/cards — 카드 열기. 자리는 서버가 계산한다(서버-3(카드를 넣는 주체)).
+// 방문자(조작 이상)는 연 카드(parentId)가 있어야 하고, 여는 대상이 그 카드의 공유 뿌리 아래여야 하며, 새 카드는 같은 구역 안에 놓인다
+func (r *supervisorRouter) openCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	userID := sess.Data.ID
+	b, acc := requireBoard(c, userID, c.Param("hash"))
+	body := bindBody[cardOpenRequest](c)
+
+	kind, ok := board.Kinds[body.Kind]
+	if !ok {
+		panic(web.Err(400, "카드 종류가 올바르지 않습니다"))
+	}
+	if kind.ServerOnly {
+		panic(web.Err(400, "직접 열 수 없는 카드입니다"))
+	}
+	refs := board.Refs{NodeID: body.NodeID, Instance: body.Instance, Path: body.Path}
+	if err := board.Check(body.Kind, refs); err != nil {
+		panic(web.Err(400, "%v", err))
+	}
+	if body.At != nil && !board.ValidPos(body.At.X, body.At.Y) {
+		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+	}
+	if !acc.owner && body.ParentID == nil {
+		panic(web.Err(403, "방문자는 열려 있는 카드에서만 새 카드를 열 수 있습니다"))
+	}
+
+	// 방문자의 장비·이미지·영상 카드: 새 뿌리가 링크를 타고 부모 뿌리 밖이 아닌지 worker에게 — 트랜잭션·잠금을 잡기 전에
+	var checkedRoot string
+	var checked bool
+	if !acc.owner && kind.PathRoot {
+		checkedRoot, checked = r.checkVisitorRoot(c, b, acc, *body.ParentID, refs)
+		b, acc = requireBoard(c, userID, c.Param("hash")) // 기다리는 동안 바뀌었을 수 있어 다시 읽음
+	}
+	q, ctx := TxQueries(c), c.Request().Context() // 순서 의존: checkVisitorRoot(EndTx)보다 뒤 — 앞에서 잡으면 닫힌 트랜잭션
+
+	// 순서 의존: 탁자 행을 잠근 뒤에 카드를 읽어야 동시에 연 두 카드가 같은 자리를 받지 않는다.
+	// 노드 확인도 잠근 뒤에 — 노드 삭제(deleteNode)가 주인의 탁자 행을 잠그므로, 확인한 노드가 카드를 넣기 전에 사라지지 않는다
+	lockBoard(c, b.ID)
+	requireCardRefs(c, b.OwnerUserID, body.Kind, refs)
+	cards, err := q.ListCards(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	var parent, anchor *board.Rect // anchor = 자리 기준(연 카드, 없으면 모아 보기 카드)
+	var parentCard *deskdb.Card
+	others := make([]board.Rect, 0, len(cards))
+	for _, card := range cards {
+		rect := cardRect(card)
+		others = append(others, rect)
+		if body.ParentID != nil && card.ID == *body.ParentID {
+			parent, parentCard = &rect, &card
+		}
+		if card.Kind == board.KindRoot {
+			anchor = &rect
+		}
+	}
+	// 순서 의존: 방문자 단계 검사가 종류 검사보다 먼저 — 못 보는 카드는 종류와 상관없이 404(카드가 있는지·종류가 새지 않게)
+	if !acc.owner {
+		if parentCard == nil {
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		checkPerm(acc.cardLevel(*parentCard), deskdb.PermOperate, "카드를 찾을 수 없습니다")
+	}
+	if parentCard != nil && !cardKind(*parentCard).CanParent {
+		panic(web.Err(400, "다른 카드를 열 수 없는 카드입니다"))
+	}
+	var parentID pgtype.Int8
+	// 연 카드가 그 사이 닫혔으면 부모 없이 놓는다(카드-라(부모가 닫혔으면)). 방문자는 부모가 있어야 한다
+	if parent != nil {
+		anchor, parentID = parent, pgtype.Int8{Int64: parentCard.ID, Valid: true}
+	}
+	if !acc.owner {
+		requireUnderParent(c, *parentCard, kind, refs)
+		// 장비 경로 카드는 worker 확인을 거치고 그때의 부모 뿌리가 지금 것과 같아야만 연다
+		if kind.PathRoot && (!checked || parentCard.RootPath.String != checkedRoot) {
+			panic(web.Err(403, "공유된 범위 밖입니다"))
+		}
+	}
+	var at *board.Point
+	if body.At != nil {
+		at = &board.Point{X: body.At.X, Y: body.At.Y}
+	}
+	spot := board.Place(kind.Default, anchor, at, others)
+	rect := board.Rect{X: spot.X, Y: spot.Y, W: kind.Default.W, H: kind.Default.H}
+
+	// 구역: 주인 = 놓인 자리가 덮는 구역 / 방문자 = 부모 카드의 구역 안으로 밀어 넣음(S3-Q3(방문자가 연 카드의 자리))
+	zones := loadZones(c, b.ID)
+	zone := zoneOf(zones, rect)
+	if !acc.owner {
+		z, ok := findZone(zones, parentCard.ZoneID)
+		if !ok {
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		rect, zone = board.FitZone(rect, kind.Min, zoneRect(z)), parentCard.ZoneID
+	}
+	if !board.ValidPos(rect.X, rect.Y) {
+		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+	}
+
+	rootNode, rootPath := cardRoots(kind, int8Ptr(body.NodeID), textPtr(body.Path))
+	card, err := q.CreateCard(ctx, deskdb.CreateCardParams{
+		BoardID: b.ID, Kind: body.Kind, ParentID: parentID,
+		X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H), ZoneID: zone,
+		NodeID: int8Ptr(body.NodeID), Instance: textPtr(body.Instance), Path: textPtr(body.Path),
+		RootNodeID: rootNode, RootPath: rootPath,
+		State: kind.InitState(), CreatedBy: int8Ptr(&userID),
+	})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	r.publishCardsAfterCommit(c, b.Hash, card.ID)
+	return c.JSON(http.StatusCreated, cardView(c, userID, b, acc, card))
+}
+
+// PATCH /cards/:id {x?, y?, w?, h?, front?} — 준 값만 덮어쓴다(나중에 놓은 쪽이 이김). front = 맨 앞으로.
+// 조작 이상(구역-9(조작부터 자리·크기)). 방문자는 카드를 그 구역 밖으로 못 꺼낸다(구역-10(방문자는 구역 안에서만))
+func (r *supervisorRouter) placeCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermOperate)
+	body := bindBody[cardPlaceRequest](c)
+	q, ctx := TxQueries(c), c.Request().Context()
+
+	// 순서 의존: 탁자 행 -> 카드 행. 카드가 덮는 구역(zone_id)을 구역 자리와 맞게 적으려면 구역을 바꾸는 요청과 한 줄로 서야 하고,
+	// 맨 앞으로는 그 탁자의 최대 z를 읽는다 -> 늘 탁자 행을 먼저 잠근다
+	lockBoard(c, b.ID)
+	card = lockCard(c, card.ID)
+	relevel(c, &acc, sess.Data.ID, b, card, deskdb.PermOperate)
+
+	changed, from := false, card.ZoneID
+	if body.Snap != nil {
+		if body.X != nil || body.Y != nil || body.W != nil || body.H != nil {
+			panic(web.Err(400, "맞춤과 자리·크기를 같이 줄 수 없습니다"))
+		}
+		card, changed = r.snapCard(c, b, acc, card, *body.Snap)
+	} else {
+		x, y, w, h := int(card.X), int(card.Y), int(card.W), int(card.H)
+		for _, f := range []struct {
+			src *int
+			dst *int
+		}{{body.X, &x}, {body.Y, &y}, {body.W, &w}, {body.H, &h}} {
+			if f.src != nil {
+				*f.dst = *f.src
+			}
+		}
+		if card.SnapSlot.Valid && body.W == nil && body.H == nil && (x != int(card.X) || y != int(card.Y)) {
+			w, h = int(card.PreW.Int32), int(card.PreH.Int32) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
+		}
+		if !board.ValidPos(x, y) {
+			panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+		}
+		// 맞춘 카드는 칸 크기라 종류 최대를 넘을 수 있다 -> 자리나 크기가 바뀌는 요청만 종류 한계로 맞춘다(같은 값만 준 요청이 맞춤을 풀지 않게, 시험-F5-3)
+		size := board.Size{W: w, H: h}
+		if w != int(card.W) || h != int(card.H) || x != int(card.X) || y != int(card.Y) {
+			size = cardKind(card).Fit(w, h)
+		}
+		if x != int(card.X) || y != int(card.Y) || size.W != int(card.W) || size.H != int(card.H) {
+			zone := zoneOf(loadZones(c, b.ID), board.Rect{X: x, Y: y, W: size.W, H: size.H})
+			if !acc.owner && zone != card.ZoneID {
+				panic(web.Err(400, "카드를 구역 밖으로 옮길 수 없습니다"))
+			}
+			var err error
+			// 맞춤 칸은 안 줌 = 자리·크기를 직접 바꾸면 맞춤이 풀린다(분할-4(맞춤 유지 여유)는 프론트가 48px까지 요청을 안 보냄)
+			if card, err = q.UpdateCardPlace(ctx, deskdb.UpdateCardPlaceParams{ID: card.ID, X: int32(x), Y: int32(y), W: int32(size.W), H: int32(size.H), ZoneID: zone}); err != nil {
+				panic(web.Err(500, "%v", err))
+			}
+			changed = true
+		}
+	}
+	if body.Front {
+		top, err := q.MaxCardZ(ctx, b.ID)
+		if err != nil {
+			panic(web.Err(500, "%v", err))
+		}
+		if card.Z < top { // 이미 맨 앞이면 그대로(rev·신호 없음)
+			if card, err = q.RaiseCard(ctx, card.ID); err != nil {
+				panic(web.Err(500, "%v", err))
+			}
+			changed = true
+		}
+	}
+	if changed {
+		r.publishCardsAfterCommit(c, b.Hash, card.ID)
+	}
+	if card.ZoneID != from && card.ProcessUid.Valid {
+		// 터미널 카드가 구역을 드나듦 -> 볼 수 있는 사람이 바뀜
+		ref := procRef{cardID: card.ID, uid: card.ProcessUid.String}
+		AfterCommit(c, func() { r.reconcileProcCards([]procRef{ref}) })
+	}
+	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// snapCard: 카드를 구역의 칸에 맞춘다(분할-1(구역 가장자리 스냅)) — 조작 이상, 방문자는 카드가 놓인 구역 안에서만(분할-3(누가 쓸 수 있나)).
+// 칸이 그 종류 최소보다 좁으면 경계선을 필요한 만큼 옮기고(이웃 맞춘 카드도 같이 바뀜), 그래도 안 들어가면 400.
+// 탁자 행·카드 행을 잠근 뒤에 부를 것. 반환 = 바뀐 카드, 바뀌었는지
+func (r *supervisorRouter) snapCard(c echo.Context, b deskdb.Board, acc boardAccess, card deskdb.Card, req cardSnapRequest) (deskdb.Card, bool) {
+	q, ctx := TxQueries(c), c.Request().Context()
+	if !board.ValidSlot(req.Slot) {
+		panic(web.Err(400, "맞춤 칸이 올바르지 않습니다"))
+	}
+	zone := pgtype.Int8{Int64: req.ZoneID, Valid: true}
+	z, ok := findZone(loadZones(c, b.ID), zone)
+	if !ok || (!acc.owner && acc.zones[z.ID] == 0) { // 내가 들지 않은 구역은 없는 것과 같게
+		panic(web.Err(404, "구역을 찾을 수 없습니다"))
+	}
+	if !acc.owner && card.ZoneID != zone {
+		panic(web.Err(400, "카드를 구역 밖으로 옮길 수 없습니다"))
+	}
+	cards, err := q.ListCards(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	others := snappedIn(cards, z.ID, card.ID)
+	split, ok := zoneSplit(z).Clamp(zoneRect(z), append(snappedList(others), board.Snapped{Slot: req.Slot, Min: cardKind(card).Min}))
+	if !ok {
+		panic(web.Err(400, "구역이 좁아 여기에 맞출 수 없습니다"))
+	}
+	if split != zoneSplit(z) {
+		z = r.setZoneSplit(c, b, z, split, others, "") // by를 비움: 맞춘 탭도 이웃 카드·비율을 다시 읽게
+	}
+	rect := board.SlotRect(zoneRect(z), split, req.Slot)
+	pre := board.Size{W: int(card.W), H: int(card.H)}
+	if card.SnapSlot.Valid { // 맞춘 채 다른 칸으로: 맞추기 전 크기는 처음 것
+		pre = board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
+	}
+	if card.ZoneID == zone && card.SnapSlot.String == req.Slot && cardRect(card) == rect {
+		return card, false
+	}
+	card, err = q.UpdateCardPlace(ctx, deskdb.UpdateCardPlaceParams{
+		ID: card.ID, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H), ZoneID: zone,
+		SnapSlot: pgtype.Text{String: req.Slot, Valid: true},
+		PreW:     pgtype.Int4{Int32: int32(pre.W), Valid: true}, PreH: pgtype.Int4{Int32: int32(pre.H), Valid: true},
+	})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return card, true
+}
+
+// PUT /cards/:id/name {name} — 카드 이름은 탁자 주인만(이름-Q1(누가)). 방문자에게도 같은 이름이 보임(카드에 저장)
+func (r *supervisorRouter) nameCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	if !acc.owner {
+		panic(web.Err(403, "카드 이름은 탁자 주인만 바꿀 수 있습니다"))
+	}
+	body := bindBody[cardNameRequest](c)
+	name := pgtype.Text{String: strings.TrimSpace(body.Name)}
+	name.Valid = name.String != ""
+	card = lockCard(c, card.ID)
+	if card.Name == name {
+		return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card)) // 같은 값이면 rev·신호 없음
+	}
+	card, err := TxQueries(c).SetCardName(c.Request().Context(), deskdb.SetCardNameParams{ID: card.ID, Name: name})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	r.publishCardsAfterCommit(c, b.Hash, card.ID)
+	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// folderEntry: 폴더 카드의 이동 기록 항목 — 노드 id 글자, "" = 루트 목록
+func folderEntry(nodeID pgtype.Int8) string {
+	if !nodeID.Valid {
+		return ""
+	}
+	return strconv.FormatInt(nodeID.Int64, 10)
+}
+
+func folderEntryID(entry string) (pgtype.Int8, bool) {
+	if entry == "" {
+		return pgtype.Int8{}, true
+	}
+	id, err := strconv.ParseInt(entry, 10, 64)
+	return pgtype.Int8{Int64: id, Valid: err == nil}, err == nil
+}
+
+// folderEntryAlive: 기록에 남은 폴더가 아직 있는지(그 사이 지워졌을 수 있음)
+func folderEntryAlive(c echo.Context, ownerID int64, entry string) bool {
+	id, ok := folderEntryID(entry)
+	if !ok {
+		return false
+	}
+	if !id.Valid {
+		return true
+	}
+	n, err := TxQueries(c).GetNode(c.Request().Context(), deskdb.GetNodeParams{ID: id.Int64, OwnerUserID: ownerID})
+	return err == nil && n.Kind == deskdb.NodeKindFolder
+}
+
+// dropDead: 기록 끝(지금 자리에서 가장 가까운 쪽)의 지워진 폴더를 버린다
+func dropDead(list []string, alive func(string) bool) []string {
+	for len(list) > 0 && !alive(list[len(list)-1]) {
+		list = list[:len(list)-1]
+	}
+	return list
+}
+
+// POST /cards/:id/go — 카드 안 이동. 경로·이동 기록은 카드에 하나라 모두의 화면이 같이 바뀐다(구역-12(카드 안 경로는 함께)·약속-Q3(이동 기록도 함께)).
+// 조작 이상(구역-13(보기는 구경만)). 주인이 이동하면 공유 뿌리도 그 자리로 옮겨지고, 방문자는 뿌리 아래에서만 이동한다(구역-14·구역-15)
+func (r *supervisorRouter) goCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermOperate)
+	body := bindBody[cardGoRequest](c)
+	kind := cardKind(card)
+	if !kind.HasHistory {
+		panic(web.Err(400, "안에서 이동할 수 없는 카드입니다"))
+	}
+	// 순서 의존: 탁자 행 -> 카드 행 -> 노드 행(node_id FK 확인). 노드 삭제는 노드 행 -> 카드 행(FK로 지움) 순서라,
+	// 둘 다 탁자 행을 먼저 잠가 한 줄로 세우지 않으면 서로 기다리다 멈춘다(deadlock)
+	lockBoard(c, b.ID)
+	card = lockCard(c, card.ID) // 기록은 읽고 고쳐 쓰므로 잠근 뒤 지금 값으로
+	relevel(c, &acc, sess.Data.ID, b, card, deskdb.PermOperate)
+	isFolder := kind.NodeRoot
+
+	var hist board.History
+	_ = json.Unmarshal(card.State, &hist) // 모양이 틀리면 빈 기록으로
+	cur := card.Path.String
+	alive := func(string) bool { return true }
+	if isFolder {
+		cur = folderEntry(card.NodeID)
+		alive = func(e string) bool { return folderEntryAlive(c, b.OwnerUserID, e) }
+	}
+	// requireInRoot: 방문자가 갈 곳은 공유 뿌리 아래여야 한다. 폴더 카드의 루트 목록("")은 뿌리 밖
+	requireInRoot := func(to string) {
+		if acc.owner {
+			return
+		}
+		ok := false
+		if isFolder {
+			id, valid := folderEntryID(to)
+			ok = valid && id.Valid && card.RootNodeID.Valid && nodeUnder(c, id.Int64, card.RootNodeID.Int64)
+		} else {
+			ok = card.RootPath.Valid && board.PathUnder(card.RootPath.String, to)
+		}
+		if !ok {
+			panic(web.Err(403, "공유된 범위 밖으로는 갈 수 없습니다"))
+		}
+	}
+
+	var to string
+	switch {
+	case body.Step != "":
+		if body.NodeID != nil || body.Root || body.Path != nil {
+			panic(web.Err(400, "갈 곳이 올바르지 않습니다")) // 뒤로·앞으로와 갈 곳을 같이 줌
+		}
+		var ok bool
+		if body.Step == "back" {
+			hist.Back = dropDead(hist.Back, alive)
+			hist, to, ok = hist.StepBack(cur)
+		} else {
+			hist.Fwd = dropDead(hist.Fwd, alive)
+			hist, to, ok = hist.StepFwd(cur)
+		}
+		if !ok {
+			panic(web.Err(400, "더 갈 곳이 없습니다"))
+		}
+		requireInRoot(to) // 뿌리 밖 기록은 방문자가 못 간다(기록은 그대로 둠 — 주인의 뒤로 기록을 방문자가 지우지 않게)
+	case isFolder && body.Path == nil && (body.Root != (body.NodeID != nil)):
+		if body.NodeID != nil {
+			requireOwnFolder(c, b.OwnerUserID, *body.NodeID)
+			to = strconv.FormatInt(*body.NodeID, 10)
+		}
+		requireInRoot(to)
+		if to == cur {
+			return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+		}
+		hist = hist.Push(cur)
+	case !isFolder && body.Path != nil && body.NodeID == nil && !body.Root:
+		requireCardPath(*body.Path)
+		to = *body.Path
+		requireInRoot(to)
+		if to == cur {
+			return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+		}
+		hist = hist.Push(cur)
+	default:
+		panic(web.Err(400, "갈 곳이 올바르지 않습니다"))
+	}
+
+	nodeID, path := card.NodeID, card.Path
+	if isFolder {
+		nodeID, _ = folderEntryID(to)
+	} else {
+		path = pgtype.Text{String: to, Valid: true}
+	}
+	rootNode, rootPath := card.RootNodeID, card.RootPath
+	if acc.owner {
+		rootNode, rootPath = cardRoots(kind, nodeID, path)
+	}
+	state, err := json.Marshal(hist)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	card, err = TxQueries(c).UpdateCardNav(c.Request().Context(), deskdb.UpdateCardNavParams{
+		ID: card.ID, NodeID: nodeID, Path: path, RootNodeID: rootNode, RootPath: rootPath, State: state,
+	})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	r.publishCardsAfterCommit(c, b.Hash, card.ID)
+	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// DELETE /cards/:id — 닫기. 자식 카드의 부모를 닫는 카드의 부모로 올린다. 조작 이상이면 모두에게 닫힘(구역-19(닫으면 모두에게 닫힘))
+func (r *supervisorRouter) closeCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	kind := cardKind(card)
+	if kind.Fixed {
+		panic(web.Err(400, "닫을 수 없는 카드입니다"))
+	}
+	if kind.HoldsProc {
+		return r.closeProcCard(c, sess.Data.ID, card, b, acc) // 각자 닫음 = 보기 단계도 자기 화면에서는 치움
+	}
+	checkPerm(acc.cardLevel(card), deskdb.PermOperate, "카드를 찾을 수 없습니다") // 닫으면 모두에게 닫힘 = 조작 이상(구역-19)
+	q, ctx := TxQueries(c), c.Request().Context()
+
+	// 순서 의존: 탁자 행을 잠가 "이 카드를 부모로 여는" 요청과 한 줄로 세운다. 안 잠그면 새 자식이 올릴 대상에서 빠져
+	// 부모가 조부모로 안 올라가고 끊긴다(FK SET NULL)
+	lockBoard(c, b.ID)
+	card = lockCard(c, card.ID)
+	relevel(c, &acc, sess.Data.ID, b, card, deskdb.PermOperate)
+	raised, err := q.RaiseChildren(ctx, deskdb.RaiseChildrenParams{Closing: int8Ptr(&card.ID), NewParent: card.ParentID})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	if err := q.DeleteCard(ctx, card.ID); err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	if raised == nil {
+		raised = []int64{}
+	}
+	r.publishCardsAfterCommit(c, b.Hash, append([]int64{card.ID}, raised...)...)
+	return c.JSON(http.StatusOK, cardCloseResponse{ID: card.ID, Raised: raised})
+}

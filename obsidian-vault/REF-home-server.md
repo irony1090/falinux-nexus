@@ -9,6 +9,7 @@
 | 서버 PC | 집의 옛 게이밍 PC, Windows 10, 유선(Private 프로필), iptime 공유기 아래. 작업 PC와 물리적으로 다르고 같은 망 |
 | 외부 노출 | **2026-10-28 밤부터 직통**(→ `REF-home-direct.md`): iptime 포트포워딩 80·443 -> 서버 PC(`192.168.0.2`) Caddy(`C:\Caddy`, 서비스 자동 시작) -> `localhost:8013`, 주소 `nexus`·`direct` 둘 다(Cloudflare = DNS 전용). cloudflared 서비스 = Stopped·Disabled(삭제 전). 아래 옛 구성: Cloudflare Tunnel(무료, 포트포워딩 없음, https·wss 자동). 고정 주소는 도메인 필요(Cloudflare Registrar에서 원가 구매 가능, `.kr` 등 일부 안 팜). 도메인 없이 시험만 = Quick Tunnel `*.trycloudflare.com`(매번 주소 바뀜) |
 | DB | PostgreSQL 15(winget EDB, 구성 요소 = Server + Command Line Tools), 로케일 DEFAULT, 계정 `irony` + DB `nexus`(OWNER irony, UTF8, template0). 5432는 같은 망에만: `pg_hba.conf` `host all all <내부대역>/24 scram-sha-256` + 방화벽 규칙 "PostgreSQL 5432"(`-RemoteAddress LocalSubnet`). **iptime 포트포워딩 금지** |
+| Node.js | **24.22.1 LTS**(winget `OpenJS.NodeJS.LTS`, npm 11.19.1), 2026-11-27 `OpenJS.NodeJS.20`(20.11.0, 지원 끝남)을 지우고 바꿈. nvm 안 씀(Node 앱 = atcha 하나). 올리기 = 관리자 `winget upgrade OpenJS.NodeJS.LTS`, 경로 `C:\Program Files\nodejs\` 그대로. Nexus는 Node를 안 씀 |
 | supervisor | 마이그레이션은 시작 때 자동(goose embed, master = 00001~00012). `env` 없으면 embed 값으로 내뱉고 종료(REF-build E3) -> 고쳐서 재실행. Windows 빌드 = `GOOS=windows GOARCH=amd64 go build ./cmd/supervisor` + `web/`(컴파일만 확인, 실행 미확인) |
 
 ## 빌드 묶음 (2026-10-25, master `19cc8bd`)

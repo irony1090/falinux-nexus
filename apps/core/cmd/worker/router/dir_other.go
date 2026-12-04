@@ -11,8 +11,16 @@ import (
 	"nexus/internal/protocol"
 )
 
+const topPath = "/"
+
 // topListing: 최상위 = `/`(Q6(처음 여는 위치))
-func topListing() (*dirListing, error) { return readListing("/") }
+func topListing() (*dirListing, error) { return readListing(topPath) }
+
+// realPath: 링크를 다 푼 실제 경로
+func realPath(path string) (string, error) { return filepath.EvalSymlinks(path) }
+
+// oddPath: 적힌 이름과 다른 곳으로 읽히는 조각이 있는지 — Linux는 없음
+func oddPath(string) bool { return false }
 
 // rootParent: `/`는 위가 없다
 func rootParent() *string { return nil }

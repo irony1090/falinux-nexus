@@ -43,6 +43,9 @@ func (r *workerRouter) fileOpen(req protocol.Frame) (any, error) {
 	if !filepath.IsAbs(body.Path) {
 		return openFail(dirError{protocol.DirErrBadPath, "절대 경로가 아닙니다: " + body.Path}), nil
 	}
+	if err := underRoot(body.Root, body.Path); err != nil {
+		return openFail(err), nil
+	}
 
 	var fr *fileRead
 	var res protocol.FileOpenResponse
@@ -71,12 +74,15 @@ func (r *workerRouter) fileOpen(req protocol.Frame) (any, error) {
 			if !protocol.ValidFileName(name) {
 				return openFail(dirError{protocol.DirErrBadPath, "잘못된 이름: " + name}), nil
 			}
+			if err := underRoot(body.Root, filepath.Join(body.Path, name)); err != nil { // 직접 고른 항목이 밖 = 전체 거절
+				return openFail(err), nil
+			}
 			if _, err := os.Stat(filepath.Join(body.Path, name)); err != nil {
 				return openFail(err), nil
 			}
 		}
 		pr, pw := io.Pipe()
-		go writeZip(pw, body.Path, body.Names)
+		go writeZip(pw, body.Root, body.Path, body.Names)
 		fr = &fileRead{pipe: pr}
 		res = protocol.FileOpenResponse{Name: zipName(body.Path, body.Names), Size: -1}
 	}
@@ -107,11 +113,11 @@ func zipName(dir string, names []string) string {
 }
 
 // writeZip: dir 안의 names를 zip으로 pw에 쓴다. 읽을 수 없는 하위 항목은 건너뛰고, 쓰기 실패(중단 포함)면 멈춘다
-func writeZip(pw *io.PipeWriter, dir string, names []string) {
+func writeZip(pw *io.PipeWriter, shareRoot, dir string, names []string) {
 	zw := zip.NewWriter(pw)
 	err := func() error {
 		for _, name := range names {
-			if err := addZipTree(zw, filepath.Join(dir, name), name); err != nil {
+			if err := addZipTree(zw, shareRoot, filepath.Join(dir, name), name); err != nil {
 				return err
 			}
 		}
@@ -123,8 +129,9 @@ func writeZip(pw *io.PipeWriter, dir string, names []string) {
 	pw.CloseWithError(err) // nil = 읽는 쪽 EOF
 }
 
-// addZipTree: root(선택한 항목)를 zip 안 prefix 아래로. 선택한 항목이 폴더 링크면 따라가고, 그 아래 폴더 링크는 따라가지 않는다(순환 방지)
-func addZipTree(zw *zip.Writer, root, prefix string) error {
+// addZipTree: root(선택한 항목)를 zip 안 prefix 아래로. 선택한 항목이 폴더 링크면 따라가고, 그 아래 폴더 링크는 따라가지 않는다(순환 방지).
+// shareRoot(PathRoot)가 있으면 밖으로 풀리는 링크는 건너뜀
+func addZipTree(zw *zip.Writer, shareRoot, root, prefix string) error {
 	walkRoot := root
 	if st, err := os.Lstat(root); err == nil && st.Mode()&fs.ModeSymlink != 0 {
 		if t, err := filepath.EvalSymlinks(root); err == nil {
@@ -138,6 +145,10 @@ func addZipTree(zw *zip.Writer, root, prefix string) error {
 			if p == walkRoot {
 				return err
 			}
+			return nil
+		}
+		// 링크(junction 포함)만 확인 — 그 밖의 항목은 확인한 폴더 안에 실제로 있는 것
+		if d.Type()&(fs.ModeSymlink|fs.ModeIrregular) != 0 && underRoot(shareRoot, p) != nil {
 			return nil
 		}
 		rel, err := filepath.Rel(walkRoot, p)
