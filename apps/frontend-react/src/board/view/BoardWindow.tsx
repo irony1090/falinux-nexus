@@ -3,6 +3,7 @@ import { insetCss, RESIZE_IN, RESIZE_ZONE, resizeCorner, winStartInset, type Cor
 import type { Pt, Rect } from '../core/types'
 import { PressRelayCtx, type PressRelay } from './Press'
 import { setWinAnim, WIN_ANIM, winTip } from './winAnim'
+import { wheelGain } from '../core/gesture'
 
 // GT1 탁자 위 창: 바깥 보드의 over 층(보드 좌표)에 얹혀 확대·축소를 따라감. 몸 안 작은 보드는 부모 배율을 스스로 보정(core/scale.ts)
 // 이동 = 머리 칸(head)·data-win-move 요소(컨트롤 제외)를 끎, 크기 = 네 꼭짓점 바깥 zone을 끎(WF-D1, 카드 CH1과 같음), 누르면 onRaise. 겉모양·내용은 사용처(children). 설계 = vault REF-table-gt-window.md
@@ -189,7 +190,7 @@ export function BoardWindow(p: BoardWindowProps) {
   )
 }
 
-const DBL_MS = 300, DBL_TOL = 40, DT_GAIN = 0.01, WHEEL_GAIN = 0.0022, TRACKPAD_GAIN = 0.01, WHEEL_IDLE = 160 // 보드 제스처와 같은 값(core/gesture.ts)
+const DBL_MS = 300, DBL_TOL = 40, DT_GAIN = 0.01, WHEEL_IDLE = 160 // 보드 제스처와 같은 값(core/gesture.ts)
 
 /** a를 보드 좌표 pivot 기준 f배(폭 하한 minW 보드 px). 머리 칸(hd 창 px)은 그대로라 내용 칸만 같은 비율로 */
 export function scaleWin(a: WinRect, f: number, pivot: { x: number; y: number }, minW: number, hd: number): WinRect {
@@ -298,7 +299,7 @@ function useBodyZoom(body: RefObject<HTMLDivElement | null>, root: RefObject<HTM
         b0 = { left: b.left, top: b.top }
       }
       const unit = e.deltaMode === 1 ? 16 : 1
-      show(scaleWin(cur, Math.exp(-e.deltaY * unit * (e.ctrlKey ? TRACKPAD_GAIN : WHEEL_GAIN)), board({ x: e.clientX, y: e.clientY }), minW(), cb.current.hd))
+      show(scaleWin(cur, Math.exp(-e.deltaY * unit * wheelGain(e)), board({ x: e.clientX, y: e.clientY }), minW(), cb.current.hd))
       clearTimeout(wheelT)
       wheelT = window.setTimeout(() => ((wheelT = 0), cb.current.done(cur)), WHEEL_IDLE)
     }

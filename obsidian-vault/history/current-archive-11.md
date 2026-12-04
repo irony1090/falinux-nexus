@@ -55,3 +55,5 @@
   - **지킬 것(이 파트 작업 중)**: `pkill`·`killall` 금지(PID로만) · 띄울 때 `CLAUDE*` 변수 지움 · API 키를 찍지 않음(`pgrep -af` 금지, `cmd/worker/desk.env`에 키) · 8013·systemd 서비스·기존 worker를 끄지 않음 · 에이전트는 vault·git 금지 · 커밋은 파트 마감 때 한 번 · herdr 칸을 기다리는 백그라운드 작업엔 최대 시간
   - **대화 모델**: 12-04부터 Fable(사용자가 `/model`로 바꿈, 기본값 저장 — M 단계용). M이 끝나면 Opus로 돌아가자고 말함
   - **다음 할 것**: 맨 위 "하던 일 / 다음 한 걸음"의 **다음** 줄을 따름(F5 마감 끝 -> 다음 단계 고르기)
+
+> 다음 보관 = `history/current-archive-12.md`
