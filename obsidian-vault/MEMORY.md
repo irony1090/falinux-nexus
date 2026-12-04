@@ -96,11 +96,11 @@ sqlc.yaml  README.md  .gitignore
 ## reference 인덱스
 - **★ 반복 주제(프로젝트 무관, 다른 프로젝트에서도 생김)**: `REF-mobile-viewport.md`(모바일 키보드·뷰포트, Edge 하단 막대 오류 실측) / `REF-util.md`(범용 유틸)
 - 설계/재사용 지식(위 모듈 현황표에 있는 것 말고): `REF-decisions.md`·`REF-decisions-ui.md`(확정 결정 상세) · `REF-test-env.md`(테스트 환경·함정) · `REF-test-isolation.md`(격리 실행 = 임시 DB + 5051, 11-11 분할) · `REF-photo-upload.md`(폰 사진 올리기 도구, 11-02 분할) · `REF-test-scripts*.md`(확인 스크립트 재작성 명세, 날짜별 5개) · `REF-external-access.md`(외부 접속 test1~3 = 8011~8013) · `REF-demo.md`(시연 데이터) · `REF-worker-screen.md`(worker 화면 송출, 아이디어) · **집 서버(운영)**: `REF-home-server.md`(서버 PC·옛 터널) · `REF-home-direct.md`(지금 경로 = iptime + Caddy 직통) · `REF-home-deploy.md`(배포·업데이트)
-- **React 탁자 프론트(진행 중, 11-30~)**: 지금 supervisor + Vue 프론트는 그대로 두고 **별도 supervisor(`cmd/desk`) + 카드 방식 React 프론트**(데이터 따로, worker는 그대로) → `REF-react-rework.md`(결정 RR1~RR7) · **문서 지도(REF 파일마다 무엇이 있나) = `REF-react-rework.md` "문서 지도"** · F7까지 끝·커밋(12-04 `1a39c1e`), 지금 = M(옮기고 갈아타기) `-m`(12-04 test3 갈아탐, 옮김 = 복사만 `cmd/deskmove`) · `-m-home`(집 서버 묶음·적용 남음) · `-m-survey` · `-theme`(테마·로고), 남은 것 = M · 앞 단계 `-f5`·`-f5-build` · 타입 검사는 `-p tsconfig.app.json` · 계획 = `-plan`
+- **React 탁자 프론트(마감 12-04, 지금 코드의 설계 문서)** → `INDEX-react-rework.md`(REF 목록) · 문서마다 무엇이 있나 = `REF-react-rework.md` "문서 지도"
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **진행 중 파트**: React 탁자 프론트(11-30~, 위 줄) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"(11월 마감 7개 = 보드 닫기·소켓 재연결·설정 두 겹·칼럼 흐름·계정·이메일·메일 인증번호, 12-01 INDEX로 접음)
+- **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - **마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터)**: 목록·최근 순서 = `HISTORY.md` "마감 파트"
