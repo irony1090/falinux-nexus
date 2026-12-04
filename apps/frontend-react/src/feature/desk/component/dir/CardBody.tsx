@@ -3,13 +3,15 @@ import { mdiArrowLeft, mdiArrowRight, mdiRefresh } from '@mdi/js'
 import { forwardRef, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
-import { useStore } from '@/common/util/useStore'
+import { useStore, useStoreSel } from '@/common/util/useStore'
+import { settingsStore } from '@/feature/settings/settings.store'
+import { BarAtContext } from './barAt'
 import type { Card } from '../../api/desk.api'
 import { busyStore, goIn } from '../../cardActs'
 import { LEVEL } from '../../kinds'
 import { PathInput, type PathCand } from './PathInput'
 
-// 목록 카드(폴더·장비)의 몸통 짜임: 위 = 경로 줄(CardNav + 경로 + 도구) + 진행 막대, 아래 = 스크롤 몸통.
+// 목록 카드(폴더·장비)의 몸통 짜임: 경로 줄(CardNav + 경로 + 도구) + 진행 막대 + 스크롤 몸통. 경로 줄 위치 = 설정 '메뉴 줄 위치'(F7-7c, 위/아래).
 // 몸통 전체가 data-board-ui(보드가 누름을 끌기로 가져가지 않음) + data-board-scroll(터치 스크롤이 먼저). 누르면 그 카드를 고름(onPick)
 
 interface CardScrollProps extends Omit<ComponentProps<'div'>, 'onScroll'> {
@@ -24,11 +26,13 @@ interface CardScrollProps extends Omit<ComponentProps<'div'>, 'onScroll'> {
 
 export const CardScroll = forwardRef<HTMLDivElement, CardScrollProps>(function CardScroll({ card, bar, busy, onPick, onScroll, sx, children, ...rest }, ref) {
   const reqBusy = useStore(busyStore).has(card.id)
+  const at = useStoreSel(settingsStore, (s) => s.value.tileBarAt)
+  const down = at === 'bottom'
   return (
-    <Box data-board-ui="" onPointerDownCapture={onPick} sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Box sx={(t) => ({ flex: 'none', position: 'relative', zIndex: 2, borderBottom: `1px solid ${t.palette.divider}` })}>
-        {bar}
-        <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: 2 }}>{(busy || reqBusy) && <LinearProgress sx={{ height: 2 }} data-card-busy="" />}</Box>
+    <Box data-board-ui="" data-bar-at={at} onPointerDownCapture={onPick} sx={{ height: '100%', display: 'flex', flexDirection: down ? 'column-reverse' : 'column', minHeight: 0 }}>
+      <Box sx={(t) => ({ flex: 'none', position: 'relative', zIndex: 2, [down ? 'borderTop' : 'borderBottom']: `1px solid ${t.palette.divider}` })}>
+        <BarAtContext.Provider value={at}>{bar}</BarAtContext.Provider>
+        <Box sx={{ position: 'absolute', left: 0, right: 0, [down ? 'top' : 'bottom']: -1, height: 2 }}>{(busy || reqBusy) && <LinearProgress sx={{ height: 2 }} data-card-busy="" />}</Box>
       </Box>
       <Box
         ref={ref}

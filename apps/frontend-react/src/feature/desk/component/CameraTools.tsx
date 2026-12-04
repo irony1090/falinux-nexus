@@ -6,7 +6,7 @@ import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
 import { useStore } from '@/common/util/useStore'
-import type { Card } from '../api/desk.api'
+import type { Card, CardKind } from '../api/desk.api'
 import { KINDS } from '../kinds'
 import { useCardTitle } from '../useCardTitle'
 
@@ -18,7 +18,9 @@ const STEP = 1.25 // + / - 한 번
 const FAR = 0.5 // 이보다 작게 보면 이름표
 const ZMIN = 0.2, ZMAX = 2.5 // 보드 DEFAULT_ZOOM과 같게
 
-const cardRects = (cards: readonly Card[]): Rect[] => cards.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h }))
+// 축소 지도·배율 알약이 보는 카드(관리 탁자 카드도 같이 씀). 색 = 종류 색, 없는 종류면 color
+export type MapCard = { id: number | string; x: number; y: number; w: number; h: number; kind: string; color?: string }
+const cardRects = (cards: readonly MapCard[]): Rect[] => cards.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h }))
 
 // 화면 가운데 기준으로 배율을 바꿈
 export function zoomTo(h: BoardHandle | null, s: number) {
@@ -49,7 +51,7 @@ export function fitWidthOn(h: BoardHandle | null, r: { x: number; y: number; w: 
 
 const segSx = { minWidth: 34, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
 
-export function ZoomPill({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly Card[] }) {
+export function ZoomPill({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[] }) {
   const cam = useStore(camStore)
   const pct = Math.round((cam?.s ?? 1) * 100)
   const fitAll = () => {
@@ -105,7 +107,7 @@ function FullscreenSeg() {
 const MW = 172, MH = 108, MPAD = 40
 
 // 축소 지도: 카드 + 지금 보이는 영역. 누르거나 끌면 그곳이 화면 가운데로
-export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly Card[] }) {
+export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[] }) {
   const cam = useStore(camStore)
   const box = useRef<HTMLDivElement>(null)
   const view = cam ? board.current?.view() : undefined
@@ -136,7 +138,7 @@ export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>
       {cards.map((c) => (
         <Box
           key={c.id}
-          sx={(t) => ({ position: 'absolute', left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k, borderRadius: '1.5px', bgcolor: t.kind[c.kind], opacity: 0.75 })}
+          sx={(t) => ({ position: 'absolute', left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k, borderRadius: '1.5px', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
         />
       ))}
       <Box

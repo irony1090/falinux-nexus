@@ -1,5 +1,6 @@
 import { Box, ButtonBase, InputBase } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useBarAt } from './barAt'
 
 // 경로 직접 입력 + 자동완성(Vue PathInput.vue, REF-path-input.md 경로-3·경로-4). 폴더·장비 카드가 같이 씀
 // ↑↓ = 후보 고르기 · Tab = 하나면 그것, 여럿이면 공통 앞부분(셸과 같음) · Enter = 고른 후보 또는 이동 · Esc·바깥 = 닫기
@@ -19,6 +20,9 @@ interface Props {
 }
 
 const SUGGEST_WAIT_MS = 120
+const LIST_MAX = 240
+const LIST_MIN = 56 // 이보다 좁으면 넘쳐도 이만큼은 보임
+const LIST_GAP = 6 // 입력칸과 띄운 2px + 카드 끝 여유
 
 export function PathInput({ value, suggest, submit, onPick, onClose }: Props) {
   const [text, setText] = useState(value)
@@ -110,7 +114,14 @@ export function PathInput({ value, suggest, submit, onPick, onClose }: Props) {
     if (!n) return
     const next = hi < 0 ? (d > 0 ? 0 : n - 1) : (hi + d + n) % n
     setHi(next)
-    requestAnimationFrame(() => list.current?.children[next]?.scrollIntoView({ block: 'nearest' }))
+    // 목록 안에서만 스크롤 — scrollIntoView는 카드 속까지 밀어 입력칸이 가려짐(시험-F7-7-2)
+    requestAnimationFrame(() => {
+      const box = list.current
+      const el = box?.children[next] as HTMLElement | undefined
+      if (!box || !el) return
+      if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop
+      else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight
+    })
   }
   const onKey = (e: React.KeyboardEvent) => {
     e.stopPropagation() // 탁자 단축키로 새지 않게
@@ -130,8 +141,23 @@ export function PathInput({ value, suggest, submit, onPick, onClose }: Props) {
     }
   }
 
+  const up = useBarAt() === 'bottom' // 경로 줄이 카드 아래면 후보는 위로
+  // 후보 목록 높이 = 카드 몸통 안 남은 자리(최대 LIST_MAX). 보드 배율이 걸려 있어 화면 px를 카드 px로 바꿈(시험-F7-7-2)
+  const wrap = useRef<HTMLDivElement>(null)
+  const [maxH, setMaxH] = useState(LIST_MAX)
+  const shown = !!err || items.length > 0
+  useLayoutEffect(() => {
+    const me = wrap.current
+    const room = me?.closest('[data-board-ui]')
+    if (!shown || !me || !(room instanceof HTMLElement)) return
+    const r = room.getBoundingClientRect()
+    const m = me.getBoundingClientRect()
+    const k = room.offsetHeight ? r.height / room.offsetHeight : 1
+    const px = (up ? m.top - r.top : r.bottom - m.bottom) / k - LIST_GAP
+    setMaxH(Math.max(LIST_MIN, Math.min(LIST_MAX, Math.floor(px))))
+  }, [shown, up])
   return (
-    <Box data-path-input="" sx={{ position: 'relative', flex: '1 1 200px', minWidth: 0, display: 'flex' }}>
+    <Box ref={wrap} data-path-input="" sx={{ position: 'relative', flex: '1 1 200px', minWidth: 0, display: 'flex' }}>
       <InputBase
         inputRef={input}
         value={text}
@@ -144,17 +170,17 @@ export function PathInput({ value, suggest, submit, onPick, onClose }: Props) {
           border: `1px solid ${err ? t.palette.error.main : t.palette.primary.main}`, borderRadius: '999px',
         })}
       />
-      {(err || items.length > 0) && (
+      {shown && (
         // mousedown 막기: 고르는 동안 입력칸이 blur(= 닫힘)되지 않게
         <Box
           onMouseDown={(e) => e.preventDefault()}
           sx={(t) => ({
-            position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0, zIndex: 5, display: 'flex', flexDirection: 'column', maxHeight: 240,
+            position: 'absolute', [up ? 'bottom' : 'top']: 'calc(100% + 2px)', left: 0, right: 0, zIndex: 5, display: 'flex', flexDirection: 'column', maxHeight: maxH,
             bgcolor: 'background.paper', border: `1px solid ${t.palette.divider}`, borderRadius: '8px', boxShadow: 3, overflow: 'hidden',
           })}
         >
           {err && <Box sx={{ px: 1, py: 0.5, fontSize: 12, color: 'error.main' }}>{err}</Box>}
-          <Box ref={list} sx={{ display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+          <Box ref={list} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
             {items.map((c, i) => (
               <ButtonBase
                 key={c.key}

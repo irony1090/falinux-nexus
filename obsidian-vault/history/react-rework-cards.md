@@ -1,4 +1,5 @@
 # history — React 탁자 프론트: 카드 구현 이력 (12-02 ~, F2(탁자·카드 틀) 끝 · F3(터미널 카드) · 카드 이름 · F4(폴더·장비·이미지·영상 카드))
+> F7(관리 탁자)부터는 → `history/react-rework-admin.md`
 
 > → `REF-react-rework-f3.md`·`-f3-build`(F3) · `REF-react-rework-f4.md`·`-f4-build`(F4) · `REF-react-rework-f5.md`(F5, 12-03~) · `REF-react-rework-s1.md`(카드 이름 시험) / 앞 이력(S0 ~ S3, F0·F1) → `history/react-rework-build.md` · `CURRENT.md`
 

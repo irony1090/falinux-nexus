@@ -9,7 +9,7 @@ export const ARROW: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'righ
 const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
 // from 가운데에서 dir 쪽(주축 거리 > 0이고 주축이 옆축보다 큼) 카드 중 주축 거리 + 옆축 거리 x2 가 가장 작은 것
-export function nearestInDir<T extends Rect & { id: number }>(from: Rect, cards: readonly T[], dir: Dir): T | undefined {
+export function nearestInDir<T extends Rect>(from: Rect, cards: readonly T[], dir: Dir): T | undefined {
   const c0 = center(from)
   let best: T | undefined, score = Infinity
   for (const c of cards) {

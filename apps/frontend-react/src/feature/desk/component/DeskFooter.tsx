@@ -2,10 +2,12 @@ import { Box, ButtonBase, Divider, ListSubheader, Menu, MenuItem, Typography } f
 import { alpha } from '@mui/material/styles'
 import { mdiAccountOutline, mdiChevronDown, mdiPlus } from '@mdi/js'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
 import { useAuth } from '@/feature/user/store/useAuth'
+import { openAccount, openSettings } from '@/feature/user/store/accountUi.store'
+import { adminLinks } from '@/feature/admin/adminLinks'
 import * as api from '../api/desk.api'
 import { boardsStore, deskStore, loadBoards, notify } from '../store/desk.store'
 
@@ -16,7 +18,7 @@ export const boardPath = (hash: string) => `/b/${hash}`
 export const boardName = (b: { name: string; isDefault: boolean }) => b.name || (b.isDefault ? '기본 탁자' : '이름 없는 탁자')
 
 // onClick이 없으면 누를 수 없는 라벨
-function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string }) {
+export function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string }) {
   const body = { gap: 0.75, pl: side === 'l' ? 1.75 : 2, pr: side === 'l' ? 2 : 1.75, fontSize: 12, fontWeight: 500 }
   return (
     <Box
@@ -133,6 +135,8 @@ function MemberBoardPill() {
 export function AccountPill() {
   const { auth, guest, logout, loading } = useAuth()
   const [el, setEl] = useState<HTMLElement | null>(null)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   return (
     <>
       <CornerPill side="r" label="계정" onClick={setEl}>
@@ -148,6 +152,22 @@ export function AccountPill() {
       </CornerPill>
       <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
         {guest && <ListSubheader sx={{ lineHeight: '32px' }}>{auth?.nickname} · 손님</ListSubheader>}
+        {!guest && [
+          <MenuItem key="settings" data-act="settings" onClick={() => { setEl(null); openSettings() }} sx={{ fontSize: 13 }}>
+            설정
+          </MenuItem>,
+          <MenuItem key="account" data-act="account" onClick={() => { setEl(null); openAccount() }} sx={{ fontSize: 13 }}>
+            계정
+          </MenuItem>,
+          // 관리 페이지(F7, 관리 탁자)로 가기 — 권한 있는 것만
+          ...adminLinks(auth?.perms ?? []).map((l) => (
+            <MenuItem key={l.path} data-nav={l.page} selected={pathname === l.path} onClick={() => { setEl(null); navigate(l.path) }} sx={{ fontSize: 13 }}>
+              {l.label}
+            </MenuItem>
+          )),
+          ...(pathname !== '/' && !pathname.startsWith('/b/') ? [<MenuItem key="desk" data-nav="desk" onClick={() => { setEl(null); navigate('/') }} sx={{ fontSize: 13 }}>탁자로</MenuItem>] : []),
+          <Divider key="div" />,
+        ]}
         {/* 손님의 나가기도 같은 요청(DELETE /users/session) — 서버가 손님 계정까지 지움 */}
         <MenuItem disabled={loading} data-guest-leave={guest ? '' : undefined} onClick={() => void logout()} sx={{ fontSize: 13 }}>
           {guest ? '나가기' : '로그아웃'}

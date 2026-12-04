@@ -8,6 +8,7 @@ import { bindDevices } from '../feature/worker/store/roster'
 import { bindTransfers } from '../feature/worker/store/transfers'
 import { bindTerm, resetTerms } from '../feature/process/store/term.store'
 import { authStore, bindSessionEnd, getAuth } from '../feature/user/store/auth.store'
+import { bindSettings } from '../feature/settings/settings.store'
 
 // 앱 시작 때 한 번(컴포넌트 밖 — StrictMode가 효과를 두 번 돌려도 한 번만 묶인다)
 let bound = false
@@ -17,6 +18,7 @@ export function bootstrap() {
   bindTabId(appSocket)
   bindSocketWake(appSocket)
   bindSessionEnd(appSocket)
+  bindSettings(appSocket)
   bindDesk(appSocket)
   bindPresence(appSocket)
   bindTerm(appSocket)

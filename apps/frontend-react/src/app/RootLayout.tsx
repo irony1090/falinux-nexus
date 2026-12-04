@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router'
 import { AppDialog } from '../components/AppDialog'
+import { AccountDialog } from '../feature/user/component/AccountDialog'
 import { ScriptEditHost } from '../feature/folder/component/ScriptEditHost'
 import { SocketLostPill } from '../components/SocketLostPill'
 import { useAuth } from '../feature/user/store/useAuth'
@@ -31,6 +32,7 @@ export function RootLayout() {
       <SocketLostPill on={!!auth} />
       <ScriptEditHost />
       <AppDialog />
+      {auth && !auth.guest && <AccountDialog />}
     </>
   )
 }

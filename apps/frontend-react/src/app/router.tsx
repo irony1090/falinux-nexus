@@ -4,7 +4,8 @@ import { Invite } from '../pages/Invite'
 import { Login } from '../pages/Login'
 import { Signup } from '../pages/Signup'
 import { Table } from '../pages/Table'
-import { openLoader, protectedLoader, publicLoader, type RouteHandle } from './authRoute'
+import { AdminPage, DevicesPage, UpdaterPage } from '../pages/AdminPages'
+import { adminLoader, memberLoader, openLoader, protectedLoader, publicLoader, type RouteHandle } from './authRoute'
 import { RootLayout } from './RootLayout'
 
 const isPublic: RouteHandle = { public: true }
@@ -16,6 +17,9 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', loader: protectedLoader, element: <Table /> },
       { path: '/b/:hash', loader: protectedLoader, element: <Table /> },
+      { path: '/devices', loader: memberLoader, element: <DevicesPage /> },
+      { path: '/admin', loader: adminLoader, element: <AdminPage /> },
+      { path: '/updater', loader: adminLoader, element: <UpdaterPage /> },
       { path: '/login', loader: publicLoader, handle: isPublic, element: <Login /> },
       { path: '/signup', loader: publicLoader, handle: isPublic, element: <Signup /> },
       { path: '/find', loader: publicLoader, handle: isPublic, element: <Find /> },

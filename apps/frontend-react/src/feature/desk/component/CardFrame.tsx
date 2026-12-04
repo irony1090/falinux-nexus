@@ -1,4 +1,4 @@
-import { Box, ButtonBase, InputBase, Typography } from '@mui/material'
+import { Box, ButtonBase, InputBase, Typography, type Theme } from '@mui/material'
 import { mdiClose } from '@mdi/js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MdiIcon } from '@/components/MdiIcon'
@@ -24,11 +24,65 @@ export interface CardFrameProps {
 }
 
 export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = '닫기', onClose, children }: CardFrameProps) {
-  const kind = KINDS[card.kind]
   const auto = useAutoTitle(card)
   const title = withName(card, titleProp ?? auto)
   const canName = card.level >= LEVEL.owner // 카드 이름은 탁자 주인만(이름-Q1(누가))
   const naming = useStore(namingStore) === card.id && canName
+  return (
+    <FrameShell
+      kind={card.kind}
+      icon={KINDS[card.kind].icon}
+      color={(t) => t.kind[card.kind]}
+      dim={card.hidden} // 내가 치운 터미널 카드(모아 보기에서 다시 볼 때)
+      pill={pill}
+      actions={actions}
+      closeTitle={closeTitle}
+      onClose={onClose}
+      title={
+        naming ? (
+          <NameInput card={card} placeholder={title.auto ?? title.main} onDone={() => startNaming(null)} />
+        ) : (
+          <>
+            <FrameTitle main={title.main} sub={title.sub} tip={[title.auto && `자동 제목: ${title.auto}`, canName && '두 번 눌러 이름 바꾸기'].filter(Boolean).join('\n') || undefined} />
+            <Box sx={{ flex: 1 }} />
+          </>
+        )
+      }
+    >
+      {children}
+    </FrameShell>
+  )
+}
+
+// 머리 띠 제목 글자(굵은 main + 옅은 sub). 글자 폭만 차지: 빈 자리 두 번 누르기는 카드 가로 맞춤(Table onDoubleTap)
+export function FrameTitle({ main, sub, tip }: { main: ReactNode; sub?: ReactNode; tip?: string }) {
+  return (
+    <Typography {...{ [TITLE_ATTR]: '' }} noWrap title={tip} sx={{ flex: '0 1 auto', minWidth: 0, fontSize: 13 }}>
+      <b>{main}</b>
+      {sub && (
+        <Box component="span" sx={{ ml: 1, color: 'text.secondary' }}>
+          {sub}
+        </Box>
+      )}
+    </Typography>
+  )
+}
+
+export interface FrameShellProps {
+  kind: string // data-card-kind(시험·스타일이 찾는 이름)
+  icon: string // mdi 경로
+  color: (t: Theme) => string // 아이콘 색
+  title: ReactNode // 아이콘 오른쪽(보통 FrameTitle + 빈 칸)
+  pill?: ReactNode
+  actions?: ReactNode
+  closeTitle?: string
+  onClose?: () => void
+  dim?: boolean
+  children?: ReactNode
+}
+
+// 카드 바깥 모양만(서버 카드와 관리 탁자 카드가 같이 씀, F7-1(관리 탁자 틀))
+export function FrameShell({ kind, icon, color, title, pill, actions, closeTitle = '닫기', onClose, dim, children }: FrameShellProps) {
   // 휠-1(카드 위 휠): 카드 위의 휠은 그 카드 것 — 탁자 확대·축소로 넘기지 않는다(Ctrl+휠만 탁자). 스크롤할 것이 없으면 아무 일도 없음.
   // 보드의 휠 리스너가 조상(host)에 있어 React onWheel(뿌리에서 처리)로는 늦다 -> 요소에 직접 단다
   const root = useRef<HTMLDivElement>(null)
@@ -44,7 +98,7 @@ export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = 
   return (
     <Box
       ref={root}
-      data-card-kind={card.kind}
+      data-card-kind={kind}
       sx={(t) => ({
         position: 'absolute',
         inset: 0,
@@ -56,7 +110,7 @@ export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = 
         borderColor: t.card.border,
         borderRadius: `${t.radii.card[0]}px`,
         overflow: 'hidden',
-        opacity: card.hidden ? 0.55 : 1, // 내가 치운 터미널 카드(모아 보기에서 다시 볼 때)
+        opacity: dim ? 0.55 : 1,
       })}
     >
       <Box
@@ -64,25 +118,8 @@ export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = 
         sx={(t) => ({ flex: 'none', height: t.card.head, display: 'flex', alignItems: 'stretch', minWidth: 0, borderBottom: 1, borderColor: t.card.border, cursor: 'grab', userSelect: 'none' })}
       >
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, pl: 1.25 }}>
-          <MdiIcon path={kind.icon} sx={(t) => ({ color: t.kind[card.kind] })} />
-          {naming ? (
-            <NameInput card={card} placeholder={title.auto ?? title.main} onDone={() => startNaming(null)} />
-          ) : (
-            <Typography
-              {...{ [TITLE_ATTR]: '' }}
-              noWrap
-              title={[title.auto && `자동 제목: ${title.auto}`, canName && '두 번 눌러 이름 바꾸기'].filter(Boolean).join('\n') || undefined}
-              sx={{ flex: '0 1 auto', minWidth: 0, fontSize: 13 }} // 글자 폭만: 빈 자리 두 번 누르기는 카드 가운데로(Table onDoubleTap)
-            >
-              <b>{title.main}</b>
-              {title.sub && (
-                <Box component="span" sx={{ ml: 1, color: 'text.secondary' }}>
-                  {title.sub}
-                </Box>
-              )}
-            </Typography>
-          )}
-          {!naming && <Box sx={{ flex: 1 }} />}
+          <MdiIcon path={icon} sx={(t) => ({ color: color(t) })} />
+          {title}
           {pill}
         </Box>
         {(onClose || actions) && (

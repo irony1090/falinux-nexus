@@ -1,12 +1,13 @@
 // F4-6(시험): 폴더·장비·이미지·영상 카드(F4)를 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
 // 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
-// 실행: node scripts/check/f4-cards.mjs     환경변수: ONLY=folder,device,viewer,shared,drag,edit(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷)
+// 실행: node scripts/check/f4-cards.mjs     환경변수: ONLY=folder,device,viewer,shared,drag,edit,barat(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷) SHOT_DIR=폴더(barat 묶음 스크린샷)
 // 기준 = 약속 문서(vault REF-react-rework-f4·f4-build). 값(가장자리·시간)은 프론트 상수를 읽지 않고 시험 파일에 직접 적었다
 // 영상 항목은 ffmpeg로 만든 파일이 있어야 함(없으면 건너뜀으로 셈)
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { gBarat } from './f4-barat.mjs'
 import { dbExists, makeFixtures, startEnv } from './f4-env.mjs'
 import { ERR, FIVE, OUT, T, check, closeAll, info, loginUI, results, setGroup, sleep, unexpectedErrors, waitFor } from './f4-lib.mjs'
 import { gDevice } from './f4-device.mjs'
@@ -25,6 +26,7 @@ const GROUPS = [
   ['shared', '공용 고침 1~8', gShared],
   ['drag', '끌기', gDrag],
   ['edit', '편집 창 자리', gEdit],
+  ['barat', '경로 줄 위치', gBarat],
 ]
 const unknown = ONLY.filter((k) => !GROUPS.some(([g]) => g === k))
 if (unknown.length) {

@@ -1,0 +1,25 @@
+# INDEX — CURRENT 보관(옛 줄 원문)
+
+> 상황 색인(12-04 HISTORY가 10k자에 닿아 접음). CURRENT에서 내려보낸 줄의 **원문**을 찾을 때만 연다. 파일은 옮기지 않음(링크 그대로). → `HISTORY.md` "상황 색인" · `CURRENT.md`
+
+| 상황 | 열 문서 | 거기서 볼 것 |
+|---|---|---|
+| CURRENT에 "→ `history/current-archive-N.md`"라고 적힌 줄의 원문 | 그 번호 파일 | 내려보낸 날짜 절 |
+| 어느 날 CURRENT에 무엇이 있었는지 | 아래 표에서 날짜로 고름 | 떠 있던 서버·명령 원문 등 |
+| 새로 내려보낼 때 | 가장 큰 번호 파일(4k~9k자 넘으면 새 번호) | 이 표에 한 줄 더함(HISTORY엔 안 늘림) |
+
+## 옮긴 줄 원문 (HISTORY.md "주제별 history 색인"에서)
+
+| 파일 | 주제 | 주요 엔트리 |
+|---|---|---|
+| `history/current-archive-8.md` | CURRENT에서 내려보낸 줄 원문(2026-11-12~) | 11-12: 11-11 미니맵·칼럼 흐름 마감·빌드 줄, 11-12 푸터 배지 줄 · 11-23: 11-12 계정·알림 마감·빌드 줄 |
+| `history/current-archive-10.md` | CURRENT 보관 10(12-03~) | 12-03 /vault: S4 끝 "하던 일" 블록·떠 있는 것(띄우는 명령)·다음 할 것(미커밋 목록) 원문 · 12-03 낮 /vault: F3·카드 이름 끝 줄·옛 진행 줄 포인터 |
+| `history/current-archive-9.md` | CURRENT 보관 9(12-01 · 12-02) | 11-24 인증번호 파트·내려 둠(DROPPED) 마감 줄 · 11-04 빌드 스크립트 줄 · 11-02 10-30 작업 점검 마감 줄 원문 · 12-02 React 탁자 프론트 블록의 옛 진행 줄(S3-4 시험 고침·12-01 사용자 결정·복사-1 조율·F2 첫 판 실패 경위) |
+| `history/current-archive-7.md` | CURRENT에서 내려보낸 줄 원문(2026-11-05~) | 11-08: 11-07 파트(공용 타일 틀) 마감 줄·11-07 빌드 줄 |
+| `history/current-archive-6.md` | CURRENT에서 내려보낸 줄 원문(2026-11-02~) | 11-02 업데이트 app 설계 줄 · 11-03 P1~P4 · 11-03 밤 Files 타일 개선 마감 때 진행 블록 |
+| `history/current-archive.md` | CURRENT에서 내려보낸 줄 원문(REF 없음) | 10-29 영상 파트 마감 때 10-28 밤 ~ 10-26 밤 줄 |
+| `history/current-archive-5.md` | 위 파일에서 분할(2026-10-30: 10-29 파트 마감 3건·떠 있는 포트 표·build 흔적) | 10-30 업데이트 app 세션 끝 |
+| `history/current-archive-4.md` | 위 파일에서 분할(2026-10-29: 10-27 ~ 10-28 파트(경로 줄 정리)) | 10-28 세션 끝(집 서버 직통 전환 줄) |
+| `history/current-archive-3.md` | 위 파일에서 분할(2026-10-28: 10-26 밤 fix/phone-layout ~ vault 색인 정리) | 10-26 밤 vault 색인 정리 |
+| `history/current-archive-2.md` | 위 파일에서 분할(2026-10-26 밤 세션 끝) | 10-26 밤 세션 끝 |
+| `history/current-archive-1.md` | 위 파일에서 분할(2026-10-26 낮까지: 재부팅 전·세션 끝 정리) | 10-26 세션 끝 |
