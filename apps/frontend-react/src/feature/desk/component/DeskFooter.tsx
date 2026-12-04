@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles'
 import { mdiAccountOutline, mdiChevronDown, mdiPlus } from '@mdi/js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
+import logoUrl from '@/assets/logo.svg'
 import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
 import { useAuth } from '@/feature/user/store/useAuth'
@@ -16,6 +17,9 @@ import { boardsStore, deskStore, loadBoards, notify } from '../store/desk.store'
 export const boardPath = (hash: string) => `/b/${hash}`
 // 기본 탁자는 이름이 비어 있음(서버가 만들 때)
 export const boardName = (b: { name: string; isDefault: boolean }) => b.name || (b.isDefault ? '기본 탁자' : '이름 없는 탁자')
+
+// 왼쪽 알약의 Nexus 로고(테마와 상관없이 같은 그림)
+export const PillLogo = () => <Box component="img" src={logoUrl} alt="" data-logo="" sx={{ width: 20, height: 20, flex: 'none' }} />
 
 // onClick이 없으면 누를 수 없는 라벨
 export function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string }) {
@@ -60,10 +64,10 @@ function GuestBoardPill() {
   return (
     <>
       <CornerPill side="l">
-        <b>NEXUS</b>
+        <PillLogo />
         {desk.board && (
           <Box component="span" data-guest-board="" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-            · {boardName(desk.board)}
+            {boardName(desk.board)}
             {owner && ` (${owner.ownerNickname})`}
           </Box>
         )}
@@ -100,9 +104,9 @@ function MemberBoardPill() {
   return (
     <>
       <CornerPill side="l" label="탁자 고르기" onClick={setEl}>
-        <b>NEXUS</b>
+        <PillLogo />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-          · {desk.board ? boardName(desk.board) : '탁자'}
+          {desk.board ? boardName(desk.board) : '탁자'}
           {owner && ` (${owner.ownerNickname})`}
         </Box>
         <MdiIcon path={mdiChevronDown} />

@@ -1,9 +1,11 @@
 // 설정 항목 표와 두 겹 합치기(순수 함수) — settings.store가 씀
 export type BarAt = 'top' | 'bottom'
+export type ThemePref = 'system' | 'light' | 'dark'
 type Spec<T> = { init: T; ok: (v: unknown) => v is T }
 
 const SPECS = {
   tileBarAt: { init: 'top', ok: (v): v is BarAt => v === 'top' || v === 'bottom' } as Spec<BarAt>,
+  theme: { init: 'system', ok: (v): v is ThemePref => v === 'system' || v === 'light' || v === 'dark' } as Spec<ThemePref>,
 }
 
 type Specs = typeof SPECS

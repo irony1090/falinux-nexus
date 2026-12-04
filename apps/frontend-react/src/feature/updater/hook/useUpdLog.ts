@@ -6,7 +6,7 @@ import { useStoreSel } from '@/common/util/useStore'
 import { isDeskKey } from '@/feature/process/util/keysOff'
 import { bindScaleMouse } from '@/feature/process/util/scaleMouse'
 import { bindTouchScroll } from '@/feature/process/util/touchScroll'
-import { COLOR } from '@/theme/tokens'
+import { TERMINAL } from '@/theme/tokens'
 import { getRun, runInput, type TermSize, type UpdRun } from '../api/updater.api'
 import { logReloadStore, onUpdOutput } from './useUpdWatch'
 
@@ -47,7 +47,7 @@ export function useUpdLog({ runs, interactive, copy }: LogOpts) {
   useEffect(() => {
     if (!box || copy) return
     bindScaleMouse()
-    const t = new Terminal({ convertEol: false, fontSize: 12, scrollback: 5000, theme: { background: COLOR.terminal, foreground: COLOR.onTerminal } })
+    const t = new Terminal({ convertEol: false, fontSize: 12, scrollback: 5000, theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
     const fit = new FitAddon()
     t.loadAddon(fit)
     t.open(box)

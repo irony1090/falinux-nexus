@@ -11,6 +11,13 @@
 - **탁자 알림(옛 "위치 알림" 종 다시 설계)** · 12-03 · F7 마감 뒤 조율(최상 = Fable) · 옛 = 타일 자리 이벤트 `TILES:NOTICE`, desk 서버엔 없음 -> 탁자에서 무엇을 알릴지부터 → `REF-react-rework-f7-7.md` ②
 - **F7 공용 부품 합치기·작은 것** · 12-03 · 관리 화면을 더 손볼 때 · 이름 입력 창·검색칸·쪽 넘김·`parts` 두 벌 · 다른 곳에서 회원을 지우면 회원 카드가 바로 안 닫힐 수 있음(실측 안 함) · 폰 새 카드 오른쪽 4px(서버 탁자도 같은 규칙) → `REF-react-rework-f7.md` "F7-5(시험) 결과"
 - **폰 전송 알약 겹침** · 12-04 · 탁자 알림 조율 때 같이(위 줄) · 폰 390폭에서 전송 알약("실패 1")이 확대·축소 묶음 오른쪽을 가림, F7-7 시험 칸이 곁다리로 봄 → `REF-react-rework-f7-7.md` "참고(안 셈)"
+- **M-5(옛 것 지우기)** · 12-04 · 집 서버까지 갈아타고 안정된 뒤(사용자가 "지워도 된다"고 할 때) · `cmd/supervisor`·`internal/supervisor/*`·`apps/frontend`(Vue)·옛 시험·sqlc 옛 대상 삭제, Sonnet xhigh 칸 + 빌드 확인은 내가. 그전에 지우면 되돌릴 수 없음 · 지운 뒤 `cmd/desk` 이름을 바꿀지도 그때 → `REF-react-rework.md` "옛 것 지우기" · `REF-react-rework-m.md`
+- **갈아탄 뒤 정리(test3·집 서버)** · 12-04 · M-5 때 같이 · 옛 DB(`nexus_build`·집 `nexus`)·옛 빌드 `build/261124-pin`·옛 서비스 `nexus-supervisor` 지우기 · 집 서버 `irony` 권한 도로 빼기(`ALTER ROLE irony NOCREATEDB`, 선택) · `build/261204-desk/web`의 옛 해시 파일 → `REF-react-rework-m.md` "M-4a" · `-m-home`
+- **새 worker 배포(뿌리 밖 거절)** · 12-04 · 손님(초대 링크)을 받기 전 · 지금 장비들은 옛 worker로 desk에 붙음(프로토콜은 맞음, 방문자의 링크 거절만 안 걸림). test3 `nexus-worker` 서비스도 옛 빌드 → `REF-react-rework-m.md` "worker 호환"
+- **테마 남은 것** · 12-04 · 거슬리면 · JS 실행 전 빈 화면은 시스템 밝기 · 탁자를 줄였을 때 카드 이름표가 갈색 도는 주황 · 폰 설정 탭 테마 설명 두 줄 · 어둡게에서 로고 네모 테두리가 흐림 → `REF-react-rework-theme.md`
+- **로고 뒤 안 돌린 시험** · 12-04 · 다음에 프론트 시험을 돌릴 때 · 손님 알약(로고만 남으면 화면 읽기 이름 없음)·`f2-desk`·`f5` 묶음 → `REF-react-rework-theme.md` "고침 + 로고"
+- **시작 로그의 DB 비밀번호 평문** · 12-04 · 로그를 남에게 보일 일이 생기기 전 · desk·옛 supervisor 시작 줄 `Loaded {…}`에 env 값이 그대로 찍힘(journal에 남음) → `REF-react-rework-m.md` "M-4a" 주의
+- **갈아탄 뒤 넣을 것** · 12-04 · 집 서버 갈아탄 뒤 · 설정 "앱 단축키 끄기"(`pages/Table.tsx` TODO) · 탁자 알림(위 줄) — M-Q2에서 "테마만 먼저"로 정함
 - **시험-F4-7(`f2-desk` 멈춤)** · 12-02 · 다시 멈추면 · 기계 부하가 높을 때 `cam` 묶음이 출력 없이 멈춰 5분 제한에 걸림(재현 2/6) → `REF-react-rework-f4-test.md` "고친 것"
 
 ## 파트(업데이트 app)에서 미룬 것
@@ -92,4 +99,3 @@
 - **`1ef8a97` 커밋 메시지 형식** · 2026-10-22 · 제목·본문 사이 빈 줄이 빠져 `--oneline`에 본문까지 나옴(내용은 정상). 고치려면 master·`refactor/tile-kinds` rebase 필요(push 안 해서 가능) — 고칠지 사용자 답 대기. 이후 커밋은 빈 줄 확인
 - **파트(파일 전송) 이름 정정** · 2026-10-21 제안 · 내부 전송 모듈 검증·수정까지였으니 "파일 전송 검증(내부 모듈)"로 바꾸자고 함. 답 받으면 MEMORY·HISTORY·CURRENT·INDEX 반영
 - **PowerShell 단계 스크립트 공부 이어 가기** · 2026-11-04 · 사용자가 다시 꺼낼 때 · `00-stop.ps1` 줄 단위 분석·Get-CimInstance·Where-Object·`$_` 속성 보기까지 대화로 답함. 남은 질문 = 분석을 vault에 기록할지 · 다음 `01-dbdump.ps1`로 넘어갈지(답 없음) · 스크립트 = `build/home-update/261105-board-close/nexus-steps/`
-- **React 탁자 다크 테마** · 12-01 · F2에서 밝은 테마만 넣음(Vue는 시스템 따라감) — F7(관리·업데이트·계정 화면) 또는 M(옮기고 갈아타기) 전에 · `REF-react-rework-front.md` "F2"

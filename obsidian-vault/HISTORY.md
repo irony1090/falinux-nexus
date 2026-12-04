@@ -88,6 +88,7 @@
 | `history/react-rework-build.md` | React 탁자 프론트 구현 이력(12-01 신설) ↔ `REF-react-rework-desk.md`·`-front`·`-s1`·`-s2`·`-s3`·`-s3-build` | 12-01 S0(desk 뼈대)·F0(프론트 뼈대)·F1(공통 기반)·S1(탁자 저장)·S2(프로세스 카드) 끝·S3(카드로 판정) 구현·시험(시험-1 ~ 시험-4 고침)·잠금 순서 고침 · 12-02 F2 시험 157/157 · 재부팅 · F3(터미널 카드) 조사(복사-1 원인)·구현·사용자 손 확인·시험-F3-1(쉬었다가 끌면 드래그가 안 됨) |
 | `history/react-rework-cards.md` | React 탁자 프론트 카드 구현 이력(12-02 `-build`에서 나눔) ↔ `REF-react-rework-f3`·`-f3-build`·`-f4`·`-f4-build`·`-f4-test`·`-f5`·`-f5-build`·`-f6`·`-f6-test` | 12-02 F2 끝·F3(터미널 카드)·F4(폴더·장비·이미지·영상 카드) · 12-03 S5(서버 보강)·F5(구역·방문자 화면) 조율·구현·시험·구역 카메라·마감 커밋 · 밤 주소창 막대 실험 -> 전체 화면 버튼(↔ `REF-mobile-viewport` 8절) · 12-03 밤 F6(모바일 키보드) 끝 |
 | `history/react-rework-admin.md` | React 탁자 프론트 관리 탁자 이력(12-03 밤 `-cards`에서 나눔) ↔ `REF-react-rework-f7`·`-f7-7` | 12-04 F7-7(설정·계정 창 보강) 구현·시험·고침 · 12-03 밤 F7(관리·업데이트·계정 화면) 조율·틀·카드 셋·시험 448/448 |
+| `history/react-rework-m.md` | React 탁자 프론트 M(옮기고 갈아타기·옛 것 지우기) 이력(12-04 신설) ↔ `REF-react-rework-m.md`·`-m-survey`·`-m-home`·`-theme` | 12-04 F7 마감 커밋 `1a39c1e` · M-0(조사) · 테마·로고 · M-1 규칙 · M-2(옮김 도구) · **test3 갈아탐(11:33)** · 집 서버 묶음·미리 보기 `CHECK OK` · 리허설 중 |
 | `history/decisions.md` | 확정 결정 상세(2026-10-26 MEMORY 슬림화 때 신설) ↔ `REF-decisions.md` | 10-26 밤 MEMORY 9.9k -> 5.8k자 |
 | `history/decisions-ui.md` | 확정 결정 상세: 화면(2026-10-29 분할) ↔ `REF-decisions-ui.md` | 10-29 터치 제스처·끌기(파트(타일 끌기) 마감) |
 | `history/windows-vm.md` | Windows VM `nexus-win`(2026-10-23 `windows-worker`에서 분할) | 10-23 경로 직접 입력 확인, win-dev를 test3에 다시 붙임 |

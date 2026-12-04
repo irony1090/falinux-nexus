@@ -1208,7 +1208,7 @@ export function Board(p: BoardProps) {
                 />
                 {mark && <div data-board-mark="" style={{ position: 'absolute', inset: -(ring + mw), pointerEvents: 'none', borderStyle: 'solid', borderWidth: mw, borderColor: mark, borderRadius: radiusCss(shapeFor(it), ring + mw) }} />}
                 {picked && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />}
-                {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} font={look.press.font} size={snapResize(rsz.r0, rsz.r, rsz.corner, p.grid)} />}
+                {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} ink={look.handle.ink} font={look.press.font} size={snapResize(rsz.r0, rsz.r, rsz.corner, p.grid)} />}
                 {p.mode === 'edit' && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
                   CORNERS.map((c) => (
                     <div
@@ -1242,7 +1242,7 @@ export function Board(p: BoardProps) {
 // PF2: 카드 내용. 카메라·끌기 위치가 바뀌어도 다시 그리지 않는다(renderItem이 바뀌면 = 사용처가 다시 그려지면 다시 그림)
 // 크기를 바꾸는 동안의 꺾쇠(시안 가 v3: 팔 13px·선 3px·굽은 곳 9px·카드에서 7px 바깥, 변 = 34x4 막대 8px 바깥) + 크기 값.
 // 크기 = 화면 px, 축소할 때는 최대 2.4배까지 덜 줄어듦(보드 좌표 값 = 화면 px * k / s)
-function ResizeMark({ corner, s, color, font, size }: { corner: Corner; s: number; color: string; font: string; size: Rect }) {
+function ResizeMark({ corner, s, color, ink, font, size }: { corner: Corner; s: number; color: string; ink: string; font: string; size: Rect }) {
   const k = Math.min(2.4, Math.max(1, 1 / s)), u = (px: number) => px * k
   const inv = 1 / s
   let mark: CSSProperties
@@ -1265,7 +1265,7 @@ function ResizeMark({ corner, s, color, font, size }: { corner: Corner; s: numbe
       <div
         style={{
           position: 'absolute', right: 0, bottom: 0, transform: `translate(calc(100% + ${8 * inv}px), calc(100% + ${8 * inv}px)) scale(${inv})`, transformOrigin: '0 0',
-          height: 20, padding: '0 9px', borderRadius: 999, background: color, color: '#fff', font: `11px/20px ${font}`, whiteSpace: 'nowrap', pointerEvents: 'none',
+          height: 20, padding: '0 9px', borderRadius: 999, background: color, color: ink, font: `11px/20px ${font}`, whiteSpace: 'nowrap', pointerEvents: 'none',
         }}
       >
         {size.w} × {size.h}

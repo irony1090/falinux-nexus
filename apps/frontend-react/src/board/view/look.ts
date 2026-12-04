@@ -7,7 +7,7 @@ export interface BoardLook {
   background: string
   edge: { color: string; colorOn: string; colorDashed: string; width: number; widthOn: number; widthHot: number; faint: number; dash: string; dashHot: string; flowMs: number; dot: number; dotEnd: number; arrow: number } // dotEnd = 끝 쪽 점 반지름(0 = 없음), dashHot = hot 선 점선(빈 값 = 실선), flowMs = 그 점선 한 마디가 흐르는 시간(0 = 멈춤)
   ring: { width: number; color: string } // 상태 테두리(R7): 기본도 같은 두께 투명
-  handle: { size: number; hit: number; coarseSize: number; coarseHit: number; color: string; border: string } // 화면 px(R3)
+  handle: { size: number; hit: number; coarseSize: number; coarseHit: number; color: string; border: string; ink: string } // 화면 px(R3). ink = color 바탕 위 글자(크기 라벨)
   lifted: { shadow: string }
   pick: { tint: string; fill: string; border: string; ink: string; size: number } // GP9 고른 항목: 면 물들임·체크 동그라미(size = 화면 px)
   landing: { fill: string; border: string; width: number; dash: string } // 격자 자리 그림자(놓일 자리). width = 화면 px
@@ -30,7 +30,7 @@ export function defaultLook(t: Theme): BoardLook {
     background: t.palette.background.default,
     edge: { color: t.palette.text.secondary, colorOn: t.palette.primary.main, colorDashed: t.palette.warning.main, width: 1.6, widthOn: 2.4, widthHot: 3.2, faint: 0.2, dash: '7 6', dashHot: '8 6', flowMs: 1000, dot: 4, dotEnd: 0, arrow: 9 },
     ring: { width: 2, color: t.palette.primary.main },
-    handle: { size: 14, hit: 24, coarseSize: 20, coarseHit: 44, color: t.palette.primary.main, border: t.palette.background.paper },
+    handle: { size: 14, hit: 24, coarseSize: 20, coarseHit: 44, color: t.palette.primary.main, border: t.palette.background.paper, ink: '#fff' },
     lifted: { shadow: 'drop-shadow(0 8px 16px rgba(0,0,0,.25))' },
     pick: { tint: alpha(t.palette.primary.main, 0.2), fill: t.palette.primary.main, border: t.palette.background.paper, ink: t.palette.primary.contrastText, size: 22 },
     landing: { fill: alpha(t.palette.primary.main, 0.08), border: alpha(t.palette.primary.main, 0.6), width: 1.5, dash: 'dashed' },

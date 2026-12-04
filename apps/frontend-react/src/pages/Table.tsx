@@ -1,4 +1,4 @@
-import { Box, Button, CircularProgress, Snackbar, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, Snackbar, Typography, useTheme } from '@mui/material'
 import { mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -28,7 +28,7 @@ import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '..
 import { containCam } from '../feature/process/util/kbFit'
 import { ensure, prune, termStore } from '../feature/process/store/term.store'
 import { deskKeysOffAt } from '../feature/process/util/keysOff'
-import { boardLook, cardShape } from '../theme/boardLook'
+import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
@@ -112,6 +112,7 @@ export function Table() {
 // 탁자 하나(탁자를 바꾸면 새로 마운트 -> 처음 카메라를 다시 맞춤: 주소 cam > 카드 전체)
 function Desk() {
   const desk = useStore(deskStore)
+  const look = boardLooks[useTheme().palette.mode]
   const url = useBoardUrl()
   const board = useRef<BoardHandle>(null)
   // 칸 끌기가 빈 곳 좌표·가장자리 카메라에 씀(F4-5a(끌기 바탕))
@@ -378,7 +379,7 @@ function Desk() {
         resizeMark
         grid={GRID}
         lineStyle="elbow"
-        look={boardLook}
+        look={look}
         shapeOf={cardShape}
         menuFor={menuFor}
         onPick={onPick}

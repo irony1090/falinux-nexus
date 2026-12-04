@@ -195,7 +195,7 @@ function SnapMark({ snap }: { snap: SnapPreview }) {
       }}
     >
       <Box key={`${snap.zoneId}-${snap.slot}`} sx={{ position: 'absolute', left: 0, bottom: 0, height: 4, bgcolor: c, animation: `zone-snap-fill ${SNAP_MS}ms linear both` }} />
-      <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) scale(${KEEP})`, px: 1.5, height: 22, borderRadius: 999, bgcolor: c, color: '#fff', font: `600 13px/22px ${t.mono}`, whiteSpace: 'nowrap' }}>
+      <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) scale(${KEEP})`, px: 1.5, height: 22, borderRadius: 999, bgcolor: c, color: t.palette.getContrastText(c), font: `600 13px/22px ${t.mono}`, whiteSpace: 'nowrap' }}>
         {SLOT_LABEL[snap.slot]}
       </Box>
     </Box>
@@ -358,7 +358,7 @@ function DrawSize({ rect, bad, why }: { rect: Rect; bad: boolean; why: string })
   return (
     <Box
       style={{ left: rect.x + 8, top: rect.y + 6 }}
-      sx={{ position: 'absolute', transformOrigin: '0 0', transform: `scale(${KEEP})`, px: 1, height: 20, borderRadius: 999, font: `600 11px/20px ${t.mono}`, whiteSpace: 'nowrap', color: '#fff', bgcolor: bad ? 'error.main' : t.color.share }}
+      sx={{ position: 'absolute', transformOrigin: '0 0', transform: `scale(${KEEP})`, px: 1, height: 20, borderRadius: 999, font: `600 11px/20px ${t.mono}`, whiteSpace: 'nowrap', color: t.palette.getContrastText(bad ? t.palette.error.main : t.color.share), bgcolor: bad ? 'error.main' : t.color.share }}
     >
       {rect.w} × {rect.h}
       {why && ` · ${why}`}

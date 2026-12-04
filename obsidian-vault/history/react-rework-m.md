@@ -1,0 +1,17 @@
+# history — React 탁자 프론트: M(옮기고 갈아타기·옛 것 지우기)
+
+> → `REF-react-rework-m.md` / ← `history/react-rework-admin.md`(F7) / → `CURRENT.md`
+
+## 2026-12-04 — F7 마감 커밋 · M 시작 (Fable 직접)
+- 사용자 `/model` Fable -> M 단계 초안 M-0(조사) ~ M-5(옛 것 지우기) 보임 -> "1. 마감커밋먼저 2. 추천대로(M-0부터, test3 먼저)"
+- F7 마감 커밋 `1a39c1e`(브랜치 `feat/react-desk`, push·머지 안 함)
+- M-0(조사) test3: 공통 표는 모양이 같음(`nodes.ord`·`position_x/y`·`users.is_guest`만 다름) · 변환할 것 = `tile_trees`·`node_shares`·`process_shares` · test3 데이터는 작음(보드 10·타일 43 전부 folder·공유 5) · 경로는 공유·타일 문서 것만 옛 것에 남음 · desk·React 빌드 스크립트 없음 · worker 바뀜 → `REF-react-rework-m.md`
+- 12-04 낮: M-Q1 = 집 서버 조사(스크립트 `build/home-update/261204-m0-survey.*`, 사용자가 돌려 결과 가져옴: 회원 2·보드 3·타일 11·공유 1·실행 중 process 4) · M-Q2 = 테마 변경을 설정에(테마-Q1~Q3 "추천대로"), 계획 표 보임
+- 12-04 낮: 테마 = 빠른 진행안(herdr 칸 `theme` Opus) · M-Q3(타일·공유 옮기기) = 안 A(복사만), test3도 노드만 살면 됨 -> 구역-Q18 끝 · worker 호환 확인(프로토콜 추가 필드뿐) · M-Q4(갈아타는 방식)·M-Q5(순서·때) 물음
+- 12-04 낮: 테마 구현 끝(칸 Opus) + Claude 색 조정(`raised`·바탕 밝게) -> 시험 칸 `theme-test` · M-Q4 = 안 1(주소 물려받음) · M-Q5 = test3 -> 곧바로 집 서버(주말, 써 보는 기간 없음) -> M-2~M-4 계획 표 보임
+- 12-04 낮: M-2(옮김 도구 `cmd/deskmove`) 작성·임시 DB 확인(행 수·md5·다시 돌리기·`-drop`) · 빌드 스크립트 대상 desk·deskmove·frontend-react · 빌드본 `build/261204-desk` · 5052 리허설 통과 · REF `-m`이 12.6k -> `-m-survey`·`-theme`로 나눔 · M-Q8(test3 지금 끊기) 물음
+- 12-04 11:33: **M-4a(test3 갈아타기)** — `nexus-supervisor` stop -> `deskmove` MOVE OK -> `nexus-desk` 서비스 8013(끊김 15초), 화면·API·로그 확인. 로그인 확인은 사용자에게 부탁 · 로고(사용자 "로고가 제대로 안나오는것같아") 조사: 탭 아이콘이 다른 그림·메뉴 글자뿐·`mail-logo.png` 없음 -> 칸 `fix-logo`(Sonnet xhigh)에 테마 찾은 것 둘과 같이 맡김
+- 12-04 낮: M-3b(집 서버 묶음) `build/home-update/261204-desk/` — desk를 `supervisor.exe` 이름으로 · 새 단계 precheck·move·envdesk·verify + rollback guard·envback · `autoRollback` 켬 · Windows 빌드 `build/261204-desk_win` · Linux 리허설 칸 `cutover`(w7:p5) 띄움 → `REF-react-rework-m-home.md`
+- 12-04 낮: 사용자 test3 확인 "로그인과 노드는 그대로야" · 고침 칸 끝(로고·찾음-테마-1, 찾음-테마-2는 이미 돼 있었음) -> 새 화면 `index-cI2d1HVk.js`를 test3·집 서버 묶음에 · 사용자가 집 서버 `deskmove -check`를 돌려 보기로 함
+- 12-04 낮: 집 서버 미리 보기 `deskmove.exe -check` = DB 만들 권한 없음 -> 사용자가 `ALTER ROLE irony CREATEDB` -> `CHECK OK` · M-Q10(PowerShell 스크립트 Windows 확인) 물음 · /vault(리허설 칸 진행 중, 커밋 전)
+- 12-04 12:07: 리허설 칸 끝 — PASS 93 · FAIL 10 · SKIP 6, 찾음-A(보관소 표시 파일)~찾음-E(로그 4KB 자르기) → `REF-react-rework-m-home.md` "리허설 결과". test3도 찾음-A 상태 확인 · 사용자 신고 "구역에 올린 내 루트 카드가 손님에게 안 보임" = S3-Q2(루트 목록을 보는 폴더 카드) 규칙대로, 안 1(규칙 그대로 + 주인에게 표시) 고름 · 사용자 답: M-Q10 = 바로 집 서버 적용(VM 확인 안 함) · Q-커밋 = 커밋 · Q-눈확인 = "맘에들어"

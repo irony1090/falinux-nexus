@@ -5,7 +5,7 @@ import { authStore, getAuth } from '@/feature/user/store/auth.store'
 import { getAccountSettings, putAccountSetting, type AccountSettingsResponse } from './settings.api'
 import { KEYS, layered, pick, type Layer, type SettingKey, type Settings } from './settings.util'
 
-export type { BarAt, Layer, SettingKey, Settings } from './settings.util'
+export type { BarAt, Layer, SettingKey, Settings, ThemePref } from './settings.util'
 
 // 설정 두 겹(옛 Vue settings.store 옮김, F7-7a) — 쓰이는 값 = 이 브라우저에서만 ?? 계정 ?? 기본값. vault REF-settings-footer.md "설정 두 겹"
 // 브라우저 겹 = userPrefs `settings.<항목>`(로그아웃하면 지워짐) / 계정 겹 = 서버 + 사본 userPrefs `settingsAccount`(새로고침 깜빡임 막기)

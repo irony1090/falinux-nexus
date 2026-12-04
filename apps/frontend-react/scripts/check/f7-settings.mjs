@@ -1,5 +1,5 @@
 // F7 시험 묶음 settings: F7-7(설정·계정 창 보강) — 계정 알약 메뉴 두 줄·탭, 설정 두 겹(계정 = 서버·push / 이 브라우저), 로그아웃, 로그인한 기기 쪽 넘김.
-// 시험 계정 s(설정)·p(쪽 넘김)·a(다른 계정 확인, 끝나면 top으로 되돌림). SHOT_DIR=폴더 이면 눈으로 볼 스크린샷을 남김
+// 시험 계정 s(설정)·t(테마)·p(쪽 넘김)·a(다른 계정 확인, 끝나면 top으로 되돌림). SHOT_DIR=폴더 이면 눈으로 볼 스크린샷을 남김
 import { join } from 'node:path'
 import { PW, WEB_URL, account, allowStatus, attr, check, expect, go, hits, loginState, open, pathOf, setFocus, settle, skip, sleep, step, textOf, waitFor } from './f7-lib.mjs'
 
@@ -40,6 +40,19 @@ const values = (page, scope) => group(page, scope).locator('[data-value]').evalu
 const tabs = (page) => dlg(page).locator('[data-tab]').evaluateAll((els) => els.map((e) => `${e.dataset.tab}:${e.getAttribute('aria-selected')}`).join(' '))
 const title = (page) => textOf(dlg(page).locator('.MuiDialogTitle-root'))
 const HERE_HINT = "이 브라우저는 '이 브라우저에서만' 값을 씀"
+
+// ===== 테마(밝게·어둡게) — 색은 앱 상수를 읽지 않고 직접 적음 =====
+const BODY_LIGHT = 'rgb(243, 245, 248)' // #F3F5F8
+const BODY_DARK = 'rgb(27, 32, 39)' // #1B2027
+const DIALOG_DARK = 'rgb(44, 52, 63)' // #2C343F
+const themeGroup = (page, scope) => dlg(page).locator(`[data-setting="theme"][data-scope="${scope}"]`)
+const themeSeg = (page, scope, value) => themeGroup(page, scope).locator(`[data-value="${value}"]`)
+const themePressed = (page, scope) => themeGroup(page, scope).locator('[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
+const themeValues = (page, scope) => themeGroup(page, scope).locator('[data-value]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
+const rowText = (page, setting) => textOf(dlg(page).locator(`[data-setting="${setting}"][data-scope="account"]`).locator('xpath=..'))
+const tone = (page) => page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, scheme: getComputedStyle(document.documentElement).colorScheme }))
+const isLight = (v) => v.bg === BODY_LIGHT && v.scheme === 'light'
+const isDark = (v) => v.bg === BODY_DARK && v.scheme === 'dark'
 
 // ===== 서버·브라우저 값 =====
 const server = async (page) => (await (await page.context().request.get(`${WEB_URL}/api/settings`)).json()).settings
@@ -334,9 +347,163 @@ export async function gSettings() {
     await C.context().close()
   })
 
+  await themeSteps()
+
   skip('손님 메뉴에 설정·계정 줄 없음', 'f7-lib에 손님 세션 준비가 없음')
 
   await step('로그인한 기기 쪽 넘김', () => pager(), 150_000)
+}
+
+// ===== 테마(계정 t) =====
+async function themeSteps() {
+  const t = await account('t')
+  const board = await t.api.must('POST', '/boards', { name: 'f7t' })
+  const openDesk = async (page) => {
+    await page.goto(`${WEB_URL}/b/${board.hash}?cam=0,0,1`)
+    await page.waitForSelector('[data-board-host]', { timeout: 20000 })
+    await waitFor(() => page.evaluate(() => !!sessionStorage.getItem('nexus.tabId')), 5000)
+    await settle(page)
+  }
+  // 시스템 밝기를 정한 새 컨텍스트(= 다른 기기)
+  const device = async (colorScheme, who) => {
+    const page = await open({ state: await loginState(t.name), who })
+    await page.emulateMedia({ colorScheme })
+    await openDesk(page)
+    return page
+  }
+
+  let A, B
+
+  await step('테마: 설정 탭 줄 · 값 목록 · 처음 값', async () => {
+    A = await device('light', 'theme-A')
+    check('처음(시스템 밝음): 밝은 바탕 · color-scheme light', isLight(await tone(A)), await tone(A))
+    await openDlg(A)
+    const n = [await dlg(A).locator('[data-setting="theme"]').count(), await themeGroup(A, 'account').count(), await themeGroup(A, 'browser').count()]
+    check('테마 줄 둘(계정 · 이 브라우저)', n.join(',') === '2,1,1', n)
+    const v = [await themeValues(A, 'account'), await themeValues(A, 'browser')]
+    check('테마 값 목록: 계정 = system,light,dark / 브라우저 = inherit,system,light,dark', v[0] === 'system,light,dark' && v[1] === 'inherit,system,light,dark', v)
+    const p = [await themePressed(A, 'account'), await themePressed(A, 'browser')]
+    check('테마 처음 눌림: 계정 system · 브라우저 inherit', p[0] === 'system' && p[1] === 'inherit', p)
+    check('새 계정의 서버 값 = 빈 것', JSON.stringify(await server(A)) === '{}', await server(A))
+    await snap(A, 'theme-light-settings')
+    await closeDlg(A)
+  })
+
+  await step('테마: 계정 어둡게 -> 바로 적용 · 서버 저장 · 다른 기기에 push', async () => {
+    B = await device('light', 'theme-B')
+    await openDlg(B)
+    await mark(B)
+    check('(전제) 다른 기기: 밝음 · 계정 system', isLight(await tone(B)) && (await themePressed(B, 'account')) === 'system', [await tone(B), await themePressed(B, 'account')])
+    setFocus(A)
+    await openDlg(A)
+    await mark(A)
+    await themeSeg(A, 'account', 'dark').click()
+    await expect('누른 화면: 새로고침 없이 어두운 바탕 · dark 눌림', async () => ({ ...(await tone(A)), p: await themePressed(A, 'account'), same: await marked(A) }), (v) => isDark(v) && v.p === 'dark' && v.same)
+    await expect('서버에 theme=dark 저장', () => server(A), (v) => v.theme === 'dark')
+    await expect('다른 기기: 새로고침 없이 어두움 · 눌림 반영', async () => ({ ...(await tone(B)), p: await themePressed(B, 'account'), same: await marked(B) }), (v) => isDark(v) && v.p === 'dark' && v.same)
+    await closeDlg(B)
+  })
+
+  await step('테마: 어둡게 설정 창 바탕', async () => {
+    setFocus(A)
+    await ensureDlg(A)
+    const paper = await dlg(A).locator('.MuiDialog-paper').evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, img: getComputedStyle(el).backgroundImage }))
+    check('어둡게 설정 창 바탕 = #2C343F · background-image none', paper.bg === DIALOG_DARK && paper.img === 'none', paper)
+    await snap(A, 'theme-dark-settings')
+    await closeDlg(A)
+    await snap(A, 'theme-dark-desk')
+  })
+
+  await step('테마: 새로고침 뒤 그대로 어두움', async () => {
+    await openDesk(A)
+    check('새로고침 -> 어두운 바탕', isDark(await tone(A)), await tone(A))
+    await openDlg(A)
+    check('새로고침 -> 계정 dark 눌림', (await themePressed(A, 'account')) === 'dark', await themePressed(A, 'account'))
+    await closeDlg(A)
+  })
+
+  await step('테마: 새로고침 -> 설정 응답 전에도 어두움(시스템은 밝음)', async () => {
+    setFocus(A)
+    let served = 0
+    await A.route('**/api/settings', async (route) => {
+      await sleep(2000)
+      served++
+      await route.continue().catch(() => {})
+    })
+    await A.goto(`${WEB_URL}/b/${board.hash}?cam=0,0,1`)
+    await waitFor(async () => [BODY_LIGHT, BODY_DARK].includes((await tone(A)).bg), 8000) // 앱이 바탕을 처음 칠한 때
+    const early = { ...(await tone(A)), served }
+    check('설정 응답 전: 어두운 바탕', isDark(early) && early.served === 0, early)
+    await waitFor(() => served > 0, 8000)
+    check('(전제) 늦춘 설정 요청이 실제로 나감', served > 0, served)
+    await A.unrouteAll({ behavior: 'wait' })
+    check('설정 응답 뒤에도 어두움', isDark(await tone(A)), await tone(A))
+  })
+
+  await step('테마: 브라우저 값 밝게 = 이 브라우저만 -> 계정 따름으로 되돌림', async () => {
+    await ensureDlg(A)
+    await themeSeg(A, 'browser', 'light').click()
+    await expect('이 브라우저만 밝음(브라우저 light · 계정 dark 눌림)', async () => ({ ...(await tone(A)), b: await themePressed(A, 'browser'), a: await themePressed(A, 'account') }), (v) => isLight(v) && v.b === 'light' && v.a === 'dark')
+    await sleep(800)
+    check('다른 기기는 어두움 · 서버 값 dark 그대로', isDark(await tone(B)) && (await server(A)).theme === 'dark', [await tone(B), await server(A)])
+    const hint = { theme: await rowText(A, 'theme'), bar: await rowText(A, 'tileBarAt') }
+    check('테마 줄에만 "이 브라우저는 …값을 씀" 안내', hint.theme.includes(HERE_HINT) && !hint.bar.includes(HERE_HINT), hint)
+    check('localStorage에 브라우저 테마 값', (await prefs(A))['nexus.user.settings.theme'] === '"light"', await prefs(A))
+    await A.emulateMedia({ colorScheme: 'dark' })
+    await sleep(500)
+    check('시스템이 어두워도 브라우저 값 밝게가 우선', isLight(await tone(A)), await tone(A))
+    await A.emulateMedia({ colorScheme: 'light' })
+    await themeSeg(A, 'browser', 'inherit').click()
+    await expect('계정 따름 -> 다시 어두움', async () => ({ ...(await tone(A)), b: await themePressed(A, 'browser') }), (v) => isDark(v) && v.b === 'inherit')
+    check('localStorage 브라우저 테마 값 지워짐 · 안내 사라짐', !('nexus.user.settings.theme' in (await prefs(A))) && !(await rowText(A, 'theme')).includes(HERE_HINT), [await prefs(A), await rowText(A, 'theme')])
+  })
+
+  await step('테마: 계정 system = 기기의 시스템 밝기를 따라감', async () => {
+    await ensureDlg(A)
+    await mark(A)
+    await themeSeg(A, 'account', 'system').click()
+    await expect('계정 system · 시스템 밝음 -> 밝음', () => tone(A), isLight)
+    await expect('서버에 theme=system 저장', () => server(A), (v) => v.theme === 'system')
+    const C = await device('dark', 'theme-C')
+    check('어두운 시스템의 기기 = 어두움, 밝은 시스템의 기기 = 밝음', isDark(await tone(C)) && isLight(await tone(A)), { 어두운_시스템: await tone(C), 밝은_시스템: await tone(A) })
+    await C.context().close()
+    setFocus(A)
+    await A.emulateMedia({ colorScheme: 'dark' })
+    await expect('시스템을 어둡게 -> 새로고침 없이 어두움', async () => ({ ...(await tone(A)), same: await marked(A) }), (v) => isDark(v) && v.same)
+    await A.emulateMedia({ colorScheme: 'light' })
+    await expect('시스템을 밝게 -> 새로고침 없이 밝음', async () => ({ ...(await tone(A)), same: await marked(A) }), (v) => isLight(v) && v.same)
+  })
+
+  await step('테마: 로그아웃 뒤 로그인 화면 = 시스템 밝기', async () => {
+    allowStatus(401)
+    await ensureDlg(A)
+    await themeSeg(A, 'account', 'dark').click()
+    await expect('(전제) 서버 dark', () => server(A), (v) => v.theme === 'dark')
+    await themeSeg(A, 'browser', 'dark').click()
+    await expect('(전제) 로그아웃 전: 시스템은 밝은데 화면은 어두움', () => tone(A), isDark)
+    check('(전제) localStorage에 브라우저 테마 dark', (await prefs(A))['nexus.user.settings.theme'] === '"dark"', await prefs(A))
+    await closeDlg(A)
+    await mark(A)
+    await openMenu(A)
+    await A.getByRole('menuitem', { name: '로그아웃' }).click()
+    await expect('로그인 화면', async () => pathOf(A), (v) => v === '/login', 10000)
+    await expect('로그인 화면 = 밝음(시스템), 새로고침 없이', async () => ({ ...(await tone(A)), same: await marked(A) }), (v) => isLight(v) && v.same)
+    check('로그아웃 뒤 localStorage 설정 키 없음', Object.keys(await prefs(A)).length === 0, await prefs(A))
+    await snap(A, 'theme-login-light')
+    await A.emulateMedia({ colorScheme: 'dark' })
+    await expect('로그인 화면: 시스템을 어둡게 -> 어두움', () => tone(A), isDark)
+    await snap(A, 'theme-login-dark')
+    await A.emulateMedia({ colorScheme: 'light' })
+    await expect('로그인 화면: 시스템을 밝게 -> 밝음', () => tone(A), isLight)
+
+    await A.locator('input[name=identification]').fill(t.name)
+    await A.locator('input[name=password]').fill(PW)
+    await A.getByRole('button', { name: '로그인', exact: true }).click()
+    await A.waitForSelector('[data-board-host]', { timeout: 15000 })
+    await expect('다시 로그인 -> 계정 값(어두움), 브라우저 값 없음', async () => ({ ...(await tone(A)), same: await marked(A), p: await prefs(A) }), (v) => isDark(v) && v.same && !('nexus.user.settings.theme' in v.p))
+  })
+
+  skip('테마: 어둡게에서 터미널 안 색은 그대로', 'settings 묶음 시험 환경에 터미널 카드가 없음(시험 계정에 장비 없음) — 다른 묶음은 고치지 않음')
 }
 
 // ===== 쪽 넘김(계정 p) =====

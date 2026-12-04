@@ -3,7 +3,7 @@ import { Terminal } from '@xterm/xterm'
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import type { SocketContext } from '@/common/socket/socket'
 import { createStore, type ReadStore } from '@/common/util/store'
-import { COLOR } from '@/theme/tokens'
+import { TERMINAL } from '@/theme/tokens'
 import * as api from '../api/process.api'
 import type { ProcessResponse, ProcessSnapshot, ProcessStatus } from '../api/process.api'
 import { bindClipboard } from '../util/clipboard'
@@ -101,7 +101,7 @@ const sendInput = (uid: string, bytes: Uint8Array) => {
 }
 
 function createHandle(uid: string): TermHandle {
-  const term = new Terminal({ convertEol: true, fontSize: termFontSize(), theme: { background: COLOR.terminal, foreground: COLOR.onTerminal } })
+  const term = new Terminal({ convertEol: true, fontSize: termFontSize(), theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
   const fit = new FitAddon()
   term.loadAddon(fit)
   const clip = bindClipboard(term, { allow: () => !replaying.has(uid), passKey: (ev) => passDeskKey(ev, uid) })

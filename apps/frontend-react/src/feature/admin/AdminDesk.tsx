@@ -7,13 +7,13 @@ import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
 import { camStore, fitWidthOn, MiniMap, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
 import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
-import { AccountPill, CornerPill } from '@/feature/desk/component/DeskFooter'
+import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
 import { ARROW, nearestInDir, revealCam, revealShift } from '@/feature/desk/nav'
 import { place } from '@/feature/desk/place'
 import { deskKeysOffAt } from '@/feature/process/util/keysOff'
 import { authStore } from '@/feature/user/store/auth.store'
-import { boardLook, cardShape } from '@/theme/boardLook'
+import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
 import { adminLinks } from './adminLinks'
 import { decodeCards, encodeCards, URL_KEY, type AdminCard } from './adminUrl'
@@ -217,7 +217,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         resizeMark
         grid={GRID}
         lineStyle="elbow"
-        look={boardLook}
+        look={boardLooks[theme.palette.mode]}
         shapeOf={cardShape}
         menuFor={menuFor}
         onPick={onPick}
@@ -243,6 +243,7 @@ function PagePill({ spec }: { spec: AdminSpec }) {
   return (
     <>
       <CornerPill side="l" label="관리 페이지 고르기" onClick={setEl}>
+        <PillLogo />
         <Typography data-admin-page={spec.page} sx={{ fontSize: 12, fontWeight: 600 }}>
           {spec.title}
         </Typography>

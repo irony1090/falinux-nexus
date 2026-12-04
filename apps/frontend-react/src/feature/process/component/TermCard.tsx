@@ -1,4 +1,4 @@
-import { Box, ButtonBase, CircularProgress, Dialog, DialogContent, DialogTitle, Typography, useMediaQuery } from '@mui/material'
+import { alpha, Box, ButtonBase, CircularProgress, Dialog, DialogContent, DialogTitle, Typography, useMediaQuery } from '@mui/material'
 import { mdiArrowExpandAll, mdiChevronDoubleDown, mdiChevronDoubleUp, mdiDockTop, mdiFitToScreenOutline, mdiKeyboardOffOutline, mdiKeyboardOutline } from '@mdi/js'
 import { useEffect, useState } from 'react'
 import { useStore, useStoreSel } from '@/common/util/useStore'
@@ -188,7 +188,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
 // 주인 자리 표시: 내가 치웠는데 다른 사람이 아직 보는 터미널 카드(서버-4(프로세스 카드 자리))
 export function TermSeat({ card, onShow }: { card: Card; onShow(): void }) {
   return (
-    <Box data-term-seat="" sx={(t) => ({ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', border: `1px dashed ${t.card.border}`, borderRadius: `${t.radii.card[0]}px`, bgcolor: 'rgba(255,255,255,0.35)', textAlign: 'center' })}>
+    <Box data-term-seat="" sx={(t) => ({ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', border: `1px dashed ${t.card.border}`, borderRadius: `${t.radii.card[0]}px`, bgcolor: alpha(t.color.surface, 0.35), textAlign: 'center' })}>
       <Box data-board-ui="">
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           내가 치운 터미널 · {card.watchers}명이 아직 봄
