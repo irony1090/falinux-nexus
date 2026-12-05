@@ -2,7 +2,7 @@ import '@xterm/xterm/css/xterm.css'
 import { Box } from '@mui/material'
 import { useEffect, useRef } from 'react'
 import { useStore } from '@/common/util/useStore'
-import { attach, detach, handleOf, syncSize, termStore } from '../store/term.store'
+import { attach, detach, handleOf, syncSize, termFontReady, termStore } from '../store/term.store'
 import { bindTouchScroll } from '../util/touchScroll'
 
 // 터미널 상자: 스토어의 xterm DOM을 붙였다 뗀다(지킴-1). 크기 주인 = 이 상자에 맞춰 PTY 크기를 보냄 /
@@ -62,6 +62,12 @@ export function TermView({ uid }: { uid: string }) {
   }, [uid, has])
 
   useEffect(schedule, [owner, cols, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 글꼴을 다 받으면 칸 크기가 바뀜 -> 주인은 칸 수를 다시 맞춤
+  useEffect(() => {
+    let on = true
+    void termFontReady().then(() => on && schedule())
+    return () => void (on = false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Box

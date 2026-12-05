@@ -1,6 +1,6 @@
 // F3-6 시험: 터미널 카드(F3(터미널 카드))를 실제 desk + 시험용 worker(장비 f3-chk)에 붙여 headless Chrome으로 확인한다.
 // 임시 DB(nexus_f3term_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f3-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
-// 실행: node scripts/check/f3-term.mjs     환경변수: ONLY=open,io,restore,reconnect,owner,scale,wheel,drag,resize,close,keys,copy,seat(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+// 실행: node scripts/check/f3-term.mjs     환경변수: ONLY=open,io,restore,reconnect,owner,scale,wheel,drag,resize,close,keys,copy,seat,font(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 // 기준 = 약속 문서(vault REF-react-rework-f3·s2). 값(크기·글자)은 프론트 상수를 읽지 않고 이 파일에 직접 적었다. 문서에 없는 동작은 "(약속 밖)" 표시
 // 터미널 화면 값은 개발 빌드의 window.__term(handleOf(uid).term, store.get())으로 읽는다
 import { chromium } from 'playwright-core'
@@ -482,13 +482,13 @@ async function gOwner() {
   const p2 = await newPage(ctx, 'own-2')
   await gotoBoard(p1, hash, '0,0,1', 0)
   await gotoBoard(p2, hash, '0,0,1', 0)
-  // 둘째 탭만 글자를 크게(html 글자 크기) -> 같은 카드 상자에서도 칸 수가 달라져 "주인 칸 수로 맞춤"이 눈에 보임. 터미널이 생기기 전에 바꿔 둠
-  await p2.evaluate(() => (document.documentElement.style.fontSize = '22px'))
   const run = await runShell(hash)
   const { uid, cardId } = run
   const ok1 = await waitShell(p1, run)
   const ok2 = await waitFor(async () => (await has(p2, `${S(cardId)} ${T(uid)} .xterm`)) && !!(await waitLine(p2, uid, PROMPT, 100)), 12000)
   check('(준비) 두 탭 모두 셸이 뜸', ok1 && ok2)
+  // 터미널 글자는 14px 고정(html 글자 크기 무관) -> 둘째 탭 xterm 글자만 키워 같은 카드 상자에서 칸 수가 다르게 나오게 함
+  await p2.evaluate((u) => (window.__term.handleOf(u).term.options.fontSize = 18), uid)
   await sleep(500)
   const o = async (p) => (await p.locator(`${S(cardId)} ${T(uid)}`).first().getAttribute('data-term-owner'))
   let first = (await ownerOf(p1, uid)) ? p1 : (await ownerOf(p2, uid)) ? p2 : null
@@ -507,6 +507,13 @@ async function gOwner() {
   await sleep(600)
   const sz = async (p) => { const s = await termState(p, uid); return s && [s.cols, s.rows] }
   const before = [await sz(first), await sz(second)]
+  const measure = async (label) => {
+    for (const p of [first, second]) {
+      const i = await fontInfo(p, uid)
+      info(`${label} ${name(p)}: owner=${i.owner} ${i.size}px cols·rows ${i.cols}x${i.rows} propose ${fmt(i.propose)} 상자(scroll/client) 폭 ${i.box.sw}/${i.box.cw} 높이 ${i.box.sh}/${i.box.ch}`)
+    }
+  }
+  await measure('가져오기 전')
   check('(주인이 아닌 탭은 주인의 칸 수로 맞춤) 처음 두 탭의 cols·rows가 같음', fmt(before[0]) === fmt(before[1]), fmt(before))
   const proc0 = await procOf(first, uid)
   check('서버가 아는 PTY 크기 = 주인 탭의 칸 수', proc0 && proc0.cols === before[0][0] && proc0.rows === before[0][1], `${proc0?.cols}x${proc0?.rows} / ${fmt(before[0])}`)
@@ -521,6 +528,7 @@ async function gOwner() {
   check('바뀐 뒤: 새 주인 탭에는 버튼이 없고 이전 주인 탭에 생김', (await waitFor(async () => (await takeBtn(second).count()) === 0 && (await takeBtn(first).count()) === 1, 4000)) === true)
   await sleep(700)
   const after = [await sz(first), await sz(second)]
+  await measure('가져온 후')
   check('바뀐 뒤 두 탭의 cols·rows가 같음', fmt(after[0]) === fmt(after[1]), fmt(after))
   check('주인이 바뀌면 칸 수가 새 주인 탭 글자 크기에 맞게 바뀜(글자 크기가 다른 탭이라)', fmt(after[0]) !== fmt(before[0]), `${fmt(before[0])} -> ${fmt(after[0])}`)
   // 주인 아닌 탭에서 stty size = 주인 크기
@@ -1146,6 +1154,186 @@ async function gSeat() {
 }
 
 
+// 14. 글꼴·글자 크기 고정(fix/term-font): 14px Cousine(앱에 내장). 값은 여기 직접 적음
+const FONT_PX = 14
+const FONT_FILE = /cousine[^/]*\.woff2?(\?|$)/i
+const PHONE = { viewport: { width: 360, height: 740 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+const r3 = (n) => (typeof n === 'number' ? Math.round(n * 1000) / 1000 : n)
+const firstFamily = (list) => String(list ?? '').split(',')[0].trim().replace(/^["']|["']$/g, '')
+const diffPct = (a, b) => (a > 0 && b > 0 ? (Math.abs(b - a) / a) * 100 : NaN)
+
+// 터미널의 글꼴·칸·크기 값. w·h = .xterm-screen 화면 크기 / 탁자 배율(= 카드 안 실제 CSS px)
+const fontInfo = (page, uid) =>
+  page.evaluate((u) => {
+    const h = window.__term.handleOf(u), t = h.term
+    const view = [...document.querySelectorAll(`[data-term-uid="${u}"]`)].find((e) => e.getBoundingClientRect().width > 0)
+    const r = view.querySelector('.xterm-screen').getBoundingClientRect()
+    const k = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform).a
+    const span = view.querySelector('.xterm-rows span')
+    const cs = span ? getComputedStyle(span) : null
+    const cell = t._core?._renderService?.dimensions?.css?.cell
+    const p = h.fit.proposeDimensions()
+    return {
+      cols: t.cols, rows: t.rows, propose: p ? { cols: p.cols, rows: p.rows } : null,
+      fam: t.options.fontFamily, size: t.options.fontSize, spanFam: cs?.fontFamily ?? null, spanSize: cs?.fontSize ?? null,
+      scale: k, w: r.width / k, h: r.height / k, cw: cell?.width ?? null, ch: cell?.height ?? null,
+      box: { sw: view.scrollWidth, cw: view.clientWidth, sh: view.scrollHeight, ch: view.clientHeight },
+      owner: view.getAttribute('data-term-owner'), dpr: window.devicePixelRatio, html: getComputedStyle(document.documentElement).fontSize,
+    }
+  }, uid)
+const loadedWeights = (page) =>
+  page.evaluate(() => [...new Set([...document.fonts].filter((f) => /cousine/i.test(f.family) && f.status === 'loaded').map((f) => f.weight))].sort())
+const waitCousine = (page) => waitFor(async () => (await loadedWeights(page)).length >= 2, 8000)
+// 그 노드의 글자를 실제로 그린 글꼴(custom = 웹 글꼴, 시스템 글꼴 아님)
+async function platformFonts(page, selector) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  const { root } = await cdp.send('DOM.getDocument')
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector })
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+  await cdp.detach()
+  return fonts.map((f) => ({ family: f.familyName, custom: f.isCustomFont, glyphs: f.glyphCount }))
+}
+const brief = (i) => ({ cols: i.cols, rows: i.rows, cell: [r3(i.cw), r3(i.ch)], screen: [r3(i.w), r3(i.h)], box: i.box, dpr: i.dpr, scale: r3(i.scale) })
+async function emptyBoard(name, ctx, who) {
+  const hash = await newBoard(fx.A, name)
+  await parkRoot(fx.A, hash)
+  const page = await newPage(ctx, who)
+  await gotoBoard(page, hash, '0,0,1', 0)
+  return { hash, page }
+}
+
+async function gFont() {
+  // font1(글꼴 적용) + font2(앱 내장)
+  let base = null
+  {
+    const ctx = await newCtx()
+    const reqs = []
+    ctx.on('request', (r) => reqs.push({ url: r.url(), type: r.resourceType() })) // 첫 로드 전부터 모음
+    const { hash, page } = await emptyBoard('글꼴', ctx, 'font-1')
+    const run = await runShell(hash)
+    check('font1(준비): 셸 프롬프트가 뜸 + 이 탭이 크기 주인', (await waitShell(page, run)) && (await takeOwner(page, run)))
+    await waitCousine(page)
+    await sleep(FIT_WAIT + 400)
+    const i = (base = await fontInfo(page, run.uid))
+    const checked = await page.evaluate((px) => document.fonts.check(`${px}px Cousine`), FONT_PX)
+    check("font1: document.fonts.check('14px Cousine') = true", checked === true, String(checked))
+    const w = await loadedWeights(page)
+    check('font1: Cousine FontFace가 실제로 loaded(400·700)', w.includes('400') && w.includes('700'), fmt(w))
+    check('font1: .xterm-rows span의 font-family 첫 글꼴 = Cousine', firstFamily(i.spanFam) === 'Cousine', String(i.spanFam))
+    check('font1: .xterm-rows span의 font-size = 14px', i.spanSize === `${FONT_PX}px` && i.size === FONT_PX, `span ${i.spanSize} / options ${i.size}`)
+    const pf = await platformFonts(page, `${T(run.uid)} .xterm-rows span`)
+    check('font1: 글자를 실제로 그린 글꼴 = Cousine 웹 글꼴(CDP)', pf.length === 1 && pf[0].family === 'Cousine' && pf[0].custom === true, fmt(pf))
+    info(`font1 값: span ${i.spanFam} ${i.spanSize}, options ${i.fam} ${i.size}, 그린 글꼴 ${fmt(pf)}, loaded weight ${fmt(w)}, ${fmt(brief(i))}`)
+
+    const origin = new URL(WEB_URL).origin
+    const fontReqs = reqs.filter((r) => r.type === 'font' || /\.(woff2?|ttf|otf)(\?|$)/i.test(r.url))
+    const cousine = fontReqs.filter((r) => FONT_FILE.test(r.url))
+    const paths = cousine.map((r) => new URL(r.url).pathname)
+    check('font2: Cousine woff2(400·700) 요청이 있음', paths.some((p) => /400[^/]*\.woff2$/.test(p)) && paths.some((p) => /700[^/]*\.woff2$/.test(p)), fmt(paths))
+    const badFont = fontReqs.filter((r) => new URL(r.url).origin !== origin)
+    check('font2: 글꼴 파일 요청이 모두 앱 주소(같은 origin)', fontReqs.length > 0 && badFont.length === 0, fmt(badFont.map((r) => r.url)))
+    const external = reqs.filter((r) => /^(https?|wss?):/.test(r.url) && new URL(r.url).host !== new URL(WEB_URL).host)
+    check('font2: 외부 주소 요청 없음(모든 요청)', external.length === 0, fmt(external.map((r) => r.url).slice(0, 5)))
+    info(`font2 값: 전체 요청 ${reqs.length}건, 외부 ${external.length}건, 글꼴 요청 ${fontReqs.length}건(origin ${fmt([...new Set(fontReqs.map((r) => new URL(r.url).origin))])}), Cousine ${fmt(paths)}`)
+  }
+
+  // font3(html 글자 크기 무관)
+  {
+    const ctx = await newCtx()
+    const { hash, page } = await emptyBoard('글꼴-html20', ctx, 'font-3')
+    await page.evaluate(() => (document.documentElement.style.fontSize = '20px'))
+    const run = await runShell(hash) // 바꾼 뒤에 새로 여는 터미널
+    check('font3(준비): 셸 프롬프트가 뜸 + 이 탭이 크기 주인', (await waitShell(page, run)) && (await takeOwner(page, run)))
+    await waitCousine(page)
+    await sleep(FIT_WAIT + 400)
+    const i = await fontInfo(page, run.uid)
+    check('font3(통제): html 글자 크기가 20px로 바뀌어 있음', i.html === '20px', i.html)
+    check('font3: 새로 연 터미널 글자 = 14px', i.size === FONT_PX && i.spanSize === `${FONT_PX}px`, `span ${i.spanSize} / options ${i.size}`)
+    check('font3: 글자 칸 크기가 html 16px 때와 같음', !!base && near(i.cw, base.cw, 0.01) && near(i.ch, base.ch, 0.01), `${fmt([r3(base?.cw), r3(base?.ch)])} -> ${fmt([r3(i.cw), r3(i.ch)])}`)
+    info(`font3 값: html ${i.html}, ${i.spanSize}, ${fmt(brief(i))} (html 16px 때 cols·rows ${base?.cols}x${base?.rows})`)
+  }
+
+  // font4(PC와 폰 같은 폭): 주인 = 데스크톱 창, 보기만 = 폰 흉내
+  {
+    const pc = await shellScene('글꼴-폭', { viewport: { width: 1440, height: 900 }, who: 'font-pc' })
+    const { uid, cardId } = pc.run
+    check('font4(준비): PC(1440x900) 셸 + 크기 주인', pc.ready && pc.owned)
+    await waitCousine(pc.page)
+    await sleep(FIT_WAIT + 600)
+    const pctx = await browser.newContext({ ...PHONE, storageState: STATE.a })
+    CTXS.push(pctx)
+    const phone = await newPage(pctx, 'font-phone')
+    await gotoBoard(phone, pc.hash, '0,0,0.45', 1) // 카드 전체가 360px 폭에 들어가는 배율
+    const shown = (await waitFor(() => has(phone, `${S(cardId)} ${T(uid)} .xterm`), 10000)) && !!(await waitLine(phone, uid, PROMPT, 10000))
+    check('font4(준비): 폰 흉내(360x740, dpr 3)에 같은 터미널이 뜸', shown)
+    await waitCousine(phone)
+    await runLine(pc.page, uid, `printf '%*s\\n' $((COLUMNS-1)) '' | tr ' ' W`) // 눈으로 볼 때 오른쪽 끝까지 찬 줄
+    await sleep(1200)
+    const a = await fontInfo(pc.page, uid)
+    const b = await fontInfo(phone, uid)
+    info(`font4 PC: ${fmt(brief(a))} owner=${a.owner} ${a.fam}`)
+    info(`font4 폰: ${fmt(brief(b))} owner=${b.owner} ${b.fam}`)
+    check('font4(통제): PC = 주인·dpr 1, 폰 = 보기만·dpr 3', a.owner === '1' && b.owner === '0' && a.dpr === 1 && b.dpr === 3, fmt([a.owner, a.dpr, b.owner, b.dpr]))
+    check('font4: 두 쪽 cols·rows가 같음', a.cols === b.cols && a.rows === b.rows, `${a.cols}x${a.rows} / ${b.cols}x${b.rows}`)
+    for (const [label, k] of [['.xterm-screen 폭', 'w'], ['.xterm-screen 높이', 'h'], ['글자 칸 폭', 'cw'], ['글자 칸 높이', 'ch']]) {
+      const d = diffPct(a[k], b[k])
+      check(`font4: ${label} 차이 1% 안쪽`, d <= 1, `PC ${r3(a[k])} / 폰 ${r3(b[k])} = ${r3(d)}%`)
+      info(`font4 ${label}: PC ${r3(a[k])} / 폰 ${r3(b[k])} (차이 ${r3(d)}%)`)
+    }
+    check('font4: 폰 터미널 상자에 가로 스크롤 없음', b.box.sw <= b.box.cw, `scrollWidth ${b.box.sw} / clientWidth ${b.box.cw}`)
+    check('font4: 폰 터미널 상자에 세로 스크롤 없음', b.box.sh <= b.box.ch, `scrollHeight ${b.box.sh} / clientHeight ${b.box.ch}`)
+    await pc.page.screenshot({ path: `${OUT}/f3-font-pc.png` }).catch(() => {})
+    await phone.screenshot({ path: `${OUT}/f3-font-phone.png` }).catch(() => {})
+  }
+
+  // font5(받은 뒤 다시 맞춤): 글꼴 요청을 붙잡아 두고 터미널을 연 뒤 놓아 줌.
+  // 이 PC의 대체 글꼴 courier는 Cousine과 폭이 비슷할 수 있어, 대체 글꼴을 130%로 키운 대조 실행을 하나 더 한다(다시 맞추지 않으면 FAIL)
+  for (const inflate of [false, true]) {
+    const tag = inflate ? 'font5-대조(대체 글꼴 130%)' : 'font5'
+    const ctx = await newCtx()
+    let release, firstAt = 0
+    const gate = new Promise((resolve) => (release = resolve))
+    await ctx.route(FONT_FILE, async (route) => {
+      firstAt ||= Date.now()
+      await gate
+      await route.continue().catch(() => {})
+    })
+    const { hash, page } = await emptyBoard(`글꼴-늦음${inflate ? '-대조' : ''}`, ctx, tag)
+    if (inflate) {
+      await page.evaluate(async () => {
+        const face = new FontFace('courier', "local('DejaVu Sans Mono')", { sizeAdjust: '130%' })
+        document.fonts.add(face)
+        await face.load()
+      })
+    }
+    const run = await runShell(hash)
+    const ready = (await waitShell(page, run)) && (await takeOwner(page, run))
+    check(`${tag}(준비): 글꼴이 안 온 채 셸 + 크기 주인`, ready)
+    await sleep(FIT_WAIT + 500)
+    const b = await fontInfo(page, run.uid)
+    const pb = await procOf(page, run.uid)
+    check(`${tag}(통제): 받기 전 = Cousine 미로드 + xterm 대체 글꼴`, firstAt > 0 && (await loadedWeights(page)).length === 0 && firstFamily(b.fam) !== 'Cousine', `요청 ${firstAt > 0} / ${b.fam}`)
+    const waited = firstAt ? Date.now() - firstAt : 0
+    release()
+    check(`${tag}: 받은 뒤 xterm fontFamily가 Cousine으로 바뀜`, !!(await waitFor(async () => firstFamily((await fontInfo(page, run.uid)).fam) === 'Cousine', 8000)))
+    await sleep(FIT_WAIT + 800)
+    const a = await fontInfo(page, run.uid)
+    const pa = await procOf(page, run.uid)
+    info(`${tag} 전: ${b.cols}x${b.rows} 칸 ${fmt([r3(b.cw), r3(b.ch)])} propose ${fmt(b.propose)} 서버 ${pb?.cols}x${pb?.rows} (글꼴 지연 ${waited}ms)`)
+    info(`${tag} 후: ${a.cols}x${a.rows} 칸 ${fmt([r3(a.cw), r3(a.ch)])} propose ${fmt(a.propose)} 서버 ${pa?.cols}x${pa?.rows} 상자 ${fmt(a.box)}`)
+    check(`${tag}: 받은 뒤 칸 = Cousine 14px 칸(미리 받은 화면과 같음)`, !!base && near(a.cw, base.cw, 0.01) && near(a.ch, base.ch, 0.01), `${fmt([r3(a.cw), r3(a.ch)])} / ${fmt([r3(base?.cw), r3(base?.ch)])}`)
+    check(`${tag}: 받은 뒤 cols·rows = fit.proposeDimensions()`, a.propose?.cols === a.cols && a.propose?.rows === a.rows, `${a.cols}x${a.rows} / ${fmt(a.propose)}`)
+    check(`${tag}: 서버 PTY 크기 = 화면 cols·rows`, pa?.cols === a.cols && pa?.rows === a.rows, `서버 ${pa?.cols}x${pa?.rows} / 화면 ${a.cols}x${a.rows}`)
+    await runLine(page, run.uid, 'stty size')
+    const line = await waitLine(page, run.uid, /^\d+ \d+$/, 5000)
+    check(`${tag}: stty size = 화면 rows cols`, line === `${a.rows} ${a.cols}`, `stty ${line} / 화면 ${a.rows} ${a.cols}`)
+    if (inflate) check(`${tag}(통제): 대체 글꼴 칸이 더 컸고 받은 뒤 cols가 늘어남`, b.cw > a.cw * 1.15 && a.cols > b.cols, `칸 폭 ${r3(b.cw)} -> ${r3(a.cw)}, cols ${b.cols} -> ${a.cols}`)
+  }
+}
+
+
 // 오류(모든 묶음이 끝난 뒤, 모은 콘솔 오류·5xx)
 const OKERR = [
   ['로그인 전 세션 401', (e) => e.url.endsWith('/api/users/session') && /\b401\b/.test(e.text)],
@@ -1186,6 +1374,7 @@ const GROUPS = [
   ['keys', '단축키', gKeys],
   ['copy', '복사', gCopy],
   ['seat', '자리 표시', gSeat],
+  ['font', '글꼴·글자 크기 고정', gFont],
 ]
 const wanted = (k) => ONLY.length === 0 || ONLY.includes(k)
 

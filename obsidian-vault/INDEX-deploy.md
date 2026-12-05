@@ -8,7 +8,7 @@
 |---|---|---|
 | 빌드 만들기(어느 대상이든) | `REF-build-scripts.md` | `scripts/build.sh` 사용법·대상별 출력·**빌드 전에 `cmd/*/env` 첫 줄 태그 바꾸기**(env는 git 제외) |
 | test3(8013) supervisor 교체 | `REF-build.md` · 직전 빌드 폴더의 `swap.sh` | 빌드본 구조·두 빌드 나란히·`CLAUDE*` 변수 상속 함정·웹만 교체. 교체 기록은 `CURRENT.md` 운영 상태 |
-| 집 서버 배포 묶음(updater로 올림) | `REF-home-deploy-updater.md` | 최근 묶음 절 하나를 따라 만듦: Windows 빌드 + worker 항상 포함 + `steps.json`·`nexus-steps/` 승계 + **`"replace": ["nexus-steps", "web"]`(11-08~, "묶음 규칙: 갈아치우기")**, 배포 뒤 공개 해시 확인(nexus·direct). **web만 바뀌면** = web + web 전용 `steps.json`(재시작 없음, "11-12 알림 찰떡 묶음") |
+| 집 서버 배포 묶음(updater로 올림) | `REF-home-deploy-updater.md`(최근 묶음·규칙, 11-12~11-24 = `-1112`) | 최근 묶음 절 하나를 따라 만듦: Windows 빌드 + worker 항상 포함 + `steps.json`·`nexus-steps/` 승계 + **`"replace": ["nexus-steps", "web"]`(11-08~, "묶음 규칙: 갈아치우기")**, 배포 뒤 공개 해시 확인(nexus·direct). **web만 바뀌면** = web + web 전용 `steps.json`(재시작 없음, `REF-home-deploy-updater-1112.md` "11-12 알림 찰떡 묶음") |
 | **옛 빌드 폴더 정리** | `REF-build.md` "정리할 때" | 지우기 전에 `ls -l /proc/<worker pid>/exe`로 그 폴더 바이너리를 쓰는 worker가 없는지 확인. 있으면 worker를 새 빌드로 먼저 교체(안 하면 새 process 실행 = `fork/exec ... no such file`, 11-12 실제로 겪음) |
 | **worker 재시작(test3·어디든)** | `REF-supervisor-move.md` "결정" | 재시작하면 env `WS_HOST`가 아니라 **worker sqlite `supervisors` 1순위**로 붙음(순서 로직은 의도, 유지). 재시작 전 순위를 확인하고, 뒤에 로그 `접속 시도 worker -> supervisor ...` 주소가 맞는지 본다(11-23 test3 worker가 집 서버로 가서 test3 process가 "종료 중"으로 남음, 11-24) |
 | **test3 서비스(재부팅 자동 시작)·빌드 교체·로그** | `REF-test3-service.md` | systemd 사용자 서비스 2개 + `build/CURR/` 링크, 교체 = 링크 바꾸고 `systemctl --user restart`, 로그 = `journalctl --user`, worker `KillMode=process` 필수 |
@@ -20,7 +20,7 @@
 
 ## REF / history 목록
 - `REF-build-scripts.md` / `history/build-scripts.md` · `REF-build.md` / `history/build.md`(빌드본 분리 파트 = `INDEX-build.md`)
-- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·11-12~ 묶음) · `REF-home-deploy-updater-1105.md` / `history/home-deploy-updater-1105.md`(옛 묶음 11-05~11-11, 11-24 분할) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
+- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·12-04~ 묶음) · `REF-home-deploy-updater-1112.md` / `history/home-deploy-updater-1112.md`(묶음 11-12~11-24, 12-05 분할) · `REF-home-deploy-updater-1105.md` / `history/home-deploy-updater-1105.md`(옛 묶음 11-05~11-11, 11-24 분할) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
 - `REF-test3-service.md` / `history/test3-service.md`(11-30 신설)
 - `REF-home-direct.md` / `history/home-direct.md` · `REF-home-server.md` / `history/home-server.md`
 

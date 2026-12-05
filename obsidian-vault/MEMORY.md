@@ -100,9 +100,7 @@ sqlc.yaml  README.md  .gitignore
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **보드 제스처 손질(12-04 밤, 파트 사이)**: `REF-board-gesture-fix.md`(핀치 뒤 튕김·Ctrl/Alt+휠·휠 버튼/Alt 끌기·두 손가락 판정 고정·반쪽 이벤트 함정, 시험 `f6-gesture.mjs`)
-- **카메라 모드(12-05, 진행 중)**: `REF-camera-mode.md`(탁자 메뉴로 켬, 카드 위도 카메라 조작, 두 번 탭 옆 끌기 = 영역 맞춤, 배율 칸 단계 + 끌기, 푸터 양끝 알약 띄움, Alt 누르는 동안 = 일시 카메라 모드, 끄는 동안 가장자리 카메라 밀기)
-- **터미널 글꼴 고정(12-05 결정, 구현 전)**: `REF-term-font.md`(PC·폰 글꼴 달라 보기 쪽만 스크롤 -> 14px + Cousine 내장)
+- **탁자 손질 12-04~05(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정)** → `INDEX-desk-1205.md`
 - **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)

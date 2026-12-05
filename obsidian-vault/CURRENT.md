@@ -1,24 +1,24 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-05 낮, 카메라 모드 마감 직후)
-1. 카메라 모드 파트 마감: `feat/camera-mode` 커밋·master `--no-ff` 머지 끝(12-05, push 안 함 — 요청 때만). 상세 `REF-camera-mode.md`
-2. 다음 = **새 브랜치에서 터미널 글꼴 고정**(사용자 승인됨) = `REF-term-font.md`. 계획 표(난이도·모델) 먼저 보이고 진행. Opus 직접, 확인 Sonnet high(herdr 칸)
+## 세션 시작 시 먼저 할 것 (12-05 낮, 탁자 손질 마감 직후)
+1. 없음 — 사용자 지시를 기다린다. 마감한 것 = 카메라 모드 · 터미널 글꼴 고정(둘 다 master 머지, push 안 함) → `INDEX-desk-1205.md`
+2. 빌드 다 만들어 둠(교체·배포는 사용자 요청 때): test3용 `build/261205-camfont`(linux desk·worker·web) · Windows `build/261205-camfont-win` · 집 서버 묶음 `build/home-update/261205-camfont` → `REF-home-deploy-updater.md` "12-05 카메라·글꼴 묶음"
 3. 대화 모델 = Opus
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
-| Q1(두 번 탭 방향) | 두 번 탭 후 처음 10px 방향이 세로 20° 안이면 확대, 밖이면 영역 — "한번 써보고 확인" | 판정 각도·거리가 폰 손맛에 맞는지. 답에 따라 `AREA_AXIS`·`DECIDE_PX` 조정(다음 브랜치에서) | 그대로 추천 — 사용자 폰 확인 대기 | `REF-camera-mode.md` 결정 표 Q1 |
+| Q1(두 번 탭 방향) | 두 번 탭 후 처음 10px 방향이 세로 20° 안이면 확대, 밖이면 영역 — "한번 써보고 확인" | 판정 각도·거리가 폰 손맛에 맞는지. 답에 따라 `AREA_AXIS`·`DECIDE_PX` 조정(새 브랜치에서) | 그대로 추천 — 사용자 폰 확인 대기(급하지 않음, 사용자가 꺼낼 때) | `REF-camera-mode.md` 결정 표 Q1 |
 
 ## 하던 일 / 다음 한 걸음 (12-05 낮)
-- **카메라 모드 파트(마감, 12-05 머지)**(브랜치 `feat/camera-mode`) — 상세 `REF-camera-mode.md` · `history/camera-mode.md`. 오늘 한 것: 브라우저 시험 문제 6개 고침(터치 click 먹기·카드 안 touch-action·터치 스크롤 건너뜀·카드 고르기 막기·포커스 유지·360px) -> **Alt 누르는 동안 카메라 모드**(왼쪽 Alt만, 단축키 끈 터미널 제외, X = 일시 모드 취소) -> **가장자리 카메라 밀기**(카드 끌기·크기 조절·영역 그리기·구역 그리기, 28px·14px/프레임, armed). vitest 276·typecheck 통과. 사용자 "매우 맘에 든다"
-- **다음 한 걸음**: 새 브랜치 터미널 글꼴 고정(`REF-term-font.md`)
+- **마감(12-05)**: 카메라 모드(`d3ce868`·머지 `c75627f`) · 터미널 글꼴 고정(`fix/term-font` 머지 — 14px + Cousine 내장, 사용자 test1 PC·폰 확인) → `INDEX-desk-1205.md`. 다음 파트는 사용자가 정함(후보 = `BACKLOG.md`)
+- 빌드 태그 = `cmd/desk/env` `DESK-CAMFONT-261205` · `cmd/worker/env` `WORKER-CAMFONT-261205`(다음 빌드 때 바꿀 것)
 - 지금 코드 = `apps/core`(`cmd/desk` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
-- **git**: GitHub master·dev = `658d7d0`(vault 마무리 머지까지 push, 12-05), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
+- **git**: GitHub master·dev = `658d7d0`(12-05 아침 push). **로컬 master는 카메라 모드·글꼴 머지로 앞서 있음(push 안 함)**, 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
 - **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 `build/261204-gesture` = master `c264966`, 12-04 23:49 사용자 요청으로 교체 — 찾음-E 고침·로그 비밀값·보드 제스처 포함) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261204-gesture/worker`(23:49 재시작, 보관 터미널 다시 붙음), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261204-gesture` 묶음(12-05 0시대 배포 끝)**(찾음-E 고침·로그 비밀값·보드 제스처, 공개 해시 `index-BgKfNQra.js` 확인) · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
-- **herdr 칸**: w7:p4 `f6fix`(12-05 확인 시험 끝, Sonnet high) · w7:p5 `fix-test`(끝) — 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
-- 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · 다음 빌드 때 `cmd/desk/env`·`cmd/worker/env` 첫 줄 태그를 바꿀 것(지금 `DESK-GESTURE-261204`·`WORKER-GESTURE-261204`) · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
+- **herdr 칸**: w7:p4 `f3owner`(12-05 글꼴 시험 끝, Sonnet xhigh) · w7:p5 `fix-test`(끝) — 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
+- 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜
 2026-12-05
