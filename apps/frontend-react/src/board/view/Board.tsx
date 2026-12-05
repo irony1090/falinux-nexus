@@ -252,14 +252,25 @@ export function Board(p: BoardProps) {
   // notify = false: 사용처에 알리지 않음(처음 맞춘 카메라가 주소에 붙지 않게)
   // PF6: 카메라가 움직이는 동안만 카드 층을 레이어로 고정(transform만 바뀌어 다시 칠하지 않음). 늘 걸면 확대 뒤 글자가 흐릿하게 남아 멈추면 푼다
   const moving = useRef(0)
+  // 움직이는 동안 화면 px 고정 장식(고름 테두리·크기 조절 띠·손잡이 = 값/배율)은 시작 때 배율로 묶고 멈추면 한 번 맞춤.
+  // 배율 걸음마다 바꾸면 그 카드 내용(터미널)까지 다시 래스터해 폰에서 흰 칸이 보였음(12-05, vault REF-term-zoom-flicker.md)
+  const uiS = useRef<number | null>(null)
+  const [, setUiTick] = useState(0)
   const markMoving = () => {
     const w = world.current
     if (!w) return
-    if (!moving.current) w.style.willChange = 'transform'
+    if (!moving.current) {
+      w.style.willChange = 'transform'
+      uiS.current = S.current.cam?.s ?? null
+    }
     clearTimeout(moving.current)
     moving.current = window.setTimeout(() => {
       moving.current = 0
       if (world.current) world.current.style.willChange = ''
+      if (uiS.current !== null) {
+        uiS.current = null
+        setUiTick((n) => n + 1)
+      }
     }, MOVING_IDLE_MS)
   }
   useEffect(() => () => clearTimeout(moving.current), [])
@@ -1211,6 +1222,7 @@ export function Board(p: BoardProps) {
     return [all.filter((e) => !e.over && !lift(e)), all.filter((e) => e.over), all.filter(lift)]
   }, [p.edges, p.focusOver, p.selected])
   const scaleNow = useRef(() => rendered.current?.s ?? 1).current
+  const us = uiS.current ?? cam?.s ?? 1 // 장식 크기용 배율(움직이는 동안 묶임, markMoving)
 
   return (
     <div ref={host} data-board-host="" data-board-cam={p.camMode ? '' : undefined} style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>
@@ -1240,7 +1252,7 @@ export function Board(p: BoardProps) {
           {/* CH1: 꼭짓점 zone = 그 항목이 보이는 층(z 같음 + DOM에서 먼저 = 자기 항목 아래·더 낮은 항목 위, 2026-11-25 OV) */}
           {p.mode === 'edit' && !p.selecting && p.canResize && p.items.flatMap((it) => {
             if (it.id === p.expanded?.id || drag?.id === it.id || carriedBy(drag, it) || p.canDrag?.(it.id) === false || !p.canResize!(it.id)) return []
-            const r = shownRects.get(it.id)!, z = RESIZE_ZONE / cam.s
+            const r = shownRects.get(it.id)!, z = RESIZE_ZONE / us
             const corners = CORNERS.map((c) => (
               <div
                 key={`${it.id}:${c}`} data-board-resize={it.id} data-board-corner={c} data-board-zone=""
@@ -1263,10 +1275,10 @@ export function Board(p: BoardProps) {
           {[...p.items.map((it) => {
             const r = shownRects.get(it.id)!
             const picked = !!p.selecting?.has(it.id), sel = p.selecting ? picked : p.selected === it.id, dragging = drag?.id === it.id, carried = carriedBy(drag, it), exp = p.expanded?.id === it.id
-            const ring = look.ring.width / cam.s // 화면 px 고정
-            const mark = p.markOf?.(it), mw = (look.ring.width + 1) / cam.s
-            const hs = (coarse ? look.handle.coarseSize : look.handle.size) / cam.s
-            const hh = (coarse ? look.handle.coarseHit : look.handle.hit) / cam.s
+            const ring = look.ring.width / us // 화면 px 고정
+            const mark = p.markOf?.(it), mw = (look.ring.width + 1) / us
+            const hs = (coarse ? look.handle.coarseSize : look.handle.size) / us
+            const hh = (coarse ? look.handle.coarseHit : look.handle.hit) / us
             return (
               <div
                 key={it.id}
@@ -1286,7 +1298,7 @@ export function Board(p: BoardProps) {
                   }}
                 />
                 {mark && <div data-board-mark="" style={{ position: 'absolute', inset: -(ring + mw), pointerEvents: 'none', borderStyle: 'solid', borderWidth: mw, borderColor: mark, borderRadius: radiusCss(shapeFor(it), ring + mw) }} />}
-                {picked && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />}
+                {picked && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={us} />}
                 {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} ink={look.handle.ink} font={look.press.font} size={snapResize(rsz.r0, rsz.r, rsz.corner, p.grid)} />}
                 {p.mode === 'edit' && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
                   CORNERS.map((c) => (
@@ -1297,7 +1309,7 @@ export function Board(p: BoardProps) {
                         cursor: c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize', display: 'grid', placeItems: 'center',
                       }}
                     >
-                      <div style={{ width: hs, height: hs, borderRadius: '50%', background: look.handle.color, border: `${2 / cam.s}px solid ${look.handle.border}`, boxSizing: 'border-box', pointerEvents: 'none' }} />
+                      <div style={{ width: hs, height: hs, borderRadius: '50%', background: look.handle.color, border: `${2 / us}px solid ${look.handle.border}`, boxSizing: 'border-box', pointerEvents: 'none' }} />
                     </div>
                   ))}
               </div>
