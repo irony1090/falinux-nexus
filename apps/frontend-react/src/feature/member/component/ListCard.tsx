@@ -1,6 +1,6 @@
-import { Box, ButtonBase, InputAdornment, TextField, Typography } from '@mui/material'
-import { mdiChevronLeft, mdiChevronRight, mdiMagnify, mdiPlus, mdiServerNetwork } from '@mdi/js'
-import { useEffect, useRef, useState } from 'react'
+import { Box, InputAdornment, TextField, Typography } from '@mui/material'
+import { mdiChevronLeft, mdiChevronRight, mdiFolderNetwork, mdiMagnify, mdiPlus, mdiServerNetwork } from '@mdi/js'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
@@ -24,7 +24,30 @@ import { CardBody, Empty, ErrorLine, inputSx, Row, Tag } from './parts'
 const Q_DELAY = 500 // 검색어는 입력이 멈추고 이만큼 뒤에 보냄
 
 export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
-  const { spec, cards, has, open } = useAdminDesk()
+  const { spec, cards } = useAdminDesk()
+  const admin = spec.page === 'admin'
+  const auth = useStore(authStore).auth
+  const myCount = useMyDevices({ size: 1 }, !admin).data?.total ?? 0 // 내 장비 개수(검색과 무관) — "N / 상한"
+  // 주소 일괄 변경 대상 = 열린 장비 카드(이동-Q1(대상), REF-device-move.md)
+  const openMains = cards.filter((c) => kindOfKey(c.key) === 'device').map((c) => mainKeyOf(c.key)).sort()
+  const openDevices = useMemberDeviceList(openMains, admin)
+  return (
+    <AdminFrame cardKey={cardKey} title={admin ? '목록' : '내 장비'} sub={admin ? undefined : `${myCount} / ${auth?.workerLimit ?? 0}`}>
+      <MemberListBody copy={copy} onPick={onPick} move={{ devices: openDevices, label: '열린 장비 supervisor 주소 변경', offTitle: '열린 장비 카드에 접속 중인 instance가 없습니다' }} />
+    </AdminFrame>
+  )
+}
+
+// 주소 일괄 변경: devices = 바꿀 대상(접속 중 instance가 하나도 없으면 꺼짐), what = 창 안내 글의 대상 이름
+export type MoveTarget = { devices: DeviceResponse[]; label: string; offTitle: string; what?: string }
+
+// 꺼진 칸에도 안내(title)가 뜨게 — MUI가 꺼진 버튼의 pointer-events를 없앰
+const offTitleSx = { '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default' } } as const
+
+// 목록 몸통(탭·검색·필터·줄 수·쪽 + 줄). 관리 탁자 목록 카드와 모아 보기 카드 `내 장비` 탭이 같이 씀.
+// lead = 맨 위 줄 왼쪽(탭 대신 넣을 것), onDir = 장비 줄 끝의 장비 디렉토리 열기(탁자에서만)
+export function MemberListBody({ copy, onPick, lead, move, onDir }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void }) {
+  const { spec, has, open } = useAdminDesk()
   const page = spec.page as MemberPage
   const admin = page === 'admin'
   const auth = useStore(authStore).auth
@@ -36,7 +59,7 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
   const users = useAdminUsers(usersTab ? params : { size: 1 }, admin)
   const adminDevs = useAdminDevices(usersTab ? { size: 1 } : params, admin)
   const myDevs = useMyDevices(params, !admin)
-  const myAll = useMyDevices({ size: 1 }, !admin) // 내 장비 개수(검색과 무관) — "N / 상한"
+  const myAll = useMyDevices({ size: 1 }, !admin) // 등록 상한 판단(검색과 무관)
   const devs = admin ? adminDevs : myDevs
   const cur = usersTab ? users : devs
   const items = cur.data?.items ?? []
@@ -70,6 +93,9 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
   const addOff = !admin && (!canRegister || myCount >= myLimit)
   const addTitle = admin ? '상한·권한과 상관없이 등록' : !canRegister ? '장비 등록 권한이 없습니다' : myCount >= myLimit ? `${myLimit}개까지 등록할 수 있습니다` : '장비 이름 등록'
 
+  const moveOn = move.devices.some((d) => d.instances.some((i) => i.online))
+  const [moving, setMoving] = useState(false)
+
   const tabs: Array<[MemberTab, string, number]> = [
     ['users', '회원', (usersTab ? users.data?.counts.all : users.data?.total) ?? 0],
     ['devices', '장비', (usersTab ? adminDevs.data?.total : adminDevs.data?.counts.all) ?? 0],
@@ -77,33 +103,13 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
   const range = total ? `${(s.page - 1) * s.size + 1}–${Math.min(s.page * s.size, total)} / ${total}` : '0건'
   const goPage = (p: number) => patch({ page: Math.max(1, Math.min(pages, p)) })
 
-  // 주소 일괄 변경 대상 = 열린 장비 카드(이동-Q1(대상), REF-device-move.md)
-  const openMains = cards.filter((c) => kindOfKey(c.key) === 'device').map((c) => mainKeyOf(c.key)).sort()
-  const openDevices = useMemberDeviceList(openMains, admin)
-  const anyOnline = openDevices.some((d) => d.instances.some((i) => i.online))
-  const [moving, setMoving] = useState(false)
-
-  const moveButton = (
-    <Box component="span" title={anyOnline ? '열린 장비 supervisor 주소 변경' : '열린 장비 카드에 접속 중인 instance가 없습니다'} sx={{ display: 'flex' }}>
-      <ButtonBase
-        data-act="move"
-        aria-label="열린 장비 supervisor 주소 변경"
-        disabled={!anyOnline}
-        onClick={() => setMoving(true)}
-        sx={{ minWidth: 36, pl: 1.25, pr: 0.75, color: 'text.secondary', '&:hover': { bgcolor: 'action.selected' }, '&.Mui-disabled': { opacity: 0.4 } }}
-      >
-        <MdiIcon path={mdiServerNetwork} />
-      </ButtonBase>
-    </Box>
-  )
-
   return (
-    <AdminFrame cardKey={cardKey} title={admin ? '목록' : '내 장비'} sub={admin ? undefined : `${myCount} / ${myLimit}`} actions={moveButton}>
-      <CardBody
+    <CardBody
         onPick={onPick}
         top={
           <Box sx={{ flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
             <Box sx={{ display: 'flex', alignItems: 'stretch', height: 36, borderBottom: 1, borderColor: 'divider' }}>
+              {lead}
               {admin && (
                 <CtGroup edge="l" role="group" aria-label="목록 종류" sx={{ height: 'auto' }}>
                   {tabs.map(([key, label, n]) => (
@@ -114,16 +120,19 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
                 </CtGroup>
               )}
               <Box sx={{ flex: 1 }} />
-              {!usersTab && (
-                <Box component="span" title={addTitle} sx={{ display: 'flex' }}>
-                  <CtGroup edge="r" sx={{ height: 'auto' }}>
-                    <CtSeg tone="primary" data-act="add" disabled={addOff} onClick={() => open(NEW_KEY)}>
-                      <MdiIcon path={mdiPlus} />
-                      {admin ? '대신 등록' : '장비 등록'}
-                    </CtSeg>
-                  </CtGroup>
-                </Box>
-              )}
+              <CtGroup edge="r" sx={{ height: 'auto' }}>
+                <CtSeg data-act="move" aria-label={move.label} title={moveOn ? move.label : move.offTitle} disabled={!moveOn} onClick={() => setMoving(true)} sx={offTitleSx}>
+                  <MdiIcon path={mdiServerNetwork} />
+                  주소 변경
+                </CtSeg>
+                {!usersTab && (
+                  <CtSeg tone="primary" data-act="add" title={addTitle} disabled={addOff} onClick={() => open(NEW_KEY)} sx={offTitleSx}>
+                    <MdiIcon path={mdiPlus} />
+                    {admin ? '대신 등록' : '장비 등록'}
+                  </CtSeg>
+                )}
+              </CtGroup>
+              {moving && !copy && <DeviceMoveDialog admin={admin} devices={move.devices} what={move.what} onClose={() => setMoving(false)} />}
             </Box>
             <Box sx={{ px: 1.25, pt: 1.25 }}>
               <TextField
@@ -206,19 +215,17 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
                 }
               />
             ))
-          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey))} />)}
+          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey))} onDir={onDir && (() => onDir(d))} />)}
         {!cur.isPending && !cur.isError && !items.length && (
           <Empty>{s.q || s.filter !== 'all' ? '조건에 맞는 항목이 없습니다' : usersTab ? '회원이 없습니다' : '등록된 장비가 없습니다'}</Empty>
         )}
         {cur.isPending && <Typography sx={{ p: 1.5, fontSize: 12, color: 'text.secondary' }}>불러오는 중…</Typography>}
-      </CardBody>
-      {moving && !copy && <DeviceMoveDialog admin={admin} devices={openDevices} onClose={() => setMoving(false)} />}
-    </AdminFrame>
+    </CardBody>
   )
 }
 
-// 장비 줄 — 목록 카드와 회원 카드가 같이 씀
-export function DeviceRow({ d, admin, owner = admin, opened, onClick }: { d: DeviceResponse; admin: boolean; owner?: boolean; opened?: boolean; onClick(): void }) {
+// 장비 줄 — 목록 카드와 회원 카드가 같이 씀. onDir가 있으면 줄 끝 = 상태 + 장비 디렉토리 열기 한 묶음(찰떡: 줄 끝 묶음은 쪼개지 않음)
+export function DeviceRow({ d, admin, owner = admin, opened, onClick, onDir }: { d: DeviceResponse; admin: boolean; owner?: boolean; opened?: boolean; onClick(): void; onDir?(): void }) {
   const labels = d.instances.map((i) => i.label).filter(Boolean)
   const sub = [owner && `주인 ${d.ownerNickname ?? d.ownerId}`, labels.length ? labels.join(', ') : `인스턴스 ${d.instances.length}`].filter(Boolean).join(' · ')
   const state = deviceState(d.instances)
@@ -230,7 +237,19 @@ export function DeviceRow({ d, admin, owner = admin, opened, onClick }: { d: Dev
       dot={<Dot on={state === 'on'} />}
       main={d.mainKey}
       sub={sub}
-      tags={<Tag tone={state === 'on' ? 'success' : state === 'off' ? 'plain' : 'dim'}>{deviceStateText(d.instances)}</Tag>}
+      tags={!onDir && <Tag tone={state === 'on' ? 'success' : state === 'off' ? 'plain' : 'dim'}>{deviceStateText(d.instances)}</Tag>}
+      end={
+        onDir && (
+          <CtGroup edge="r" size="sm" sx={{ alignSelf: 'center' }}>
+            <CtSeg tone={state === 'on' ? 'success' : 'txt'} sx={state === 'none' ? { color: 'text.secondary' } : undefined}>
+              {deviceStateText(d.instances)}
+            </CtSeg>
+            <CtSeg data-act="dir" aria-label="장비 디렉토리 열기" title={state === 'on' ? '장비 디렉토리 열기' : '접속 중인 instance가 없습니다'} disabled={state !== 'on'} onClick={onDir} sx={offTitleSx}>
+              <MdiIcon path={mdiFolderNetwork} size={16} />
+            </CtSeg>
+          </CtGroup>
+        )
+      }
     />
   )
 }

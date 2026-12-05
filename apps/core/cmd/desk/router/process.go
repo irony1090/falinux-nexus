@@ -58,8 +58,8 @@ func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.E
 }
 
 // ExecFile: 장비 디렉토리 파일 실행(폴더-4(실행)) — 본문 선배치 없이 Exec의 3~5단계만. 소유 = 폴더 주인(ownerID), 실행 = startedBy.
-// root = 방문자의 공유 뿌리(PathRoot, 주인 "")
-func (r *supervisorRouter) ExecFile(ownerID, startedBy int64, authKey, cmd string, args []string, cwd, root string, dirNodeID int64, tabID string) (string, error) {
+// root = 방문자의 공유 뿌리(PathRoot, 주인 ""). dirNodeID = 장비 카드를 연 폴더(NULL = 폴더 없는 주인 전용)
+func (r *supervisorRouter) ExecFile(ownerID, startedBy int64, authKey, cmd string, args []string, cwd, root string, dirNodeID pgtype.Int8, tabID string) (string, error) {
 	worker, _ := r.workers.Get(authKey)
 	entry, err := r.processManager.ExecFile(worker, authKey, cmd, args, cwd, dirNodeID, ownerID, startedBy)
 	if err != nil {

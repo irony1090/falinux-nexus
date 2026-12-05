@@ -1,9 +1,12 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-05 낮, 탁자 손질 마감 직후)
-1. 없음 — 사용자 지시를 기다린다. 마감한 것 = 카메라 모드 · 터미널 글꼴 고정(둘 다 master 머지·push) → `INDEX-desk-1205.md`
-2. **배포 끝(12-05 낮)**: 집 서버 = 사용자가 `home-update/261205-camfont` 배포(공개 `index-RI6Qt9Y2.js` 확인) · test3 = 14:33 `build/CURR/{desk,worker}` -> `261205-camfont`, `nexus-desk`·`nexus-worker` 재시작(8013 200, 보관 터미널 다시 붙음, worker는 집 서버에 재접속) → `REF-home-deploy-updater.md` "12-05 카메라·글꼴 묶음"
-3. 대화 모델 = Opus
+## 세션 시작 시 먼저 할 것 (12-06 새벽, 작업A·B 마감 직후)
+1. **작업A(배율 조정 중 터미널 깜빡임)·작업B(모아 보기 카드 `내 장비` 탭) 마감** — 사용자 test1 확인 뒤 "vault 정리, 커밋·머지, test3·집 서버 배포까지"(12-06):
+   - 작업A = `597f5ac`, master 머지 `f1038c9` → `REF-term-zoom-flicker.md`
+   - 작업B = 브랜치 `feat/root-devices` -> master 머지(해시는 history `root-devices.md` 끝) → `REF-root-devices.md`(결정 B-Q1~B-Q7, 폴더 없는 주인 전용 장비 디렉토리, 터미널은 숨기지 않음 (나))
+   - 배포: 이번 묶음은 **`apps/core` 서버 변경 있음**(카드 종류 devinfo·devnew, 폴더 없는 길, SQL 쿼리 — 마이그레이션·env 추가 없음) → 진행·결과 = `REF-home-deploy-updater.md` 맨 위 묶음 절
+   - 이전 마감 = 카메라 모드 · 터미널 글꼴 고정 → `INDEX-desk-1205.md`
+2. 대화 모델 = Opus
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
@@ -21,7 +24,7 @@
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜
-2026-12-05
+2026-12-06
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
 

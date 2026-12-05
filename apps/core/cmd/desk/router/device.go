@@ -267,9 +267,14 @@ func (r *supervisorRouter) labelMyInstance(c echo.Context) error {
 	return c.JSON(200, map[string]any{})
 }
 
+// deviceGetter: 장비 주인 확인이 읽는 것 — *deskdb.Queries가 채운다(시험은 가짜로)
+type deviceGetter interface {
+	GetDevice(ctx context.Context, mainKey string) (deskdb.Device, error)
+}
+
 // requireDeviceOwner: 장비 이름의 주인 == ownerID(폴더·노드 소유자) — 회원-6(실행 권한).
 // 공유받은 사람은 소유자 폴더를 거쳐 실행하므로 ownerID는 항상 폴더 소유자를 넘긴다(실행 계정 아님)
-func requireDeviceOwner(ctx context.Context, q *deskdb.Queries, mainKey string, ownerID int64) {
+func requireDeviceOwner(ctx context.Context, q deviceGetter, mainKey string, ownerID int64) {
 	d, err := q.GetDevice(ctx, mainKey)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))

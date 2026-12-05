@@ -14,6 +14,8 @@ const (
 	KindImage    = "image"
 	KindVideo    = "video"
 	KindTerminal = "terminal"
+	KindDevInfo  = "devinfo" // 장비 상세 — instance = 메인키(# 없음)
+	KindDevNew   = "devnew"  // 장비 등록 — 등록하면 같은 카드가 devinfo로 바뀜(POST /cards/:id/registered)
 )
 
 // 크기·자리 한계(탁자 px). INT 넘침과 실수로 생긴 값을 막는다
@@ -59,7 +61,7 @@ var Kinds = map[string]Kind{
 			}
 			return nil
 		}},
-	// node_id = 장비가 묶인 폴더, path "" = 최상위
+	// node_id = 장비가 묶인 폴더(nil = 폴더 없는 주인 전용), path "" = 최상위
 	KindDevice: {CanParent: true, HasHistory: true, PathRoot: true,
 		Default: Size{560, 420}, Min: Size{240, 160}, check: func(r Refs) error {
 			if err := deviceRefs(r); err != nil {
@@ -79,6 +81,8 @@ var Kinds = map[string]Kind{
 			}
 			return nil
 		}},
+	KindDevInfo: {OwnerOnly: true, Default: Size{480, 432}, Min: Size{368, 288}, check: devInfoRefs},
+	KindDevNew:  {OwnerOnly: true, Default: Size{480, 432}, Min: Size{368, 288}, check: noRefs},
 }
 
 func noRefs(r Refs) error {
@@ -88,9 +92,13 @@ func noRefs(r Refs) error {
 	return nil
 }
 
+// deviceRefs: NodeID는 없어도 된다(nil = 폴더 없는 주인 전용, Folderless). 0 이하는 "없음"과 섞이지 않게 거절
 func deviceRefs(r Refs) error {
-	if r.NodeID == nil || r.Instance == nil || !strings.Contains(*r.Instance, "#") || r.Path == nil {
-		return errors.New("장비 카드에 nodeId·instance·path가 없습니다")
+	if r.Instance == nil || !strings.Contains(*r.Instance, "#") || r.Path == nil {
+		return errors.New("장비 카드에 instance·path가 없습니다")
+	}
+	if r.NodeID != nil && *r.NodeID <= 0 {
+		return errors.New("장비 카드의 nodeId가 올바르지 않습니다")
 	}
 	if r.ProcessUID != nil {
 		return errors.New("장비 카드에는 processUid가 없습니다")
@@ -98,15 +106,29 @@ func deviceRefs(r Refs) error {
 	return nil
 }
 
+func devInfoRefs(r Refs) error {
+	if r.Instance == nil || *r.Instance == "" || strings.Contains(*r.Instance, "#") {
+		return errors.New("장비 상세 카드에 장비 이름(instance)이 없습니다")
+	}
+	if r.NodeID != nil || r.ProcessUID != nil || r.Path != nil {
+		return errors.New("장비 상세 카드에는 instance만 둘 수 있습니다")
+	}
+	return nil
+}
+
 func fileRefs(r Refs) error {
 	if err := deviceRefs(r); err != nil {
-		return errors.New("이미지·영상 카드에 nodeId·instance·path가 없습니다")
+		return errors.New("이미지·영상 카드의 nodeId·instance·path가 올바르지 않습니다")
 	}
 	if *r.Path == "" {
 		return errors.New("이미지·영상 카드에 파일 경로가 없습니다")
 	}
 	return nil
 }
+
+// Folderless: 폴더 없이 장비를 가리키는 카드인지(장비·이미지·영상 + node_id 없음) — 장비 주인 전용이라 방문자에게 안 준다.
+// hasNode = 그 카드(참조)에 node_id가 있는지
+func (k Kind) Folderless(hasNode bool) bool { return k.PathRoot && !hasNode }
 
 // Check: 종류가 있고 참조 열이 그 종류에 맞는지
 func Check(kind string, r Refs) error {

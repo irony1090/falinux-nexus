@@ -95,6 +95,10 @@ type cardOpenRequest struct {
 	At       *cardPoint `json:"at"` // 프론트가 놓을 자리를 직접 줌(끌어다 놓아 열기 등)
 }
 
+type cardRegisteredRequest struct {
+	MainKey string `json:"mainKey" validate:"required"`
+}
+
 type cardNameRequest struct {
 	Name string `json:"name" validate:"max=64"` // "" = 자동 제목으로 되돌림
 }
@@ -269,6 +273,11 @@ func requireCardPath(path string) {
 	}
 }
 
+// requireOwnDevice: 장비 상세 카드가 보여 줄 장비 — 탁자 주인의 장비만(관리자라도 남의 장비는 404)
+func requireOwnDevice(c echo.Context, ownerID int64, mainKey string) {
+	ownDevice(c.Request().Context(), TxQueries(c), ownerID, mainKey)
+}
+
 // requireCardRefs: 카드가 가리키는 것이 탁자 주인의 것인지 — 내 탁자의 카드는 내 노드·내 장비만
 func requireCardRefs(c echo.Context, ownerID int64, kind string, refs board.Refs) {
 	switch kind {
@@ -277,9 +286,16 @@ func requireCardRefs(c echo.Context, ownerID int64, kind string, refs board.Refs
 			requireOwnFolder(c, ownerID, *refs.NodeID)
 		}
 	case board.KindDevice, board.KindImage, board.KindVideo:
+		// nodeId 없음 = folderID 0 = 폴더 없는 주인 전용: requireDeviceFolder(ownerRoute)가 탁자 주인의 장비만 통과시킨다
 		main, _ := splitInstanceKey(*refs.Instance)
-		requireDeviceFolder(c, ownerID, *refs.NodeID, main)
+		var folderID int64
+		if refs.NodeID != nil {
+			folderID = *refs.NodeID // board.Check가 0 이하를 거절해 둠
+		}
+		requireDeviceFolder(c, ownerID, folderID, main)
 		requireCardPath(*refs.Path)
+	case board.KindDevInfo:
+		requireOwnDevice(c, ownerID, *refs.Instance)
 	}
 }
 
@@ -304,6 +320,10 @@ func (r *supervisorRouter) openCard(c echo.Context) error {
 	}
 	if kind.ServerOnly {
 		panic(web.Err(400, "직접 열 수 없는 카드입니다"))
+	}
+	// 폴더 없는 장비·이미지·영상 카드(nodeId 없음)도 주인 전용 — 방문자는 열 수 없다
+	if (kind.OwnerOnly || kind.Folderless(body.NodeID != nil)) && !acc.owner {
+		panic(web.Err(403, "방문자는 열 수 없는 카드입니다"))
 	}
 	refs := board.Refs{NodeID: body.NodeID, Instance: body.Instance, Path: body.Path}
 	if err := board.Check(body.Kind, refs); err != nil {
@@ -355,6 +375,10 @@ func (r *supervisorRouter) openCard(c echo.Context) error {
 	}
 	if parentCard != nil && !cardKind(*parentCard).CanParent {
 		panic(web.Err(400, "다른 카드를 열 수 없는 카드입니다"))
+	}
+	// 장비 카드에서 여는 장비·이미지·영상 카드는 부모와 같은 길(폴더 있음·없음)이어야 한다 — 두 길을 섞지 않는다
+	if parentCard != nil && kind.PathRoot && cardKind(*parentCard).PathRoot && parentCard.NodeID.Valid != (body.NodeID != nil) {
+		panic(web.Err(400, "연 카드와 nodeId가 맞지 않습니다"))
 	}
 	var parentID pgtype.Int8
 	// 연 카드가 그 사이 닫혔으면 부모 없이 놓는다(카드-라(부모가 닫혔으면)). 방문자는 부모가 있어야 한다
@@ -543,6 +567,35 @@ func (r *supervisorRouter) nameCard(c echo.Context) error {
 		return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card)) // 같은 값이면 rev·신호 없음
 	}
 	card, err := TxQueries(c).SetCardName(c.Request().Context(), deskdb.SetCardNameParams{ID: card.ID, Name: name})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	r.publishCardsAfterCommit(c, b.Hash, card.ID)
+	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// POST /cards/:id/registered {mainKey} — 장비 등록 카드를 같은 자리의 장비 상세 카드로 바꾼다(탁자 주인만, 자리·크기·부모·구역 그대로)
+func (r *supervisorRouter) registeredCard(c echo.Context) error {
+	sess := r.requireSession(c)
+	card, b, acc := requireCard(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	if !acc.owner {
+		panic(web.Err(404, "카드를 찾을 수 없습니다"))
+	}
+	body := bindBody[cardRegisteredRequest](c)
+	if card.Kind != board.KindDevNew {
+		panic(web.Err(400, "장비 등록 카드가 아닙니다"))
+	}
+	if err := board.Check(board.KindDevInfo, board.Refs{Instance: &body.MainKey}); err != nil {
+		panic(web.Err(400, "%v", err))
+	}
+	// 순서 의존: 탁자 행 -> 카드 행(closeCard와 같은 순서). 잠근 뒤 종류를 다시 본다 — 다른 탭이 먼저 바꿨을 수 있음
+	lockBoard(c, b.ID)
+	card = lockCard(c, card.ID)
+	if card.Kind != board.KindDevNew {
+		panic(web.Err(400, "장비 등록 카드가 아닙니다"))
+	}
+	requireOwnDevice(c, b.OwnerUserID, body.MainKey)
+	card, err := TxQueries(c).SetCardDevInfo(c.Request().Context(), deskdb.SetCardDevInfoParams{ID: card.ID, MainKey: body.MainKey})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

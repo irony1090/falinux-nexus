@@ -48,10 +48,25 @@ func mustProcessPerm(c echo.Context, userID int64, uid string) int16 {
 	return perm
 }
 
+// nodeQuerier: 노드 판정이 읽는 것 — *deskdb.Queries가 채운다(시험은 가짜로)
+type nodeQuerier interface {
+	NodePermission(ctx context.Context, arg deskdb.NodePermissionParams) (int16, error)
+	GetNodeByID(ctx context.Context, id int64) (deskdb.Node, error)
+}
+
 // requireNode는 판정을 통과한 노드와 단계를 반환한다.
 func requireNode(c echo.Context, userID, nodeID int64, min int16) (deskdb.Node, int16) {
-	perm := requireNodePerm(c, userID, nodeID, min)
-	node, err := TxQueries(c).GetNodeByID(c.Request().Context(), nodeID)
+	return nodeWithPerm(c.Request().Context(), TxQueries(c), userID, nodeID, min)
+}
+
+// nodeWithPerm: requireNode의 본문(요청 컨텍스트 없이 — 장비 판정 deviceFolder와 시험이 같이 씀)
+func nodeWithPerm(ctx context.Context, q nodeQuerier, userID, nodeID int64, min int16) (deskdb.Node, int16) {
+	perm, err := q.NodePermission(ctx, deskdb.NodePermissionParams{UserID: userID, NodeID: nodeID})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	checkPerm(perm, min, "노드를 찾을 수 없습니다")
+	node, err := q.GetNodeByID(ctx, nodeID)
 	if err != nil {
 		panic(web.Err(404, "노드를 찾을 수 없습니다"))
 	}

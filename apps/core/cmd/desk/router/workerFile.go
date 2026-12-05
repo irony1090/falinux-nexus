@@ -46,15 +46,12 @@ func fileExt(path string) string {
 	return strings.ToLower(name[i:])
 }
 
-// fileQuery: ?folderId(연 폴더) &path(파일 절대 경로) 검사 + 인가(DB). online = 지금 접속 중(아니면 보기는 사본으로).
+// fileQuery: ?folderId(연 폴더, 없으면 폴더 없는 주인 전용) &path(파일 절대 경로) 검사 + 인가(DB). online = 지금 접속 중(아니면 보기는 사본으로).
 // root = worker에 같이 보낼 공유 뿌리(주인 "")
 func (r *supervisorRouter) fileQuery(c echo.Context) (userID int64, authKey, root, path string, online bool) {
 	sess := r.requireVisitor(c) // 보기·probe만 부름(손님 열림, 초대-5)
 	mainKey, subKey := pathParam(c, "mainKey"), pathParam(c, "subKey")
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
-	if err != nil {
-		panic(web.Err(400, "잘못된 folderId입니다"))
-	}
+	folderID := queryFolderID(c)
 	path = c.QueryParam("path")
 	if path == "" {
 		panic(web.Err(400, "path가 없습니다"))

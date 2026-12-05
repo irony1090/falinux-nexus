@@ -18,9 +18,10 @@ export interface AdminFrameProps {
 export function AdminFrame({ cardKey, title, sub, tip, pill, actions, onClose, children }: AdminFrameProps) {
   const { spec } = useAdminDesk()
   const k = spec.kindOf(cardKey)
+  const note = spec.frameNote?.(cardKey)
   return (
     <FrameShell
-      kind="admin"
+      kind={spec.frameKind?.(cardKey) ?? 'admin'}
       icon={k.icon}
       color={k.color}
       pill={pill}
@@ -33,7 +34,14 @@ export function AdminFrame({ cardKey, title, sub, tip, pill, actions, onClose, c
         </>
       }
     >
-      {children}
+      {note ? (
+        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          {note}
+          <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>{children}</Box>
+        </Box>
+      ) : (
+        children
+      )}
     </FrameShell>
   )
 }

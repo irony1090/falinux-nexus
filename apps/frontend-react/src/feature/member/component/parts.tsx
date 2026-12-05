@@ -118,18 +118,16 @@ export function Tag({ tone = 'plain', children }: { tone?: TagTone; children: Re
   )
 }
 
-// 목록 줄: 누르면 그 카드를 엶. 이미 열린 항목은 옅은 파랑
-export function Row({ rowKey, opened, dot, main, sub, tags, onClick }: { rowKey: string; opened?: boolean; dot?: ReactNode; main: ReactNode; sub: ReactNode; tags?: ReactNode; onClick(): void }) {
+// 목록 줄: 누르면 그 카드를 엶. 이미 열린 항목은 옅은 파랑. end = 줄 오른쪽 벽의 버튼 묶음(줄 버튼 밖 — 버튼 안에 버튼을 못 넣음)
+export function Row({ rowKey, opened, dot, main, sub, tags, end, onClick }: { rowKey: string; opened?: boolean; dot?: ReactNode; main: ReactNode; sub: ReactNode; tags?: ReactNode; end?: ReactNode; onClick(): void }) {
   const cut = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-  return (
+  const paint = (t: Theme) => ({ borderBottom: 1, borderColor: 'divider', bgcolor: opened ? alpha(t.palette.primary.main, 0.08) : undefined, '&:hover': { bgcolor: opened ? alpha(t.palette.primary.main, 0.12) : 'action.hover' } })
+  const row = (
     <ButtonBase
       data-row={rowKey}
       data-open={opened ? '' : undefined}
       onClick={onClick}
-      sx={(t) => ({
-        display: 'flex', alignItems: 'center', gap: 1.25, width: '100%', minHeight: 52, py: 0.75, pl: 1.5, textAlign: 'left', borderBottom: 1, borderColor: 'divider',
-        bgcolor: opened ? alpha(t.palette.primary.main, 0.08) : undefined, '&:hover': { bgcolor: opened ? alpha(t.palette.primary.main, 0.12) : 'action.hover' },
-      })}
+      sx={[{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 52, py: 0.75, pl: 1.5, textAlign: 'left' }, end ? { flex: 1, minWidth: 0, pr: 1 } : { width: '100%' }, !end && paint]}
     >
       {dot}
       <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
@@ -144,6 +142,13 @@ export function Row({ rowKey, opened, dot, main, sub, tags, onClick }: { rowKey:
         {tags}
       </Box>
     </ButtonBase>
+  )
+  if (!end) return row
+  return (
+    <Box sx={[{ display: 'flex', alignItems: 'stretch' }, paint]}>
+      {row}
+      {end}
+    </Box>
   )
 }
 

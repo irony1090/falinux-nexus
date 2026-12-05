@@ -3,10 +3,11 @@ import { mdiClose } from '@mdi/js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MdiIcon } from '@/components/MdiIcon'
 import type { Card } from '../api/desk.api'
-import { KINDS, LEVEL, withName, type CardTitle } from '../kinds'
+import { folderless, KINDS, LEVEL, withName, type CardTitle } from '../kinds'
 import { useAutoTitle } from '../useCardTitle'
 import { useStore } from '@/common/util/useStore'
 import { nameCard, namingStore, startNaming } from '../store/desk.store'
+import { ZoneNote } from './ZoneNote'
 
 // 카드 틀(시안 가 v3): 바탕 + 1px 테두리 + 6px 모서리, 머리 띠 32px(종류 아이콘·제목 | 오른쪽 벽 창 버튼 묶음), 몸통 = children.
 // 머리 띠 = 이동 손잡이(Table의 canGrab이 data-card-head를 봄). 창 버튼 묶음은 data-board-ui라 보드가 누름을 가져가지 않음
@@ -28,6 +29,7 @@ export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = 
   const title = withName(card, titleProp ?? auto)
   const canName = card.level >= LEVEL.owner // 카드 이름은 탁자 주인만(이름-Q1(누가))
   const naming = useStore(namingStore) === card.id && canName
+  const unshared = card.level >= LEVEL.owner && card.zoneId !== null && folderless(card) // 모아 보기·장비 상세 카드와 같은 띠
   return (
     <FrameShell
       kind={card.kind}
@@ -49,7 +51,14 @@ export function CardFrame({ card, title: titleProp, pill, actions, closeTitle = 
         )
       }
     >
-      {children}
+      {unshared ? (
+        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <ZoneNote text="구역 사람에게 보이지 않는 카드입니다." />
+          <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>{children}</Box>
+        </Box>
+      ) : (
+        children
+      )}
     </FrameShell>
   )
 }

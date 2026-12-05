@@ -24,8 +24,8 @@ import (
 const uploadChunkMax = 1 << 20
 
 type uploadStartRequest struct {
-	FolderID  int64  `json:"folderId" validate:"required"` // 장비 타일을 연 폴더(인가)
-	Path      string `json:"path" validate:"required"`     // 받을 폴더(worker 절대 경로)
+	FolderID  int64  `json:"folderId"`                 // 장비 타일을 연 폴더(인가). 0·없음 = 폴더 없는 주인 전용
+	Path      string `json:"path" validate:"required"` // 받을 폴더(worker 절대 경로)
 	Name      string `json:"name" validate:"required"`
 	Size      int64  `json:"size" validate:"min=0"`
 	Overwrite bool   `json:"overwrite"` // Q23(같은 이름 파일): 확인 창에서 덮어쓰기를 골랐을 때만

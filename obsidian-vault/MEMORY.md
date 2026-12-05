@@ -101,6 +101,8 @@ sqlc.yaml  README.md  .gitignore
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
 - **탁자 손질 12-04~05(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정)** → `INDEX-desk-1205.md`
+- **폰 배율 변경 중 터미널 흰 깜빡임(12-05 마감, 머지 `f1038c9`)**: `REF-term-zoom-flicker.md`(원인 = 화면 px 고정 장식이 배율마다 바뀌어 터미널 다시 래스터, 움직이는 동안 묶음)
+- **모아 보기 카드 `내 장비` 탭(12-05~06 마감)**: `REF-root-devices.md`(서버 카드 종류 devinfo·devnew = OwnerOnly, 내 장비 페이지 카드를 `AdminDeskApi` 대리로 재사용 · **폴더 없는 주인 전용 장비 디렉토리 = `folderId` 0이면 장비 주인만, 판정 `workerDir.go` `ownerRoute` 한 곳**)
 - **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)

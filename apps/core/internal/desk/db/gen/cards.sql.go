@@ -476,7 +476,8 @@ type ListDeviceCardRootsRow struct {
 
 // ===== 판정에 쓰는 카드 조회 — S3(카드로 판정), REF-react-rework-s3.md =====
 // 그 사람이 든 구역 위의, 그 폴더에 묶인 장비를 보여 주는 카드들(장비·이미지·영상)의 뿌리 경로와 단계.
-// 경로가 뿌리 아래인지는 Go(board.PathUnder)가 본다 — 장비 판정은 requireDeviceAccess 한 곳
+// 경로가 뿌리 아래인지는 Go(board.PathUnder)가 본다 — 장비 판정은 requireDeviceAccess 한 곳.
+// 폴더 없는 카드(node_id NULL = 주인 전용)는 node_id 비교에서 빠진다 = 방문자 판정의 근거가 되지 않는다
 func (q *Queries) ListDeviceCardRoots(ctx context.Context, arg ListDeviceCardRootsParams) ([]ListDeviceCardRootsRow, error) {
 	rows, err := q.db.Query(ctx, listDeviceCardRoots, arg.UserID, arg.NodeID)
 	if err != nil {
@@ -596,7 +597,7 @@ UNION
 SELECT m.user_id, COALESCE(c.instance, '')::text AS instance, COALESCE(c.path, '')::text AS path
 FROM cards c
 JOIN zone_members m ON m.zone_id = c.zone_id
-WHERE c.kind = ANY($1::text[])
+WHERE c.kind = ANY($1::text[]) AND c.node_id IS NOT NULL
 `
 
 type ListViewerCardsRow struct {
@@ -606,6 +607,7 @@ type ListViewerCardsRow struct {
 }
 
 // 파일을 보여 주는 카드(종류 목록은 Go의 종류 표가 줌)와 그것을 볼 수 있는 사람(주인 + 카드 구역의 사람) — 보기 사본 정리
+// 폴더 없는 카드(node_id NULL = 주인 전용)는 구역 사람이 못 보므로 주인 쪽에만 센다
 func (q *Queries) ListViewerCards(ctx context.Context, kinds []string) ([]ListViewerCardsRow, error) {
 	rows, err := q.db.Query(ctx, listViewerCards, kinds)
 	if err != nil {
@@ -861,6 +863,52 @@ func (q *Queries) RaiseChildren(ctx context.Context, arg RaiseChildrenParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const setCardDevInfo = `-- name: SetCardDevInfo :one
+UPDATE cards
+SET kind = 'devinfo', instance = $1::text, state = '{}', rev = rev + 1, updated_at = NOW()
+WHERE id = $2 AND kind = 'devnew'
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+`
+
+type SetCardDevInfoParams struct {
+	MainKey string
+	ID      int64
+}
+
+// 장비 등록 카드 -> 장비 상세 카드(자리·크기·부모·구역 그대로). 탁자 행·카드 행을 잠근 뒤에 부를 것
+func (q *Queries) SetCardDevInfo(ctx context.Context, arg SetCardDevInfoParams) (Card, error) {
+	row := q.db.QueryRow(ctx, setCardDevInfo, arg.MainKey, arg.ID)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.BoardID,
+		&i.Kind,
+		&i.ParentID,
+		&i.X,
+		&i.Y,
+		&i.W,
+		&i.H,
+		&i.Z,
+		&i.Rev,
+		&i.ZoneID,
+		&i.NodeID,
+		&i.ProcessUid,
+		&i.Instance,
+		&i.Path,
+		&i.State,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RootNodeID,
+		&i.RootPath,
+		&i.Name,
+		&i.SnapSlot,
+		&i.PreW,
+		&i.PreH,
+	)
+	return i, err
 }
 
 const setCardName = `-- name: SetCardName :one

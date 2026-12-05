@@ -36,7 +36,7 @@ export async function gShared() {
       await R.locator('[data-root-list] [data-node-id]').first().waitFor()
     }
     await open()
-    check('탭 둘: 카드 목록·내 루트', (await R.locator('[data-root-tabs] [data-tab]').count()) === 2 && (await R.locator('[data-tab="cards"]').innerText()).includes('카드 목록') && (await R.locator('[data-tab="root"]').innerText()).includes('내 루트'))
+    check('탭 셋: 카드 목록·내 루트·내 장비', (await R.locator('[data-root-tabs] [data-tab]').count()) === 3 && (await R.locator('[data-tab="cards"]').innerText()).includes('카드 목록') && (await R.locator('[data-tab="root"]').innerText()).includes('내 루트') && (await R.locator('[data-tab="devices"]').innerText()).includes('내 장비'))
     check('처음 = 카드 목록 탭', (await R.locator('[data-root-list]').count()) === 0)
     await toRoot()
     const rows = await R.locator('[data-root-list] [data-node-id]').allInnerTexts()

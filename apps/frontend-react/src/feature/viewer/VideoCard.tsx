@@ -5,6 +5,7 @@ import type { CatchErrorResponse } from '@/common/api/api.util'
 import { CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
+import { folderIdOf } from '@/feature/desk/api/desk.api'
 import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { LEVEL } from '@/feature/desk/kinds'
 import { getVideoPosition, probeWorkerFile, saveVideoPosition, viewFileUrl } from '@/feature/worker/api/worker.api'
@@ -23,11 +24,11 @@ export function VideoCard({ card, onPick, onClose, copy }: CardBodyProps) {
     <CardFrame card={card} onClose={onClose}>
       <Box data-board-ui="" onPointerDownCapture={onPick} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <Box sx={{ position: 'relative', flex: 1, minHeight: 0 }}>
-          {viewKindOf(path) === 'video' && card.instance && card.nodeId !== null ? (
+          {viewKindOf(path) === 'video' && card.instance ? (
             copy ? (
               <FrameCopy cardId={card.id} />
             ) : (
-              <VideoView cardId={card.id} canDownload={card.level >= LEVEL.operate} instance={card.instance} folderId={card.nodeId} path={path} />
+              <VideoView cardId={card.id} canDownload={card.level >= LEVEL.operate} instance={card.instance} folderId={folderIdOf(card)} path={path} />
             )
           ) : (
             <ViewNotice cover icon={mdiFileQuestionOutline} text="이 형식은 아직 볼 수 없습니다" />

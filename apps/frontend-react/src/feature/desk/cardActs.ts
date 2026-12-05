@@ -4,7 +4,7 @@ import { createStore, type ReadStore } from '@/common/util/store'
 import { adoptUnregistered, execProcess, execWorkerFile, type ExecPlace, type ExecResponse, type ProcessType } from '@/feature/process/api/process.api'
 import { registerExec } from '@/feature/process/store/term.store'
 import { listWorkerInstances, listWorkers, type WorkerInstanceResponse, type WorkerResponse } from '@/feature/worker/api/worker.api'
-import { goCard as apiGoCard, type Card, type GoCardRequest, type OpenCardRequest } from './api/desk.api'
+import { folderIdOf, goCard as apiGoCard, type Card, type GoCardRequest, type OpenCardRequest } from './api/desk.api'
 import { applyCard, deskStore, openCard } from './store/desk.store'
 
 // 카드 몸통이 같이 쓰는 동작(F4-1(공용 바탕), vault REF-react-rework-f4.md): 새 카드 열기 · 실행 -> 터미널 카드 · 열린 카드로 가기 · 카드별 진행 표시
@@ -126,18 +126,35 @@ export async function openDeviceDir(card: Card, folder: { id: number; name: stri
   if (key) return openFrom(card, { kind: 'device', nodeId: folder.id, instance: key, path: '' })
 }
 
+// 모아 보기 카드 `내 장비` 탭: 내 장비의 디렉토리 카드를 폴더 없이 엶(nodeId 없음 = 주인 전용, REF-root-devices.md).
+// 접속 중 인스턴스 1개 = 바로, 여럿 = 고르기 창. 이미 연 카드가 있으면 그 카드로
+export async function openOwnDeviceDir(card: Card, d: { mainKey: string; instances: WorkerInstanceResponse[] }): Promise<unknown> {
+  const workers = d.instances.filter((i) => i.online)
+  if (!workers.length) return
+  let key: string | null = workers[0]!.instanceKey
+  if (workers.length > 1) {
+    pick.get()?.resolve(null)
+    key = await new Promise((resolve) => pick.set({ title: `장비 디렉토리 열기: ${d.mainKey}`, workers, offline: d.instances.filter((i) => !i.online), resolve }))
+  }
+  if (!key) return
+  // 이 모아 보기 카드에서 그 instance로 이미 연 카드가 있으면 그 카드로(장비 상세 카드와 같음)
+  const same = [...deskStore.get().cards.values()].find((c) => c.kind === 'device' && c.nodeId === null && c.instance === key && c.parentId === card.id)
+  if (same) return revealCard(same.id)
+  return openFrom(card, { kind: 'device', instance: key, path: '' })
+}
+
 // 장비 카드: 파일 실행·셸·편집기(cmd = 파일 경로 또는 셸·편집 토큰, cwd = 보고 있던 폴더)
 export const SHELL_CMD = '{WORKER_SHELL}'
 export const EDITOR_CMD = '{WORKER_EDITOR}'
 export function execFile(card: Card, cmd: string, cwd: string, args?: string[]) {
-  if (!card.instance || card.nodeId === null) return
-  const instance = card.instance, folderId = card.nodeId
+  if (!card.instance) return
+  const instance = card.instance, folderId = folderIdOf(card)
   return execFrom(card, (place) => execWorkerFile(instance, { folderId, cmd, cwd, args, place }))
 }
 
 // 장비 카드: 미등록 process 가져오기(F4-Q6(장비 카드 메뉴)) — 장비 카드 옆에 터미널 카드
 export function adoptProcess(card: Card, uid: string) {
-  if (!card.instance || card.nodeId === null) return
-  const instance = card.instance, folderId = card.nodeId
+  if (!card.instance) return
+  const instance = card.instance, folderId = folderIdOf(card)
   return execFrom(card, (place) => adoptUnregistered(instance, uid, { folderId, place }))
 }

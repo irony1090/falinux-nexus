@@ -1,8 +1,6 @@
 package router
 
 import (
-	"strconv"
-
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/web"
 
@@ -62,14 +60,11 @@ func (r *supervisorRouter) listNodeRuns(c echo.Context) error {
 }
 
 // listDeviceRuns: 루트 장비 타일 터미널 탭 = 그 장비(main_key)의 볼 수 있는 process 전부 — 이동-3(장비 목록 API), REF-worker-dir-board.md.
-// ?folderId= 연 폴더(장비 디렉토리와 같은 인가, 인스턴스 접속 여부는 안 봄)
+// ?folderId= 연 폴더(장비 디렉토리와 같은 인가, 인스턴스 접속 여부는 안 봄). 없으면 폴더 없는 주인 전용
 func (r *supervisorRouter) listDeviceRuns(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	mainKey := pathParam(c, "mainKey")
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
-	if err != nil {
-		panic(web.Err(400, "잘못된 folderId입니다"))
-	}
+	folderID := queryFolderID(c)
 	requireDeviceAccess(c, sess.Data.ID, folderID, mainKey, "").require(deskdb.PermView) // 그 장비의 카드가 하나라도 내게 보이면(목록은 볼 수 있는 process만)
 
 	sub, err := TxQueries(c).ListVisibleRunsOnDevice(c.Request().Context(), deskdb.ListVisibleRunsOnDeviceParams{UserID: sess.Data.ID, MainKey: mainKey})

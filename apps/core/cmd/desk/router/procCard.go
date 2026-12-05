@@ -112,8 +112,9 @@ func defaultBoard(c echo.Context, userID int64) deskdb.Board {
 // resolveExecPlace: 실행 전에 탁자 인가와 자리를 확인한다 — 틀리면 실행하지 않는다.
 // ownerID = 생길 process의 주인(노드·장비 폴더의 주인). 카드는 그 사람의 탁자에만 놓는다(내 탁자의 카드는 내 것만 = 재공유 막음).
 // 방문자(조작 이상)는 실행한 카드(parentId)가 있어야 하고, under(그 카드) = 실행 대상이 그 카드의 공유 뿌리 아래여야 한다 —
-// 아니면 다른 구역에서 닿은 것을 이 구역 사람들에게 보이게 올리는 셈이 된다
-func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, under func(parent deskdb.Card) bool) execSpot {
+// 아니면 다른 구역에서 닿은 것을 이 구역 사람들에게 보이게 올리는 셈이 된다.
+// fits(그 카드) = 주인에게도 보는 조건(nil = 없음): 요청과 섞일 수 없는 부모면 400(sameFolderRoute)
+func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, under, fits func(parent deskdb.Card) bool) execSpot {
 	if place == nil {
 		place = &execPlace{}
 	}
@@ -159,6 +160,9 @@ func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, u
 	if !cardKind(parent).CanParent {
 		panic(web.Err(400, "다른 카드를 열 수 없는 카드입니다"))
 	}
+	if fits != nil && !fits(parent) {
+		panic(web.Err(400, "실행한 카드와 folderId가 맞지 않습니다"))
+	}
 	if !acc.owner {
 		if !under(parent) {
 			panic(web.Err(403, "공유된 범위 밖입니다"))
@@ -168,6 +172,19 @@ func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, u
 	rect := cardRect(parent)
 	spot.parentID, spot.was = place.ParentID, &rect
 	return spot
+}
+
+// sameFolderRoute: 부모가 장비를 가리키는 카드면 요청과 같은 길이어야 한다 — 폴더 있는 카드 + folderId 0, 폴더 없는 카드 + folderId 있음을
+// 섞지 못하게(process의 dir_node_id가 실행한 카드와 어긋나지 않게). 장비 카드가 아닌 부모는 안 본다
+func sameFolderRoute(folderID int64) func(parent deskdb.Card) bool {
+	return func(parent deskdb.Card) bool {
+		return !cardKind(parent).PathRoot || parent.NodeID.Valid == (folderID != 0)
+	}
+}
+
+// dirNode: 장비 실행 process의 dir_node_id — folderID 0(폴더 없는 주인 전용)이면 NULL
+func dirNode(folderID int64) pgtype.Int8 {
+	return pgtype.Int8{Int64: folderID, Valid: folderID != 0}
 }
 
 // spotOnBoard: 그 탁자에서 새 카드가 놓일 자리와 구역(S1 자리 계산). 탁자 행을 잠근 뒤에 부를 것.

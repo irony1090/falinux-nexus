@@ -34,7 +34,9 @@ WHERE u.id = ANY($1::bigint[])
     OR EXISTS (SELECT 1 FROM devices d WHERE d.main_key = $2::text AND d.owner_user_id = u.id)
     OR EXISTS (SELECT 1 FROM nodes n WHERE n.device_key = $2::text AND node_permission(u.id, n.id) >= 10)
     OR EXISTS (SELECT 1 FROM cards c JOIN zone_members m ON m.zone_id = c.zone_id AND m.user_id = u.id
-               WHERE c.instance IS NOT NULL AND regexp_replace(c.instance, '#[^#]*$', '') = $2::text))
+               -- '#' 없는 instance(장비 상세 카드)·node_id 없는 카드(폴더 없는 장비 카드)는 주인만 본다 — 빼야 방문자에게 메인키·상태가 안 샌다
+               WHERE c.instance LIKE '%#%' AND c.node_id IS NOT NULL
+                 AND regexp_replace(c.instance, '#[^#]*$', '') = $2::text))
 `
 
 type FilterDeviceWatchersParams struct {
@@ -130,7 +132,7 @@ WHERE ($1::text = '' OR wi.main_key = $1::text)
                        WHERE n.device_key IS NOT NULL AND node_permission($2, n.id) >= 10)
     OR wi.main_key || '#' || wi.sub_key IN (SELECT c.instance FROM cards c
                        JOIN zone_members m ON m.zone_id = c.zone_id AND m.user_id = $2
-                       WHERE c.instance IS NOT NULL))
+                       WHERE c.instance IS NOT NULL AND c.node_id IS NOT NULL))
 ORDER BY wi.main_key, wi.sub_key
 `
 
@@ -140,6 +142,7 @@ type ListVisibleWorkerInstancesParams struct {
 }
 
 // 명부 보이는 범위(회원-6(실행 권한)) = 내 장비 이름 + 내가 볼 수 있는 폴더에 지정된 장비 + 내가 든 구역 위 카드의 인스턴스(시험-F5-1). main_key = ” 이면 그 안 전부
+// 폴더 없는 장비 카드(node_id NULL = 주인 전용)는 구역 위에 있어도 방문자에게 안 보이므로 뺀다
 func (q *Queries) ListVisibleWorkerInstances(ctx context.Context, arg ListVisibleWorkerInstancesParams) ([]WorkerInstance, error) {
 	rows, err := q.db.Query(ctx, listVisibleWorkerInstances, arg.MainKey, arg.UserID)
 	if err != nil {

@@ -1,21 +1,26 @@
 import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material'
 import { mdiScriptTextOutline } from '@mdi/js'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
+import { useMemberDeviceList, useMyDevices } from '@/feature/member/api/queries'
+import { MemberListBody, type MoveTarget } from '@/feature/member/component/ListCard'
 import { useListChildren } from '@/feature/node/api/node.api'
+import { authStore } from '@/feature/user/store/auth.store'
 import { openScriptEdit } from '@/feature/folder/store/scriptEdit'
 import { levelOf } from '@/feature/folder/util/rules'
 import type { Card, CardKind } from '../api/desk.api'
-import { openFrom } from '../cardActs'
+import { openFrom, openOwnDeviceDir } from '../cardActs'
 import { KINDS, LEVEL } from '../kinds'
+import { MemberHost } from './MemberCards'
 import { useCardTitle } from '../useCardTitle'
 import { ZoneNote } from './ZoneNote'
 
-// 모아 보기 카드: 탭 둘(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점)
-type Tab = 'cards' | 'root'
+// 모아 보기 카드: 탭 셋(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점) + 내 장비(내 장비 페이지 목록, REF-root-devices.md)
+type Tab = 'cards' | 'root' | 'devices'
 
-export function RootCardBody({ card, cards, onPick, titleFor }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined }) {
+export function RootCardBody({ card, cards, onPick, titleFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
   const [tab, setTab] = useState<Tab>('cards')
   return (
     <Box data-board-ui="" sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -27,13 +32,49 @@ export function RootCardBody({ card, cards, onPick, titleFor }: { card: Card; ca
           <CtSeg data-tab="root" tone={tab === 'root' ? 'accent' : 'plain'} onClick={() => setTab('root')}>
             내 루트
           </CtSeg>
+          <CtSeg data-tab="devices" tone={tab === 'devices' ? 'accent' : 'plain'} onClick={() => setTab('devices')}>
+            내 장비
+          </CtSeg>
         </CtGroup>
       </Box>
       {card.level >= LEVEL.owner && card.zoneId !== null && <ZoneNote text="구역 사람에게 보이지 않는 카드입니다." />}
-      <Box data-board-scroll="" sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        {tab === 'cards' ? <CardList cards={cards} onPick={onPick} titleFor={titleFor} /> : <RootList card={card} />}
-      </Box>
+      {tab === 'devices' ? (
+        <Box sx={{ flex: 1, minHeight: 0 }}>
+          <MemberHost card={card}>
+            <DeviceTab card={card} cards={cards} copy={copy} />
+          </MemberHost>
+        </Box>
+      ) : (
+        <Box data-board-scroll="" sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+          {tab === 'cards' ? <CardList cards={cards} onPick={onPick} titleFor={titleFor} /> : <RootList card={card} />}
+        </Box>
+      )}
     </Box>
+  )
+}
+
+// 내 장비 탭: 목록 몸통 + 맨 위 줄 왼쪽 개수 "N / 상한" + 줄 끝의 장비 디렉토리 열기.
+// 주소 변경 대상(작업B-Q1(주소 변경 대상)) = 탁자에 열린 장비 상세 카드의 장비(접속 중 instance 전부) + 열린 장비 디렉토리 카드의 instance
+function DeviceTab({ card, cards, copy }: { card: Card; cards: readonly Card[]; copy: boolean }) {
+  const dirs = useMemo(() => new Set(cards.filter((c) => c.kind === 'device' && c.instance).map((c) => c.instance!)), [cards])
+  const infos = useMemo(() => new Set(cards.filter((c) => c.kind === 'devinfo' && c.instance).map((c) => c.instance!)), [cards])
+  const mains = useMemo(() => [...new Set([...infos, ...[...dirs].map((k) => k.slice(0, k.lastIndexOf('#')))])].sort(), [dirs, infos])
+  const devices = useMemberDeviceList(mains, false).map((d) => (infos.has(d.mainKey) ? d : { ...d, instances: d.instances.filter((i) => dirs.has(i.instanceKey)) }))
+  const count = useMyDevices({ size: 1 }, true).data?.total ?? 0
+  const limit = useStore(authStore).auth?.workerLimit ?? 0
+  const move: MoveTarget = { devices, label: '열린 장비 supervisor 주소 변경', offTitle: '열린 장비 상세·장비 디렉토리 카드에 접속 중인 instance가 없습니다', what: '열린 장비 상세·장비 디렉토리 카드' }
+  return (
+    <MemberListBody
+      copy={copy}
+      onPick={() => {}}
+      move={move}
+      onDir={(d) => void openOwnDeviceDir(card, d)}
+      lead={
+        <Typography data-device-count="" noWrap sx={{ flex: '0 1 auto', minWidth: 0, alignSelf: 'center', pl: 1.5, pr: 0.5, fontSize: 12, color: 'text.secondary' }}>
+          {count} / {limit}
+        </Typography>
+      }
+    />
   )
 }
 
@@ -88,7 +129,7 @@ function RootList({ card }: { card: Card }) {
     </Box>
   )
 }
-const ORDER: CardKind[] = ['terminal', 'folder', 'device', 'image', 'video']
+const ORDER: CardKind[] = ['terminal', 'folder', 'device', 'image', 'video', 'devinfo', 'devnew']
 const byKind = (cards: readonly Card[]) => ORDER.map((k) => ({ kind: k, list: cards.filter((c) => c.kind === k).sort((a, b) => a.id - b.id) })).filter((g) => g.list.length)
 
 // 목록 번호(Ctrl+Alt+숫자, 결정-E): 목록 순서대로 탁자에 보이는 카드만 1~9(내가 치운 터미널 카드는 번호 없음)

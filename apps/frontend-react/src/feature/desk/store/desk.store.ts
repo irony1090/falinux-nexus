@@ -134,14 +134,21 @@ export async function moveCard(id: number, body: PatchCardRequest) {
 
 export const frontCard = (id: number) => moveCard(id, { front: true })
 
+// 닫기 중복(장비 상세 카드 = 삭제 성공 + 장비 404가 둘 다 닫음, 다른 창이 먼저 닫음): 같은 카드 요청 중이면 안 보냄, 404 = 이미 닫힘으로 조용히 지움 — REF-root-devices.md
+const closing = new Set<number>()
 export async function closeCard(id: number, all = false) {
+  if (closing.has(id)) return
+  closing.add(id)
   try {
     const r = await api.closeCard(id, all)
     if ('kind' in r) return upsert(r as Card) // 터미널 카드: 내 화면에서만 치움(hidden)
     remove(id)
     if (r.raised?.length) void refetch(r.raised)
   } catch (e) {
-    notify(errText(e))
+    if ((e as CatchErrorResponse)?.status === 404) remove(id)
+    else notify(errText(e))
+  } finally {
+    closing.delete(id)
   }
 }
 

@@ -626,18 +626,21 @@ def open_refs():
         ("folder + instance", dict(kind="folder", instance=INST)),
         ("folder + path", dict(kind="folder", path="/x")),
         ("folder + nodeId + instance + path", dict(kind="folder", nodeId=E.nf[0], instance=INST, path="")),
-        ("device: nodeId 없음", dict(kind="device", instance=INST, path="")),
+        ("device: nodeId 없음 + 남의 장비", dict(kind="device", instance=MAIN + "-b#abcd0001", path="")),
+        ("device: nodeId 0", dict(kind="device", nodeId=0, instance=INST, path="")),
         ("device: instance 없음", dict(kind="device", nodeId=E.dev, path="")),
         ("device: instance에 # 없음", dict(kind="device", nodeId=E.dev, instance="nohash", path="")),
         ("device: path 없음(null)", dict(kind="device", nodeId=E.dev, instance=INST, path=None)),
         ("device: path 키 빠짐", dict(kind="device", nodeId=E.dev, instance=INST)),
         ("device: 참조 전부 없음", dict(kind="device")),
-        ("image: nodeId 없음", dict(kind="image", instance=INST, path="/a.png")),
+        ("image: nodeId 없음 + 남의 장비", dict(kind="image", instance=MAIN + "-b#abcd0001", path="/a.png")),
+        ("image: nodeId 0", dict(kind="image", nodeId=0, instance=INST, path="/a.png")),
         ("image: instance 없음", dict(kind="image", nodeId=E.dev, path="/a.png")),
         ("image: instance에 # 없음", dict(kind="image", nodeId=E.dev, instance="nohash", path="/a.png")),
         ("image: path 없음", dict(kind="image", nodeId=E.dev, instance=INST)),
         ("image: path가 빈 문자열(파일이 아님)", dict(kind="image", nodeId=E.dev, instance=INST, path="")),
-        ("video: nodeId 없음", dict(kind="video", instance=INST, path="/a.mp4")),
+        ("video: nodeId 없음 + 남의 장비", dict(kind="video", instance=MAIN + "-b#abcd0001", path="/a.mp4")),
+        ("video: nodeId 0", dict(kind="video", nodeId=0, instance=INST, path="/a.mp4")),
         ("video: instance 없음", dict(kind="video", nodeId=E.dev, path="/a.mp4")),
         ("video: instance에 # 없음", dict(kind="video", nodeId=E.dev, instance="nohash", path="/a.mp4")),
         ("video: path 없음", dict(kind="video", nodeId=E.dev, instance=INST)),
@@ -652,6 +655,13 @@ def open_refs():
         s, b = openc(h, **body)
         chk(f"참조·종류 검사: {why} = 거절", reject(s), (s, b))
     chk("거절된 열기는 카드를 만들지 않음", len(board_of(A, h)["cards"]) == before, len(board_of(A, h)["cards"]))
+    hb = new_board(E.B, "refs-b")
+    for kind, path in (("device", ""), ("image", "/a.png"), ("video", "/a.mp4")):
+        # 폴더 없는 카드(nodeId 없음) = 장비 주인만(REF-root-devices.md)
+        s, b = openc(h, kind=kind, instance=INST, path=path)
+        chk(f"{kind}: nodeId 없음 + 주인의 장비 = 열림(201, nodeId = null)", s == 201 and D(b).get("nodeId") is None and D(b).get("instance") == INST, (s, b))
+        s, b = openc(hb, c=E.B, kind=kind, instance=INST, path=path)
+        chk(f"{kind}: nodeId 없음 + 다른 회원이 남의 장비 = 404", s == 404, (s, b))
     skip("process를 담지 않는 종류에 processUid가 차 있으면 거절", "열기 본문에 processUid 칸이 없어 API로 만들 수 없는 조합(terminal 카드 = S2 이후)")
 
 
