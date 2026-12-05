@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DragSession, type DragPoint } from '@/common/util/dragSession'
 import { createStore, type ReadStore } from '@/common/util/store'
-import type { BoardHandle } from '@/board'
+import { edgePush, type BoardHandle } from '@/board'
 import type { DirEntry } from '@/feature/worker/api/worker.api'
 import type { DeviceSpot } from '@/feature/worker/store/transfers'
 import type { ClipNode } from '@/feature/folder/util/rules'
@@ -81,8 +81,6 @@ const HOLD_MS = 500
 const LIFT_SLOP = 8 // 터치: 들린 뒤 이만큼 움직이면 끌기
 const SCROLL_EDGE = 32 // 목록 위·아래 끝 이만큼 안이면 자동 스크롤
 const SCROLL_SPEED = 12
-const PAN_EDGE = 28 // 탁자 가장자리 이만큼 안이면 카메라 이동
-const PAN_SPEED = 14
 
 export interface CellDragOpts<T> {
   card: Card
@@ -169,10 +167,7 @@ export function useCellDrag<T>(o: CellDragOpts<T>) {
     const host = document.querySelector<HTMLElement>('[data-board-host]')
     const board = boardOf()
     if (host && board) {
-      const r = host.getBoundingClientRect()
-      const k = (v: number) => Math.min(PAN_SPEED, (v / PAN_EDGE) * PAN_SPEED)
-      const dx = p.x < r.left + PAN_EDGE ? k(r.left + PAN_EDGE - p.x) : p.x > r.right - PAN_EDGE ? -k(p.x - (r.right - PAN_EDGE)) : 0
-      const dy = p.y < r.top + PAN_EDGE ? k(r.top + PAN_EDGE - p.y) : p.y > r.bottom - PAN_EDGE ? -k(p.y - (r.bottom - PAN_EDGE)) : 0
+      const { x: dx, y: dy } = edgePush(p, host.getBoundingClientRect()) // 카드 끌기·영역 그리기와 같은 값
       if (dx || dy) {
         board.nudge(dx, dy)
         moved = true

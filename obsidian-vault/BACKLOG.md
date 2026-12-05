@@ -18,6 +18,7 @@
 - **로고 뒤 안 돌린 시험** · 12-04 · 다음에 프론트 시험을 돌릴 때 · 손님 알약(로고만 남으면 화면 읽기 이름 없음)·`f2-desk`·`f5` 묶음 → `REF-react-rework-theme.md` "고침 + 로고"
 - **갈아탄 뒤 넣을 것** · 12-04 · 집 서버 갈아탄 뒤 · 설정 "앱 단축키 끄기"(`pages/Table.tsx` TODO) · 탁자 알림(위 줄) — M-Q2에서 "테마만 먼저"로 정함
 - **시험-F4-7(`f2-desk` 멈춤)** · 12-02 · 다시 멈추면 · 기계 부하가 높을 때 `cam` 묶음이 출력 없이 멈춰 5분 제한에 걸림(재현 2/6) → `REF-react-rework-f4-test.md` "고친 것"
+- **집 서버 재부팅 뒤 404 화면(재현 안 됨)** · 12-05 · 다시 나면 · PC에서 `nexus.irony1090.app` 접속 때 영어 404(기억 흐림), 쿠키 지우고 다시 로그인하니 풀림. 그 뒤 재부팅해도 정상. 서버 응답은 정상(200·최신 해시), 앱엔 영어 404 화면이 없음(없는 주소 = `/`로 보냄, 탁자 404 = 한글 "탁자를 찾을 수 없습니다"). 다시 나면 화면 캡처·주소·F12 네트워크(빨간 줄의 주소·상태)를 받아 볼 것
 
 ## 파트(업데이트 app)에서 미룬 것
 - **updater 웹 자동 교체** · 2026-11-02 · updater를 바꿀 일이 잦아지거나 장비가 늘 때 · 새 updater 접속 실패 시 되돌릴 주체 필요(설계-10(자기 교체) 10-3) → `REF-update-deploy.md` "자기 교체"
@@ -73,6 +74,7 @@
 - **hold 실행 경로 = /proc/self/exe** · 2026-11-23 · 실행 중인 worker의 빌드 폴더를 지우면 새 process가 `fork/exec ... no such file`(11-12·11-23 두 번). Linux에서 `router/hold.go` spawn을 `/proc/self/exe`로 실행하면 지워져도 동작 · 사용자 판단 대기 → `history/build.md` "11-23"
 - **SendFile abort 구분** · 정상 중단 sentinel 에러는 필요해지면 → `REF-transfer.md`
 - **집 서버 Cloudflare Access** · 2026-10-25 미룸(사용자) · (2026-10-28) 직통 전환으로 Cloudflare를 안 거치므로 **Access는 걸 수 없음** — 막는 것 = 회원 로그인 + worker API 키. 더 막으려면 Caddy 쪽(basic auth·IP 제한)으로 다시 볼 것 · (2026-10-26) 파트(회원 관리)의 worker API 키가 배포되면 가짜 worker 등록은 막히므로 필요성 다시 볼 것(`REF-member.md`) · 집 서버를 다른 사람에게 알리기 전 / `/worker` 무인증이라 열어 둔 동안 가짜 worker 등록 가능 · 걸 때 회사 worker용 `/worker` 경로 예외 필요 · → `REF-home-server.md` "코드 쪽 확인 결과"
+- **터치 끊김 = 카드 놓기(pointercancel -> drop)** · 12-05 · 다시 볼 조건 = 폰에서 카드가 엉뚱한 자리에 놓였다는 신고 · `board/core/gesture.ts` `end()`가 끄는 중 `pointercancel`에도 `drop()`을 부름(카메라 모드 확인 시험 중 발견, 그전부터 있던 동작). 취소면 제자리로 돌릴지 판단 필요 → `REF-camera-mode.md`
 
 ## 보류한 설계 · 정리
 - **로그인 자동완성 B·C** · 2026-11-13 · 공용 PC에서 Edge 저장 계정 목록(②)이나 "저장할까요?" 창(③)이 문제될 때 · 지금 A(`off`만), B = 무작위 `name` + 누르기 전 `readonly`, C = `type="text"` 점 가림(한글 IME 부작용) → `REF-account.md` "로그인 자동완성 끄기"

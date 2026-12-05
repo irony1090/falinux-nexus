@@ -1,5 +1,5 @@
 import { Box, Button, CircularProgress, Snackbar, Typography, useTheme } from '@mui/material'
-import { mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
+import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
@@ -10,7 +10,7 @@ import { revealStore } from '../feature/desk/cardActs'
 import { InstancePick } from '../feature/desk/component/InstancePick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camStore, fitWidthOn, MiniMap, NameTags, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, camAltStore, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, watchCamAlt, ZoomPill } from '../feature/desk/component/CameraTools'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
 import { TransferPill } from '../feature/device/TransferPill'
@@ -121,6 +121,21 @@ function Desk() {
     return () => setDeskBoard(() => null)
   }, [])
   const [sel, setSel] = useState<string>()
+  // 카메라 모드(12-05): 탁자를 떠나면 끔. Esc = 끔(글자 입력 중이면 그 칸에 — 터미널 Esc는 그대로)
+  const camMode = useStore(camModeStore)
+  const camAlt = useStore(camAltStore).held // Alt 누르는 동안(REF-camera-mode)
+  useEffect(() => () => setCamMode(false), [])
+  useEffect(watchCamAlt, [])
+  useEffect(() => {
+    if (!camMode.on) return
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : null
+      if (e.key !== 'Escape' || e.defaultPrevented || t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
+      setCamMode(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [camMode.on])
 
   // 내가 치운 터미널 카드는 탁자에서 빼고 모아 보기 카드 목록에만(흐리게). 남이 아직 보면 자리 표시로 남김
   const all = useMemo(() => [...desk.cards.values()], [desk.cards])
@@ -273,7 +288,8 @@ function Desk() {
     const c = id ? card(id) : undefined
     if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
   }
-  selectRef.current = (id) => id !== sel && onSelect(id) // 새-4(누르면 고름): 터미널 몸통은 data-board-ui라 보드가 누름을 안 봄
+  // 새-4(누르면 고름): 몸통은 data-board-ui라 보드가 누름을 안 봄. 카메라 모드면 안 고름(몸통 onPick은 React capture라 보드보다 먼저 옴, 시험 ④)
+  selectRef.current = (id) => !camActive() && id !== sel && onSelect(id)
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(초점-1). 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? card(t.id) : undefined
@@ -332,6 +348,7 @@ function Desk() {
       ...(desk.owner ? [{ id: 'zone-draw', label: '공유 구역 그리기', icon: <MdiIcon path={mdiShapeSquarePlus} /> }] : []),
       ...(z ? [{ id: 'zone-settings', label: `구역 설정 · ${z.name || '이름 없는 구역'}`, icon: <MdiIcon path={mdiCogOutline} /> }] : []),
       { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
+      { id: 'camera', label: camModeStore.get().on ? '카메라 모드 끝내기' : '카메라 모드', icon: <MdiIcon path={mdiCameraOutline} /> },
     ]
   }
   const onPick = (_id: string | undefined, item: string, at: Pt) => {
@@ -339,7 +356,8 @@ function Desk() {
     else if (item === 'zone-settings') {
       const z = zoneAt(at)
       if (z) openZoneSettings(z.id)
-    } else if (item === 'fit') {
+    } else if (item === 'camera') setCamMode(!camModeStore.get().on, true)
+    else if (item === 'fit') {
       const b = bounds([...shown, ...desk.zones])
       if (b) board.current?.show(b, 1)
     }
@@ -372,6 +390,7 @@ function Desk() {
         grabSlop={(id) => (card(id)?.snap ? SNAP_KEEP : undefined)}
         onLift={onLift}
         onDragOver={onDragOver}
+        edgeHold={() => !!zoneLiveStore.get().snap}
         onDrop={onDrop}
         canLandAt={() => !zoneLiveStore.get().snap && !zoneLiveStore.get().out} // 맞춤 미리보기가 그림자를 대신함 / 구역 밖이면 놓아도 제자리
         canGrab={(id, target) => inHead(target) && !!card(id) && canOperate(card(id)!)}
@@ -383,6 +402,9 @@ function Desk() {
         shapeOf={cardShape}
         menuFor={menuFor}
         onPick={onPick}
+        camMode={camMode.on || camAlt}
+        areaArmed={camMode.arm}
+        onArea={(r) => fitArea(board.current, r)}
         pressHint={(id) => (id ? undefined : { tap: false, dbl: false, hold: '탁자' })}
         under={() => <ZoneUnder />}
         over={(s) => floatBox ? null : ( // 띄운 터미널 위로 구역 손잡이·이름표가 올라오지 않게
@@ -395,10 +417,11 @@ function Desk() {
         style={{ width: '100%', height: '100%' }}
       />
       <ZoneDraw board={board} />
+      <CamFrame />
       <Box data-desk-tools="" sx={{ display: kb.open && kb.termUid ? 'none' : 'contents' }}>
         <MiniMap board={board} cards={shown} />
         <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
-          <ZoomPill board={board} cards={shown} />
+          <ZoomPill board={board} cards={shown} camera />
         </Box>
       </Box>
     </>

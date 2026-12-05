@@ -28,8 +28,9 @@ export function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'
     <Box
       data-board-ui=""
       sx={(t) => ({
-        display: 'inline-flex', alignItems: 'stretch', height: 34, bgcolor: 'background.paper', border: 1, borderColor: t.palette.divider, borderBottom: 0, overflow: 'hidden',
-        ...(side === 'l' ? { borderLeft: 0, borderRadius: '0 999px 0 0' } : { borderRight: 0, borderRadius: '999px 0 0 0' }),
+        // 바닥·옆에서 8px 띄움(12-05 사용자 안 나): 위 안쪽만 크게(높이 34 - 아래 10 = 24, 999px면 브라우저가 네 모서리를 함께 줄여 아래 둥글기가 사라짐), 나머지 10px
+        display: 'inline-flex', alignItems: 'stretch', height: 34, mb: 1, bgcolor: 'background.paper', border: 1, borderColor: t.palette.divider, overflow: 'hidden',
+        ...(side === 'l' ? { ml: 1, borderRadius: '10px 24px 10px 10px' } : { mr: 1, borderRadius: '24px 10px 10px 10px' }),
       })}
     >
       {onClick ? (

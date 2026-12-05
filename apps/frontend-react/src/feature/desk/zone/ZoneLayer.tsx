@@ -2,7 +2,7 @@ import { Box, useMediaQuery } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import { mdiClose, mdiCogOutline, mdiShareVariantOutline, mdiTarget } from '@mdi/js'
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import type { BoardHandle } from '@/board'
+import { edgePush, type BoardHandle } from '@/board'
 import { DBL_MS } from '@/board/core/gesture'
 import { DEFAULT_ZOOM } from '@/board/core/camera'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
@@ -373,31 +373,65 @@ export function ZoneDraw({ board }: { board: RefObject<BoardHandle | null> }) {
   useEffect(() => {
     if (!drawing) return
     let st: { id: number; from: { x: number; y: number } } | null = null
-    const world = (e: PointerEvent) => board.current?.clientToWorld({ x: e.clientX, y: e.clientY })
+    const world = (e: { clientX: number; clientY: number }) => board.current?.clientToWorld({ x: e.clientX, y: e.clientY })
+    // 가장자리 카메라 밀기(보드 카드 끌기와 같은 값, vault REF-camera-mode.md): 마지막 점을 두고 매 프레임. armed = 한 번 안쪽에 있었음
+    let last: { clientX: number; clientY: number } | null = null, raf = 0, armed = false
+    const hostBox = () => document.querySelector<HTMLElement>('[data-board-host]')?.getBoundingClientRect()
+    const pushOf = (c: { clientX: number; clientY: number }) => {
+      const r = hostBox()
+      return r ? edgePush({ x: c.clientX, y: c.clientY }, r) : { x: 0, y: 0 }
+    }
+    const draw = (c: { clientX: number; clientY: number }) => {
+      const w = st ? world(c) : undefined
+      if (!st || !w) return
+      const x = snap16(Math.min(st.from.x, w.x)), y = snap16(Math.min(st.from.y, w.y))
+      drawZone({ x, y, w: snap16(Math.max(st.from.x, w.x)) - x, h: snap16(Math.max(st.from.y, w.y)) - y })
+    }
+    const tick = () => {
+      if (!st || !last) return void (raf = 0)
+      const d = armed ? pushOf(last) : { x: 0, y: 0 }
+      if (d.x || d.y) {
+        board.current?.nudge(d.x, d.y)
+        draw(last)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    const stopPush = () => {
+      cancelAnimationFrame(raf)
+      raf = 0
+      last = null
+      armed = false
+    }
     const down = (e: PointerEvent) => {
       const tg = e.target instanceof Element ? e.target : null
       // 카드 위에서 시작해도 그린다(카드 몸통은 data-board-ui). 보드 위 도구(이름표·손잡이·안내 알약)는 그대로 누름
       if (e.button !== 0 || !tg?.closest('[data-board-host]') || (!tg.closest('[data-board-item]') && tg.closest('[data-board-ui]'))) return
       e.preventDefault()
       e.stopPropagation()
-      if (st) return void ((st = null), drawZone(null)) // 두 번째 손가락 = 그리던 것 취소
+      if (st) return void ((st = null), stopPush(), drawZone(null)) // 두 번째 손가락 = 그리던 것 취소
       const w = world(e)
       if (w) st = { id: e.pointerId, from: w }
     }
     const move = (e: PointerEvent) => {
-      const w = st && e.pointerId === st.id ? world(e) : undefined
-      if (!st || !w) return
-      const x = snap16(Math.min(st.from.x, w.x)), y = snap16(Math.min(st.from.y, w.y))
-      drawZone({ x, y, w: snap16(Math.max(st.from.x, w.x)) - x, h: snap16(Math.max(st.from.y, w.y)) - y })
+      if (!st || e.pointerId !== st.id) return
+      last = { clientX: e.clientX, clientY: e.clientY }
+      if (!armed) {
+        const d = pushOf(last)
+        armed = !d.x && !d.y
+      }
+      draw(last)
+      if (!raf) raf = requestAnimationFrame(tick)
     }
     const up = (e: PointerEvent) => {
       if (!st || e.pointerId !== st.id) return
       st = null
+      stopPush()
       void commitDraw()
     }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       st = null
+      stopPush()
       drawZone(null)
       setZoneDrawing(false)
     }
@@ -412,6 +446,7 @@ export function ZoneDraw({ board }: { board: RefObject<BoardHandle | null> }) {
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       window.removeEventListener('keydown', key)
+      stopPush()
       drawZone(null)
     }
   }, [drawing, board])

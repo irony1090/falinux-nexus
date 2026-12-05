@@ -66,7 +66,8 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
     const p = e.touches[0]
     target = e.target instanceof Element ? e.target : null
     // 스크롤바는 자체 pointer 드래그(touch-action: none)가 맡는다
-    active = e.touches.length === 1 && !!p && !target?.closest('.scrollbar')
+    // 탁자 카메라 모드(data-board-cam)면 쓸기는 탁자 이동이라 터미널은 스크롤하지 않음(REF-camera-mode)
+    active = e.touches.length === 1 && !!p && !target?.closest('.scrollbar') && !el.closest('[data-board-cam]')
     if (!active || !p) return
     dragging = false
     rest = 0

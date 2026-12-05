@@ -1,20 +1,27 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
-import { alpha } from '@mui/material/styles'
-import { mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus } from '@mdi/js'
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { alpha, type Theme } from '@mui/material/styles'
+import { mdiCameraOutline, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiUndoVariant } from '@mdi/js'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
 import { useStore } from '@/common/util/useStore'
 import type { Card, CardKind } from '../api/desk.api'
+import { deskKeysOffAt } from '@/feature/process/util/keysOff'
+import { watchAltHold, type AltHold } from '../altHold'
 import { KINDS } from '../kinds'
 import { useCardTitle } from '../useCardTitle'
 
-// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [- | % | + | 전체 | 전체 화면] · 축소 지도 · 50% 아래 이름표.
+// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 전체 | 카메라] · 축소 지도 · 50% 아래 이름표.
 // 카메라는 매 프레임 바뀌므로 Table 상태가 아니라 이 저장소로 받아, 이 도구들만 다시 그린다
 export const camStore = createStore<Cam | undefined>(undefined)
 
-const STEP = 1.25 // + / - 한 번
+// 배율 칸(12-05 사용자): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계(지금 배율과 상관없이), 좌우로 끌기 = 잡았을 때 배율에서 이어서, 두 번 누름 = 100%
+const PRESETS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]
+const DRAG_PX = 150, DRAG_SLOP = 4 // 끌기: 150px = e배 / 4px 넘어야 끌기
+const AIM_MS = 400 // 단계 누름이 이어지면 움직이는 중 배율 말고 직전 목표에서 다음 단계
+const DBL_MS = 300
+export const stepZoom = (s: number, up: boolean) => (up ? PRESETS.find((p) => p > s + 0.005) : [...PRESETS].reverse().find((p) => p < s - 0.005)) ?? s
 const FAR = 0.5 // 이보다 작게 보면 이름표
 const ZMIN = 0.2, ZMAX = 2.5 // 보드 DEFAULT_ZOOM과 같게
 
@@ -22,13 +29,81 @@ const ZMIN = 0.2, ZMAX = 2.5 // 보드 DEFAULT_ZOOM과 같게
 export type MapCard = { id: number | string; x: number; y: number; w: number; h: number; kind: string; color?: string }
 const cardRects = (cards: readonly MapCard[]): Rect[] => cards.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h }))
 
-// 화면 가운데 기준으로 배율을 바꿈
-export function zoomTo(h: BoardHandle | null, s: number) {
+// 화면 가운데 기준으로 배율을 바꿈. instant = 애니메이션 없이(끄는 중)
+export function zoomTo(h: BoardHandle | null, s: number, instant = false) {
   const k = h?.cam(), v = h?.view()
   if (!h || !k || !v) return
   const ns = Math.min(ZMAX, Math.max(ZMIN, s))
   const cx = v.x + v.w / 2, cy = v.y + v.h / 2, vw = v.w * k.s, vh = v.h * k.s
-  h.restoreCam({ s: ns, tx: vw / 2 - cx * ns, ty: vh / 2 - cy * ns })
+  const next = { s: ns, tx: vw / 2 - cx * ns, ty: vh / 2 - cy * ns }
+  if (instant) h.jump(next)
+  else h.restoreCam(next)
+}
+
+// ---- 카메라 모드(12-05, vault REF-camera-mode.md) ----
+// on = 켜짐 / arm = [영역]을 눌러 다음 한 번 끌기가 영역 그리기 / back = 영역 맞춤 전 카메라(최근 BACK_MAX번, [이전]이 차례로 되돌림)
+export interface CamMode { on: boolean; arm: boolean; back: readonly Cam[] }
+const BACK_MAX = 10
+export const camModeStore = createStore<CamMode>({ on: false, arm: false, back: [] })
+const patchMode = (p: Partial<CamMode>) => camModeStore.set({ ...camModeStore.get(), ...p })
+// refocus = 탁자 메뉴로 켬: 메뉴를 연 오른쪽 클릭이 뺏은 포커스를 되돌림(단추는 keepFocus라 안 뺏음 -> 되돌리면 일부러 빠져나온 것까지 되돌림)
+export const setCamMode = (on: boolean, refocus = false) => {
+  camModeStore.set({ on, arm: false, back: [] }) // 끄면 되돌릴 기록도 버림
+  if (on && refocus) requestAnimationFrame(giveBack)
+}
+// 켜는 순간 포커스(시험 ⑤, 사용자 "입력 중 터미널 키보드는 그대로"): 바탕 오른쪽 클릭(메뉴)이 카드 안 포커스를 body로 뺏음
+// -> 마우스로 방금(LOST_MS 안) 빠진 카드 안 포커스를 되돌림. 터치는 되돌리지 않음(폰 키보드가 다시 뜸)
+const LOST_MS = 5000
+let lost: { el: HTMLElement; t: number } | null = null
+let mouseDown = false
+function giveBack() {
+  const a = document.activeElement
+  if (lost && lost.el.isConnected && performance.now() - lost.t < LOST_MS && (!a || a === document.body)) lost.el.focus({ preventScroll: true })
+  lost = null
+}
+function watchLost(): () => void {
+  const down = (e: PointerEvent) => void (mouseDown = e.pointerType === 'mouse')
+  const out = (e: FocusEvent) => {
+    const t = e.target
+    if (t instanceof HTMLElement && !e.relatedTarget && t.closest('[data-board-item]')) lost = mouseDown ? { el: t, t: performance.now() } : null
+  }
+  const inn = () => void (lost = null)
+  window.addEventListener('pointerdown', down, true)
+  document.addEventListener('focusout', out, true)
+  document.addEventListener('focusin', inn, true)
+  return () => {
+    window.removeEventListener('pointerdown', down, true)
+    document.removeEventListener('focusout', out, true)
+    document.removeEventListener('focusin', inn, true)
+  }
+}
+const keepFocus = (e: { preventDefault(): void }) => e.preventDefault() // 단추를 눌러도 터미널 포커스를 뺏지 않음
+export const armArea = (arm: boolean) => patchMode({ arm })
+// Alt 누르는 동안의 일시 카메라 모드: 켠 모드(on)와 따로 둠 -> 메뉴·단추로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
+export const camAltStore = createStore<AltHold>({ held: false, shown: false })
+export const camActive = () => camModeStore.get().on || camAltStore.get().held
+let cancelAlt = () => {}
+export const watchCamAlt = () =>
+  watchAltHold(
+    (s) => {
+      camAltStore.set(s)
+      if (!s.held && !camModeStore.get().on) patchMode({ arm: false, back: [] }) // 일시 모드의 [영역]·[이전] 기록은 떼면 버림
+    },
+    { skip: (e) => deskKeysOffAt(e.target), bindCancel: (c) => (cancelAlt = c) }, // 단축키를 끈 터미널 = Ctrl+Alt 카드 이동과 같은 규칙
+  )
+// 영역을 뗌: 맞추기 전 카메라를 기록하고 그 영역이 화면에 다 보이게(배율 상한 = 탁자 최대)
+export function fitArea(h: BoardHandle | null, r: Rect | null) {
+  patchMode({ arm: false })
+  const k = h?.cam()
+  if (!h || !k || !r) return
+  patchMode({ back: [...camModeStore.get().back, k].slice(-BACK_MAX) })
+  h.show(r, ZMAX)
+}
+export function backCam(h: BoardHandle | null) {
+  const b = camModeStore.get().back
+  if (!h || !b.length) return
+  patchMode({ back: b.slice(0, -1) })
+  h.restoreCam(b[b.length - 1])
 }
 
 // 보드 좌표 한 점을 화면 가운데로(배율 s, 없으면 지금 배율)
@@ -49,40 +124,159 @@ export function fitWidthOn(h: BoardHandle | null, r: { x: number; y: number; w: 
   h.restoreCam({ s, tx: vw / 2 - (r.x + r.w / 2) * s, ty })
 }
 
-const segSx = { minWidth: 34, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
+const segSx = { minWidth: { xs: 30, sm: 34 }, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
 
-export function ZoomPill({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[] }) {
-  const cam = useStore(camStore)
-  const pct = Math.round((cam?.s ?? 1) * 100)
+// camera = 카메라 모드 단추를 둠(탁자 화면만, 관리 탁자는 없음)
+export function ZoomPill({ board, cards, camera = false }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[]; camera?: boolean }) {
+  const mode = useStore(camModeStore)
+  const alt = useStore(camAltStore).shown
   const fitAll = () => {
     const b = bounds(cardRects(cards))
     if (b) board.current?.show(b, 1)
   }
+  if (camera && (mode.on || alt)) return <CamPill board={board} mode={mode} />
   return (
-    <Box
-      data-board-ui=""
-      sx={(t) => ({
-        display: 'inline-flex', alignItems: 'stretch', height: 30, mb: 1, borderRadius: 999, overflow: 'hidden', fontSize: 12, fontWeight: 500,
-        bgcolor: 'background.paper', boxShadow: t.card.shadow, '& > * + *': { boxShadow: `inset 1px 0 0 ${t.palette.divider}` },
-      })}
-    >
-      <ButtonBase aria-label="축소" title="축소" sx={{ ...segSx, pl: 1.5 }} onClick={() => zoomTo(board.current, (cam?.s ?? 1) / STEP)}>
-        <MdiIcon path={mdiMinus} />
-      </ButtonBase>
-      <ButtonBase title="100%로" sx={(t) => ({ ...segSx, minWidth: 54, fontFamily: t.mono, fontSize: 12 })} onClick={() => zoomTo(board.current, 1)}>
-        {pct}%
-      </ButtonBase>
-      <ButtonBase aria-label="확대" title="확대" sx={segSx} onClick={() => zoomTo(board.current, (cam?.s ?? 1) * STEP)}>
-        <MdiIcon path={mdiPlus} />
-      </ButtonBase>
-      <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: FS_OK ? 1 : 1.5, fontSize: 12 }} onClick={fitAll}>
+    <Box data-board-ui="" sx={pillSx}>
+      {FS_OK && <FullscreenSeg />}
+      <ZoomSeg board={board} first={!FS_OK} />
+      <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: camera ? 1 : 1.5, fontSize: 12 }} onClick={fitAll}>
         <MdiIcon path={mdiFitToScreenOutline} />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
           전체
         </Box>
       </ButtonBase>
-      {FS_OK && <FullscreenSeg />}
+      {camera && (
+        <ButtonBase data-cam-toggle="" aria-label="카메라 모드" title="카메라 모드" sx={{ ...segSx, pr: 1.5 }} onMouseDown={keepFocus} onClick={() => setCamMode(true)}>
+          <MdiIcon path={mdiCameraOutline} />
+        </ButtonBase>
+      )}
     </Box>
+  )
+}
+
+const pillSx = (t: Theme) => ({
+  display: 'inline-flex', alignItems: 'stretch', height: 30, mb: 1, borderRadius: 999, overflow: 'hidden', fontSize: 12, fontWeight: 500,
+  bgcolor: 'background.paper', boxShadow: t.card.shadow, '& > * + *': { boxShadow: `inset 1px 0 0 ${t.palette.divider}` },
+})
+
+// 카메라 모드가 켜진 동안의 알약(C안, 12-05 사용자): 파란 바탕 [- % + | 이전 | 영역 | 카메라 모드 X]
+function CamPill({ board, mode }: { board: RefObject<BoardHandle | null>; mode: CamMode }) {
+  const ink = { color: 'primary.contrastText', '&:hover': { bgcolor: 'rgba(255,255,255,.14)' } } as const
+  const btn = { ...segSx, ...ink, px: { xs: 0.75, sm: 1 } } // 360px 폭에서 왼쪽 알약과 1px밖에 안 남아 단추 여백을 줄임(시험 ⑥)
+  return (
+    <Box data-board-ui="" data-cam-pill="" sx={(t) => ({ ...pillSx(t), bgcolor: 'primary.main', '& > * + *': { boxShadow: `inset 1px 0 0 ${alpha(t.palette.primary.contrastText, 0.3)}` } })}>
+      <ZoomSeg board={board} first sx={ink} />
+      <ButtonBase data-cam-back="" disabled={!mode.back.length} title="영역 맞추기 전 카메라로" sx={{ ...btn, gap: 0.5, '&.Mui-disabled': { color: 'primary.contrastText', opacity: 0.45 } }} onMouseDown={keepFocus} onClick={() => backCam(board.current)}>
+        <MdiIcon path={mdiUndoVariant} />
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이전</Box>
+      </ButtonBase>
+      <ButtonBase data-cam-area="" aria-pressed={mode.arm} title="끌어서 그린 영역을 화면에 맞춤" sx={{ ...btn, gap: 0.5, ...(mode.arm && { bgcolor: 'rgba(255,255,255,.24)' }) }} onMouseDown={keepFocus} onClick={() => armArea(!mode.arm)}>
+        <MdiIcon path={mdiSelectionDrag} />
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>영역</Box>
+      </ButtonBase>
+      <ButtonBase data-cam-toggle="" aria-label="카메라 모드 끝내기" title="카메라 모드 끝내기(Esc)" sx={{ ...btn, gap: 0.5, pr: { xs: 1, sm: 1.25 }, fontWeight: 600 }} onMouseDown={keepFocus} onClick={() => (setCamMode(false), cancelAlt())}>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}><MdiIcon path={mdiCameraOutline} /></Box>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>카메라 모드</Box>
+        <MdiIcon path={mdiClose} />
+      </ButtonBase>
+    </Box>
+  )
+}
+
+// 배율 칸 [- 100% +]: 왼쪽 반 = 아래 단계, 오른쪽 반 = 위 단계, 좌우 끌기 = 이어서 조절, 두 번 누름 = 100%
+function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | null>; first?: boolean; sx?: object }) {
+  const cam = useStore(camStore)
+  const s = cam?.s ?? 1
+  const drag = useRef<{ id: number; x: number; s: number; moved: boolean; up: boolean } | null>(null)
+  const aim = useRef({ s: 1, t: -Infinity }) // 직전 단계 누름의 목표(움직이는 중에 또 누르면 여기서 다음 단계)
+  const tapT = useRef(-Infinity)
+  const step = (up: boolean) => {
+    const now = performance.now(), base = now - aim.current.t < AIM_MS ? aim.current.s : s
+    const next = stepZoom(base, up)
+    aim.current = { s: next, t: now }
+    zoomTo(board.current, next)
+  }
+  const reset = () => {
+    aim.current = { s: 1, t: performance.now() }
+    zoomTo(board.current, 1)
+  }
+  const down = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const r = e.currentTarget.getBoundingClientRect()
+    drag.current = { id: e.pointerId, x: e.clientX, s, moved: false, up: e.clientX - r.left >= r.width / 2 }
+  }
+  const move = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dx = e.clientX - d.x
+    if (!d.moved && Math.abs(dx) < DRAG_SLOP) return
+    d.moved = true
+    zoomTo(board.current, d.s * Math.exp(dx / DRAG_PX), true)
+  }
+  const up = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    if (d.moved) return void (tapT.current = -Infinity)
+    const now = performance.now()
+    if (now - tapT.current < DBL_MS) {
+      tapT.current = -Infinity
+      return reset() // 첫 누름의 단계는 이미 갔음 -> 100%가 덮어씀(기다림 없이 바로 반응)
+    }
+    tapT.current = now
+    step(d.up)
+  }
+  const key = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(false)
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(true)
+    else if (e.key === 'Home' || e.key === '0') reset()
+    else return
+    e.preventDefault()
+  }
+  const pct = `${Math.round(s * 100)}%`
+  return (
+    <Box
+      data-zoom-seg="" role="slider" tabIndex={0} aria-label="배율" aria-valuemin={ZMIN * 100} aria-valuemax={ZMAX * 100} aria-valuenow={Math.round(s * 100)} aria-valuetext={pct}
+      title="왼쪽 = 축소 · 오른쪽 = 확대 · 좌우로 끌기 = 조절 · 두 번 = 100%"
+      onMouseDown={keepFocus} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => (drag.current = null)} onKeyDown={key}
+      sx={(t) => ({
+        ...segSx, display: 'inline-flex', alignItems: 'center', gap: 0.5, pl: first ? 1.25 : 1, pr: 1, cursor: 'ew-resize', touchAction: 'none', userSelect: 'none', outline: 'none',
+        '&:focus-visible': { boxShadow: `inset 0 0 0 2px ${t.palette.primary.main}` }, ...sx,
+      })}
+    >
+      <MdiIcon path={mdiMinus} size={16} />
+      <Box component="span" sx={(t) => ({ fontFamily: t.mono, fontSize: 12, minWidth: 34, textAlign: 'center' })}>{pct}</Box>
+      <MdiIcon path={mdiPlus} size={16} />
+    </Box>
+  )
+}
+
+// 카메라 모드 표시(12-05): 화면 가장자리 파란 테두리 + 켠 뒤 3초 안내. 누름은 지나감
+export function CamFrame() {
+  const on = useStore(camModeStore).on
+  const alt = useStore(camAltStore).shown
+  const [hint, setHint] = useState(false)
+  useEffect(watchLost, [])
+  useEffect(() => {
+    if (!on) return
+    setHint(true)
+    const t = window.setTimeout(() => setHint(false), 3000)
+    return () => clearTimeout(t)
+  }, [on])
+  if (!on && !alt) return null
+  return (
+    <>
+      <Box data-cam-frame="" data-cam-alt={on ? undefined : ''} sx={(t) => ({ position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: `inset 0 0 0 3px ${t.palette.primary.main}` })} />
+      {on && hint && (
+        <Typography
+          data-cam-hint=""
+          sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, whiteSpace: 'nowrap', pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
+        >
+          카메라 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤
+        </Typography>
+      )}
+    </>
   )
 }
 
@@ -98,7 +292,7 @@ function FullscreenSeg() {
   const label = on ? '전체 화면 나가기' : '전체 화면'
   const toggle = () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
   return (
-    <ButtonBase data-fullscreen={on ? 'on' : 'off'} aria-label={label} title={label} sx={{ ...segSx, pr: 1.5 }} onClick={toggle}>
+    <ButtonBase data-fullscreen={on ? 'on' : 'off'} aria-label={label} title={label} sx={{ ...segSx, pl: 1.25 }} onClick={toggle}>
       <MdiIcon path={on ? mdiFullscreenExit : mdiFullscreen} />
     </ButtonBase>
   )
@@ -129,9 +323,9 @@ export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>
         e.currentTarget.setPointerCapture(e.pointerId)
         go(e)
       }}
-      onPointerMove={(e) => e.buttons && go(e)}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && go(e)} // 지도에서 누른 끌기만(다른 데서 시작한 끌기가 지나가면 카메라가 뜀, 12-05 시험)
       sx={(t) => ({
-        position: 'absolute', right: 10, bottom: 46, width: MW, height: MH, borderRadius: 2, overflow: 'hidden', cursor: 'pointer', touchAction: 'none',
+        position: 'absolute', right: 8, bottom: 50, width: MW, height: MH, borderRadius: 2, overflow: 'hidden', cursor: 'pointer', touchAction: 'none',
         border: 1, borderColor: t.palette.divider, bgcolor: alpha(t.palette.background.paper, 0.86), display: { xs: 'none', sm: 'block' },
       })}
     >
