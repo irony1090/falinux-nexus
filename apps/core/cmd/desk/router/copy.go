@@ -16,15 +16,16 @@ import (
 // worker 간 전송 = 전송-10(worker 간 중계), REF-transfer-down.md. A에서 FILE_READ로 끌어온 조각을 B로 send(Abs·Exclusive). 파일 하나 = 요청 하나, 복사만(Q35·Q36)
 const copyParallel = 3 // 동시에 중계하는 수(나머지는 진행 0으로 기다림)
 
+// copyFrom·copyTo: folderId 0·없음 = 폴더 없는 주인 전용(보내는 쪽·받는 쪽을 따로 판정)
 type copyFrom struct {
-	FolderID int64  `json:"folderId" validate:"required"`
+	FolderID int64  `json:"folderId"`
 	MainKey  string `json:"mainKey" validate:"required"`
 	SubKey   string `json:"subKey" validate:"required"`
 	Path     string `json:"path" validate:"required"` // 보낼 파일 전체 경로(worker가 이은 값)
 }
 
 type copyTo struct {
-	FolderID int64  `json:"folderId" validate:"required"`
+	FolderID int64  `json:"folderId"`
 	MainKey  string `json:"mainKey" validate:"required"`
 	SubKey   string `json:"subKey" validate:"required"`
 	Dir      string `json:"dir" validate:"required"` // 받을 폴더

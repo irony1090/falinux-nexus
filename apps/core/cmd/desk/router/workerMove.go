@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"sync"
 
 	"nexus/internal/protocol"
@@ -112,7 +111,7 @@ func (s *unregisteredSet) list(key string) []protocol.SyncEntry {
 }
 
 type moveRequest struct {
-	FolderID int64  `json:"folderId"` // 장비 하나 옮기기만(장비 타일이 연 폴더)
+	FolderID int64  `json:"folderId"` // 장비 하나 옮기기만(장비 타일이 연 폴더, 0·없음 = 폴더 없는 주인 전용)
 	URL      string `json:"url" validate:"required"`
 	Now      bool   `json:"now"` // 주소-Q9(즉시 옮김 여부)
 }
@@ -142,10 +141,7 @@ func callWorker(ctx context.Context, conn *transport.Conn, t protocol.MsgType, d
 // listWorkerAddrs: GET /workers/:mainKey/:subKey/addrs?folderId= — worker에 저장된 주소 목록(1순위부터)
 func (r *supervisorRouter) listWorkerAddrs(c echo.Context) error {
 	sess := r.requireSession(c)
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
-	if err != nil {
-		panic(web.Err(400, "잘못된 folderId입니다"))
-	}
+	folderID := queryFolderID(c)
 	conn := r.requireDeviceDir(c, sess.Data.ID, folderID, pathParam(c, "mainKey"), pathParam(c, "subKey"))
 	EndTx(c)
 	var out protocol.AddrsResponse
@@ -265,10 +261,7 @@ type unregisteredResponse struct {
 func (r *supervisorRouter) listUnregistered(c echo.Context) error {
 	sess := r.requireSession(c)
 	mainKey, subKey := pathParam(c, "mainKey"), pathParam(c, "subKey")
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
-	if err != nil {
-		panic(web.Err(400, "잘못된 folderId입니다"))
-	}
+	folderID := queryFolderID(c)
 	r.requireDeviceDir(c, sess.Data.ID, folderID, mainKey, subKey)
 	list := r.unregistered.list(mainKey + "#" + subKey)
 	out := make([]unregisteredResponse, len(list))

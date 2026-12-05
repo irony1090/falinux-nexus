@@ -16,7 +16,7 @@ WHERE NOT EXISTS (
     JOIN boards b ON b.id = c.board_id
     WHERE c.kind = ANY($1::text[]) AND c.instance = v.instance AND c.path = v.path
       AND (b.owner_user_id = v.user_id
-           OR EXISTS (SELECT 1 FROM zone_members m WHERE m.zone_id = c.zone_id AND m.user_id = v.user_id))
+           OR (c.node_id IS NOT NULL AND EXISTS (SELECT 1 FROM zone_members m WHERE m.zone_id = c.zone_id AND m.user_id = v.user_id)))
 )
 `
 
@@ -73,7 +73,8 @@ WHERE EXISTS (
     JOIN boards b ON b.id = c.board_id
     WHERE c.kind = ANY($5::text[]) AND c.instance = $2::text AND c.path = $3::text
       AND (b.owner_user_id = $1
-           OR EXISTS (SELECT 1 FROM zone_members m WHERE m.zone_id = c.zone_id AND m.user_id = $1))
+           -- 폴더 없는 카드(node_id NULL = 주인 전용)는 구역 사람에게 안 보임
+           OR (c.node_id IS NOT NULL AND EXISTS (SELECT 1 FROM zone_members m WHERE m.zone_id = c.zone_id AND m.user_id = $1)))
 )
 ON CONFLICT (user_id, instance, path) DO UPDATE SET pos = EXCLUDED.pos, updated_at = NOW()
 `

@@ -90,6 +90,13 @@ WHERE b.id = c.board_id
   AND c.id <> ALL(sqlc.arg(gone)::bigint[])
 RETURNING c.id, b.hash, c.zone_id;
 
+-- name: SetCardDevInfo :one
+-- 장비 등록 카드 -> 장비 상세 카드(자리·크기·부모·구역 그대로). 탁자 행·카드 행을 잠근 뒤에 부를 것
+UPDATE cards
+SET kind = 'devinfo', instance = sqlc.arg(main_key)::text, state = '{}', rev = rev + 1, updated_at = NOW()
+WHERE id = sqlc.arg(id) AND kind = 'devnew'
+RETURNING *;
+
 -- name: DeleteCard :exec
 DELETE FROM cards
 WHERE id = $1;
@@ -169,6 +176,7 @@ RETURNING *;
 
 -- name: ListViewerCards :many
 -- 파일을 보여 주는 카드(종류 목록은 Go의 종류 표가 줌)와 그것을 볼 수 있는 사람(주인 + 카드 구역의 사람) — 보기 사본 정리
+-- 폴더 없는 카드(node_id NULL = 주인 전용)는 구역 사람이 못 보므로 주인 쪽에만 센다
 SELECT b.owner_user_id AS user_id, COALESCE(c.instance, '')::text AS instance, COALESCE(c.path, '')::text AS path
 FROM cards c
 JOIN boards b ON b.id = c.board_id
@@ -177,13 +185,14 @@ UNION
 SELECT m.user_id, COALESCE(c.instance, '')::text AS instance, COALESCE(c.path, '')::text AS path
 FROM cards c
 JOIN zone_members m ON m.zone_id = c.zone_id
-WHERE c.kind = ANY(sqlc.arg(kinds)::text[]);
+WHERE c.kind = ANY(sqlc.arg(kinds)::text[]) AND c.node_id IS NOT NULL;
 
 -- ===== 판정에 쓰는 카드 조회 — S3(카드로 판정), REF-react-rework-s3.md =====
 
 -- name: ListDeviceCardRoots :many
 -- 그 사람이 든 구역 위의, 그 폴더에 묶인 장비를 보여 주는 카드들(장비·이미지·영상)의 뿌리 경로와 단계.
--- 경로가 뿌리 아래인지는 Go(board.PathUnder)가 본다 — 장비 판정은 requireDeviceAccess 한 곳
+-- 경로가 뿌리 아래인지는 Go(board.PathUnder)가 본다 — 장비 판정은 requireDeviceAccess 한 곳.
+-- 폴더 없는 카드(node_id NULL = 주인 전용)는 node_id 비교에서 빠진다 = 방문자 판정의 근거가 되지 않는다
 SELECT c.kind, COALESCE(c.instance, '')::text AS instance, COALESCE(c.root_path, '')::text AS root_path, m.level
 FROM cards c
 JOIN zone_members m ON m.zone_id = c.zone_id AND m.user_id = sqlc.arg(user_id)

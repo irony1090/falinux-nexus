@@ -11,7 +11,8 @@ import { Tag } from './parts'
 // 열린 장비 카드의 supervisor 주소 일괄 변경(옛 Vue DeviceMoveDialog.vue): instance를 골라 보냄. 1개 = 저장된 주소 순위 / 여럿 = 바뀔 이름 — REF-device-move.md
 // 열 때마다 새로 마운트(기본 선택 = 접속 중 전부)
 
-export function DeviceMoveDialog({ admin, devices, onClose }: { admin: boolean; devices: DeviceResponse[]; onClose(): void }) {
+// what = 대상이 된 카드 이름(관리 탁자 = 열린 장비 카드, 모아 보기 탭 = 열린 장비 상세·장비 디렉토리 카드)
+export function DeviceMoveDialog({ admin, devices, onClose, what = '열린 장비 카드' }: { admin: boolean; devices: DeviceResponse[]; onClose(): void; what?: string }) {
   const rows = devices.flatMap((d) => d.instances.map((i) => ({ ...i, text: instanceText(i.subKey, i.label) })))
   const [picked, setPicked] = useState<string[]>(() => rows.filter((r) => r.online).map((r) => r.instanceKey))
   const [scheme, setScheme] = useState<'ws' | 'wss'>('ws')
@@ -83,9 +84,9 @@ export function DeviceMoveDialog({ admin, devices, onClose }: { admin: boolean; 
     >
       <DialogTitle sx={{ fontSize: 16, pb: 1 }}>supervisor 주소 변경</DialogTitle>
       <DialogContent sx={{ pb: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Typography sx={note}>열린 장비 카드의 instance 중 고른 것에 보냅니다. 접속 중인 것만 고를 수 있습니다</Typography>
+        <Typography sx={note}>{what}의 instance 중 고른 것에 보냅니다. 접속 중인 것만 고를 수 있습니다</Typography>
         <Box sx={{ maxHeight: 240, flex: 'none', overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: '12px' }}>
-          {!devices.length && <Typography sx={{ ...note, p: 2, textAlign: 'center' }}>열린 장비 카드가 없습니다</Typography>}
+          {!devices.length && <Typography sx={{ ...note, p: 2, textAlign: 'center' }}>{what}가 없습니다</Typography>}
           {devices.map((d) => (
             <Box key={d.mainKey}>
               <Typography sx={(t) => ({ px: 1.5, py: 0.5, bgcolor: 'action.hover', fontSize: 12, fontWeight: 600, fontFamily: t.mono })}>{d.mainKey}</Typography>

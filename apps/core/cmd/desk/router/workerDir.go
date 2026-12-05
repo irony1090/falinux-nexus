@@ -12,6 +12,7 @@ import (
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/labstack/echo/v4"
 )
 
@@ -50,17 +51,28 @@ func requireRealDir(ctx context.Context, conn *transport.Conn, root, dir string)
 	}
 }
 
-// listWorkerDir: worker 디렉토리 한 페이지 — 폴더-1(목록 요청), REF-worker-dir.md
-// ?folderId=(연 폴더) &path= 첫 페이지 / &cursor=&offset= 다음 페이지
-func (r *supervisorRouter) listWorkerDir(c echo.Context) error {
-	sess := r.requireVisitor(c)
-	mainKey, subKey := pathParam(c, "mainKey"), pathParam(c, "subKey")
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
+// queryFolderID: 요청의 ?folderId= — 없거나 0 = 폴더 없는 주인 전용 길. 누가 그 길을 지나는지는 판정 함수(ownerRoute)만 본다
+func queryFolderID(c echo.Context) int64 {
+	s := c.QueryParam("folderId")
+	if s == "" {
+		return 0
+	}
+	id, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
 		panic(web.Err(400, "잘못된 folderId입니다"))
 	}
+	return id
+}
+
+// listWorkerDir: worker 디렉토리 한 페이지 — 폴더-1(목록 요청), REF-worker-dir.md
+// ?folderId=(연 폴더, 없으면 폴더 없는 주인 전용) &path= 첫 페이지 / &cursor=&offset= 다음 페이지
+func (r *supervisorRouter) listWorkerDir(c echo.Context) error {
+	sess := r.requireVisitor(c)
+	mainKey, subKey := pathParam(c, "mainKey"), pathParam(c, "subKey")
+	folderID := queryFolderID(c)
 	offset := 0
 	if s := c.QueryParam("offset"); s != "" {
+		var err error
 		if offset, err = strconv.Atoi(s); err != nil {
 			panic(web.Err(400, "잘못된 offset입니다"))
 		}
@@ -108,12 +120,10 @@ func (r *supervisorRouter) listWorkerDir(c echo.Context) error {
 func (r *supervisorRouter) suggestWorkerDir(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	mainKey, subKey := pathParam(c, "mainKey"), pathParam(c, "subKey")
-	folderID, err := strconv.ParseInt(c.QueryParam("folderId"), 10, 64)
-	if err != nil {
-		panic(web.Err(400, "잘못된 folderId입니다"))
-	}
+	folderID := queryFolderID(c)
 	max := 0
 	if s := c.QueryParam("max"); s != "" {
+		var err error
 		if max, err = strconv.Atoi(s); err != nil {
 			panic(web.Err(400, "잘못된 max입니다"))
 		}
@@ -151,7 +161,7 @@ func (r *supervisorRouter) suggestWorkerDir(c echo.Context) error {
 }
 
 type dirExistsRequest struct {
-	FolderID int64    `json:"folderId" validate:"required"`
+	FolderID int64    `json:"folderId"` // 0·없음 = 폴더 없는 주인 전용
 	Path     string   `json:"path" validate:"required"`
 	Names    []string `json:"names" validate:"required"`
 }
@@ -193,10 +203,20 @@ func (r *supervisorRouter) workerDirExists(c echo.Context) error {
 
 // ===== 장비 인가 — 판정은 requireDeviceAccess 한 곳(S3(카드로 판정), REF-react-rework-s3.md) =====
 
-// deviceGrant: 한 사람이 한 폴더의 장비에서 갖는 자격. 주인이 아니면 roots = 닿을 수 있는 카드의 공유 뿌리들
+// deviceQuerier: 장비 판정이 읽는 것 — *deskdb.Queries가 채운다(시험은 가짜로, workerDir_test.go)
+type deviceQuerier interface {
+	deviceGetter
+	nodeQuerier
+	ResolveDeviceKey(ctx context.Context, arg deskdb.ResolveDeviceKeyParams) (pgtype.Text, error)
+	ListDeviceCardRoots(ctx context.Context, arg deskdb.ListDeviceCardRootsParams) ([]deskdb.ListDeviceCardRootsRow, error)
+}
+
+// deviceGrant: 한 사람이 한 폴더의 장비에서 갖는 자격. 주인이 아니면 roots = 닿을 수 있는 카드의 공유 뿌리들.
+// ownerID = 그 장비(= 폴더)의 주인 — 실행하면 생길 process의 주인
 type deviceGrant struct {
-	owner bool
-	roots []deviceRoot
+	owner   bool
+	ownerID int64
+	roots   []deviceRoot
 }
 
 // deviceRoot: 장비·이미지·영상 카드 하나의 공유 뿌리와 그 카드가 놓인 구역에서의 단계. file = 그 파일 하나만(이미지·영상)
@@ -246,11 +266,41 @@ func (g deviceGrant) require(min int16, paths ...string) {
 	checkPerm(g.levelFor(paths...), min, "노드를 찾을 수 없습니다")
 }
 
+// ownDevice: 그 장비가 있고 주인이 ownerID인지 — 아니면 404(있는지 알려 주지 않음). 관리자 예외 없음
+func ownDevice(ctx context.Context, q deviceGetter, ownerID int64, mainKey string) {
+	d, err := q.GetDevice(ctx, mainKey)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		panic(web.Err(500, "%v", err))
+	}
+	if err != nil || d.OwnerUserID != ownerID {
+		panic(web.Err(404, "장비를 찾을 수 없습니다"))
+	}
+}
+
+// ownerRoute: folderID 0 = 폴더 없는 주인 전용 길인지. 그 길이면 요청한 사람이 장비 주인인지까지 여기서 확인한다(아니면 404).
+// 권한 판정 근거: 폴더가 없으면 공유의 기준(구역 + 카드의 뿌리 경로)이 없다 -> 닿을 수 있는 사람은 장비 주인 하나뿐이다.
+// 방문자·다른 회원·관리자는 전부 404 — 이 확인을 느슨하게 하면 folderId를 뺀 요청에 남의 장비가 열린다.
+// folderId를 받는 장비 API는 모두 아래 두 판정(deviceAccess·deviceFolder)을 지나고, 0을 따로 다루는 곳은 여기뿐이다
+func ownerRoute(ctx context.Context, q deviceGetter, userID, folderID int64, mainKey string) bool {
+	if folderID != 0 {
+		return false
+	}
+	ownDevice(ctx, q, userID, mainKey)
+	return true
+}
+
 // requireDeviceAccess: 장비 디렉토리 인가 — 그 폴더에 지정된 장비가 mainKey이고(상속 포함, Q12) 요청한 사람이 닿을 수 있어야 한다.
-// 닿는 길 = 폴더 주인 / 그 폴더·그 인스턴스를 보여 주는 카드(장비·이미지·영상)가 내가 든 구역 위에 있음.
+// 닿는 길 = 폴더 주인 / 그 폴더·그 인스턴스를 보여 주는 카드(장비·이미지·영상)가 내가 든 구역 위에 있음 / folderID 0 = 장비 주인(ownerRoute).
 // subKey "" = 인스턴스를 안 가림(장비 전체의 실행 목록). 경로별 단계는 돌려준 deviceGrant.require로 확인한다
 func requireDeviceAccess(c echo.Context, userID, folderID int64, mainKey, subKey string) deviceGrant {
-	q, ctx := TxQueries(c), c.Request().Context()
+	return deviceAccess(c.Request().Context(), TxQueries(c), userID, folderID, mainKey, subKey)
+}
+
+// deviceAccess: requireDeviceAccess의 본문(요청 컨텍스트 없이 — 시험이 가짜 조회로 부름)
+func deviceAccess(ctx context.Context, q deviceQuerier, userID, folderID int64, mainKey, subKey string) deviceGrant {
+	if ownerRoute(ctx, q, userID, folderID, mainKey) {
+		return deviceGrant{owner: true, ownerID: userID}
+	}
 	folder, err := q.GetNodeByID(ctx, folderID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
@@ -258,7 +308,7 @@ func requireDeviceAccess(c echo.Context, userID, folderID int64, mainKey, subKey
 	if err != nil {
 		panic(web.Err(404, "노드를 찾을 수 없습니다"))
 	}
-	grant := deviceGrant{owner: folder.OwnerUserID == userID}
+	grant := deviceGrant{owner: folder.OwnerUserID == userID, ownerID: folder.OwnerUserID}
 	if !grant.owner {
 		rows, err := q.ListDeviceCardRoots(ctx, deskdb.ListDeviceCardRootsParams{UserID: userID, NodeID: folderID})
 		if err != nil {
@@ -310,18 +360,27 @@ func (r *supervisorRouter) requireDeviceDir(c echo.Context, userID, folderID int
 }
 
 // requireDeviceFolder: 주인만 — 연 폴더 소유자(Q5) + 그 폴더에 적용되는 device_key(상속 포함, Q12) == mainKey.
+// folderID 0 = 폴더 없는 주인 전용 길: 장비 주인만(ownerRoute).
 // 방문자도 닿는 일(목록·파일·전송·실행)은 requireDeviceAccess를 쓴다
 func requireDeviceFolder(c echo.Context, userID, folderID int64, mainKey string) {
-	folder, _ := requireNode(c, userID, folderID, deskdb.PermOwner)
+	deviceFolder(c.Request().Context(), TxQueries(c), userID, folderID, mainKey)
+}
+
+// deviceFolder: requireDeviceFolder의 본문(요청 컨텍스트 없이 — 시험이 가짜 조회로 부름)
+func deviceFolder(ctx context.Context, q deviceQuerier, userID, folderID int64, mainKey string) {
+	if ownerRoute(ctx, q, userID, folderID, mainKey) {
+		return
+	}
+	folder, _ := nodeWithPerm(ctx, q, userID, folderID, deskdb.PermOwner)
 	if folder.Kind != deskdb.NodeKindFolder {
 		panic(web.Err(400, "폴더가 아닙니다"))
 	}
-	key, err := TxQueries(c).ResolveDeviceKey(c.Request().Context(), deskdb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
+	key, err := q.ResolveDeviceKey(ctx, deskdb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
 	}
 	if !key.Valid || key.String != mainKey {
 		panic(web.Err(403, "이 폴더에 지정된 장비가 아닙니다"))
 	}
-	requireDeviceOwner(c.Request().Context(), TxQueries(c), mainKey, folder.OwnerUserID)
+	requireDeviceOwner(ctx, q, mainKey, folder.OwnerUserID)
 }

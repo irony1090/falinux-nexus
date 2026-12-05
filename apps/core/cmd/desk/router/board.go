@@ -58,6 +58,7 @@ func (r *supervisorRouter) mountBoards(e *echo.Group) {
 	c.PUT("/:id/name", r.nameCard)
 	c.POST("/:id/go", r.goCard)
 	c.POST("/:id/show", r.showCard)
+	c.POST("/:id/registered", r.registeredCard)
 	c.DELETE("/:id", r.closeCard)
 }
 

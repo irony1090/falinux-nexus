@@ -135,9 +135,9 @@ func (p *ProcessManager) execScript(
 }
 
 // ExecFile은 장비 디렉토리의 파일을 그대로 실행하도록 등록한다(폴더-4(실행)) — 노드 없음, 본문 선배치 없음.
-// cmd = 파일 전체 경로(편집 = 편집기 토큰 + args[0] = 파일), cwd = 보고 있던 폴더, dirNodeID = 장비 카드를 연 폴더(Q15(장비 디렉토리 id)).
+// cmd = 파일 전체 경로(편집 = 편집기 토큰 + args[0] = 파일), cwd = 보고 있던 폴더, dirNodeID = 장비 카드를 연 폴더(Q15(장비 디렉토리 id), NULL = 폴더 없는 주인 전용).
 // 소유 = 그 폴더의 주인, startedBy = 실행한 계정(방문자가 실행해도 process는 주인 것 — SH9(받은 쪽이 실행한 process의 소유)와 같게)
-func (p *ProcessManager) ExecFile(worker *transport.Conn, workerKey, cmd string, args []string, cwd string, dirNodeID, ownerID, startedBy int64) (*ProcessEntry, error) {
+func (p *ProcessManager) ExecFile(worker *transport.Conn, workerKey, cmd string, args []string, cwd string, dirNodeID pgtype.Int8, ownerID, startedBy int64) (*ProcessEntry, error) {
 	if worker == nil {
 		return nil, fmt.Errorf("전송할 대상이 존재하지 않습니다: %s", workerKey)
 	}
@@ -155,7 +155,7 @@ func (p *ProcessManager) ExecFile(worker *transport.Conn, workerKey, cmd string,
 		Env:         []string{},
 		Cwd:         cwd,
 		StartedBy:   startedBy,
-		DirNodeID:   pgtype.Int8{Int64: dirNodeID, Valid: true},
+		DirNodeID:   dirNodeID,
 	}
 	return p.register(worker, params)
 }

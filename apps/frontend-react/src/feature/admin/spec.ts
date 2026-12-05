@@ -1,5 +1,5 @@
 import type { Theme } from '@mui/material'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 // 관리 탁자(F7-1(관리 탁자 틀), vault REF-react-rework-f7.md): /devices·/admin·/updater가 같은 틀을 쓰고 페이지마다 이 약속(AdminSpec)만 채운다.
 // 카드 = 키 하나(옛 Vue 관리 판 타일 키 그대로), 배치는 주소 ?t=에만(서버 저장 없음)
@@ -30,4 +30,6 @@ export interface AdminSpec {
   keyOk(key: string): boolean // 주소에서 읽은 키가 이 페이지 것인지(LIST_KEY는 따로 들어감)
   kindOf(key: string): AdminKind // LIST_KEY 포함
   Card: ComponentType<AdminCardProps> // LIST_KEY 포함 모든 키
+  frameNote?(key: string): ReactNode // 틀 머리 띠 아래 알림(서버 탁자: 구역에 놓인 주인 전용 카드)
+  frameKind?(key: string): string // 카드 틀 data-card-kind(없으면 'admin'). 서버 탁자에 놓인 내 장비 카드 = 그 탁자 종류
 }

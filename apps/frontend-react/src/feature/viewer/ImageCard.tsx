@@ -5,6 +5,7 @@ import type { CatchErrorResponse } from '@/common/api/api.util'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
+import { folderIdOf } from '@/feature/desk/api/desk.api'
 import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { probeWorkerFile, viewFileUrl } from '@/feature/worker/api/worker.api'
 import { viewKindOf } from '@/feature/worker/util/fileKind'
@@ -19,8 +20,8 @@ export function ImageCard({ card, onPick, onClose }: CardBodyProps) {
   return (
     <CardFrame card={card} onClose={onClose}>
       <Box data-board-ui="" onPointerDownCapture={onPick} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', userSelect: 'none' }}>
-        {viewKindOf(path) === 'image' && card.instance && card.nodeId !== null ? (
-          <ImageView cardId={card.id} instance={card.instance} folderId={card.nodeId} path={path} />
+        {viewKindOf(path) === 'image' && card.instance ? (
+          <ImageView cardId={card.id} instance={card.instance} folderId={folderIdOf(card)} path={path} />
         ) : (
           <ViewNotice icon={mdiFileQuestionOutline} text="이 형식은 아직 볼 수 없습니다" />
         )}

@@ -22,8 +22,8 @@ import (
 // 주인 = 가져온 계정. worker가 옛 supervisor로 돌아가면 거기 행으로 이어진다(붙은 쪽이 주인)
 
 type adoptRequest struct {
-	FolderID int64      `json:"folderId" validate:"required"` // 장비 타일을 연 폴더(인가·node 없을 때 dir_node_id)
-	Place    *execPlace `json:"place"`                        // 터미널 카드 자리(가져온 장비 카드). 없으면 기본 탁자
+	FolderID int64      `json:"folderId"` // 장비 타일을 연 폴더(인가·node 없을 때 dir_node_id). 0·없음 = 폴더 없는 주인 전용(dir_node_id NULL)
+	Place    *execPlace `json:"place"`    // 터미널 카드 자리(가져온 장비 카드). 없으면 기본 탁자
 }
 
 // POST /workers/:mainKey/:subKey/unregistered/:uid/adopt — EXEC만(EDIT는 결과를 저장할 노드를 확정할 수 없어 끄기만)
@@ -51,10 +51,10 @@ func (r *supervisorRouter) adoptUnregistered(c echo.Context) error {
 	nodeID := adoptNode(c, sess.Data.ID, mainKey, e)
 	dirNodeID := pgtype.Int8{}
 	if !nodeID.Valid {
-		dirNodeID = pgtype.Int8{Int64: body.FolderID, Valid: true}
+		dirNodeID = dirNode(body.FolderID)
 	}
 	// 가져오기는 장비 주인만(requireDeviceDir) -> 카드도 주인 탁자에
-	spot := resolveExecPlace(c, sess.Data.ID, sess.Data.ID, body.Place, func(deskdb.Card) bool { return false })
+	spot := resolveExecPlace(c, sess.Data.ID, sess.Data.ID, body.Place, func(deskdb.Card) bool { return false }, sameFolderRoute(body.FolderID))
 	EndTx(c) // 인가 끝 — 아래는 process 등록(자체 연결)·worker 호출
 
 	// 꺼내기는 등록 직전에 — 가져오기가 둘 겹쳐도 하나만 통과

@@ -9,6 +9,7 @@ import { useStore, useStoreSel } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import { busyStore, EDITOR_CMD, execFile, goIn, openFrom, runOn, SHELL_CMD } from '@/feature/desk/cardActs'
+import { folderIdOf } from '@/feature/desk/api/desk.api'
 import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { CardNav, CardScroll, Crumb, CrumbSep, PathBar } from '@/feature/desk/component/dir/CardBody'
@@ -37,7 +38,8 @@ const LOAD_MORE_PX = 300 // 바닥까지 이만큼 남으면 다음 페이지
 const SUGGEST_MAX = 50
 
 export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: CardBodyProps) {
-  const { instance, nodeId: folderId, level } = card
+  const { instance, level } = card
+  const folderId = folderIdOf(card)
   const { entries, cur, crumbs, parent, total, loading, error, reload, loadMore } = useWorkerDir(instance, folderId, card.path ?? '')
 
   const { devices, loaded } = useWorkerRoster()
@@ -49,7 +51,7 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   const canOpenCard = level >= LEVEL.operate
   const canRun = online && ready && !busy && level >= LEVEL.operate
   // 지금 보는 폴더 = 올리기·내려받기·장비 사이 전송의 출발·도착. 드라이브 목록("")·읽기 실패·끊김이면 없음
-  const here: DeviceSpot | undefined = online && cur && !error && instance && folderId !== null ? { cardId: card.id, instance, folderId, dir: cur } : undefined
+  const here: DeviceSpot | undefined = online && cur && !error && instance ? { cardId: card.id, instance, folderId, dir: cur } : undefined
   const canDownload = !!here && level >= LEVEL.operate
   const canUpload = !!here && level >= LEVEL.edit
   const canShell = canRun && !!cur && !error
@@ -76,7 +78,7 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   // 받을 곳 등록(올릴 수 있을 때만), 카드가 없어지면 지움
   const spotDir = canUpload ? cur : null
   useEffect(() => {
-    if (!spotDir || !instance || folderId === null) return
+    if (!spotDir || !instance) return
     setSpot(card.id, { cardId: card.id, instance, folderId, dir: spotDir })
     return () => setSpot(card.id, undefined)
   }, [card.id, instance, folderId, spotDir])
@@ -100,12 +102,12 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   // 이미지·영상 = 보기 카드(같은 파일 카드가 있으면 그리로 — F4-Q3(같은 파일 카드))
   const viewEntry = (e: DirEntry) => {
     const path = viewPath(e)
-    if (!canOpenCard || !path || !instance || folderId === null) return
-    void openFrom(card, { kind: viewKindOf(path)!, nodeId: folderId, instance, path })
+    if (!canOpenCard || !path || !instance) return
+    void openFrom(card, { kind: viewKindOf(path)!, nodeId: card.nodeId ?? undefined, instance, path })
   }
   // 그 밖 파일: 앞 8KB에 NUL이 없으면 편집기, 있으면 안내
   const openOther = async (e: DirEntry) => {
-    if (!instance || folderId === null) return
+    if (!instance) return
     const r = await runOn(card.id, () => probeWorkerFile(instance, folderId, e.path))
     if (!r) return
     if (!r.binary) editFile(e.path)
@@ -139,11 +141,11 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   // 다른 장비 카드에 놓기 = 그 폴더로 보내기(파일만), 빈 곳 = 하나면 새 카드(디렉토리 = 장비 카드, 이미지·영상 = 보기 카드)
   const newCardOf = (items: DirEntry[]): NewCard | null => {
     const e = items.length === 1 ? items[0]! : null
-    if (!e || !canOpenCard || !instance || folderId === null) return null
-    if (isDirLike(e)) return { kind: 'device', nodeId: folderId, instance, path: e.path }
+    if (!e || !canOpenCard || !instance) return null
+    if (isDirLike(e)) return { kind: 'device', nodeId: card.nodeId ?? undefined, instance, path: e.path }
     const vp = viewPath(e)
     const k = vp ? viewKindOf(vp) : null
-    return vp && k ? { kind: k, nodeId: folderId, instance, path: vp } : null
+    return vp && k ? { kind: k, nodeId: card.nodeId ?? undefined, instance, path: vp } : null
   }
   const [moving, setMoving] = useState<ReadonlySet<string>>()
   const cellDrag = useCellDrag<DirEntry>({
@@ -268,7 +270,7 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   const herePath = cur ?? card.path ?? '' // 읽기 실패면 요청한 경로
   const win = isWinPath(cur, herePath)
   const edit =
-    canNav && instance && folderId !== null
+    canNav && instance
       ? {
           value: herePath,
           suggest: async (text: string) => {

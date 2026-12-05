@@ -2,7 +2,7 @@ import { Box, Dialog, DialogContent, DialogTitle, LinearProgress, Typography } f
 import { useCallback, useEffect, useState } from 'react'
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import { CtActions, CtGroup, CtSeg } from '@/components/Chaltteok'
-import type { Card } from '@/feature/desk/api/desk.api'
+import { folderIdOf, type Card } from '@/feature/desk/api/desk.api'
 import { adoptProcess } from '@/feature/desk/cardActs'
 import { killUnregistered, listUnregistered, type UnregisteredProcess } from '@/feature/worker/api/worker.api'
 
@@ -28,10 +28,10 @@ export function UnregisteredDialog({ card, onClose }: { card: Card; onClose(): v
   const [busy, setBusy] = useState<string>()
   const [message, setMessage] = useState<string>()
   const instance = card.instance ?? ''
-  const folderId = card.nodeId
+  const folderId = folderIdOf(card)
 
   const load = useCallback(async () => {
-    if (!instance || folderId === null) return
+    if (!instance) return
     setLoading(true)
     try {
       setList(await listUnregistered(instance, folderId))
@@ -44,7 +44,6 @@ export function UnregisteredDialog({ card, onClose }: { card: Card; onClose(): v
   useEffect(() => void load(), [load])
 
   const kill = async (p: UnregisteredProcess, force: boolean) => {
-    if (folderId === null) return
     setBusy(p.uid)
     setMessage(undefined)
     try {

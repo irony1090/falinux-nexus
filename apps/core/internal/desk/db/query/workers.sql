@@ -35,6 +35,7 @@ ORDER BY wi.main_key, wi.sub_key;
 
 -- name: ListVisibleWorkerInstances :many
 -- 명부 보이는 범위(회원-6(실행 권한)) = 내 장비 이름 + 내가 볼 수 있는 폴더에 지정된 장비 + 내가 든 구역 위 카드의 인스턴스(시험-F5-1). main_key = '' 이면 그 안 전부
+-- 폴더 없는 장비 카드(node_id NULL = 주인 전용)는 구역 위에 있어도 방문자에게 안 보이므로 뺀다
 SELECT wi.* FROM worker_instances wi
 WHERE (sqlc.arg(main_key)::text = '' OR wi.main_key = sqlc.arg(main_key)::text)
   AND (wi.main_key IN (SELECT d.main_key FROM devices d WHERE d.owner_user_id = sqlc.arg(user_id))
@@ -42,7 +43,7 @@ WHERE (sqlc.arg(main_key)::text = '' OR wi.main_key = sqlc.arg(main_key)::text)
                        WHERE n.device_key IS NOT NULL AND node_permission(sqlc.arg(user_id), n.id) >= 10)
     OR wi.main_key || '#' || wi.sub_key IN (SELECT c.instance FROM cards c
                        JOIN zone_members m ON m.zone_id = c.zone_id AND m.user_id = sqlc.arg(user_id)
-                       WHERE c.instance IS NOT NULL))
+                       WHERE c.instance IS NOT NULL AND c.node_id IS NOT NULL))
 ORDER BY wi.main_key, wi.sub_key;
 
 -- name: FilterDeviceWatchers :many
@@ -53,7 +54,9 @@ WHERE u.id = ANY(sqlc.arg(user_ids)::bigint[])
     OR EXISTS (SELECT 1 FROM devices d WHERE d.main_key = sqlc.arg(main_key)::text AND d.owner_user_id = u.id)
     OR EXISTS (SELECT 1 FROM nodes n WHERE n.device_key = sqlc.arg(main_key)::text AND node_permission(u.id, n.id) >= 10)
     OR EXISTS (SELECT 1 FROM cards c JOIN zone_members m ON m.zone_id = c.zone_id AND m.user_id = u.id
-               WHERE c.instance IS NOT NULL AND regexp_replace(c.instance, '#[^#]*$', '') = sqlc.arg(main_key)::text));
+               -- '#' 없는 instance(장비 상세 카드)·node_id 없는 카드(폴더 없는 장비 카드)는 주인만 본다 — 빼야 방문자에게 메인키·상태가 안 샌다
+               WHERE c.instance LIKE '%#%' AND c.node_id IS NOT NULL
+                 AND regexp_replace(c.instance, '#[^#]*$', '') = sqlc.arg(main_key)::text));
 
 -- name: ListOwnedMainKeys :many
 SELECT main_key FROM devices WHERE owner_user_id = $1;

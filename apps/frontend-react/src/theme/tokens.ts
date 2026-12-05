@@ -67,7 +67,7 @@ const build = (mode: Mode) => {
   return {
     COLOR,
     // 카드 종류 색(옛 TILE_KINDS 그대로 + 영상 보라, 모아 보기 = 보조 글자색)
-    KIND_COLOR: { folder: COLOR.warning, device: COLOR.info, terminal: COLOR.primary, image: COLOR.success, video: COLOR.video, root: onA(ALPHA.mid) },
+    KIND_COLOR: { folder: COLOR.warning, device: COLOR.info, terminal: COLOR.primary, image: COLOR.success, video: COLOR.video, root: onA(ALPHA.mid), devinfo: COLOR.info, devnew: COLOR.success },
     // 카드: 머리 띠 높이·테두리, 끌 때 그림자
     CARD: { head: CARD_HEAD, border: onA(ALPHA.line), shadow: SHADOW[mode] },
     // 로그인·가입·찾기 카드(과정용 카드)

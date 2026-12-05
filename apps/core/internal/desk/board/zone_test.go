@@ -45,6 +45,9 @@ func TestFitZone(t *testing.T) {
 	// 가장 작은 구역 + 가장 큰 최소 크기(터미널)여도 50% 이상이 구역 위
 	small := Rect{0, 0, ZoneMin, ZoneMin}
 	for name, k := range Kinds {
+		if k.OwnerOnly {
+			continue // FitZone = 방문자가 구역 안에 여는 카드·터미널만. 주인만 여는 종류(장비 상세 368x288 등)는 최소 구역보다 클 수 있음
+		}
 		got := FitZone(Rect{-900, 700, k.Default.W, k.Default.H}, k.Min, small)
 		if ZoneOf(got, []Rect{small}) != 0 {
 			t.Errorf("%s: FitZone 결과 %v가 최소 구역 위가 아님(share %.2f)", name, got, got.share(small))

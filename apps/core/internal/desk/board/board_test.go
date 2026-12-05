@@ -22,12 +22,30 @@ func TestCheck(t *testing.T) {
 		{"장비 최상위", KindDevice, dev, true},
 		{"장비 instance 없음", KindDevice, Refs{NodeID: ptr(int64(1)), Path: ptr("")}, false},
 		{"장비 instance 모양", KindDevice, Refs{NodeID: ptr(int64(1)), Instance: ptr("m"), Path: ptr("")}, false},
+		{"폴더 없는 장비", KindDevice, Refs{Instance: ptr("m#s"), Path: ptr("")}, true},
+		{"폴더 없는 장비 instance 모양", KindDevice, Refs{Instance: ptr("m"), Path: ptr("")}, false},
+		{"폴더 없는 장비 path 없음", KindDevice, Refs{Instance: ptr("m#s")}, false},
+		{"장비 nodeId 0", KindDevice, Refs{NodeID: ptr(int64(0)), Instance: ptr("m#s"), Path: ptr("")}, false},
+		{"장비 nodeId 음수", KindDevice, Refs{NodeID: ptr(int64(-1)), Instance: ptr("m#s"), Path: ptr("")}, false},
+		{"장비에 processUid", KindDevice, Refs{Instance: ptr("m#s"), Path: ptr(""), ProcessUID: ptr("u1")}, false},
+		{"폴더 없는 이미지", KindImage, Refs{Instance: ptr("m#s"), Path: ptr("/a.png")}, true},
+		{"폴더 없는 이미지 경로 빔", KindImage, Refs{Instance: ptr("m#s"), Path: ptr("")}, false},
+		{"폴더 없는 영상", KindVideo, Refs{Instance: ptr("m#s"), Path: ptr("/a.mp4")}, true},
+		{"영상 nodeId 0", KindVideo, Refs{NodeID: ptr(int64(0)), Instance: ptr("m#s"), Path: ptr("/a.mp4")}, false},
 		{"이미지 경로 빔", KindImage, dev, false},
 		{"영상", KindVideo, Refs{NodeID: ptr(int64(1)), Instance: ptr("m#s"), Path: ptr("/a.mp4")}, true},
 		{"터미널", KindTerminal, Refs{ProcessUID: ptr("u1")}, true},
 		{"터미널에 노드", KindTerminal, Refs{ProcessUID: ptr("u1"), NodeID: ptr(int64(1))}, false},
 		{"모아 보기", KindRoot, Refs{}, true},
 		{"모아 보기에 노드", KindRoot, Refs{NodeID: ptr(int64(1))}, false},
+		{"장비 상세", KindDevInfo, Refs{Instance: ptr("m")}, true},
+		{"장비 상세 instance 없음", KindDevInfo, Refs{}, false},
+		{"장비 상세 instance 빔", KindDevInfo, Refs{Instance: ptr("")}, false},
+		{"장비 상세에 서브키", KindDevInfo, Refs{Instance: ptr("m#s")}, false},
+		{"장비 상세에 노드", KindDevInfo, Refs{Instance: ptr("m"), NodeID: ptr(int64(1))}, false},
+		{"장비 상세에 경로", KindDevInfo, Refs{Instance: ptr("m"), Path: ptr("")}, false},
+		{"장비 등록", KindDevNew, Refs{}, true},
+		{"장비 등록에 instance", KindDevNew, Refs{Instance: ptr("m")}, false},
 		{"모르는 종류", "viewer", Refs{}, false},
 	}
 	for _, c := range cases {
@@ -223,5 +241,28 @@ func TestKindsWhere(t *testing.T) {
 	got := KindsWhere(func(k Kind) bool { return k.ShowsFile })
 	if len(got) != 2 || !((got[0] == KindImage && got[1] == KindVideo) || (got[0] == KindVideo && got[1] == KindImage)) {
 		t.Errorf("ShowsFile kinds = %v", got)
+	}
+}
+
+// 장비 카드 두 종류는 방문자에게 안 가고 다른 카드를 열지 않는다(프론트 계약)
+func TestDevCardKinds(t *testing.T) {
+	for _, name := range []string{KindDevInfo, KindDevNew} {
+		k := Kinds[name]
+		if !k.OwnerOnly || k.CanParent || k.HasHistory || k.ServerOnly || k.Default != (Size{480, 432}) || k.Min != (Size{368, 288}) {
+			t.Errorf("%s: %+v", name, k)
+		}
+	}
+}
+
+// 폴더 없는 길은 장비를 가리키는 종류(장비·이미지·영상)에 node_id가 없을 때만
+func TestFolderless(t *testing.T) {
+	for name, k := range Kinds {
+		want := name == KindDevice || name == KindImage || name == KindVideo
+		if got := k.Folderless(false); got != want {
+			t.Errorf("%s: Folderless(node 없음) = %v, 기대 %v", name, got, want)
+		}
+		if k.Folderless(true) {
+			t.Errorf("%s: node가 있는데 Folderless", name)
+		}
 	}
 }

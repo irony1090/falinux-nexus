@@ -65,10 +65,11 @@ func loadBoardAccess(ctx context.Context, q *deskdb.Queries, userID int64, b des
 	return acc, nil
 }
 
-// visibleToVisitor: 방문자에게 줄 수 있는 카드인지 — 모아 보기 카드와 공유 뿌리가 없는 폴더 카드(루트 목록)는 안 준다
+// visibleToVisitor: 방문자에게 줄 수 있는 카드인지 — 모아 보기 카드, 공유 뿌리가 없는 폴더 카드(루트 목록),
+// 폴더 없는 장비·이미지·영상 카드(주인 전용)는 안 준다
 func visibleToVisitor(card deskdb.Card) bool {
 	k := cardKind(card)
-	return !k.OwnerOnly && !(k.NodeRoot && !card.RootNodeID.Valid)
+	return !k.OwnerOnly && !(k.NodeRoot && !card.RootNodeID.Valid) && !k.Folderless(card.NodeID.Valid)
 }
 
 // cardLevel: 그 카드에서의 단계(0 = 볼 수 없음). 카드 단계 판정은 여기 한 곳

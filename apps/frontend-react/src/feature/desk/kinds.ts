@@ -1,4 +1,4 @@
-import { mdiConsole, mdiFolder, mdiFolderNetwork, mdiImageOutline, mdiMovieOpenOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiConsole, mdiFolder, mdiFolderNetwork, mdiImageOutline, mdiMovieOpenOutline, mdiPlus, mdiServer, mdiViewDashboardOutline } from '@mdi/js'
 import type { Card, CardKind } from './api/desk.api'
 
 // 카드 종류 표(프론트). 서버 internal/desk/board/kind.go와 같게 — 종류를 비교하지 말고 능력으로 묻는다(MEMORY "타일 종류")
@@ -19,6 +19,9 @@ export const KINDS: Record<CardKind, KindInfo> = {
   image: { label: '이미지', icon: mdiImageOutline, canParent: false, closable: true, holdsProc: false, min: { w: 160, h: 120 }, def: { w: 480, h: 360 } },
   video: { label: '영상', icon: mdiMovieOpenOutline, canParent: false, closable: true, holdsProc: false, min: { w: 240, h: 160 }, def: { w: 640, h: 400 } },
   terminal: { label: '터미널', icon: mdiConsole, canParent: false, closable: true, holdsProc: true, min: { w: 320, h: 200 }, def: { w: 720, h: 450 } },
+  // 내 장비 카드(주인만 보임): 모아 보기 카드 `내 장비` 탭에서 엶 — 몸통 = 내 장비 페이지 카드(feature/member)
+  devinfo: { label: '장비 상세', icon: mdiServer, canParent: false, closable: true, holdsProc: false, min: { w: 368, h: 288 }, def: { w: 480, h: 432 } },
+  devnew: { label: '장비 등록', icon: mdiPlus, canParent: false, closable: true, holdsProc: false, min: { w: 368, h: 288 }, def: { w: 480, h: 432 } },
 }
 
 export const GRID = 16 // 최소 이동·크기 단위(약속-5, 12-01 사용자 16px)
@@ -33,6 +36,9 @@ export const sizeLimit = (kind: CardKind) => {
 export const LEVEL = { view: 10, operate: 20, edit: 30, owner: 40 } as const
 
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p
+
+// 폴더 없는 주인 전용 장비·이미지·영상 카드(nodeId 없음) — 구역 위에 놓여도 구역 사람에게 안 감(서버 Kind.Folderless, REF-root-devices.md)
+export const folderless = (c: Pick<Card, 'kind' | 'nodeId'>) => (c.kind === 'device' || c.kind === 'image' || c.kind === 'video') && c.nodeId === null
 
 // 머리 띠 제목. 폴더 이름·장비 이름은 F4(폴더·장비·이미지·영상 카드)에서 노드·장비 정보를 읽어 바꿈
 export type CardTitle = { main: string; sub?: string; auto?: string }
@@ -55,5 +61,9 @@ function autoTitle(c: Card): CardTitle {
       return { main: baseName(c.path ?? ''), sub: c.instance ?? undefined }
     case 'terminal':
       return { main: '터미널', sub: c.processUid?.slice(0, 8) }
+    case 'devinfo':
+      return { main: c.instance ?? '장비', sub: '내 장비' }
+    case 'devnew':
+      return { main: '장비 등록', sub: '내 장비' }
   }
 }

@@ -18,6 +18,7 @@ import { FolderCard } from '../feature/folder/FolderCard'
 import { ImageCard } from '../feature/viewer/ImageCard'
 import { VideoCard } from '../feature/viewer/VideoCard'
 import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
+import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
 import { ARROW, nearestInDir, revealCam, revealShift } from '../feature/desk/nav'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
@@ -49,7 +50,7 @@ const shortcutsOff = (e: KeyboardEvent) => deskKeysOffAt(e.target)
 const isSeat = (c: Card) => !!c.hidden && (c.watchers ?? 0) > 0
 const listTitle = (c: Card) => (c.kind === 'terminal' ? <TermListTitle card={c} /> : undefined)
 // 종류 카드(스스로 CardFrame을 그림). 새 종류 = 한 줄 — F4(폴더·장비·이미지·영상 카드)
-const BODY: Partial<Record<CardKind, ComponentType<CardBodyProps>>> = { folder: FolderCard, device: DeviceCard, image: ImageCard, video: VideoCard }
+const BODY: Partial<Record<CardKind, ComponentType<CardBodyProps>>> = { folder: FolderCard, device: DeviceCard, image: ImageCard, video: VideoCard, devinfo: DeskMemberCard, devnew: DeskMemberCard }
 // 고른 카드가 없을 때 화살표의 출발점 = 화면 가운데(크기 0)
 const viewCenter = (h: BoardHandle | null) => {
   const v = h?.view()
@@ -265,7 +266,7 @@ function Desk() {
       if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={closable ? () => void closeCard(c.id) : undefined} />
       return (
         <CardFrame card={c} onClose={closable ? () => void closeCard(c.id) : undefined}>
-          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} /> : <CardPlaceholder card={c} />}
+          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
         </CardFrame>
       )
     },

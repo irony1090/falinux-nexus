@@ -23,8 +23,8 @@ import (
 const downloadStartWait = time.Minute // 등록 뒤 GET이 이만큼 안 오면 중단
 
 type downloadStartRequest struct {
-	FolderID int64    `json:"folderId" validate:"required"` // 장비 타일을 연 폴더(인가)
-	Dir      string   `json:"dir" validate:"required"`      // 지금 폴더(worker 절대 경로)
+	FolderID int64    `json:"folderId"`                // 장비 타일을 연 폴더(인가). 0·없음 = 폴더 없는 주인 전용
+	Dir      string   `json:"dir" validate:"required"` // 지금 폴더(worker 절대 경로)
 	Names    []string `json:"names" validate:"required,min=1"`
 	Path     string   `json:"path"`   // 파일 하나면 그 전체 경로(worker가 이은 값). 비면 Dir 안의 Names를 zip으로 — Q33(내려받기 범위)
 	TileID   string   `json:"tileId"` // 시작한 장비 타일 — Q27(타일 막대 범위)

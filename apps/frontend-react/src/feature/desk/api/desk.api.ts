@@ -3,7 +3,7 @@ import { BaseAxios, throwCatch } from '@/common/api/api.util'
 
 // 백엔드: apps/core/cmd/desk/router/board.go·card.go·zone.go — 약속 = vault REF-react-rework-s1.md·-s2.md·-s3.md
 
-export type CardKind = 'root' | 'folder' | 'device' | 'image' | 'video' | 'terminal'
+export type CardKind = 'root' | 'folder' | 'device' | 'image' | 'video' | 'terminal' | 'devinfo' | 'devnew'
 
 export interface Board {
   id: number
@@ -117,6 +117,9 @@ export const deleteBoard = (hash: string) => BaseAxios.delete(`/boards/${hash}`)
 export const readBoard = (hash: string) => BaseAxios.get<BoardRead>(`/boards/${hash}`).then(data).catch(throwCatch)
 
 export const getCard = (id: number) => BaseAxios.get<Card>(`/cards/${id}`).then(data).catch(throwCatch)
+// 장비 API에 보낼 folderId. 폴더 없는 주인 전용 카드(nodeId 없음)는 0 = 서버가 장비 주인만 통과시킴 — vault REF-root-devices.md
+export const folderIdOf = (c: Pick<Card, 'nodeId'>) => c.nodeId ?? 0
+
 export const openCard = (hash: string, body: OpenCardRequest) => BaseAxios.post<Card>(`/boards/${hash}/cards`, body).then(data).catch(throwCatch)
 export const patchCard = (id: number, body: PatchCardRequest) => BaseAxios.patch<Card>(`/cards/${id}`, body).then(data).catch(throwCatch)
 export const goCard = (id: number, body: GoCardRequest) => BaseAxios.post<Card>(`/cards/${id}/go`, body).then(data).catch(throwCatch)
@@ -125,4 +128,6 @@ export const closeCard = (id: number, all = false) =>
   BaseAxios.delete<{ id: number; raised?: number[] }>(`/cards/${id}`, { params: all ? { all: 1 } : undefined }).then(data).catch(throwCatch)
 export const showCard = (id: number) => BaseAxios.post<Card>(`/cards/${id}/show`).then(data).catch(throwCatch)
 // 카드 이름(탁자 주인만). "" = 자동 제목으로 되돌림
+// 장비 등록 카드 -> 등록한 장비의 상세 카드(제자리, 자리·크기 그대로)
+export const registeredCard = (id: number, mainKey: string) => BaseAxios.post<Card>(`/cards/${id}/registered`, { mainKey }).then(data).catch(throwCatch)
 export const nameCard = (id: number, name: string) => BaseAxios.put<Card>(`/cards/${id}/name`, { name }).then(data).catch(throwCatch)

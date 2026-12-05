@@ -22,7 +22,7 @@ async function closeCard(page, key) {
   await waitFor(() => !keysOn(page).includes(key))
   await settle(page, 200)
 }
-const addTitle = (page) => attr(card(page, 'list').locator('[data-act="add"]').locator('xpath=ancestor::span[@title][1]'), 'title')
+const addTitle = (page) => attr(card(page, 'list').locator('[data-act="add"]'), 'title') // title은 버튼 자신에 붙음(꺼져도)
 
 // ===== mine =====
 export async function gMine() {
@@ -224,6 +224,7 @@ export async function gMine() {
     const dlg = ad.locator('[data-dialog="device-move"]')
     await dlg.waitFor()
     await expect('창: 대상 1개 · 저장된 주소 순위', async () => ({ t: await dlg.locator('[data-target]').count(), r: await dlg.locator('[data-ranks] li').count() }), (v) => v.t === 1 && v.r >= 1)
+    await expect('창 문구 = "열린 장비 카드의 instance 중 ..."(디렉토리 아님)', () => textOf(dlg), (v) => v.includes('열린 장비 카드의 instance 중'))
     await dlg.locator('[data-dialog-btn="ok"]').click()
     await expect('주소를 비우면 거절 안내', () => textOf(dlg.locator('[role="alert"]')), (v) => v.includes('필수'))
     await dlg.locator('input[aria-label="호스트:포트"]').fill('127.0.0.1:5051') // 지금 붙어 있는 주소 그대로(격리 worker)

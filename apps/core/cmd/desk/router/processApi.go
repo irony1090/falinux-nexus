@@ -131,7 +131,7 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 	// 방문자가 실행하면 터미널 카드는 실행한 폴더 카드의 구역에 놓인다 — 그 스크립트가 그 카드의 공유 뿌리 아래여야 한다
 	spot := resolveExecPlace(c, sess.Data.ID, node.OwnerUserID, body.Place, func(parent deskdb.Card) bool {
 		return cardKind(parent).NodeRoot && parent.RootNodeID.Valid && nodeUnder(c, node.ID, parent.RootNodeID.Int64)
-	})
+	}, nil)
 	EndTx(c) // 인가 끝 — worker를 기다리는 동안 DB 연결을 잡지 않고, 방금 만든 기본 탁자가 카드 넣는 트랜잭션에 보이게
 
 	uid, err := r.Exec(sess.Data.ID, body.AuthKey, protocol.ExecType(body.Type), node, tabID)
