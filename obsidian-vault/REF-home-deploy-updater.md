@@ -8,6 +8,13 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 12-06 내 장비 탭 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261206-rootdev/`(파일 169개, 50M): `build/261206-rootdev-win`의 `desk.exe`를 **`supervisor.exe`로 이름 바꿔** 넣음(태그 `DESK-ROOTDEV-261206`) · `worker.exe`(`WORKER-ROOTDEV-261206`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-qChWG_Dd.js` = test3용 `build/261206-rootdev`와 같음) + `261205-camfont`의 `steps.json`(`replace` 있음)·`nexus-steps/` 4개 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master `78800b8`: 작업A 배율 조정 중 터미널 깜빡임(`REF-term-zoom-flicker.md`) + 작업B 모아 보기 카드 `내 장비` 탭·장비 상세/등록 카드·폴더 없는 주인 전용 장비 디렉토리(`REF-root-devices.md`). **`apps/core` 변경 있음**(카드 종류 devinfo·devnew, `POST /cards/:id/registered`, folderId 0 길, SQL 쿼리) — **마이그레이션·env 추가 없음**
+- test3 = 12-06 00:01 `build/CURR/{desk,worker}` -> `261206-rootdev`, `nexus-desk`·`nexus-worker` 재시작(8013 200 · `index-qChWG_Dd.js`, worker는 집 서버 `wss://nexus.irony1090.app`에 다시 붙음)
+- 배포 뒤 확인(Claude가 curl) = 공개 `index.html`이 `index-qChWG_Dd.js`(nexus·direct) · 직전 `index-RI6Qt9Y2.js` = `text/html`(갈아치우기)
+- **결과(12-06)**: 사용자 배포 끝. 공개 `index.html` = `index-qChWG_Dd.js`(nexus·direct) · 새 js = 200 `text/javascript` · 직전 `index-RI6Qt9Y2.js` = `text/html`(갈아치우기 동작) — Claude가 curl로 확인
+
 ## 12-05 카메라·글꼴 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261205-camfont/`(파일 169개, 50M): `build/261205-camfont-win`의 `desk.exe`를 **`supervisor.exe`로 이름 바꿔** 넣음(태그 `DESK-CAMFONT-261205`) · `worker.exe`(`WORKER-CAMFONT-261205`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-RI6Qt9Y2.js` = test3용 `build/261205-camfont`와 같음, Cousine 글꼴 파일 포함) + `261204-gesture`의 `steps.json`(`replace` 있음)·`nexus-steps/` 4개 그대로(diff 같음). updater·deskmove 제외. **`apps/core` 변경 없음(c264966 이후) = 새 마이그레이션·env 추가 없음**
 - 내용 = 카메라 모드(`REF-camera-mode.md`) + 터미널 글꼴 고정(`REF-term-font.md`), master 머지본
