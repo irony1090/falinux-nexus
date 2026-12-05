@@ -235,7 +235,7 @@ async function gOpen() {
   const pill = page.getByRole('button', { name: '탁자 고르기' })
   check('왼쪽 아래 알약에 "기본 탁자"', (await pill.innerText()).includes('기본 탁자'), await pill.innerText())
   const pillBox = await pill.boundingBox()
-  check('알약이 화면 왼쪽 아래 모서리에 닿음', pillBox.x <= 2 && pillBox.y + pillBox.height >= 800 - 2, fmt(pillBox))
+  check('알약이 화면 왼쪽 아래에서 8px 띄워짐', near(pillBox.x, 8, 2) && near(800 - (pillBox.y + pillBox.height), 8, 2), fmt(pillBox))
 
   // 새 탁자
   const before = (await A.must('GET', '/boards')).map((b) => b.hash)
@@ -536,26 +536,33 @@ async function gCam() {
   const page = await newPage(ctx, 'cam-A')
   await loginUI(page, 'f2chk-a')
   await gotoBoard(page, hash, '0,0,1', 4)
-  const pct = () => page.getByTitle('100%로').innerText()
+  const seg = page.locator('[data-zoom-seg]') // 배율 칸(12-05): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계, 두 번 누름 = 100%
+  const pct = () => seg.innerText()
+  const zoomTap = async (up) => {
+    await sleep(500) // 두 번 누름으로 안 읽히게
+    const b = await seg.boundingBox()
+    await seg.click({ position: { x: b.width * (up ? 0.8 : 0.2), y: b.height / 2 } })
+  }
   const sOf = async () => (await settleCam(page)).s
   const centerWorld = (k) => ({ x: (640 - k.tx) / k.s, y: (400 - k.ty) / k.s })
 
-  check('배율 알약 4칸: 축소 · % · 확대 · 전체', (await page.getByRole('button', { name: '축소' }).count()) === 1 && (await page.getByTitle('100%로').count()) === 1 && (await page.getByRole('button', { name: '확대' }).count()) === 1 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 1)
+  check('배율 알약: 배율 칸 · 전체 · 카메라 모드', (await seg.count()) === 1 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 1 && (await page.locator('[data-cam-toggle]').count()) === 1)
   check('처음 `100%`', (await pct()).trim() === '100%', await pct())
   let k = await camOf(page)
   const c0 = centerWorld(k)
-  await page.getByRole('button', { name: '확대' }).click()
+  await zoomTap(true)
   const s1 = await sOf()
   k = await camOf(page)
-  check('+ 한 번 = 125%(화면 가운데를 기준으로)', near(s1, 1.25, 0.005) && (await waitFor(async () => (await pct()).trim() === '125%', 1500)) && near(centerWorld(k).x, c0.x, 1.5) && near(centerWorld(k).y, c0.y, 1.5), `s=${s1} 가운데=${fmt(centerWorld(k))}`)
-  await page.getByRole('button', { name: '축소' }).click()
+  check('+ 한 번 = 110%(화면 가운데를 기준으로)', near(s1, 1.1, 0.005) && (await waitFor(async () => (await pct()).trim() === '110%', 1500)) && near(centerWorld(k).x, c0.x, 1.5) && near(centerWorld(k).y, c0.y, 1.5), `s=${s1} 가운데=${fmt(centerWorld(k))}`)
+  await zoomTap(false)
   await sOf()
-  await page.getByRole('button', { name: '축소' }).click()
+  await zoomTap(false)
   const s2 = await sOf()
-  check('- 두 번 = 80%', near(s2, 0.8, 0.005) && (await waitFor(async () => (await pct()).trim() === '80%', 1500)), `s=${s2} ${await pct()}`)
-  await page.getByTitle('100%로').click()
+  check('- 두 번 = 90%', near(s2, 0.9, 0.005) && (await waitFor(async () => (await pct()).trim() === '90%', 1500)), `s=${s2} ${await pct()}`)
+  await sleep(500)
+  await seg.dblclick()
   const s3 = await sOf()
-  check('% 칸을 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
+  check('배율 칸 두 번 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
   await page.getByRole('button', { name: '전체', exact: true }).click()
   const k4 = await settleCam(page)
   const host = await hostBox(page)
