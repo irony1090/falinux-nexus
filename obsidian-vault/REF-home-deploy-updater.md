@@ -13,6 +13,7 @@
 - 내용 = 카메라 모드(`REF-camera-mode.md`) + 터미널 글꼴 고정(`REF-term-font.md`), master 머지본
 - test3용 = `build/261205-camfont/{desk,worker,web}`(linux). test3 교체·집 서버 배포는 사용자 요청 때
 - 배포 뒤 확인(Claude가 curl) = 공개 `index.html`이 `index-RI6Qt9Y2.js`(nexus·direct) · 직전 `index-BgKfNQra.js` = `text/html`(갈아치우기)
+- **결과(12-05 낮)**: 사용자 배포 끝. 공개 `index.html` = `index-RI6Qt9Y2.js`(nexus·direct) · 직전 `index-BgKfNQra.js` = `text/html` — Claude가 curl로 확인. test3도 같은 날 14:33 교체(아래 CURRENT)
 
 ## 12-04 제스처 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261204-gesture/`(파일 137개, 49M): `build/261204-gesture-win`의 `desk.exe`를 **`supervisor.exe`로 이름 바꿔** 넣음(집 서버는 갈아탄 뒤에도 `supervisor.exe`·`supervisor.env`·작업 `Nexus` 이름 그대로, 배포 15 묶음과 같음, 태그 `DESK-GESTURE-261204`) · `worker.exe`(`WORKER-GESTURE-261204`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BgKfNQra.js` = test3 `build/261204-gesture`와 같음) + **`261124-pin`의 `steps.json`(`replace` 있음)·`nexus-steps/` 4개(stop·dbdump·start·prune) 그대로**(배포 15 묶음의 같은 4개와 diff 같음). updater·deskmove 제외. 새 마이그레이션 없음, env 추가 없음
