@@ -1,8 +1,9 @@
 import { useTheme } from '@mui/material/styles'
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { clampToContent, DEFAULT_ZOOM, expandCam, fit, lerpCam, reveal, toWorld, zoomAt, type ExpandInset, type Viewport, type Zoom } from '../core/camera'
+import { clampToContent, DEFAULT_ZOOM, expandCam, fit, lerpCam, reveal, toScreen, toWorld, zoomAt, type ExpandInset, type Viewport, type Zoom } from '../core/camera'
 import { DEFAULT_DROP, dropTargetAt, type DropTargetOptions } from '../core/drop'
+import { edgePush } from '../core/edgePush'
 import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
 import { closestIn, foreign, screenScale } from '../core/scale'
@@ -43,6 +44,7 @@ export interface BoardHandle {
   panBy(dx: number, dy: number): void // 화면 px만큼 카메라를 부드럽게 옮김(보드 밖 화면 층을 화면 안으로 들일 때)
   nudge(dx: number, dy: number): void // 화면 px만큼 바로 옮김(애니메이션 없음) — 카드 안 칸을 끌다 가장자리에서 매 프레임
   view(): Rect | undefined // 지금 보이는 영역(보드 좌표). 탁자 위 창을 열 자리 고를 때(GT1)
+  jump(k: Cam): void // 그 카메라로 바로(애니메이션 없음) — 배율 칸을 끄는 동안 매 움직임
 }
 
 /** N7: 키보드 위 보이는 영역(보드 화면 px). 세로 = top ~ h */
@@ -95,6 +97,7 @@ export interface BoardProps {
   dropTarget?: boolean | Partial<DropTargetOptions> // 끄는 중 겹침 대상 판정. 없으면 target 없음
   canTarget?(dragId: string, targetId: string, client: Pt): boolean // false = 그 항목은 대상에서 뺌
   onDragOver?(d: DragInfo): void // 집기·움직임·armed 바뀜마다
+  edgeHold?(): boolean // true = 지금 손으로 온 자리에서는 가장자리 밀기 안 함(구역 맞춤 후보). onDragOver 뒤에 물음
   onDrop?(d: DragInfo): boolean // true = 사용처가 처리함(보드는 자리 patch를 보내지 않음)
   grid?: number // 위치·크기 최소 단위(보드 좌표). 끄는 사본은 자유, 놓일 자리 그림자만 이 단위로
   canLandAt?(client: Pt): boolean // false = 거기 놓으면 자리 저장이 아님(그림자 숨김). 보드 밖은 묻지 않고 숨김
@@ -114,9 +117,13 @@ export interface BoardProps {
   over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). CSS 변수 --board-s = 지금 배율(다시 안 그려도 따라감)
   onKeyboard?(open: boolean): void // 모바일 키보드 열림·닫힘(N7 판정, 어느 입력칸이든)
   keyboardFit?(el: Element, view: KeyboardView): Cam | null | undefined // N7 맞춤을 사용처가 정함: Cam = 그 카메라로, null = 안 움직임, undefined = 기본(입력칸 가운데). Nexus 터미널 카드(F6)
+  camMode?: boolean // 카메라 모드: 카드 위도 카메라 조작, 휠 = 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역(REF-camera-mode.md)
+  areaArmed?: boolean // 카메라 모드 [영역]: 다음 한 번 끌기 = 영역 그리기
+  onArea?(r: Rect | null): void // 영역 그리기를 뗌(보드 좌표). null = 취소·너무 작음
   style?: CSSProperties
 }
 
+const AREA_MIN = 16 // 영역 그리기: 가로·세로 중 큰 쪽이 이만큼(화면 px) 안 되면 취소(Q4(작은 끌기))
 const LANDED_MS = 600 // 놓기·크기 조절이 끝난 항목은 이 동안 미끄러짐·사라짐 없이 바로(사용처가 늦게 반영해도 튀지 않게)
 const MOVING_IDLE_MS = 250 // PF6: 카메라가 이만큼 멈추면 카드 층 레이어 고정을 풂(다시 선명하게)
 const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·패널 위에서도 보이게, 고리 층(PRESS_Z)보다는 아래
@@ -170,6 +177,7 @@ export function Board(p: BoardProps) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [rsz, setRsz] = useState<Rsz | null>(null)
   const [extLanding, setExtLanding] = useState<readonly Rect[]>([]) // 다른 보드에서 끌어온 카드의 놓일 자리(showLanding)
+  const [area, setArea] = useState<{ a: Pt; b: Pt } | null>(null) // 카메라 모드 영역 그리기(보드 기준 화면 px)
   const [hover, setHover] = useState<string>()
   const anim = useRef({ raf: 0, on: false })
   const fling = useRef({ raf: 0, on: false })
@@ -194,6 +202,7 @@ export function Board(p: BoardProps) {
     }
   }, [])
   const rszAt = useRef<Pt>({ x: 0, y: 0 }) // GR2 크기 조절을 누른 곳(host px)
+  const rszW = useRef<Pt>({ x: 0, y: 0 }) // 그 곳의 보드 좌표(가장자리 밀기로 카메라가 움직여도 크기는 보드 좌표로 잼)
   const pressing = useRef<{ on: boolean; zoom?: boolean; hold?: { id?: string; at: Pt } }>({ on: false }) // 이번 누름에 지시자를 띄웠는지 · 두 번 탭 유지 중 · 열린 메뉴의 자리
   const pendingTap = useRef<{ timer: number; run(): void } | undefined>(undefined) // 들어가는 탭(300ms 대기)
   const over = useRef({ target: undefined as string | undefined, armed: false, timer: 0 }) // 끄는 중 겹침 대상
@@ -598,6 +607,10 @@ export function Board(p: BoardProps) {
       stopMotion()
       setCam({ ...k, tx: k.tx + dx, ty: k.ty + dy })
     },
+    jump: (k) => {
+      stopMotion()
+      setCam(k)
+    },
     showLanding: (r) => {
       const n = !r ? [] : 'x' in r ? [r] : r
       setExtLanding((o) => (o.length === n.length && o.every((a, i) => a.x === n[i].x && a.y === n[i].y && a.w === n[i].w && a.h === n[i].h) ? o : n))
@@ -717,6 +730,41 @@ export function Board(p: BoardProps) {
     const t = timers.current
     // 자석 동작을 쓰는지: 키보드가 열린 동안은 사용자가 자유롭게 움직인다(N7)
     const snapping = () => !!S.current.magnet && !kb.current.open
+    // 가장자리 카메라 밀기(카드 끌기·크기 조절·영역 그리기, vault REF-camera-mode.md): 마지막 점을 두고 매 프레임 — 포인터가 멈춰도 계속.
+    // 밀면 그 점의 보드 좌표가 바뀌므로 again()으로 같은 화면 점을 다시 넣어 놓일 자리·구역 맞춤을 다시 잼.
+    // edgeRaf는 tick 도중에도 0이 아님 -> again() 안의 edgeAt이 루프를 하나 더 만들지 않음.
+    // edgeArmed = 이번 끌기에서 한 번이라도 가장자리 밖(안쪽)에 있었음: 가장자리에서 시작한 끌기(폰에서 화면을 채운 카드 머리)가 바로 밀지 않게
+    // edgeHeld = 포인터를 옮겨 온 자리가 edgeHold(구역 벽 맞춤 후보, 12-05 시험 f5 snap). 밀기가 쓸고 지나가며 생긴 후보(edgeSweep 중)는 무시 — 막으면 밀다가 구역마다 멈춤
+    let edge: { at: Pt; again(): void } | null = null, edgeRaf = 0, edgeArmed = false, edgeHeld = false, edgeSweep = false, areaW: Pt | null = null
+    const edgeBox = () => ({ left: 0, top: 0, right: el.offsetWidth, bottom: el.offsetHeight })
+    const edgeTick = () => {
+      const e = edge, k = S.current.cam
+      if (!e || !k) return void (edgeRaf = 0)
+      const d = edgeArmed && !edgeHeld ? edgePush(e.at, edgeBox()) : { x: 0, y: 0 }
+      if (d.x || d.y) {
+        stopMotion()
+        setCam({ ...k, tx: k.tx + d.x, ty: k.ty + d.y })
+        edgeSweep = true
+        e.again()
+        edgeSweep = false
+      }
+      edgeRaf = requestAnimationFrame(edgeTick)
+    }
+    const edgeAt = (at: Pt, again: () => void, held = false) => {
+      edge = { at, again }
+      if (!edgeSweep) edgeHeld = held
+      if (!edgeArmed) {
+        const d = edgePush(at, edgeBox())
+        edgeArmed = !d.x && !d.y
+      }
+      if (!edgeRaf) edgeRaf = requestAnimationFrame(edgeTick)
+    }
+    const edgeOff = () => {
+      edge = null
+      edgeArmed = edgeHeld = false
+      cancelAnimationFrame(edgeRaf)
+      edgeRaf = 0
+    }
     const H: GestureHandlers = {
       down: (dbl) => {
         const s = S.current
@@ -800,8 +848,10 @@ export function Board(p: BoardProps) {
         const w = toWorld(s.cam, at)
         trackOver({ ...s.drag, at, x: w.x - s.drag.off.x, y: w.y - s.drag.off.y }) // 사본은 자유, 저장할 때 grid에 맞춤
         press.current?.grabMove(at)
+        edgeAt(at, () => H.dragMove(at), !!s.p.edgeHold?.())
       },
       drop: () => {
+        edgeOff()
         press.current?.grabEnd()
         const s = S.current, d = s.drag
         s.drag = null
@@ -918,16 +968,41 @@ export function Board(p: BoardProps) {
           const r0 = { x: it.x, y: it.y, w: it.w, h: it.h }
           setRsz({ id, corner: c, r0, r: r0 })
           rszAt.current = at
+          if (s.cam) rszW.current = toWorld(s.cam, at)
           if (!s.p.resizeMark) press.current?.grab(at, c) // GR2 크기 바꾸는 중 = 그 꼭짓점 축 대각선 꺾쇠
         }
       },
       resizeMove: (dx, dy) => {
         const s = S.current
         const lim = s.rsz && s.p.items.find((x) => x.id === s.rsz!.id)?.limit
-        if (s.rsz) press.current?.grabMove({ x: rszAt.current.x + dx, y: rszAt.current.y + dy })
-        if (s.rsz && s.cam) setRsz({ ...s.rsz, r: resizedFrom(s.rsz.r0, s.rsz.corner, dx / s.cam.s, dy / s.cam.s, lim ?? s.p.size ?? DEFAULT_SIZE) })
+        const at = { x: rszAt.current.x + dx, y: rszAt.current.y + dy }
+        if (s.rsz) press.current?.grabMove(at)
+        if (!s.rsz || !s.cam) return
+        const w = toWorld(s.cam, at), w0 = rszW.current
+        setRsz({ ...s.rsz, r: resizedFrom(s.rsz.r0, s.rsz.corner, w.x - w0.x, w.y - w0.y, lim ?? s.p.size ?? DEFAULT_SIZE) })
+        edgeAt(at, () => H.resizeMove(dx, dy))
+      },
+      // 시작점은 보드 좌표로 둠: 가장자리 밀기로 카메라가 움직여도 그린 곳에 남음
+      rectMove: (a, b) => {
+        const k = S.current.cam
+        if (!k) return
+        areaW ??= toWorld(k, a)
+        setArea({ a: toScreen(k, areaW), b })
+        edgeAt(b, () => H.rectMove?.(a, b))
+      },
+      rectEnd: (a, b, cancel) => {
+        edgeOff()
+        setArea(null)
+        const k = S.current.cam, w0 = areaW
+        areaW = null
+        if (!k) return
+        const p0 = w0 ?? toWorld(k, a), s0 = toScreen(k, p0)
+        if (cancel || Math.max(Math.abs(b.x - s0.x), Math.abs(b.y - s0.y)) < AREA_MIN) return void S.current.p.onArea?.(null)
+        const p1 = toWorld(k, b)
+        S.current.p.onArea?.({ x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y), w: Math.abs(p1.x - p0.x), h: Math.abs(p1.y - p0.y) })
       },
       resizeEnd: () => {
+        edgeOff()
         press.current?.grabEnd()
         const z = S.current.rsz, g = S.current.p.grid
         setRsz(null)
@@ -948,6 +1023,7 @@ export function Board(p: BoardProps) {
       panFromControls: () => !!S.current.magnet || !!S.current.p.panFromControls, isolateScroll: () => !S.current.magnet, inertia: () => S.current.p.inertia ?? DEFAULT_INERTIA,
       canHold: () => !!S.current.p.menuFor && !S.current.p.selecting, carry, holdMs: () => S.current.tune.holdMs, dblMs: () => S.current.tune.dblMs,
       liftSlop: (id) => S.current.p.grabSlop?.(id) ?? 0,
+      camera: () => !!S.current.p.camMode, rectArmed: () => !!S.current.p.areaArmed,
     })
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons) return
@@ -1037,6 +1113,7 @@ export function Board(p: BoardProps) {
       el.removeEventListener('contextmenu', ctxMenu)
       ctxOff?.()
       detach()
+      edgeOff()
       clearTimeout(focusTimer)
       clearTimeout(pendingTap.current?.timer)
       for (const id of Object.values(t)) clearTimeout(id)
@@ -1136,11 +1213,13 @@ export function Board(p: BoardProps) {
   const scaleNow = useRef(() => rendered.current?.s ?? 1).current
 
   return (
-    <div ref={host} data-board-host="" style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>
+    <div ref={host} data-board-host="" data-board-cam={p.camMode ? '' : undefined} style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>
       {/* 스크롤 칸은 브라우저가 터치를 가져가 끌기가 끊김(touch-action은 가장 가까운 스크롤 칸까지만 봄) -> 보드가 panBy로 스크롤 */}
       <style>{'[data-board-host] [data-board-scroll]{touch-action:none}'}</style>
       {/* 재발 방지: data-board-ui 안(또는 같은 요소)의 스크롤 칸은 보드가 누름을 무시함 -> touch-action:none이면 아무도 스크롤 못 함(F4 장비 카드 실기 확인) */}
       <style>{'[data-board-host] [data-board-ui] [data-board-scroll],[data-board-host] [data-board-ui][data-board-scroll]{touch-action:pan-x pan-y}'}</style>
+      {/* 카메라 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
+      {p.camMode && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
       <style>{`@keyframes board-appear{from{opacity:0;transform:scale(${look.appear.scale})}to{opacity:1;transform:none}}@keyframes board-leave{to{opacity:0;transform:scale(${look.appear.scale})}}`}</style>
       {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(cam.s)}</div>}
       {vp && cam && p.backdrop !== false && <Backdrop ref={backdrop} cam={cam} look={look.backdrop} />}
@@ -1234,6 +1313,15 @@ export function Board(p: BoardProps) {
       )}
       {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: cam.s }}><PressRelayCtx.Provider value={relay}>{p.over(cam.s)}</PressRelayCtx.Provider></div>}
       {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />)} />}
+      {area && (
+        <div
+          data-board-area=""
+          style={{
+            position: 'absolute', left: Math.min(area.a.x, area.b.x), top: Math.min(area.a.y, area.b.y), width: Math.abs(area.b.x - area.a.x), height: Math.abs(area.b.y - area.a.y),
+            boxSizing: 'border-box', border: `${look.landing.width}px ${look.landing.dash} ${look.landing.border}`, background: look.landing.fill, borderRadius: 4, pointerEvents: 'none',
+          }}
+        />
+      )}
       <Press ref={press} look={look.press} tune={tune} />
     </div>
   )

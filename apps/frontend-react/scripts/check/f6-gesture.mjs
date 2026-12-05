@@ -1,7 +1,9 @@
 // 보드 제스처 손질(fix/board-gesture, 2026-12-04: 휠-A·B·C, 핀치 뒤 관성) 실제 브라우저 확인
+// G = 카메라 모드(+ GA Alt 누르는 동안·GB 손질), H = 배율 칸·푸터 알약(feat/camera-mode, 2026-12-05, vault REF-camera-mode.md)
+// I = 가장자리 카메라 밀기(카드 끌기·크기 조절·영역/공유 구역 그리기). 폴더 칸 끌기의 밀기는 f4-cards ONLY=drag가 봄
 // 떠 있는 개발 서버(test1 vite 8011 -> desk 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
 // 시험 탁자·폴더·터미널은 만들고 끝나면 지운다. 로그인 = 로그인 폼 기본값(.env.development.local) 그대로 누름
-// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F
+// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I
 import { OUT, open, sleep } from './lib.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:8011'
@@ -483,8 +485,1773 @@ async function gF() {
   await ctx.close()
 }
 
+// ---- G·H 도우미(카메라 모드·배율 칸·푸터, 2026-12-05) ----
+const SEG = '[data-zoom-seg]'
+const AREA_D = { x: 300, y: 150 }
+const camUi = (p = page) =>
+  p.evaluate(() => {
+    const back = document.querySelector('[data-cam-back]')
+    return {
+      pill: !!document.querySelector('[data-cam-pill]'),
+      frame: !!document.querySelector('[data-cam-frame]'),
+      armed: document.querySelector('[data-cam-area]')?.getAttribute('aria-pressed') ?? null,
+      back: back ? !back.disabled : null,
+    }
+  })
+async function camOn(p = page, touch = false) {
+  if (!(await p.locator('[data-cam-pill]').count())) {
+    const t = p.locator('[data-cam-toggle]')
+    await (touch ? t.tap() : t.click())
+  }
+  await p.waitForSelector('[data-cam-pill]', { timeout: 5000 })
+  await sleep(150)
+  return settleCam(p)
+}
+// 보드가 고른 항목 = 항목 바로 아래 선택 고리의 테두리 색이 투명이 아님
+const selectedItems = (p = page) =>
+  p.evaluate(() =>
+    [...document.querySelectorAll('[data-board-item]')]
+      .filter((el) => [...el.children].some((c) => c.style.borderStyle === 'solid' && c.style.pointerEvents === 'none' && !c.hasAttribute('data-board-mark') && c.style.borderColor !== 'transparent'))
+      .map((el) => el.getAttribute('data-board-item')),
+  )
+// 영역 사각형이 한 번이라도 그려졌는지
+const watchArea = (p = page) =>
+  p.evaluate(() => {
+    window.__areaSeen = 0
+    window.__areaObs?.disconnect()
+    window.__areaObs = new MutationObserver(() => document.querySelector('[data-board-area]') && window.__areaSeen++)
+    window.__areaObs.observe(document.body, { subtree: true, childList: true, attributes: true })
+  })
+const areaSeen = (p = page) => p.evaluate(() => window.__areaSeen)
+const areaBox = (p = page) =>
+  p.evaluate(() => {
+    const r = document.querySelector('[data-board-area]')?.getBoundingClientRect()
+    return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+  })
+// 카드 요소에서 기록: 보드 host capture(eatClick)가 먹은 click은 여기까지 안 옴(window capture는 먹기 전이라 먹힌 것도 셌음)
+const clickLog = (p = page) =>
+  p.evaluate(() => {
+    window.__clicks = []
+    for (const el of document.querySelectorAll('[data-board-item]')) {
+      if (el.__clickOn) continue
+      el.__clickOn = true
+      for (const t of ['click', 'dblclick', 'mousedown'])
+        el.addEventListener(t, () => window.__clicks.push({ type: t, item: el.getAttribute('data-board-item') }), true)
+    }
+  })
+const inCardEvents = async (p = page) => (await p.evaluate(() => window.__clicks)).filter((e) => e.item !== null).map((e) => `${e.type}:${e.item}`)
+const boardCards = async () => (await must('GET', `/boards/${S.hash}`)).cards.map((c) => ({ id: c.id, z: c.z })).sort((a, b) => a.id - b.id)
+const focusInfo = (p = page) =>
+  p.evaluate(() => {
+    const a = document.activeElement
+    return { tag: a?.tagName ?? null, item: a?.closest('[data-board-item]')?.getAttribute('data-board-item') ?? null }
+  })
+
+// 두 번 누르기(누름-뗌-누름, 300ms 안) 후 끌기
+async function dblDrag(from, d, { during } = {}) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  await sleep(60)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) {
+    await page.mouse.move(from.x + (d.x * i) / 10, from.y + (d.y * i) / 10)
+    await sleep(20)
+  }
+  if (during) await during()
+  await page.mouse.up()
+  await sleep(150)
+  return settleCam(page)
+}
+// 끌기 전 카메라(k0)에서 그린 a~b가 맞춘 뒤(k1) 화면 어디에 있나
+function areaFit(k0, k1, h, a, b) {
+  const world = (p) => ({ x: (p.x - h.x - k0.tx) / k0.s, y: (p.y - h.y - k0.ty) / k0.s })
+  const client = (w) => ({ x: h.x + k1.tx + w.x * k1.s, y: h.y + k1.ty + w.y * k1.s })
+  const p = client(world(a)), q = client(world(b))
+  return {
+    offX: (p.x + q.x) / 2 - (h.x + h.width / 2),
+    offY: (p.y + q.y) / 2 - (h.y + h.height / 2),
+    inside: p.x >= h.x - 1 && p.y >= h.y - 1 && q.x <= h.x + h.width + 1 && q.y <= h.y + h.height + 1,
+    scale: [k0.s, k1.s],
+    shownW: q.x - p.x,
+    shownH: q.y - p.y,
+  }
+}
+const fitOk = (f) => Math.abs(f.offX) <= 30 && Math.abs(f.offY) <= 30 && f.inside && Math.abs(f.scale[1] - f.scale[0]) > 0.05
+const backOk = (a, b) => near(a.tx, b.tx, 2) && near(a.ty, b.ty, 2) && near(a.s, b.s, 0.01)
+// 그린 사각형 = 누른 곳 ~ 지금
+const rectIs = (r, a, d) => !!r && near(r.x, Math.min(a.x, a.x + d.x), 2) && near(r.y, Math.min(a.y, a.y + d.y), 2) && near(r.w, Math.abs(d.x), 2) && near(r.h, Math.abs(d.y), 2)
+async function pressBack(p = page) {
+  await p.locator('[data-cam-back]').click()
+  await sleep(150)
+  return settleCam(p)
+}
+async function sub(name, fn) {
+  try {
+    await fn()
+  } catch (e) {
+    await check(`${name} 예외 없음`, false, String(e?.stack ?? e).split('\n').slice(0, 3).join(' / '))
+    await page.mouse.up().catch(() => {})
+  }
+}
+const shot = (p, name) => p.screenshot({ path: `${OUT}/f6g-look-${name}.png` }).catch(() => {})
+
+// ---- G. 카메라 모드 ----
+async function menuPick(label) {
+  const bg = await bgPoint()
+  await page.mouse.click(bg.x, bg.y, { button: 'right' })
+  const row = page.locator('[data-row]').filter({ hasText: label })
+  await row.waitFor({ state: 'visible', timeout: 5000 })
+  await sleep(300)
+  const labels = await page.locator('[data-row]').allTextContents()
+  const c = at(await row.boundingBox())
+  await page.mouse.move(c.x, c.y, { steps: 4 })
+  await sleep(120)
+  await page.mouse.down()
+  await page.mouse.up()
+  await sleep(300)
+  return labels
+}
+async function gG() {
+  await sub('G1', async () => {
+    await goBoard()
+    const before = await camUi()
+    const labels = await menuPick('카메라 모드')
+    const on = await camUi()
+    const hint = await page.locator('[data-cam-hint]').count()
+    await shot(page, 'cam-on')
+    await check('G1 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 파란 알약·화면 테두리', !before.pill && !before.frame && on.pill && on.frame, { labels, before, on })
+    await sleep(3200)
+    const hintLater = await page.locator('[data-cam-hint]').count()
+    await check('(추가) G1 안내 글 = 켜면 보이고 3초 뒤 사라짐', hint === 1 && hintLater === 0, { hint, hintLater })
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(200)
+    const off = await camUi()
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(200)
+    const again = await camUi()
+    await check('G1 카메라 단추로 끄고 다시 단추로 켜기', !off.pill && !off.frame && again.pill && again.frame && again.back === false && again.armed === 'false', { off, again })
+    const labels2 = await menuPick('카메라 모드 끝내기')
+    const off2 = await camUi()
+    await check('(추가) G1 켜진 동안 메뉴 = "카메라 모드 끝내기" -> 꺼짐', !off2.pill && !off2.frame, { labels: labels2, off2 })
+  })
+
+  await sub('G2', async () => {
+    for (const cam of ['0,0,1', '0,0,0.6']) {
+      await goBoard(page, cam)
+      const k0 = await camOn()
+      await clearSel(page, S.uid)
+      const before = await termState(page, S.uid)
+      const pos = await cardPos(S.term)
+      const p = await termPoint()
+      const under = await hit(page, p)
+      let mid
+      const k1 = await drag(page, p, { x: 100, y: 0 }, { during: async () => (mid = { cam: await camOf(page), ...(await termState(page, S.uid)) }) })
+      const after = await termState(page, S.uid)
+      const d = delta(k0, k1)
+      await check(`G2 배율 ${k0.s}: 터미널 위 왼쪽 끌기 100px = 탁자 약 100px 이동`, under.xterm && near(d.dx, 100, 3) && near(d.dy, 0, 3) && near(d.ds, 0, 0.001), { ...d, during: delta(k0, mid.cam) })
+      await check(`G2 배율 ${k0.s}: xterm 글자 선택 없음, 커서·내용·카드 자리 그대로`, !mid.hasSel && !after.hasSel && after.domSel === '' && fmt([before.lines, before.cx, before.cy]) === fmt([after.lines, after.cx, after.cy]) && fmt(pos) === fmt(await cardPos(S.term)), { hasSelDuring: mid.hasSel, hasSel: after.hasSel, domSel: after.domSel })
+    }
+    await goBoard()
+    const k0 = await camOn()
+    const pos = await cardPos(S.term)
+    const head = at(await box(page, `${item(S.term)} [data-card-head]`), 0.3, 0.5)
+    const k1 = await drag(page, head, { x: 80, y: 60 })
+    const d = delta(k0, k1)
+    await check('(추가) G2 터미널 머리 띠 끌기 = 탁자 이동, 카드는 안 옮겨짐', near(d.dx, 80, 3) && near(d.dy, 60, 3) && fmt(pos) === fmt(await cardPos(S.term)), { ...d, card: [pos, await cardPos(S.term)] })
+  })
+
+  await sub('G3', async () => {
+    for (const dy of [NOTCH, -NOTCH]) {
+      const off0 = await goBoard()
+      const offW = await wheel(page, await termPoint(), dy, false)
+      await check(`G3 모드 끔: 터미널 위 그냥 휠 ${dy} = 배율 그대로(회귀)`, sameCam(off0, offW.cam), { s: [off0.s, offW.cam.s] })
+      await goBoard()
+      const k0 = await camOn()
+      const before = await termState(page, S.uid)
+      const { cam: k1, ev } = await wheel(page, await termPoint(), dy, false)
+      const after = await termState(page, S.uid)
+      const want = Math.exp(-dy * RATE)
+      await check(`G3 모드 켬: 터미널 위 그냥 휠 ${dy} = 탁자 배율 바뀜(기대 ${want.toFixed(4)}배), 터미널 스크롤 없음`, near(k1.s / k0.s, want, want * 0.01) && after.vy === before.vy, { s: [k0.s, k1.s], ratio: k1.s / k0.s, viewportY: [before.vy, after.vy], event: ev[0] })
+    }
+    await goBoard()
+    const k0 = await camOn()
+    const { cam: k1 } = await wheel(page, at(await box(page, `${item(S.dir)} [data-dir-cell]`)), NOTCH, false)
+    await check('(추가) G3 모드 켬: 폴더 카드 항목 위 그냥 휠 = 탁자 배율 바뀜', near(k1.s / k0.s, Math.exp(-NOTCH * RATE), 0.01), { ratio: k1.s / k0.s })
+  })
+
+  await sub('G4', async () => {
+    await goBoard()
+    await page.mouse.click(...Object.values(await termPoint())) // 모드 끈 채 터미널을 골라 둠
+    await sleep(900)
+    const base = await selectedItems()
+    await check('(대조) G4 모드 끔: 터미널을 누르면 그 카드가 골라짐', fmt(base) === fmt([String(S.term)]), { selected: base, term: S.term })
+    await camOn()
+    const sel0 = await selectedItems(), cards0 = await boardCards(), dir0 = await dirState()
+    await clickLog()
+    const cell = at(await box(page, `${item(S.dir)} [data-dir-cell]`))
+    const under = await hit(page, cell)
+    await page.mouse.click(cell.x, cell.y)
+    await sleep(900)
+    const sel1 = await selectedItems(), cards1 = await boardCards(), dir1 = await dirState(), events = await inCardEvents()
+    await check('G4 폴더 카드 항목 클릭 = 카드 수 그대로(새 카드 안 열림)', under.cell && cards1.length === cards0.length, { cards: [cards0.length, cards1.length] })
+    await check('G4 폴더 카드 항목 클릭 = 고른 카드 바뀌지 않음', fmt(sel1) === fmt(sel0), { selected: [sel0, sel1], term: S.term, dir: S.dir })
+    await check('(추가) G4 같은 클릭: 카드 겹침 순서(z) 그대로', fmt(cards1) === fmt(cards0), { before: cards0, after: cards1 })
+    await check('(추가) G4 같은 클릭: 항목 포커스·체크 없음, 카드 안 요소가 click·mousedown을 안 받음', dir1.focused === 0 && dir1.checked === 0 && fmt(dir1.names) === fmt(dir0.names) && events.length === 0, { focused: dir1.focused, checked: dir1.checked, events })
+    await sleep(400)
+    await page.mouse.dblclick(cell.x, cell.y)
+    await sleep(1200)
+    const dir2 = await dirState(), cards2 = await boardCards()
+    await check('(추가) G4 항목 두 번 클릭 = 폴더 안 들어감·카드 수 그대로', fmt(dir2.names) === fmt(dir0.names) && cards2.length === cards0.length, { names: [dir0.names, dir2.names], cards: cards2.length, events: await inCardEvents() })
+    // 끌기만 해도 고름·앞으로 가져오기가 일어나는지: 반대쪽 카드를 골라 둔 뒤
+    for (const [name, other, spot] of [
+      ['폴더', () => termPoint(), async () => at(await box(page, `${item(S.dir)} [data-dir-cell]`))],
+      ['터미널', async () => at(await box(page, `${item(S.dir)} [data-dir-cell]`)), () => termPoint()],
+    ]) {
+      await goBoard()
+      await page.mouse.click(...Object.values(await other()))
+      await sleep(900)
+      await camOn()
+      const s0 = await selectedItems(), c0 = await boardCards()
+      await drag(page, await spot(), { x: 60, y: 40 })
+      await sleep(900)
+      const s1 = await selectedItems(), c1 = await boardCards()
+      await check(`(추가) G4 ${name} 카드 위에서 끌기만 = 고른 카드·겹침 순서 그대로`, fmt(s0) === fmt(s1) && fmt(c0) === fmt(c1), { selected: [s0, s1], z: [c0.map((c) => c.z), c1.map((c) => c.z)] })
+    }
+  })
+
+  await sub('G5', async () => {
+    for (const [name, spot] of [['바탕', () => bgPoint()], ['터미널 위', () => termPoint()]]) {
+      await goBoard()
+      const k0 = await camOn()
+      const h = await box(page, '[data-board-host]')
+      const a = await spot(), b = { x: a.x + AREA_D.x, y: a.y + AREA_D.y }
+      const before = await camUi()
+      await watchArea()
+      let during
+      const k1 = await dblDrag(a, AREA_D, {
+        during: async () => {
+          during = { box: await areaBox(), cam: await camOf(page) }
+          await shot(page, 'area')
+        },
+      })
+      const f = areaFit(k0, k1, h, a, b)
+      const ui = await camUi(), left = await areaBox()
+      await check(`G5 ${name}: 두 번 누르고 옆으로 끄는 동안 점선 영역 보임(카메라 그대로), 떼면 사라짐`, rectIs(during.box, a, AREA_D) && sameCam(k0, during.cam) && !left, { during: during.box, from: a, after: left })
+      await check(`G5 ${name}: 뗀 뒤 영역 가운데 = 화면 가운데(30px 안)·배율 바뀜·[이전] 활성`, fitOk(f) && before.back === false && ui.back === true && ui.pill, { ...f, back: [before.back, ui.back] })
+      const k2 = await pressBack()
+      await check(`G5 ${name}: [이전] = 끌기 전 카메라로(2px, 배율 0.01)`, backOk(k2, k0) && (await camUi()).back === false, { k0, k2 })
+    }
+    await goBoard()
+    const k0 = await camOn()
+    const k1 = await dblDrag(await bgPoint(), AREA_D)
+    const k2 = await dblDrag({ x: 500, y: 300 }, { x: -200, y: -120 }) // 왼쪽 위 방향으로도
+    const b1 = await pressBack()
+    const mid = await camUi()
+    const b2 = await pressBack()
+    const end = await camUi()
+    await check('(추가) G5 영역 맞춤 두 번(둘째 = 왼쪽 위 방향) -> [이전] 두 번에 차례로 되돌아감', !backOk(k2, k1) && backOk(b1, k1) && mid.back === true && backOk(b2, k0) && end.back === false, { k0, k1, k2, b1, b2 })
+    await dblDrag(await bgPoint(), AREA_D)
+    const had = (await camUi()).back
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(200)
+    await camOn()
+    await check('(추가) G5 모드를 끄면 [이전] 기록 버림', had === true && (await camUi()).back === false, { had, after: await camUi() })
+    await goBoard()
+    const s0 = await camOn()
+    const s1 = await dblDrag(await bgPoint(), { x: 12, y: 4 })
+    await check('(추가) G5 아주 작은 영역(12 x 4px, 16px 미만) = 취소(카메라 그대로, 기록 없음)', sameCam(s0, s1) && (await camUi()).back === false && !(await areaBox()), { s0, s1 })
+  })
+
+  await sub('G6', async () => {
+    for (const [name, d, isZoom] of [
+      ['아래로 50px', { x: 0, y: 50 }, true],
+      ['위로 50px', { x: 0, y: -50 }, true],
+      ['(추가) 세로에서 10° 기움', { x: 9, y: 50 }, true],
+      ['(추가) 세로에서 35° 기움', { x: 35, y: 50 }, false],
+    ]) {
+      await goBoard()
+      const k0 = await camOn()
+      await watchArea()
+      const a = await termPoint()
+      const k1 = await dblDrag(a, d)
+      const seen = await areaSeen(), ui = await camUi()
+      if (isZoom) {
+        const want = Math.exp(d.y * 0.01)
+        await check(`G6 두 번 누르고 ${name} 끌기 = 배율 바뀜(기대 ${want.toFixed(3)}배), 영역 한 번도 안 보임`, near(k1.s / k0.s, want, want * 0.03) && seen === 0 && ui.back === false, { s: [k0.s, k1.s], ratio: k1.s / k0.s, areaSeen: seen, back: ui.back })
+      } else await check(`G6 두 번 누르고 ${name} 끌기 = 영역(확대 아님)`, seen > 0 && ui.back === true, { s: [k0.s, k1.s], areaSeen: seen, back: ui.back })
+    }
+  })
+
+  await sub('G7', async () => {
+    await goBoard()
+    const k0 = await camOn()
+    const h = await box(page, '[data-board-host]')
+    await page.locator('[data-cam-area]').click()
+    await sleep(100)
+    const armed = await camUi()
+    await check('G7 [영역] 누름 = aria-pressed true', armed.armed === 'true', armed)
+    const a = await termPoint(), b = { x: a.x + AREA_D.x, y: a.y + AREA_D.y }
+    let during
+    const k1 = await drag(page, a, AREA_D, { during: async () => (during = await areaBox()) })
+    const f = areaFit(k0, k1, h, a, b), ui = await camUi()
+    await check('G7 한 번 끌기 = 영역 그리기 + 맞춤', rectIs(during, a, AREA_D) && fitOk(f) && ui.back === true, { during, ...f, back: ui.back })
+    await check('G7 그 뒤 aria-pressed false', ui.armed === 'false', ui)
+    const k2 = await drag(page, await bgPoint(), { x: 100, y: -50 })
+    const d = delta(k1, k2)
+    await check('(추가) G7 다음 한 번 끌기 = 다시 화면 이동', near(d.dx, 100, 3) && near(d.dy, -50, 3), d)
+    await page.locator('[data-cam-area]').click()
+    await page.locator('[data-cam-area]').click()
+    await sleep(100)
+    await check('(추가) G7 [영역] 두 번 = 꺼짐', (await camUi()).armed === 'false', await camUi())
+  })
+
+  await sub('G8', async () => {
+    await goBoard()
+    await camOn()
+    await page.evaluate(() => document.activeElement?.blur())
+    const focus0 = await focusInfo()
+    await page.keyboard.press('Escape')
+    await sleep(300)
+    const off = await camUi()
+    await check('G8 Esc(포커스 body) = 모드 꺼짐', focus0.tag === 'BODY' && !off.pill && !off.frame, { focus: focus0, ui: off })
+
+    // 켠 직후 포커스 그대로(알약 단추를 누른 상태)에서 Esc
+    await goBoard()
+    await camOn()
+    const focusBtn = await focusInfo()
+    await page.keyboard.press('Escape')
+    await sleep(300)
+    await check('(추가) G8 단추로 켠 직후 Esc = 꺼짐', !(await camUi()).pill, { focus: focusBtn })
+
+    await goBoard()
+    await camOn()
+    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
+    await sleep(200)
+    const focus1 = await focusInfo()
+    await page.keyboard.press('Control+c')
+    // 켜진 동안 끌기·클릭이 터미널 포커스를 빼앗지 않는지, 글자가 그대로 들어가는지
+    await drag(page, await bgPoint(), { x: 40, y: 0 })
+    await page.mouse.click(...Object.values(await termPoint()))
+    await sleep(300)
+    const focus2 = await focusInfo()
+    await page.keyboard.type('qzcamq')
+    const typed = await waitFor(async () => (await termState(page, S.uid)).lines.some((l) => l.includes('qzcamq')), 5000)
+    await check('(추가) G8 터미널 입력 중: 켜진 채 끌기·클릭해도 포커스·글자 입력 그대로', focus2.tag === 'TEXTAREA' && focus2.item === String(S.term) && !!typed, { focus: [focus1, focus2], typed: !!typed })
+    await page.keyboard.press('Control+c')
+    await page.keyboard.press('Escape')
+    await sleep(500)
+    const ui = await camUi()
+    await check('G8 터미널에 포커스가 있으면 Esc로 안 꺼짐', focus1.tag === 'TEXTAREA' && focus1.item === String(S.term) && ui.pill && ui.frame, { focus: focus1, ui })
+    await page.keyboard.press('Control+c') // 셸의 Esc 대기 상태를 풂
+
+    // 참고: 터미널에 입력하던 중 모드를 켜면 포커스가 어디로 가나
+    await goBoard()
+    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
+    await sleep(200)
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(300)
+    info(`터미널 포커스 상태에서 카메라 단추로 켬 -> 포커스 ${fmt(await focusInfo())}`)
+    await goBoard()
+    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
+    await sleep(200)
+    await menuPick('카메라 모드')
+    info(`터미널 포커스 상태에서 바탕 메뉴로 켬 -> 포커스 ${fmt(await focusInfo())}`)
+  })
+
+  await sub('G9', async () => {
+    const ctx = await browser.newContext({ viewport: VIEW, hasTouch: true, storageState: await context.storageState() })
+    try {
+      const tp = await ctx.newPage()
+      tp.setDefaultTimeout(15000)
+      tp.on('pageerror', (e) => errors.push('pageerror(touch): ' + e.message))
+      const cdp = await ctx.newCDPSession(tp)
+      const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+      const swipe = async (from, d, { double = false, during } = {}) => {
+        if (double) {
+          await send('touchStart', { ...from, id: 0 })
+          await sleep(30)
+          await send('touchEnd')
+          await sleep(80)
+        }
+        await send('touchStart', { ...from, id: 0 })
+        for (let i = 1; i <= 10; i++) {
+          await sleep(16)
+          await send('touchMove', { x: from.x + (d.x * i) / 10, y: from.y + (d.y * i) / 10, id: 0 })
+        }
+        if (during) {
+          await sleep(60) // 마지막 touchMove가 그려진 뒤 읽음(바로 읽으면 한 걸음 앞 크기)
+          await during()
+        }
+        await sleep(200) // 멈춘 뒤 뗌 = 관성 없음
+        await send('touchEnd')
+        await sleep(150)
+        return settleCam(tp)
+      }
+      const start = async () => {
+        await goBoard(tp)
+        return camOn(tp, true)
+      }
+
+      await tp.addInitScript(() => {
+        window.__cancel = 0
+        window.addEventListener('pointercancel', () => window.__cancel++, true)
+      })
+      const cancels = () => tp.evaluate(() => window.__cancel)
+      const spots = {
+        바탕: () => bgPoint(tp),
+        터미널: () => termPoint(tp),
+        '폴더 카드': async () => at(await box(tp, `${item(S.dir)} [data-dir-cell]`)),
+      }
+      // 한 손가락 끌기: 터미널(지시 항목), 바탕·폴더 카드·터미널 세로(추가)
+      for (const [label, where, d] of [
+        ['G9 터치: 터미널 위', '터미널', { x: 100, y: 60 }],
+        ['(추가) G9 터치: 바탕', '바탕', { x: 100, y: 60 }],
+        ['(추가) G9 터치: 폴더 카드 위', '폴더 카드', { x: 100, y: 60 }],
+        ['(추가) G9 터치: 터미널 위 세로', '터미널', { x: 0, y: 120 }],
+      ]) {
+        await sub(label, async () => {
+          const k0 = await start()
+          await clearSel(tp, S.uid)
+          const before = await termState(tp, S.uid)
+          const k1 = await swipe(await spots[where](), d)
+          const moved = delta(k0, k1), t = await termState(tp, S.uid)
+          await check(`${label} 한 손가락 끌기(${d.x},${d.y}) = 탁자 이동, 터미널 선택·스크롤 없음`, near(moved.dx, d.x, 3) && near(moved.dy, d.y, 3) && near(moved.ds, 0, 0.001) && !t.hasSel && t.domSel === '' && t.vy === before.vy, { ...moved, pointercancel: await cancels(), viewportY: [before.vy, t.vy], hasSel: t.hasSel })
+        })
+      }
+      // 두 번 탭 후 옆 끌기: 터미널(지시 항목), 바탕(추가)
+      for (const [label, where] of [
+        ['G9 터치: 터미널 위', '터미널'],
+        ['(추가) G9 터치: 바탕', '바탕'],
+      ]) {
+        await sub(label, async () => {
+          const k0 = await start()
+          const h = await box(tp, '[data-board-host]')
+          const p = await spots[where]()
+          await watchArea(tp)
+          let during
+          const k1 = await swipe(p, AREA_D, { double: true, during: async () => (during = await areaBox(tp)) })
+          const f = areaFit(k0, k1, h, p, { x: p.x + AREA_D.x, y: p.y + AREA_D.y }), ui = await camUi(tp)
+          await check(`${label} 두 번 탭 후 옆으로 끌기 = 영역 맞춤(가운데 30px 안)·[이전] 활성`, rectIs(during, p, AREA_D) && fitOk(f) && ui.back === true && !(await areaBox(tp)), { during, ...f, back: ui.back, pointercancel: await cancels() })
+          if (!ui.back) return
+          await tp.locator('[data-cam-back]').tap()
+          await sleep(150)
+          const k2 = await settleCam(tp)
+          await check(`${label} [이전] 탭 = 끌기 전 카메라로`, backOk(k2, k0), { k0, k2 })
+        })
+      }
+
+      let k0 = await start()
+      await watchArea(tp)
+      const k1 = await swipe(await termPoint(tp), { x: 0, y: 50 }, { double: true })
+      const seen = await areaSeen(tp)
+      await check('(추가) G9 터치: 두 번 탭 후 아래로 끌기 = 확대, 영역 안 보임', near(k1.s / k0.s, Math.exp(0.5), 0.06) && seen === 0, { ratio: k1.s / k0.s, areaSeen: seen })
+
+      await start()
+      const sel0 = await selectedItems(tp), cards0 = await boardCards(), dir0 = fmt(await tp.locator(`${item(S.dir)} [data-dir-cell][data-focused]`).count())
+      await clickLog(tp)
+      const cell = at(await box(tp, `${item(S.dir)} [data-dir-cell]`))
+      await send('touchStart', { ...cell, id: 0 })
+      await sleep(40)
+      await send('touchEnd')
+      await sleep(900)
+      const sel1 = await selectedItems(tp), cards1 = await boardCards()
+      await check('(추가) G9 터치: 폴더 항목 탭 = 고른 카드·카드 수·겹침 순서 그대로', fmt(sel0) === fmt(sel1) && fmt(cards0) === fmt(cards1), { selected: [sel0, sel1], cards: [cards0, cards1], focusedCells: [dir0, await tp.locator(`${item(S.dir)} [data-dir-cell][data-focused]`).count()], events: await inCardEvents(tp) })
+
+      await start()
+      const p = await termPoint(tp)
+      await send('touchStart', { ...p, id: 0 })
+      await sleep(900)
+      const rows = await tp.locator('[data-row]').allTextContents()
+      await send('touchCancel')
+      await check('(추가) G9 터치: 터미널 위 길게 누르기 = 탁자 메뉴("카메라 모드 끝내기")', rows.some((r) => r.includes('카메라 모드 끝내기')), { rows })
+
+      // 카드 안 단추 탭도 아무 일 없어야 함(새 카드가 생기면 지워 뒤 항목에 남기지 않음)
+      await sub('(추가) G9 터치 단추', async () => {
+        await start()
+        const c0 = await boardCards()
+        await clickLog(tp)
+        const chip = at(await tp.locator(`${item(S.dir)} [data-dir-cell]`).first().getByText('새 카드').boundingBox())
+        await send('touchStart', { ...chip, id: 0 })
+        await sleep(40)
+        await send('touchEnd')
+        await sleep(1500)
+        const added = (await boardCards()).filter((c) => !c0.some((o) => o.id === c.id))
+        const events = await inCardEvents(tp)
+        for (const c of added) await api('DELETE', `/cards/${c.id}?all=1`)
+        await check('(추가) G9 터치: 폴더 항목의 "새 카드" 단추 탭 = 카드 안 열림, 카드가 click을 안 받음', added.length === 0 && events.length === 0, { added: added.map((c) => c.id), events })
+      })
+    } finally {
+      await ctx.close()
+    }
+  })
+
+  await gAlt()
+}
+
+// ---- GA. Alt 누르는 동안 카메라 모드 / GB. 손질(포커스·click 먹기·360px) ----
+const MODS = ['Alt', 'Control', 'Shift', 'Meta']
+const releaseMods = async (p = page) => {
+  for (const k of MODS) await p.keyboard.up(k).catch(() => {})
+}
+// 누른 보조 키가 다음 항목에 남지 않게
+const subAlt = (name, fn) =>
+  sub(name, async () => {
+    try {
+      await fn()
+    } finally {
+      await releaseMods()
+    }
+  })
+// 화면 표시 + 보드의 카메라 규칙 표시(host data-board-cam)
+const altUi = async (p = page) => ({
+  ...(await camUi(p)),
+  ...(await p.evaluate(() => ({
+    host: !!document.querySelector('[data-board-host]')?.hasAttribute('data-board-cam'),
+    altFrame: !!document.querySelector('[data-cam-frame][data-cam-alt]'),
+    hint: !!document.querySelector('[data-cam-hint]'),
+  }))),
+})
+const altOff = (u) => !u.pill && !u.frame && !u.host
+// 알약·안내가 한 번이라도 나타났는지 + Alt 누름·뗌 시각(쪽 안 시계)
+const watchAltUi = (p = page) =>
+  p.evaluate(() => {
+    window.__altUi = { pill: 0, hint: 0, shownAt: null, downAt: null, upAt: null }
+    window.__altObs?.disconnect()
+    window.__altObs = new MutationObserver(() => {
+      const u = window.__altUi
+      if (document.querySelector('[data-cam-pill]')) {
+        u.pill++
+        u.shownAt ??= performance.now()
+      }
+      if (document.querySelector('[data-cam-hint]')) u.hint++
+    })
+    window.__altObs.observe(document.body, { subtree: true, childList: true, attributes: true })
+    if (window.__altKeys) return
+    window.__altKeys = true
+    window.addEventListener('keydown', (e) => e.key === 'Alt' && !e.repeat && (window.__altUi.downAt = performance.now()), true)
+    window.addEventListener('keyup', (e) => e.key === 'Alt' && (window.__altUi.upAt = performance.now()), true)
+  })
+const altSeen = (p = page) =>
+  p.evaluate(() => {
+    const u = window.__altUi
+    return { pill: u.pill, hint: u.hint, showAfterMs: u.shownAt && u.downAt ? Math.round(u.shownAt - u.downAt) : null, heldMs: u.upAt && u.downAt ? Math.round(u.upAt - u.downAt) : null }
+  })
+const focusTerm = async (p = page) => {
+  await p.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
+  await sleep(200)
+}
+const dirBody = async (p = page) => at(await box(p, item(S.dir)), 0.5, 0.88)
+// 고른 카드 = 폴더(빈 몸통 클릭)로 두고 시작
+async function pickDir() {
+  await page.mouse.click(...Object.values(await dirBody()))
+  await sleep(900)
+  return selectedItems()
+}
+async function altTap(ms) {
+  await page.keyboard.down('Alt')
+  await sleep(ms)
+  await page.keyboard.up('Alt')
+  await sleep(200)
+}
+
+async function gAlt() {
+  await subAlt('GA1', async () => {
+    await goBoard()
+    const sel0 = await pickDir()
+    const cards0 = await boardCards()
+    const k0 = await settleCam(page)
+    await clearSel(page, S.uid)
+    const before = await termState(page, S.uid)
+    const p = await termPoint()
+    const under = await hit(page, p)
+    let mid
+    const k1 = await drag(page, p, { x: 100, y: 0 }, { alt: true, during: async () => (mid = { ui: await altUi(), cam: await camOf(page), ...(await termState(page, S.uid)) }) })
+    await sleep(900)
+    const after = await termState(page, S.uid), sel1 = await selectedItems(), cards1 = await boardCards(), d = delta(k0, k1)
+    await check('GA1 Alt 누르는 동안 터미널 위 왼쪽 끌기 100px = 탁자 약 100px 이동', under.xterm && near(d.dx, 100, 3) && near(d.dy, 0, 3) && near(d.ds, 0, 0.001) && mid.ui.host, { ...d, during: delta(k0, mid.cam), hostCam: mid.ui.host })
+    await check('GA1 Alt+끌기: 글자 선택 없음·커서·내용 그대로', !mid.hasSel && !after.hasSel && after.domSel === '' && fmt([before.lines, before.cx, before.cy]) === fmt([after.lines, after.cx, after.cy]), { hasSelDuring: mid.hasSel, hasSel: after.hasSel, domSel: after.domSel })
+    await check('GA1 Alt+끌기: 고른 카드 그대로(폴더), 겹침 순서(z) 그대로', fmt(sel0) === fmt([String(S.dir)]) && fmt(sel1) === fmt(sel0) && fmt(cards1) === fmt(cards0), { selected: [sel0, sel1], dir: S.dir, term: S.term, zSame: fmt(cards1) === fmt(cards0) })
+    // 대조: Alt를 뗀 뒤 같은 끌기 = 카메라 규칙 아님
+    await clearSel(page, S.uid)
+    const off = await altUi()
+    const k2 = await drag(page, await termPoint(), { x: 100, y: 0 })
+    await sleep(900)
+    const plain = await termState(page, S.uid), sel2 = await selectedItems()
+    await check('GA1 Alt를 뗀 뒤 같은 끌기 = 카메라 모드 아님(탁자 그대로·글자 선택·터미널 카드 고름)', altOff(off) && sameCam(k1, k2) && plain.hasSel && fmt(sel2) === fmt([String(S.term)]), { ui: off, moved: delta(k1, k2), sel: plain.sel, selected: sel2 })
+
+    await goBoard()
+    const m0 = await settleCam(page)
+    await clearSel(page, S.uid)
+    const q = await termPoint()
+    await page.mouse.move(q.x, q.y)
+    await page.keyboard.down('Alt')
+    await page.mouse.down()
+    for (let i = 1; i <= 10; i++) {
+      if (i === 6) await page.keyboard.up('Alt')
+      await page.mouse.move(q.x + 10 * i, q.y)
+      await sleep(20)
+    }
+    await sleep(160)
+    await page.mouse.up()
+    await sleep(150)
+    const m1 = await settleCam(page), t = await termState(page, S.uid), md = delta(m0, m1)
+    await check('(추가) GA1 끌기 도중 Alt를 떼도 그 끌기는 끝까지 이동, 선택 없음', near(md.dx, 100, 3) && near(md.dy, 0, 3) && !t.hasSel && altOff(await altUi()), { ...md, hasSel: t.hasSel })
+
+    // 대조: 위 G4·G9의 "카드가 click을 안 받음" 기록이 평소 클릭은 잡는지
+    await goBoard()
+    await clickLog()
+    await page.mouse.click(...Object.values(await dirBody()))
+    await sleep(300)
+    const seen = await inCardEvents()
+    await check('(대조) 카드 요소 기록: 평소 클릭은 click·mousedown이 잡힘', seen.includes(`click:${S.dir}`) && seen.includes(`mousedown:${S.dir}`), { events: seen })
+  })
+
+  await subAlt('GA2', async () => {
+    await goBoard()
+    await watchAltUi()
+    await page.keyboard.down('Alt')
+    await sleep(40)
+    const during = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(500)
+    const short = await altSeen(), after = await altUi()
+    await check('GA2 0.1초 안에 뗌 = 알약 한 번도 안 보임', short.pill === 0 && short.heldMs !== null && short.heldMs <= 100 && altOff(after) && !after.hint, { ...short, ui: after })
+    await check('(추가) GA2 누른 직후(0.2초 전) = 보드는 카메라 규칙, 표시는 없음', during.host && !during.pill && !during.frame, during)
+    await watchAltUi()
+    await page.keyboard.down('Alt')
+    await sleep(300)
+    const shown = await altUi()
+    await shot(page, 'alt-on')
+    await page.keyboard.up('Alt')
+    await sleep(150)
+    const off = await altUi(), long = await altSeen()
+    await check('GA2 0.3초 누름 = 알약 + [data-cam-frame][data-cam-alt] 있음, 안내 없음', shown.pill && shown.altFrame && !shown.hint && long.hint === 0, { ui: shown, showAfterMs: long.showAfterMs, heldMs: long.heldMs, hintSeen: long.hint })
+    await check('GA2 떼면 알약·테두리 둘 다 없음', altOff(off), off)
+  })
+
+  await subAlt('GA3', async () => {
+    for (const [name, spot] of [['바탕', () => bgPoint()], ['터미널 위', () => termPoint()]]) {
+      await goBoard()
+      const k0 = await settleCam(page)
+      const h = await box(page, '[data-board-host]')
+      const a = await spot(), b = { x: a.x + AREA_D.x, y: a.y + AREA_D.y }
+      await page.keyboard.down('Alt')
+      await watchArea()
+      let during
+      const k1 = await dblDrag(a, AREA_D, { during: async () => (during = await areaBox()) })
+      const held = await altUi()
+      const f = areaFit(k0, k1, h, a, b)
+      await page.keyboard.up('Alt')
+      await sleep(300)
+      const off = await altUi(), k2 = await settleCam(page)
+      await check(`GA3 ${name}: Alt 누른 채 두 번 누르고 옆 끌기 = 영역 맞춤(배율 바뀜)·[이전] 활성`, rectIs(during, a, AREA_D) && fitOk(f) && held.pill && held.back === true, { during, ...f, back: held.back })
+      // 켜기 단추는 setCamMode가 기록을 늘 비우므로, 기록이 "뗄 때" 버려졌는지는 Alt를 다시 눌러 읽음
+      await page.keyboard.down('Alt')
+      await sleep(350)
+      const again = await altUi()
+      await page.keyboard.up('Alt')
+      await sleep(150)
+      await check(`GA3 ${name}: Alt 뗀 뒤 다시 Alt 0.35초 = [이전] disabled(기록 버림)`, altOff(off) && again.pill && again.back === false && sameCam(k1, k2), { off, back: again.back, camKept: sameCam(k1, k2) })
+      await camOn()
+      await check(`GA3 ${name}: 단추로 다시 모드 켬 = [data-cam-back] disabled`, (await camUi()).back === false, await camUi())
+    }
+  })
+
+  await subAlt('GA4', async () => {
+    // (1) 0.2초 전에 b
+    await goBoard()
+    const sel0 = await pickDir()
+    await focusTerm()
+    const focus0 = await focusInfo()
+    await page.keyboard.press('Control+c')
+    await sleep(300)
+    await page.keyboard.type(' echo alpha bravo')
+    await sleep(500)
+    const cx0 = (await termState(page, S.uid)).cx
+    await watchAltUi()
+    await page.keyboard.down('Alt')
+    await page.keyboard.press('b')
+    await sleep(400)
+    const seen = await altSeen(), ui = await altUi()
+    await check('GA4 Alt+b(바로) = 취소: 알약 한 번도 안 보임·카메라 규칙 꺼짐', seen.pill === 0 && altOff(ui), { pillSeen: seen.pill, ui })
+    const moved = await waitFor(async () => (await termState(page, S.uid)).cx === cx0 - 5, 3000)
+    const cx1 = (await termState(page, S.uid)).cx
+    await check('GA4 터미널 포커스면 b가 터미널로 감(Alt+B = 한 단어 뒤로, 커서 -5)', focus0.item === String(S.term) && !!moved, { focus: focus0, cursorX: [cx0, cx1] })
+    await page.keyboard.down('Alt') // 이미 눌린 키를 다시 down = 자동 반복
+    await sleep(350)
+    const rep = await altUi()
+    await check('(추가) GA4 취소 뒤 Alt 자동 반복 = 다시 안 켜짐', altOff(rep), rep)
+    await clearSel(page, S.uid)
+    const selMid = await selectedItems()
+    const k0 = await settleCam(page)
+    const k1 = await drag(page, await termPoint(), { x: 100, y: 0 })
+    await sleep(900)
+    const sel1 = await selectedItems(), t = await termState(page, S.uid)
+    await page.keyboard.up('Alt')
+    await check('GA4 취소 뒤(Alt 누른 채) 끌기 = 카메라 규칙 아님(터미널 카드 고름)', fmt(selMid) === fmt(sel0) && fmt(sel1) === fmt([String(S.term)]), { selected: [selMid, sel1], term: S.term, moved: delta(k0, k1), hasSel: t.hasSel })
+    await focusTerm()
+    await page.keyboard.press('Control+c')
+
+    // (2) 표시가 뜬 뒤 b
+    await goBoard()
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on = await altUi()
+    await page.keyboard.press('b')
+    await sleep(200)
+    const cancelled = await altUi()
+    await sleep(300)
+    const still = await altUi()
+    await page.keyboard.up('Alt')
+    await check('(추가) GA4 표시가 뜬 뒤 b = 그 순간 사라지고 Alt를 계속 눌러도 안 켜짐', on.pill && altOff(cancelled) && altOff(still), { on: on.pill, after: cancelled, later: still })
+  })
+
+  await subAlt('GA5', async () => {
+    await goBoard()
+    for (const [name, keys, gap, tag] of [
+      ['Ctrl 먼저 -> Alt', ['Control', 'Alt'], 0, 'GA5'],
+      ['Alt -> 0.2초 안에 Ctrl', ['Alt', 'Control'], 30, 'GA5'],
+      ['Shift -> Alt', ['Shift', 'Alt'], 0, '(추가) GA5'],
+      ['Meta -> Alt', ['Meta', 'Alt'], 0, '(추가) GA5'],
+    ]) {
+      await watchAltUi()
+      await page.keyboard.down(keys[0])
+      if (gap) await sleep(gap)
+      await page.keyboard.down(keys[1])
+      await sleep(350)
+      const ui = await altUi(), seen = await altSeen()
+      await releaseMods()
+      await sleep(150)
+      await check(`${tag} ${name} = 알약 안 보임·카메라 규칙 아님`, seen.pill === 0 && altOff(ui), { pillSeen: seen.pill, ui })
+    }
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on = await altUi()
+    await page.keyboard.down('Control')
+    await sleep(150)
+    const off = await altUi()
+    await releaseMods()
+    await check('(추가) GA5 Alt 표시가 뜬 뒤 Ctrl = 사라짐', on.pill && altOff(off), { on: on.pill, after: off })
+    await goBoard()
+    await page.mouse.click(...Object.values(await termPoint()))
+    await sleep(900)
+    const s0 = await selectedItems()
+    await page.keyboard.press('Control+Alt+ArrowRight')
+    await sleep(900)
+    const s1 = await selectedItems()
+    await check('(추가) GA5 Ctrl+Alt+오른쪽 화살표 = 옆 카드 고름 그대로', fmt(s0) === fmt([String(S.term)]) && fmt(s1) === fmt([String(S.dir)]), { selected: [s0, s1] })
+  })
+
+  await subAlt('GA6', async () => {
+    await goBoard()
+    await menuPick('카메라 모드')
+    const on = await altUi()
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const held = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(200)
+    const after = await altUi()
+    await check('GA6 메뉴로 켠 모드에서 Alt 눌렀다 뗌 = 알약 그대로', on.pill && held.pill && !held.altFrame && after.pill && after.frame && after.host && !after.altFrame, { on: on.pill, held, after })
+    await altTap(40)
+    await check('(추가) GA6 짧게 눌렀다 떼도 그대로', (await altUi()).pill, await altUi())
+    await dblDrag(await bgPoint(), AREA_D)
+    await page.locator('[data-cam-area]').click()
+    await sleep(100)
+    const b0 = await camUi()
+    await altTap(350)
+    const b1 = await camUi()
+    await check('(추가) GA6 켠 모드의 [이전] 기록·[영역] 눌림 = Alt를 떼도 그대로', b0.back === true && b1.back === true && b0.armed === 'true' && b1.armed === 'true', { before: b0, after: b1 })
+  })
+
+  await subAlt('GA7', async () => {
+    await goBoard()
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on = await altUi()
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await sleep(200)
+    const off = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(100)
+    await check('GA7 Alt 누른 채 창 blur(흉내: window blur 사건) = 꺼짐', on.pill && altOff(off), { on: on.pill, after: off })
+    await watchAltUi()
+    await page.keyboard.down('Alt')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await sleep(400)
+    const quick = await altUi(), seen = await altSeen()
+    await page.keyboard.up('Alt')
+    await check('(추가) GA7 0.2초 전에 blur = 표시가 뒤늦게 안 뜸', seen.pill === 0 && altOff(quick), { pillSeen: seen.pill, ui: quick })
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on2 = await altUi()
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await sleep(200)
+    const hidden = await altUi()
+    await page.evaluate(() => {
+      delete document.visibilityState
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.keyboard.up('Alt')
+    await check('(추가) GA7 visibilitychange(hidden, 흉내) = 꺼짐', on2.pill && altOff(hidden), { on: on2.pill, after: hidden })
+  })
+
+  await subAlt('GA8', async () => {
+    await goBoard()
+    // 앱 리스너(capture)보다 나중에 단 것이라 preventDefault 결과가 보임
+    await page.evaluate(() => {
+      window.__alt = []
+      for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => e.key === 'Alt' && window.__alt.push({ type, prevented: e.defaultPrevented, ctrl: e.ctrlKey }), true)
+    })
+    const log = () => page.evaluate(() => window.__alt.splice(0))
+    await page.evaluate(() => document.activeElement?.blur())
+    await altTap(50)
+    const body = await log()
+    await focusTerm()
+    const f0 = await focusInfo(), t0 = await termState(page, S.uid)
+    await altTap(350)
+    const term = await log(), f1 = await focusInfo(), t1 = await termState(page, S.uid)
+    const both = (l) => l.length === 2 && l[0].type === 'keydown' && l[1].type === 'keyup' && l.every((e) => e.prevented)
+    await check('GA8 Alt keydown·keyup defaultPrevented = true(포커스 body·터미널)', both(body) && both(term), { body, term })
+    await check('(추가) GA8 Alt만 눌렀다 떼도 터미널 포커스·커서·내용 그대로', f0.tag === 'TEXTAREA' && fmt(f0) === fmt(f1) && fmt([t0.lines, t0.cx, t0.cy]) === fmt([t1.lines, t1.cx, t1.cy]), { focus: [f0, f1], cursor: [t0.cx, t0.cy, t1.cx, t1.cy] })
+    await page.keyboard.down('Control')
+    await page.keyboard.down('Alt')
+    await releaseMods()
+    const combo = await log()
+    info(`Ctrl+Alt의 Alt 사건: ${fmt(combo)}`)
+  })
+
+  await subAlt('GA9', async () => {
+    await goBoard()
+    // defaultPrevented는 전달이 끝난 뒤에도 사건 객체에 남음
+    await page.evaluate(() => {
+      window.__altE = []
+      for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => e.key === 'Alt' && window.__altE.push(e), true)
+    })
+    const log = () => page.evaluate(() => window.__altE.splice(0).map((e) => ({ type: e.type, code: e.code, prevented: e.defaultPrevented })))
+    const right = async () => {
+      await watchAltUi()
+      await page.keyboard.down('AltRight')
+      await sleep(400)
+      const ui = await altUi(), seen = await altSeen()
+      await page.keyboard.up('AltRight')
+      await sleep(150)
+      return { ui, pillSeen: seen.pill, ev: await log() }
+    }
+    const ignored = (r) => r.pillSeen === 0 && altOff(r.ui) && r.ev.length === 2 && r.ev.every((e) => e.code === 'AltRight' && !e.prevented)
+    await page.evaluate(() => document.activeElement?.blur())
+    const body = await right()
+    await focusTerm()
+    const term = await right()
+    await check('GA9 오른쪽 Alt(AltRight) 0.4초 = 알약 안 보임·카메라 규칙 아님·defaultPrevented false(포커스 body·터미널)', ignored(body) && ignored(term), { body, term })
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(150)
+    const ev = await log()
+    await check('(대조) GA9 같은 방법의 왼쪽 Alt = 알약 보임·code AltLeft·defaultPrevented true', on.pill && ev.length === 2 && ev.every((e) => e.code === 'AltLeft' && e.prevented), { on: on.pill, ev })
+    await goBoard()
+    const k0 = await settleCam(page)
+    await page.keyboard.down('AltRight')
+    const k1 = await drag(page, await termPoint(), { x: 100, y: 0 })
+    await page.keyboard.up('AltRight')
+    info(`참고: 오른쪽 Alt를 누른 채 터미널 위 왼쪽 끌기 100px -> 탁자 이동 ${fmt(delta(k0, k1))} (휠-B Alt 끌기는 마우스 사건의 altKey를 봄)`)
+  })
+
+  await subAlt('GA10', async () => {
+    const KEYS = `${item(S.term)} [data-act="keys"]`
+    const pressed = () => page.locator(KEYS).getAttribute('aria-pressed')
+    await goBoard()
+    await page.locator(KEYS).click()
+    try {
+      await sleep(200)
+      const set = await pressed()
+      const sel0 = await pickDir()
+      await focusTerm()
+      const f0 = await focusInfo()
+      await watchAltUi()
+      await page.keyboard.down('Alt')
+      await sleep(300)
+      const ui = await altUi(), seen = await altSeen()
+      await check('GA10 탁자 단축키 끈 터미널에 포커스 + 왼쪽 Alt 0.3초 = 알약 안 보임·카메라 규칙 아님', set === 'true' && f0.item === String(S.term) && seen.pill === 0 && altOff(ui), { keysOff: set, focus: f0, pillSeen: seen.pill, ui })
+      await clearSel(page, S.uid)
+      const k0 = await settleCam(page)
+      const k1 = await drag(page, await termPoint(), { x: 100, y: 0 })
+      await sleep(900)
+      const sel1 = await selectedItems()
+      await watchArea()
+      const k2 = await dblDrag(await bgPoint(), AREA_D)
+      const area = await areaSeen(), still = await altUi()
+      await page.keyboard.up('Alt')
+      await check('GA10 그 상태의 마우스 = 카메라 규칙 아님(터미널 끌기 = 카드 고름, 두 번 누르고 옆 끌기 = 영역 없음)', fmt(sel0) === fmt([String(S.dir)]) && fmt(sel1) === fmt([String(S.term)]) && area === 0 && altOff(still), { selected: [sel0, sel1], areaSeen: area, altDragMoved: delta(k0, k1), dblDragMoved: delta(k1, k2), ui: still })
+      // (추가) 같은 설정이라도 포커스가 그 터미널 밖이면 받음
+      await page.evaluate(() => document.activeElement?.blur())
+      await page.keyboard.down('Alt')
+      await sleep(350)
+      const out = await altUi()
+      await page.keyboard.up('Alt')
+      await check('(추가) GA10 설정은 꺼짐 그대로, 포커스가 body면 Alt = 알약 보임', out.pill && out.host, out)
+    } finally {
+      await releaseMods()
+      await goBoard() // 위 끌기로 탁자가 밀려 [단축키] 단추가 화면 밖
+      if ((await pressed()) === 'true') await page.locator(KEYS).click()
+      await sleep(200)
+    }
+    await focusTerm()
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const back = await altUi()
+    await page.keyboard.up('Alt')
+    await check('(대조) GA10 단축키를 다시 켠 같은 터미널에 포커스 + 왼쪽 Alt = 알약 보임', (await pressed()) === 'false' && back.pill && back.host, back)
+  })
+
+  await subAlt('GA11', async () => {
+    const X = '[data-cam-pill] [data-cam-toggle]'
+    await goBoard()
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const on = await altUi()
+    const p = at(await box(page, X))
+    await page.mouse.click(p.x, p.y)
+    await sleep(250)
+    const clicked = await altUi()
+    await watchAltUi()
+    await page.keyboard.down('Alt') // 이미 눌린 키 = 자동 반복
+    await sleep(600)
+    const held = await altUi(), seen = await altSeen()
+    await page.keyboard.up('Alt')
+    await sleep(200)
+    const released = await altUi()
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const again = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(200)
+    await check('GA11 Alt 누른 채 알약 X 클릭 = 알약 사라짐, Alt 계속 눌러도(자동 반복 포함) 안 뜸', on.pill && altOff(clicked) && altOff(held) && seen.pill === 0, { on: on.pill, afterClick: clicked, later: held, pillSeen: seen.pill })
+    await check('GA11 Alt를 뗐다 다시 누르면 다시 뜸', altOff(released) && again.pill && again.host && again.frame, { released, again })
+    // (추가) 메뉴로 켠 모드에서 Alt 누른 채 X
+    await goBoard()
+    await menuPick('카메라 모드')
+    await page.keyboard.down('Alt')
+    await sleep(350)
+    const q = at(await box(page, X))
+    await page.mouse.click(q.x, q.y)
+    await sleep(300)
+    const both = await altUi()
+    await page.keyboard.up('Alt')
+    await sleep(200)
+    const after = await altUi()
+    await check('(추가) GA11 메뉴로 켠 모드 + Alt 누른 채 X = 켠 모드·일시 모드 모두 꺼짐, 떼도 그대로', altOff(both) && altOff(after), { clicked: both, released: after })
+  })
+
+  await subAlt('GB1', async () => {
+    await goBoard()
+    await focusTerm()
+    const f0 = await focusInfo()
+    await page.mouse.click(...Object.values(await bgPoint()))
+    await sleep(300)
+    const f1 = await focusInfo()
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(500)
+    const f2 = await focusInfo(), ui = await camUi()
+    await check('GB1 터미널 -> 바탕 클릭(body) -> 알약 카메라 단추 = 포커스 body 유지', f0.tag === 'TEXTAREA' && f1.tag === 'BODY' && f2.tag === 'BODY' && ui.pill, { focus: [f0.tag, f1.tag, f2.tag] })
+    await goBoard()
+    await focusTerm()
+    const g0 = await focusInfo()
+    await menuPick('카메라 모드')
+    await sleep(300)
+    const g1 = await focusInfo()
+    await check('GB1 (대조) 터미널 -> 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 터미널로 돌아옴', g0.item === String(S.term) && g1.tag === 'TEXTAREA' && g1.item === String(S.term) && (await camUi()).pill, { focus: [g0, g1] })
+    await goBoard()
+    await focusTerm()
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(400)
+    const h1 = await focusInfo()
+    await page.locator('[data-cam-toggle]').click()
+    await sleep(400)
+    const h2 = await focusInfo()
+    await check('(추가) GB1 터미널 입력 중 알약 단추로 켜기·끄기 = 포커스 그대로', h1.item === String(S.term) && h1.tag === 'TEXTAREA' && h2.item === String(S.term) && h2.tag === 'TEXTAREA', { focus: [h1, h2] })
+  })
+
+  await subAlt('GB2', async () => {
+    // 보드 host 안 + 카드 밖에서 누를 것 = 구역 이름표의 [구역 설정](eatClick이 걸리는 범위)
+    const zone = await must('POST', `/boards/${S.hash}/zones`, { x: 48, y: 640, w: 640, h: 320, name: 'f6g-z' })
+    const SET = '[data-zone-settings]'
+    const timeLog = (p) =>
+      p.evaluate((sel) => {
+        window.__t = []
+        for (const type of ['pointerup', 'click']) window.addEventListener(type, (e) => window.__t.push({ type, on: !!e.target.closest?.(sel), t: performance.now() }), true)
+      }, SET)
+    // 끌기 뒤 첫 pointerup -> 단추 click까지, 그 사이에 온 다른 click 수
+    const timing = (p) =>
+      p.evaluate(() => {
+        const log = window.__t, up = log.find((e) => e.type === 'pointerup'), hitClick = log.find((e) => e.type === 'click' && e.on)
+        return { gapMs: up && hitClick ? Math.round(hitClick.t - up.t) : null, dragClicks: log.filter((e) => e.type === 'click' && !e.on).length }
+      })
+    const opened = (p) => waitFor(async () => (await p.locator('[role=dialog]').count()) > 0, 2000)
+    try {
+      await goBoard()
+      await camOn()
+      await page.waitForSelector(SET)
+      const c = at(await box(page, SET))
+      const to = { x: c.x + 100, y: c.y }
+      const spot = at(await box(page, `${item(S.dir)} [data-dir-cell]`))
+      await timeLog(page)
+      await page.mouse.move(spot.x, spot.y)
+      await page.mouse.down()
+      for (let i = 1; i <= 10; i++) {
+        await page.mouse.move(spot.x + 10 * i, spot.y)
+        await sleep(20)
+      }
+      await sleep(160)
+      await page.mouse.up()
+      await page.mouse.move(to.x, to.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      const ok = await opened(page), t = await timing(page)
+      await check('GB2 마우스: 카드 위 끌기 직후 [구역 설정] 클릭 = 안 먹힘(창 열림)', !!ok && t.gapMs !== null && t.gapMs <= 100, { dialog: !!ok, ...t })
+
+      const ctx = await browser.newContext({ viewport: VIEW, hasTouch: true, storageState: await context.storageState() })
+      try {
+        const tp = await ctx.newPage()
+        tp.setDefaultTimeout(15000)
+        tp.on('pageerror', (e) => errors.push('pageerror(touch): ' + e.message))
+        const cdp = await ctx.newCDPSession(tp)
+        const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const run = async (then) => {
+          await goBoard(tp)
+          await camOn(tp, true)
+          await tp.waitForSelector(SET)
+          const b = at(await box(tp, SET))
+          const from = at(await box(tp, `${item(S.dir)} [data-dir-cell]`))
+          const k0 = await camOf(tp)
+          await timeLog(tp)
+          await send('touchStart', { ...from, id: 0 })
+          for (let i = 1; i <= 10; i++) {
+            await sleep(16)
+            await send('touchMove', { x: from.x + 10 * i, y: from.y, id: 0 })
+          }
+          await sleep(200)
+          await send('touchEnd')
+          await then({ x: b.x + 100, y: b.y })
+          const ok = await opened(tp)
+          return { dialog: !!ok, moved: delta(k0, await camOf(tp)).dx, ...(await timing(tp)) }
+        }
+        // 대조: pointerdown 없는 click(스크립트)은 남은 먹기에 걸림 = 이 시험 조건에서 먹기가 대기 중
+        const ctrl = await run(() => tp.evaluate((sel) => document.querySelector(sel).click(), SET))
+        await check('(대조) GB2 터치 끌기 뒤 pointerdown 없는 click = 먹힘(먹기가 대기 중)', !ctrl.dialog && ctrl.dragClicks === 0 && near(ctrl.moved, 100, 3), ctrl)
+        const real = await run(async (to) => {
+          await send('touchStart', { ...to, id: 0 })
+          await sleep(20)
+          await send('touchEnd')
+        })
+        await check('GB2 터치: 카드 위 끌기 직후 [구역 설정] 탭 = 안 먹힘(창 열림)', real.dialog && real.gapMs !== null && real.gapMs <= 100 && near(real.moved, 100, 3), real)
+      } finally {
+        await ctx.close()
+      }
+    } finally {
+      await goBoard().catch(() => {})
+      const r = await api('DELETE', `/zones/${zone.id}`)
+      if (r.status >= 300) info(`구역 지우기 실패 ${r.status}`)
+    }
+  })
+
+  await subAlt('GB3', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, storageState: await context.storageState() })
+    try {
+      const m = await ctx.newPage()
+      m.on('pageerror', (e) => errors.push('pageerror(phone): ' + e.message))
+      for (const w of [360, 390]) {
+        await m.setViewportSize({ width: w, height: 780 })
+        await m.goto(`${BASE}/b/${S.hash}?cam=0,0,1`)
+        await m.waitForSelector('[data-zoom-seg]')
+        await sleep(800)
+        await camOn(m, true)
+        const g = await m.evaluate(() => {
+          const r = (el) => el.getBoundingClientRect()
+          const board = r(document.querySelector('[data-desk-foot] [aria-label="탁자 고르기"]').parentElement)
+          const account = r(document.querySelector('[data-desk-foot] [aria-label="계정"]').parentElement)
+          const pill = document.querySelector('[data-cam-pill]'), c = r(pill)
+          // 칸별 폭·최소 폭·좌우 여백·속 내용 폭(여백을 줄여도 최소 폭에 걸리면 칸이 안 줄어듦)
+          const part = (e) => {
+            const s = getComputedStyle(e)
+            return { w: Math.round(r(e).width), minW: s.minWidth, pad: `${parseFloat(s.paddingLeft)}/${parseFloat(s.paddingRight)}`, inner: Math.round([...e.children].reduce((n, x) => n + r(x).width, 0)) }
+          }
+          return { gapL: c.left - board.right, gapR: account.left - c.right, x: [c.left, c.right], clipped: pill.scrollWidth > pill.clientWidth, board: [board.left, board.right], account: [account.left, account.right], parts: [...pill.children].map(part) }
+        })
+        await shot(m, `alt-phone-${w}-cam`)
+        const okL = w === 360 ? g.gapL > 1 : g.gapL >= 0
+        await check(`${w === 360 ? '' : '(추가) '}GB3 폭 ${w} 카메라 알약: 왼쪽 틈 ${w === 360 ? '> 1px' : '>= 0'}·오른쪽 틈 >= 0·잘림 없음`, okL && g.gapR >= 0 && !g.clipped, g)
+      }
+    } finally {
+      await ctx.close()
+    }
+  })
+}
+
+// ---- H. 배율 칸 · 푸터 알약 ----
+async function segClick(fx) {
+  const b = await box(page, SEG)
+  await page.mouse.click(b.x + b.width * fx, b.y + b.height / 2)
+  await sleep(100)
+  return settleCam(page)
+}
+async function segDrag(dx) {
+  const p = at(await box(page, SEG))
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(p.x + (dx * i) / 8, p.y)
+    await sleep(20)
+  }
+  await page.mouse.up()
+  const atUp = await camOf(page)
+  await sleep(150)
+  return { atUp, cam: await settleCam(page) }
+}
+const pct = () => page.locator(SEG).getAttribute('aria-valuenow')
+async function gH() {
+  await sub('H1', async () => {
+    await goBoard()
+    await sleep(450)
+    const s0 = (await camOf(page)).s
+    const a = await segClick(0.8)
+    await check('H1 100%에서 오른쪽 반 클릭 = 110%', near(s0, 1, 0.001) && near(a.s, 1.1, 0.002) && (await pct()) === '110', { from: s0, to: a.s, label: await pct() })
+    await sleep(450)
+    const b = await segClick(0.2)
+    await sleep(450)
+    const c = await segClick(0.2)
+    await check('H1 왼쪽 반 클릭 두 번(400ms 넘게 띄움) = 100% -> 90%', near(b.s, 1, 0.002) && near(c.s, 0.9, 0.002) && (await pct()) === '90', { first: b.s, second: c.s })
+    for (const [side, fx, want] of [['오른쪽', 0.8, 1.1], ['왼쪽', 0.2, 1]]) {
+      await goBoard()
+      const d = await segDrag(12)
+      await sleep(450)
+      const e = await segClick(fx)
+      await check(`H1 사이 값 ${Math.round(d.cam.s * 100)}%(끌기)에서 ${side} = ${Math.round(want * 100)}%`, near(d.cam.s, Math.exp(12 / 150), 0.005) && near(e.s, want, 0.002), { dragged: d.cam.s, clicked: e.s })
+    }
+    // 기준점 = 화면 가운데, 단계를 빨리 이어 누름
+    const k0 = await goBoard(page, '100,50,1')
+    const h = await box(page, '[data-board-host]')
+    const mid = (k) => ({ x: (h.width / 2 - k.tx) / k.s, y: (h.height / 2 - k.ty) / k.s })
+    await sleep(450)
+    const k1 = await segClick(0.8)
+    await check('(추가) H1 배율 바뀌어도 화면 가운데의 탁자 점 그대로(2px)', near(mid(k0).x, mid(k1).x, 2) && near(mid(k0).y, mid(k1).y, 2), { before: mid(k0), after: mid(k1) })
+    await goBoard()
+    await page.locator(SEG).focus()
+    await page.keyboard.press('ArrowRight')
+    await sleep(500)
+    const r = (await settleCam(page)).s
+    await page.keyboard.press('ArrowLeft')
+    await sleep(500)
+    const l = (await settleCam(page)).s
+    await check('(추가) H1 키보드 화살표 = 단계(110 -> 100)', near(r, 1.1, 0.002) && near(l, 1, 0.002), { right: r, left: l })
+  })
+
+  await sub('H2', async () => {
+    for (const [cam, fx, side] of [['0,0,0.6', 0.8, '오른쪽'], ['0,0,1.5', 0.2, '왼쪽']]) {
+      const k0 = await goBoard(page, cam)
+      const b = await box(page, SEG)
+      const p = { x: b.x + b.width * fx, y: b.y + b.height / 2 }
+      await page.mouse.click(p.x, p.y)
+      await sleep(90)
+      // 글자 폭이 바뀌어 칸이 조금 움직일 수 있음 -> 같은 자리를 다시 누름(사람 손처럼)
+      await page.mouse.click(p.x, p.y)
+      await sleep(200)
+      const k1 = await settleCam(page)
+      await check(`H2 ${k0.s * 100}%에서 ${side} 반 두 번 누르기(300ms 안) = 100%`, near(k1.s, 1, 0.002) && (await pct()) === '100', { from: k0.s, to: k1.s })
+    }
+  })
+
+  await sub('H3', async () => {
+    for (const [cam, dx] of [['0,0,1', 75], ['0,0,0.6', 75], ['0,0,1', -75]]) {
+      const k0 = await goBoard(page, cam)
+      await sleep(450)
+      const r = await segDrag(dx)
+      await sleep(600)
+      const later = await camOf(page)
+      const want = k0.s * Math.exp(dx / 150)
+      await check(`${dx < 0 ? '(추가) ' : ''}H3 ${k0.s * 100}%에서 ${dx}px 끌기 = x${Math.exp(dx / 150).toFixed(3)}(5% 안), 뗀 뒤 단계 클릭 없음`, near(r.cam.s, want, want * 0.05) && near(r.atUp.s, r.cam.s, 0.002) && near(later.s, r.cam.s, 0.002), { from: k0.s, atUp: r.atUp.s, to: r.cam.s, later: later.s, ratio: r.cam.s / k0.s, want })
+    }
+  })
+
+  await sub('H4', async () => {
+    const geom = (p) =>
+      p.evaluate(() => {
+        const info = (el) => {
+          if (!el) return null
+          const r = el.getBoundingClientRect(), c = getComputedStyle(el)
+          return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, top: r.top, x0: r.left, x1: r.right, h: r.height, radius: [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius].join(' ') }
+        }
+        return {
+          board: info(document.querySelector('[data-desk-foot] [aria-label="탁자 고르기"]')?.parentElement),
+          account: info(document.querySelector('[data-desk-foot] [aria-label="계정"]')?.parentElement),
+          zoom: info(document.querySelector('[data-zoom-seg]')?.parentElement),
+          map: info(document.querySelector('[title="탁자 전체 — 눌러서 이동"]')),
+        }
+      })
+    await goBoard()
+    const g = await geom(page)
+    await shot(page, 'foot')
+    await check('H4 탁자 알약: 아래 8px·왼쪽 8px, 둥글기 10 24 10 10', near(g.board.bottom, 8, 1) && near(g.board.left, 8, 1) && g.board.radius === '10px 24px 10px 10px', { bottom: g.board.bottom, left: g.board.left, h: g.board.h, radius: g.board.radius })
+    await check('H4 계정 알약: 아래 8px·오른쪽 8px, 둥글기 24 10 10 10', near(g.account.bottom, 8, 1) && near(g.account.right, 8, 1) && g.account.radius === '24px 10px 10px 10px', { bottom: g.account.bottom, right: g.account.right, h: g.account.h, radius: g.account.radius })
+    await check('H4 배율 알약: 아래 8px', near(g.zoom.bottom, 8, 1), { bottom: g.zoom.bottom, h: g.zoom.h })
+    if (g.map) await check('(추가) H4 축소 지도가 계정 알약을 덮지 않음', g.account.top - (900 - g.map.bottom) >= 0, { mapBottomEdge: 900 - g.map.bottom, accountTop: g.account.top })
+    await camOn()
+    const g2 = await geom(page)
+    await check('(추가) H4 카메라 알약도 아래 8px', near(g2.zoom.bottom, 8, 1), { bottom: g2.zoom.bottom, h: g2.zoom.h })
+
+    // 참고: 폰 폭에서 가운데 알약과 양끝 알약
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, storageState: await context.storageState() })
+    try {
+      const m = await ctx.newPage()
+      m.on('pageerror', (e) => errors.push('pageerror(phone): ' + e.message))
+      for (const w of [360, 390]) {
+        await m.setViewportSize({ width: w, height: 780 })
+        await m.goto(`${BASE}/b/${S.hash}?cam=0,0,1`)
+        await m.waitForSelector('[data-zoom-seg]')
+        await sleep(800)
+        for (const mode of ['평소', '카메라']) {
+          if (mode === '카메라') await camOn(m, true)
+          const q = await geom(m)
+          const gapL = q.zoom.x0 - q.board.x1, gapR = q.account.x0 - q.zoom.x1
+          info(`폰 폭 ${w} ${mode} 알약: 가운데 ${Math.round(q.zoom.x0)}~${Math.round(q.zoom.x1)}, 왼쪽 알약과 틈 ${Math.round(gapL)}px, 오른쪽 알약과 틈 ${Math.round(gapR)}px`)
+          await shot(m, `phone-${w}-${mode === '평소' ? 'normal' : 'cam'}`)
+        }
+      }
+    } finally {
+      await ctx.close()
+    }
+  })
+}
+
+// ---- I. 가장자리 카메라 밀기 ----
+// 약속 값(vault REF-camera-mode.md): 가장자리 28px 안, 한 프레임 최대 14px, 깊을수록 빠름·밖은 최대
+const DIR0 = { x: 816, y: 48, w: 480, h: 416 }
+const resetDir = () => must('PATCH', `/cards/${S.dir}`, DIR0)
+const hostBox = () => box(page, '[data-board-host]')
+const rectOfSel = (sel) =>
+  page.evaluate((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect()
+    return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+  }, sel)
+// 단추를 누른 채 from -> to로 옮김
+async function slide(from, to, n = 12) {
+  for (let i = 1; i <= n; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / n, from.y + ((to.y - from.y) * i) / n)
+    await sleep(20)
+  }
+}
+// 머무는 동안(포인터 안 움직임) 일정 간격으로 잼. 카메라와 sel 사각형(el)은 한 번에 읽음(따로 읽으면 그 사이 프레임만큼 어긋남)
+async function samples(sel = null, ms = 1000, step = 100) {
+  const out = [], t0 = Date.now()
+  for (;;) {
+    const t = Date.now() - t0
+    const v = await page.evaluate((q) => {
+      const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform)
+      const r = q ? document.querySelector(q)?.getBoundingClientRect() : null
+      return { cam: { s: m.a, tx: m.e, ty: m.f }, el: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null }
+    }, sel)
+    out.push({ t, ...v })
+    if (t >= ms) return out
+    await sleep(step)
+  }
+}
+// 프레임마다 카메라 이동량(중앙값)
+const perFrame = (n = 20) =>
+  page.evaluate(
+    (n) =>
+      new Promise((done) => {
+        const w = document.querySelector('[data-board-world]'), xs = []
+        const tick = () => {
+          const m = new DOMMatrixReadOnly(getComputedStyle(w).transform)
+          xs.push([m.e, m.f])
+          if (xs.length <= n) return requestAnimationFrame(tick)
+          const med = (i) => xs.slice(1).map((v, j) => v[i] - xs[j][i]).sort((a, b) => a - b)[Math.floor(n / 2)]
+          done({ dx: med(0), dy: med(1) })
+        }
+        requestAnimationFrame(tick)
+      }),
+    n,
+  )
+// 뗄 때의 카메라(window capture = 보드가 놓기를 처리하기 전)
+async function releaseAt() {
+  await page.evaluate(() => {
+    window.__upCam = null
+    window.addEventListener(
+      'pointerup',
+      () => {
+        const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform)
+        window.__upCam = { s: m.a, tx: m.e, ty: m.f }
+      },
+      { capture: true, once: true },
+    )
+  })
+  await page.mouse.up()
+  return page.evaluate(() => window.__upCam)
+}
+const falling = (xs) => xs.every((v, i) => i === 0 || v < xs[i - 1])
+const spread = (xs) => Math.max(...xs) - Math.min(...xs)
+// 뗀 뒤 카메라가 멈춰 있나
+async function stopped(wait = 700) {
+  await sleep(150)
+  const a = await camOf(page)
+  await sleep(wait)
+  const b = await camOf(page)
+  return { still: sameCam(a, b, 0.5), a, b }
+}
+const savedCard = async (id, was) => {
+  await waitFor(async () => fmt(await cardPos(id)) !== fmt(was), 4000)
+  await sleep(300)
+  return cardPos(id)
+}
+const dirHead = async () => at(await box(page, `${item(S.dir)} [data-card-head]`), 0.3, 0.5)
+const brief = (xs) => ({ n: xs.length, ms: xs.at(-1).t, tx: xs.map((v) => Math.round(v.cam.tx)), ty: [Math.round(xs[0].cam.ty), Math.round(xs.at(-1).cam.ty)] })
+
+async function gI() {
+  await sub('I1', async () => {
+    await resetDir()
+    await goBoard()
+    const h = await hostBox(), P0 = await cardPos(S.dir), k0 = await camOf(page)
+    const from = await dirHead(), edge = { x: h.x + h.width - 10, y: from.y }
+    const under = await page.evaluate(({ x, y }) => ({ head: !!document.elementFromPoint(x, y)?.closest('[data-card-head]'), button: !!document.elementFromPoint(x, y)?.closest('button') }), from)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await slide(from, edge)
+    const xs = await samples('[data-board-landing]')
+    const rate = await perFrame()
+    await shot(page, 'edge-card')
+    const kUp = await releaseAt()
+    const after = await stopped()
+    const pos = await savedCard(S.dir, P0)
+    const tx = xs.map((v) => v.cam.tx), drop = tx[0] - tx.at(-1)
+    await check('I1 카드 머리를 잡고 오른쪽 가장자리 10px 안에서 1초 머묾 = 카메라 tx가 계속 줄어듦(ty·배율 그대로)', under.head && !under.button && falling(tx) && drop > 200 && xs.every((v) => near(v.cam.ty, k0.ty, 0.5) && near(v.cam.s, k0.s, 0.001)), { hostW: h.width, drop, ...brief(xs) })
+    await check('(추가) I1 10px 안(깊이 18) = 프레임당 약 -9px', near(rate.dx, -9, 1) && near(rate.dy, 0, 0.5), rate)
+    const lx = xs.map((v) => v.el?.x).filter((v) => v !== undefined)
+    await check('(추가) I1 미는 동안 놓일 자리 그림자가 포인터 아래에 머묾(화면 x 변화 32px 안)', lx.length === xs.length && spread(lx) <= 32, { screenX: lx.map(Math.round) })
+    const moved = (edge.x - from.x) / k0.s, pushed = (k0.tx - kUp.tx) / k0.s
+    const want = P0.x + moved + pushed
+    await check('I1 놓으면 카드가 (화면에서 끈 거리 + 밀린 만큼) 오른쪽에 놓임(24px 안)', near(pos.x, want, 24) && pos.x - (P0.x + moved) >= pushed - 24 && pushed > 200 && near(pos.y, P0.y, 8), { x0: P0.x, x: pos.x, want, screenDrag: moved, pushed, withoutPush: P0.x + moved, y: pos.y })
+    await check('(추가) I1 놓은 뒤 카메라 멈춤', after.still, after)
+  })
+
+  await sub('I1-start', async () => {
+    await resetDir()
+    await goBoard()
+    const h = await hostBox()
+    const tx = Math.round(h.width - 10 - (DIR0.x + DIR0.w * 0.3))
+    await goBoard(page, `${tx},0,1`)
+    const from = await dirHead()
+    const k0 = await camOf(page)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    const down = { x: from.x, y: from.y + 100 }
+    await slide(from, down)
+    const xs = await samples()
+    const chip = await rectOfSel('[data-board-landing]')
+    await check('I1 가장자리(10px 안)에서 잡기 시작해 그 띠 안에 머물면 1초 동안 안 밀림(끌기는 시작됨)', near(from.x, h.x + h.width - 10, 3) && !!chip && xs.every((v) => sameCam(k0, v.cam)), { fromRight: h.x + h.width - from.x, dragging: !!chip, ...brief(xs) })
+    const inside = { x: from.x - 200, y: down.y }
+    await slide(down, inside)
+    await slide(inside, down)
+    const ys = await samples(null, 500)
+    await page.mouse.up()
+    await check('(추가) I1 같은 끌기에서 한 번 안쪽에 들어갔다 다시 가장자리 = 밀림', falling(ys.map((v) => v.cam.tx)) && k0.tx - ys.at(-1).cam.tx > 100, brief(ys))
+    await sleep(500)
+  })
+
+  await sub('I1-depth', async () => {
+    await resetDir()
+    await goBoard()
+    const h = await hostBox()
+    const from = await dirHead()
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    const mid = { x: 700, y: 450 }
+    await slide(from, mid)
+    const R = h.x + h.width, B = h.y + h.height
+    const rows = []
+    for (const [name, p, wx, wy] of [
+      ['right-30', { x: R - 30, y: 450 }, 0, 0],
+      ['right-24', { x: R - 24, y: 450 }, -2, 0],
+      ['right-10', { x: R - 10, y: 450 }, -9, 0],
+      ['right-2', { x: R - 2, y: 450 }, -13, 0],
+      ['right+40(outside)', { x: R + 40, y: 450 }, -14, 0],
+      ['left+10', { x: h.x + 10, y: 450 }, 9, 0],
+      ['top+10', { x: 700, y: h.y + 10 }, 0, 9],
+      ['bottom-10', { x: 700, y: B - 10 }, 0, -9],
+    ]) {
+      await page.mouse.move(p.x, p.y)
+      await sleep(80)
+      const r = await perFrame(12)
+      rows.push({ name, dx: r.dx, dy: r.dy, want: [wx, wy], ok: near(r.dx, wx, 1) && near(r.dy, wy, 1) })
+      await page.mouse.move(mid.x, mid.y)
+      await sleep(60)
+    }
+    const k1 = await camOf(page)
+    await sleep(300)
+    const k2 = await camOf(page)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.up()
+    await check('(추가) I1 깊이별·네 변 프레임당 이동량(28px 밖 0, 깊을수록 빠름, 화면 밖 14)', rows.every((r) => r.ok), rows.map((r) => `${r.name}: ${Math.round(r.dx * 10) / 10},${Math.round(r.dy * 10) / 10}${r.ok ? '' : ' !want ' + r.want}`))
+    await check('(추가) I1 가장자리에서 안쪽으로 돌아오면 멈춤', sameCam(k1, k2), { k1, k2 })
+    await sleep(500)
+  })
+
+  await sub('I2', async () => {
+    await resetDir()
+    await goBoard()
+    const h = await hostBox(), P0 = await cardPos(S.dir), k0 = await camOf(page)
+    const sel = `[data-board-resize="${S.dir}"][data-board-corner="se"]`
+    const from = at(await box(page, sel))
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute('data-board-corner'), from)
+    const to = { x: h.x + h.width - 10, y: h.y + h.height - 10 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await slide(from, to)
+    const xs = await samples()
+    const rate = await perFrame()
+    await shot(page, 'edge-resize')
+    const kUp = await releaseAt()
+    const after = await stopped()
+    const pos = await savedCard(S.dir, P0)
+    const drag = { w: (to.x - from.x) / k0.s, h: (to.y - from.y) / k0.s }
+    const pushed = { w: (k0.tx - kUp.tx) / k0.s, h: (k0.ty - kUp.ty) / k0.s }
+    const want = { w: P0.w + drag.w + pushed.w, h: P0.h + drag.h + pushed.h }
+    await check('I2 오른쪽 아래 모서리를 잡아 화면 오른쪽 아래 가장자리에서 1초 = 카메라 tx·ty 계속 줄어듦', under === 'se' && falling(xs.map((v) => v.cam.tx)) && falling(xs.map((v) => v.cam.ty)) && pushed.w > 200 && pushed.h > 200, { corner: under, perFrame: rate, pushed, tx: xs.map((v) => Math.round(v.cam.tx)), ty: xs.map((v) => Math.round(v.cam.ty)) })
+    await check('I2 놓으면 w·h = 처음 + 화면에서 끈 거리 + 밀린 만큼(16px 안), 왼쪽 위 자리 그대로', near(pos.w, want.w, 16) && near(pos.h, want.h, 16) && pos.x === P0.x && pos.y === P0.y, { before: P0, after: pos, want, screenDrag: drag, pushed })
+    await check('(추가) I2 놓은 뒤 카메라 멈춤', after.still, after)
+    await resetDir()
+  })
+
+  // I3: 영역 그리기. how = 'armed'([영역] 한 번 끌기) | 'dbl'(두 번 누르고 옆 끌기)
+  for (const how of ['armed', 'dbl']) {
+    await sub(`I3-${how}`, async () => {
+      const tag = how === 'armed' ? 'I3 [영역] 끌기' : '(추가) I3 두 번 누르고 옆 끌기'
+      const start = async () => {
+        await goBoard()
+        const k0 = await camOn()
+        const h = await hostBox()
+        const a = { x: h.x + 300, y: h.y + 250 }
+        if (how === 'armed') await page.locator('[data-cam-area]').click()
+        await sleep(450)
+        await page.mouse.move(a.x, a.y)
+        await page.mouse.down()
+        if (how === 'dbl') {
+          await page.mouse.up()
+          await sleep(60)
+          await page.mouse.down()
+        }
+        return { k0, h, a }
+      }
+      // 대조: 28px 밖(오른쪽에서 40px)까지만 = 밀지 않은 영역
+      const c = await start()
+      const by = c.a.y + 300, cb = { x: c.h.x + c.h.width - 40, y: by }
+      await slide(c.a, cb)
+      const cs = await samples(null, 500)
+      await page.mouse.up()
+      await sleep(150)
+      const kc = await settleCam(page)
+
+      const { k0, h, a } = await start()
+      const b = { x: h.x + h.width - 10, y: by }
+      await slide(a, b)
+      const xs = await samples('[data-board-area]')
+      await shot(page, `edge-area-${how}`)
+      const kUp = await releaseAt()
+      await sleep(150)
+      const k1 = await settleCam(page)
+      const after = await stopped()
+      const tx = xs.map((v) => v.cam.tx), left = xs.map((v) => v.el?.x), width = xs.map((v) => v.el?.w)
+      const err = Math.max(...xs.map((v) => Math.abs((v.el?.x ?? 1e9) - (a.x + (v.cam.tx - k0.tx)))))
+      await check(`${tag}: 오른쪽 가장자리에서 1초 = 카메라 밀림, 영역 왼쪽 끝이 시작점(보드 좌표)을 따라 왼쪽으로`, falling(tx) && falling(left) && width.at(-1) > width[0] && err <= 2, { tx: tx.map(Math.round), areaLeft: left.map((v) => Math.round(v)), areaWidth: width.map((v) => Math.round(v)), maxErrPx: err })
+      const world = (k, p) => ({ x: (p.x - h.x - k.tx) / k.s, y: (p.y - h.y - k.ty) / k.s })
+      const w0 = world(k0, a), w1 = world(kUp, b)
+      const client = (w) => ({ x: h.x + k1.tx + w.x * k1.s, y: h.y + k1.ty + w.y * k1.s })
+      const p = client(w0), q = client(w1)
+      const fit = { offX: (p.x + q.x) / 2 - (h.x + h.width / 2), offY: (p.y + q.y) / 2 - (h.y + h.height / 2), inside: p.x >= h.x - 1 && p.y >= h.y - 1 && q.x <= h.x + h.width + 1 && q.y <= h.y + h.height + 1 }
+      await check(`${tag}: 떼면 밀린 범위까지 포함해 맞춤(가운데 30px 안·화면 안), 배율 < 안 밀고 그렸을 때`, Math.abs(fit.offX) <= 30 && Math.abs(fit.offY) <= 30 && fit.inside && k1.s < kc.s - 0.05 && cs.every((v) => sameCam(c.k0, v.cam)), { ...fit, scale: k1.s, scaleNoPush: kc.s, rectW: w1.x - w0.x, rectWNoPush: cb.x - c.a.x, pushed: k0.tx - kUp.tx, controlCamStill: cs.every((v) => sameCam(c.k0, v.cam)) })
+      await check(`(추가) ${tag.replace('(추가) ', '')}: 맞춘 뒤 카메라 멈춤·영역 사각형 사라짐`, after.still && !(await areaBox()), after)
+    })
+  }
+
+  // 공유 구역 그리기: 만든 구역 응답을 받아 두고 끝나면 지움
+  const zoneIds = []
+  const zonesNow = async () => ((await must('GET', `/boards/${S.hash}`)).zones ?? []).length
+  const startZone = async (cam = '0,0,1', a0) => {
+    await goBoard(page, cam)
+    await menuPick('공유 구역 그리기')
+    await page.waitForSelector('[data-zone-draw-hint]', { timeout: 5000 })
+    const h = await hostBox(), k0 = await camOf(page)
+    const a = a0 ? a0(h) : { x: h.x + 300, y: h.y + 540 }
+    const under = await hit(page, a)
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    return { h, k0, a, under }
+  }
+  try {
+    await sub('I4', async () => {
+      // 터미널 아래(498)에서 시작, 끝점은 축소 지도(y 742~850)보다 위, 높이는 구역 최소(208) 넘게
+      const { h, k0, a, under } = await startZone('0,0,1', (hb) => ({ x: hb.x + 300, y: hb.y + 510 }))
+      const b = { x: h.x + h.width - 10, y: a.y + 224 }
+      await slide(a, b)
+      const xs = await samples('[data-zone-draw]')
+      await shot(page, 'edge-zone')
+      const made = page.waitForResponse((r) => r.request().method() === 'POST' && /\/boards\/[^/]+\/zones$/.test(new URL(r.url()).pathname), { timeout: 8000 }).catch(() => null)
+      const kUp = await releaseAt()
+      const res = await made
+      const zone = res ? await res.json() : null
+      if (zone?.id) zoneIds.push(zone.id)
+      const after = await stopped()
+      const tx = xs.map((v) => v.cam.tx), left = xs.map((v) => v.el?.x), width = xs.map((v) => v.el?.w)
+      await check('I4 공유 구역 그리기: 오른쪽 가장자리에서 1초 = 카메라 밀림(세로는 그대로), 그리는 사각형이 시작점에서 커짐', under.item === null && falling(tx) && xs.every((v) => near(v.cam.ty, k0.ty, 0.5)) && width.at(-1) - width[0] > 200 && left.at(-1) < left[0] - 200, { start: under, ty: [xs[0].cam.ty, xs.at(-1).cam.ty], tx: tx.map(Math.round), drawLeft: left.map((v) => Math.round(v)), drawWidth: width.map((v) => Math.round(v)) })
+      const screenW = (b.x - a.x) / k0.s, pushed = (k0.tx - kUp.tx) / k0.s
+      const x0 = (a.x - h.x - k0.tx) / k0.s, x1 = (b.x - h.x - kUp.tx) / kUp.s
+      const want = Math.round(x1 / 16) * 16 - Math.round(x0 / 16) * 16
+      await check('I4 뗌 = 만들어진 구역 폭 > 화면에서 끈 거리/배율(밀린 만큼, 16px 안)', !!zone && zone.w > screenW + 200 && near(zone.w, want, 16), { status: res?.status(), zone: zone && { x: zone.x, y: zone.y, w: zone.w, h: zone.h }, screenDragW: screenW, pushed, want })
+      await check('(추가) I4 뗀 뒤 카메라 멈춤', after.still, after)
+    })
+    for (const id of zoneIds.splice(0)) await api('DELETE', `/zones/${id}`)
+
+    await sub('I4-esc', async () => {
+      const n0 = await zonesNow()
+      const { h, a, k0 } = await startZone()
+      await slide(a, { x: h.x + h.width - 10, y: a.y + 160 })
+      await sleep(300)
+      const pushing = await camOf(page)
+      await page.keyboard.press('Escape')
+      const after = await stopped()
+      await page.mouse.up()
+      await sleep(600)
+      await check('(추가) I4 가장자리에서 미는 중 Esc = 밀기 멈춤·그리기 끝·구역 안 만들어짐', pushing.tx < k0.tx - 50 && after.still && (await page.locator('[data-zone-draw], [data-zone-draw-hint]').count()) === 0 && (await zonesNow()) === n0, { pushed: k0.tx - pushing.tx, ...after, zones: [n0, await zonesNow()] })
+    })
+
+    // I5(대조): 가운데에서 끄는 동안은 카메라가 안 움직임
+    await sub('I5', async () => {
+      const still = async (k0) => {
+        const xs = await samples()
+        return { ok: xs.every((v) => sameCam(k0, v.cam)), tx: [k0.tx, xs.at(-1).cam.tx], ty: [k0.ty, xs.at(-1).cam.ty] }
+      }
+      const got = {}
+      await resetDir()
+      await goBoard()
+      let k0 = await camOf(page)
+      let from = await dirHead()
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await slide(from, { x: 700, y: 450 })
+      got.card = await still(k0)
+      await page.mouse.up()
+      await sleep(600)
+      await resetDir()
+      await goBoard()
+      k0 = await camOf(page)
+      from = at(await box(page, `[data-board-resize="${S.dir}"][data-board-corner="se"]`))
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await slide(from, { x: from.x - 60, y: from.y + 120 })
+      got.resize = await still(k0)
+      await page.mouse.up()
+      await sleep(600)
+      await resetDir()
+      await goBoard()
+      k0 = await camOn()
+      await page.locator('[data-cam-area]').click()
+      await sleep(200)
+      await page.mouse.move(300, 300)
+      await page.mouse.down()
+      await slide({ x: 300, y: 300 }, { x: 800, y: 600 })
+      got.area = await still(k0)
+      await page.mouse.up()
+      const z = await startZone()
+      await slide(z.a, { x: z.a.x + 500, y: z.a.y + 240 })
+      got.zone = await still(z.k0)
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      await check('I5 (대조) 가운데에서 카드 끌기·크기 조절·영역 그리기·구역 그리기 1초 = 카메라 그대로', Object.values(got).every((v) => v.ok), got)
+    })
+
+    // 끄는 동안 마우스가 축소 지도 위(가장자리 밀기 띠 밖)에 가도 카메라는 그대로여야 함
+    await sub('I-map', async () => {
+      const overMap = async (start) => {
+        const k0 = await camOf(page)
+        const m = at(await box(page, '[title="탁자 전체 — 눌러서 이동"]'))
+        await page.mouse.move(start.x, start.y)
+        await page.mouse.down()
+        await slide(start, m)
+        await sleep(300)
+        const k1 = await camOf(page)
+        return { still: sameCam(k0, k1), at: [Math.round(m.x), Math.round(m.y)], from: [Math.round(k0.tx), Math.round(k0.ty)], to: [Math.round(k1.tx), Math.round(k1.ty)] }
+      }
+      const end = async () => {
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+        await sleep(500)
+      }
+      const got = {}
+      await resetDir()
+      await goBoard()
+      got.card = await overMap(await dirHead())
+      await end()
+      await resetDir()
+      await goBoard()
+      got.resize = await overMap(at(await box(page, `[data-board-resize="${S.dir}"][data-board-corner="se"]`)))
+      await end()
+      await resetDir()
+      await goBoard()
+      await camOn()
+      await page.locator('[data-cam-area]').click()
+      await sleep(200)
+      got.area = await overMap({ x: 300, y: 300 })
+      await end()
+      await check('(추가) I-map 카드 끌기·크기 조절·영역 그리기 중 축소 지도 위를 지나도 카메라 그대로', Object.values(got).every((v) => v.still), got)
+      await goBoard()
+      await menuPick('공유 구역 그리기')
+      await page.waitForSelector('[data-zone-draw-hint]', { timeout: 5000 })
+      const zone = await overMap({ x: 300, y: 540 })
+      await shot(page, 'edge-map-zone')
+      await end()
+      await check('(추가) I-map 공유 구역 그리기 중 축소 지도 위를 지나도 카메라 그대로', zone.still, zone)
+      await resetDir()
+      await goBoard()
+      const cell = await overMap(at(await box(page, `${item(S.dir)} [data-dir-cell]`)))
+      const chip = await page.locator('[data-drag-chip]').count()
+      await shot(page, 'edge-map-cell')
+      await end()
+      await check('(추가) I-map 폴더 칸 끌기 중 축소 지도 위를 지나도 카메라 그대로', chip === 1 && cell.still, { ...cell, dragChip: chip })
+    })
+
+    // 맞춤 후보와 밀기(12-05): 밀기가 쓸고 지나가며 생긴 후보는 무시, 손으로 온 후보만 밀기를 막음
+    await sub('I-wall', async () => {
+      const mkZone = async (rect) => {
+        const z = await must('POST', `/boards/${S.hash}/zones`, { name: 'wall', ...rect })
+        zoneIds.push(z.id)
+        return z
+      }
+      const watchSnap = (p) =>
+        p.evaluate(() => {
+          window.__snapSeen = []
+          new MutationObserver(() => {
+            if (!document.querySelector('[data-zone-snap]')) return
+            const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform)
+            window.__snapSeen.push(Math.round(m.e))
+          }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-zone-snap'] })
+        })
+
+      // 구역(x -1200..-400)이 화면 왼쪽 밖: 카드를 왼쪽 끝에 두면 밀기가 오른쪽 벽을 포인터 밑으로 지나가게 함
+      const z3 = await mkZone({ x: -1200, y: 0, w: 800, h: 912 })
+      await resetDir()
+      await goBoard()
+      const h = await hostBox(), k0 = await camOf(page)
+      await watchSnap(page)
+      const from = await dirHead(), edge = { x: h.x + 10, y: h.y + 450 }
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await slide(from, edge)
+      const xs = await samples(null, 1500)
+      const seen = await page.evaluate(() => window.__snapSeen)
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      await sleep(600)
+      const tx = xs.map((v) => v.cam.tx), wallTx = edge.x - h.x - (z3.x + z3.w)
+      await check('(추가) I-wall 밀다가 구역 오른쪽 벽이 포인터 밑을 지나가도(후보가 잠깐 뜸) 밀기 계속', falling(tx.map((v) => -v)) && seen.length > 0 && tx.at(-1) > wallTx + 150, { tx0: k0.tx, tx: tx.map(Math.round), wallAtTx: wallTx, snapSeenAtTx: seen.length ? [Math.min(...seen), Math.max(...seen)] : [] })
+      await api('DELETE', `/zones/${z3.id}`)
+      zoneIds.splice(zoneIds.indexOf(z3.id), 1)
+
+      // 폰: 손가락이 벽 안 후보(화면 x=26)에 있으면 안 밀리고, 벽 밖(x=8)으로 나가면 밀림
+      const z4 = await mkZone({ x: 656, y: -96, w: 800, h: 912 })
+      await resetDir()
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, storageState: await context.storageState() })
+      try {
+        const m = await ctx.newPage()
+        m.on('pageerror', (e) => errors.push('pageerror(phone): ' + e.message))
+        await goBoard(m, '-640,0,1')
+        const cdp = await ctx.newCDPSession(m)
+        const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const line = async (a, b, n) => {
+          for (let i = 1; i <= n; i++) {
+            await send('touchMove', { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })
+            await sleep(20)
+          }
+        }
+        const hm = await box(m, '[data-board-host]')
+        const head = at(await box(m, `${item(S.dir)} [data-card-head]`), 0.3, 0.5)
+        const inWall = { x: hm.x + 26, y: hm.y + 360 }, outWall = { x: hm.x + 8, y: hm.y + 360 }
+        const snapState = () => m.evaluate(() => document.querySelector('[data-zone-snap]')?.getAttribute('data-zone-snap') ?? null)
+        const read = async (ms) => {
+          const a = await camOf(m)
+          await sleep(ms)
+          return [a.tx, (await camOf(m)).tx]
+        }
+        const k = await camOf(m)
+        await send('touchStart', head)
+        await sleep(60)
+        await line(head, inWall, 14)
+        await sleep(200)
+        const held = await read(700), heldSnap = await snapState()
+        await line(inWall, outWall, 4)
+        const out = await read(600), outSnap = await snapState()
+        await shot(m, 'edge-wall-phone')
+        await m.keyboard.press('Escape') // touchCancel은 카드를 그 자리에 놓아 버림
+        await send('touchEnd')
+        await sleep(600)
+        await check('(추가) I-wall 폰: 손가락이 맞춤 후보(x=26)에 있으면 안 밀림', heldSnap !== null && near(held[0], k.tx, 0.5) && near(held[1], k.tx, 0.5), { tx0: k.tx, held, snap: heldSnap })
+        await check('(추가) I-wall 폰: 후보에서 구역 벽 바깥(x=8, 가장자리 띠)으로 나가면 다시 밀림', outSnap === null && out[1] - out[0] > 100, { tx: out, moved: out[1] - out[0], snap: outSnap })
+      } finally {
+        await ctx.close()
+        focus = page
+        await api('DELETE', `/zones/${z4.id}`)
+        zoneIds.splice(zoneIds.indexOf(z4.id), 1)
+        await resetDir()
+      }
+    })
+
+    await sub('I5-start', async () => {
+      const got = {}
+      const run = async (name, a, k0) => {
+        const down = { x: a.x, y: a.y + 80 }
+        await slide(a, down)
+        const xs = await samples(null, 700)
+        const inside = { x: a.x - 200, y: down.y }
+        await slide(down, inside)
+        await slide(inside, down)
+        const ys = await samples(null, 400)
+        got[name] = { stillAtStart: xs.every((v) => sameCam(k0, v.cam)), pushedAfter: k0.tx - ys.at(-1).cam.tx }
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+        await sleep(400)
+      }
+      await goBoard()
+      const k0 = await camOn()
+      const h = await hostBox()
+      await page.locator('[data-cam-area]').click()
+      await sleep(200)
+      const a = { x: h.x + h.width - 10, y: h.y + 400 }
+      await page.mouse.move(a.x, a.y)
+      await page.mouse.down()
+      await run('area', a, k0)
+      const z = await startZone('0,0,1', (hb) => ({ x: hb.x + hb.width - 10, y: hb.y + 540 }))
+      await run('zone', z.a, z.k0)
+      await check('(추가) I5 영역·구역 그리기도 가장자리에서 시작하면 안 밀림, 안쪽에 갔다 오면 밀림', Object.values(got).every((v) => v.stillAtStart && v.pushedAfter > 80), got)
+    })
+  } finally {
+    await page.mouse.up().catch(() => {})
+    await goBoard().catch(() => {})
+    for (const id of zoneIds) await api('DELETE', `/zones/${id}`)
+    // (대조)·Esc 항목이 실수로 만든 구역도 남기지 않음
+    for (const z of (await api('GET', `/boards/${S.hash}`)).body?.zones ?? []) await api('DELETE', `/zones/${z.id}`)
+    await resetDir().catch(() => {})
+  }
+  info('I6 폴더 칸 끌기 가장자리 밀기 = node scripts/check/f4-cards.mjs ONLY=drag의 "탁자 가장자리(28px 안) = 카메라 이동"으로 갈음')
+}
+
 // ---- 실행 ----
-const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF }
+const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF, G: gG, H: gH, I: gI }
 try {
   await setup()
   for (const [name, fn] of Object.entries(GROUPS)) {

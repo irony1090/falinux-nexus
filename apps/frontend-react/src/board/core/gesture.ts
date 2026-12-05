@@ -9,6 +9,7 @@ import type { Pt } from './types'
 // 이동·크기 상태 항목(carry) 안의 글자 입력칸·버튼 = 탭은 그 칸, 8px 넘게 끌면 항목 끌기(수정 상태의 제목 칸, 2026-11-16). 글 편집(contenteditable)은 늘 브라우저
 // 두 번 탭 끌기(R4): 탭 직후 같은 자리를 다시 눌러 세로로 끌면 확대(아래)/축소(위), 끌지 않고 떼면 dblTap(DE2)
 // 탁자 끌기(휠-B, 2026-12-04): 마우스 휠 버튼 또는 Alt+왼쪽 버튼으로 누르면 어디서든(카드·입력칸 위도) 바로 화면 이동
+// 카메라 모드(2026-12-05): 카드 위 누름도 바탕 누름으로(카드는 반응 없음), 휠 = 늘 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역 그리기(REF-camera-mode.md)
 
 export interface GestureHandlers {
   down(dbl: boolean): void // 누르는 순간(관성·애니메이션 멈춤). dbl = 두 번 탭 후보(앞 탭에 이어 누름)
@@ -30,6 +31,8 @@ export interface GestureHandlers {
   resizeStart(id: string, corner: string | undefined, at: Pt): void // at = 누른 곳(GR2 잡기 표시 자리)
   resizeMove(dx: number, dy: number): void // 누른 곳부터 끈 거리(화면 px)
   resizeEnd(): void
+  rectMove?(a: Pt, b: Pt): void // 카메라 모드 영역 그리기: a = 누른 곳, b = 지금(보드 기준 px)
+  rectEnd?(a: Pt, b: Pt, cancel: boolean): void
 }
 
 export interface GestureOptions {
@@ -41,6 +44,8 @@ export interface GestureOptions {
   inertia?(): Inertia | undefined // 스크롤 칸 관성(보드 관성과 같은 값)
   isolateScroll?(): boolean // false = 스크롤 칸 끝에서 남은 끌기·휠을 보드로 넘김(자석 화면). 기본 true
   panFromControls?(): boolean // true = 버튼 등 컨트롤 위에서(글자 입력칸 제외) 시작한 끌기도 보드 이동(자석 가입 화면). 탭은 그대로 그 컨트롤에
+  camera?(): boolean // 카메라 모드
+  rectArmed?(): boolean // 카메라 모드 [영역] 단추: 다음 한 번 끌기 = 영역 그리기
 }
 
 export const HOLD_MS = 400 // E3(드래그 유지) N(2026-11-15 사용자 600 -> 400)
@@ -54,6 +59,7 @@ const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이�
 // 두 손가락 판정(Q8(판정 고정)): 처음 DECIDE_PX 움직이는 동안 화면은 그대로, 넘으면 거리 변화 > 가운데 점 이동 = 확대·축소만(Q9(확대 중 이동) = 이동 없음), 아니면 이동만. 다 뗄 때까지 고정
 const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 10
 const MOVE_TOL = 8
+const AREA_AXIS = Math.tan((20 * Math.PI) / 180) // 카메라 모드 두 번 탭 끌기: 처음 DECIDE_PX 움직임이 세로에서 20° 안 = 확대, 그 밖 = 영역(뗄 때까지 고정)
 export const WHEEL_GAIN = 0.0022
 const TRACKPAD_GAIN = 0.01, LINE_PX = 16
 const NOTCH_LOG = WHEEL_GAIN * 100 // 마우스 휠 한 칸(100px)의 확대량(log)
@@ -87,7 +93,7 @@ const copyable = (e: MouseEvent) => {
 }
 const canScroll = (sc: HTMLElement, dy: number) => (dy < 0 ? sc.scrollTop > 0 : sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1)
 
-type Mode = 'idle' | 'press' | 'pan' | 'drag' | 'resize' | 'pinch' | 'dtzoom' | 'hold'
+type Mode = 'idle' | 'press' | 'pan' | 'drag' | 'resize' | 'pinch' | 'dtzoom' | 'hold' | 'rect'
 
 export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: GestureOptions = {}): () => void {
   // GT1: 표시 속성은 이 보드 안에서만 찾는다(창 안 보드가 창 바깥의 data-board-ui·항목을 자기 것으로 보지 않게)
@@ -128,6 +134,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   // 판정·속도 기록은 두 손가락이 다 움직인 상태로만(또는 PINCH_SAMPLE_MS 지남, 한 손가락이 가만히 있는 핀치).
   // pointermove는 손가락마다 따로(실제로 약 10ms 어긋나게도) 와서, 한 손가락만 움직인 반쪽 상태를 보면 나란히 끌기도 거리가 바뀐 것으로 읽힘(f6-gesture F)
   const pinchMoved = new Set<number>()
+  let camPress = false // 이번 누름을 카메라 모드가 가져감(카드 위여도 바탕 누름)
   let pinchRoundT = 0 // 이번 차례(두 손가락이 다 움직이기를 기다리는 동안) 첫 움직임 시각. 시간 기준은 여기서 잼(핀치 시작부터 재면 늦게 온 첫 반쪽 상태로 판정함, f6 F)
   const isolate = () => opt.isolateScroll?.() ?? true
   // 스크롤 칸 관성(2026-11-14 사용자): 칸 안에서만 미끄러지고 끝에 닿거나 다시 누르면 멈춤. 멈추려고 누른 탭은 클릭으로 안 보냄
@@ -154,10 +161,16 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     }
     coast = requestAnimationFrame(step)
   }
+  // 다음 click 하나를 먹음. 다음 누름이 오면 남은 먹기를 버림(끌기 뒤엔 click이 안 올 수 있어 창·손잡이 누름을 먹지 않게)
+  let uneat = () => {}
   const eatClick = () => {
-    const on = (e: Event) => (e.preventDefault(), e.stopPropagation())
-    el.addEventListener('click', on, { capture: true, once: true })
-    window.setTimeout(() => el.removeEventListener('click', on, { capture: true }), 400)
+    uneat()
+    const on = (e: Event) => (e.preventDefault(), e.stopPropagation(), uneat())
+    const t = window.setTimeout(() => uneat(), 400)
+    const next = () => uneat()
+    el.addEventListener('click', on, { capture: true })
+    el.addEventListener('pointerdown', next, { capture: true })
+    uneat = () => (clearTimeout(t), el.removeEventListener('click', on, { capture: true }), el.removeEventListener('pointerdown', next, { capture: true }), (uneat = () => {}))
   }
   let samples: { t: number; p: Pt }[] = []
   const sample = (p: Pt) => {
@@ -237,12 +250,15 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (foreign(el, e0.target)) return // 안쪽 창 보드의 입력
     const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: touchTarget(e0) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
+    if (pts.size === 0) camPress = false
     downType = e.pointerType
     if (e.pointerType === 'touch') {
       const p = local(e)
       if (pts.size + spare.size === 1 && (pts.size === 0 || mode === 'press' || mode === 'pan' || mode === 'idle') && takeTwo(e0, p)) return
       spare.set(e.pointerId, p) // 보드가 아래에서 가져가면 지움
     }
+    // 카메라 모드가 가져가는 곳 = 카드 안 전부 + 바탕(카드 밖 data-board-ui·컨트롤 = 창·구역 손잡이는 그대로). Alt 끌기보다 먼저(Alt 누르는 동안 = 카메라 모드, 두 번 누르기 영역까지)
+    if (opt.camera?.() && pts.size === 0 && !(e.pointerType === 'mouse' && e.button !== 0) && (!!closestIn(el, e.target, '[data-board-item]') || !(isNative(e.target) || isControl(e.target)))) return camDown(e0, local(e))
     if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && e0.altKey))) return grabPan(e0, local(e))
     if (isNative(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return
     const tid = attr(e.target, 'data-board-item')
@@ -255,7 +271,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (!ctl) el.setPointerCapture(e.pointerId)
     fromControl = ctl
     const p = local(e)
-    const dbl = pts.size === 0 && performance.now() - lastTap.t < (opt.dblMs?.() ?? DBL_MS) && Math.hypot(p.x - lastTap.at.x, p.y - lastTap.at.y) < DBL_TOL
+    const dbl = pts.size === 0 && isDbl(p)
     if (pts.size === 0) h.down(dbl)
     pts.set(e.pointerId, p)
     spare.delete(e.pointerId)
@@ -285,6 +301,9 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     mode = 'press'
     if (ctl || stopTap) return
     h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dtCandidate)
+    armHold()
+  }
+  const armHold = () => {
     if (dtCandidate) return // 두 번째 누름 = 확대 끌기 후보만(hold 없음)
     if (!opt.canHold?.(itemId, target)) return
     const id = itemId, tg = target
@@ -295,6 +314,32 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       mode = 'hold'
       navigator.vibrate?.(15)
     }, opt.holdMs?.() ?? HOLD_MS)
+  }
+  const isDbl = (p: Pt) => performance.now() - lastTap.t < (opt.dblMs?.() ?? DBL_MS) && Math.hypot(p.x - lastTap.at.x, p.y - lastTap.at.y) < DBL_TOL
+  // 카메라 모드: 카드 위여도 바탕 누름으로 가져감. pointerdown을 막아 카드가 mousedown(글자 선택·xterm 누름)·포커스를 못 받음
+  const camDown = (e: PointerEvent, p: Pt) => {
+    e.preventDefault()
+    e.stopPropagation()
+    el.setPointerCapture(e.pointerId)
+    spare.delete(e.pointerId)
+    const dbl = isDbl(p)
+    h.down(dbl)
+    pts.set(e.pointerId, p)
+    start = last = p
+    samples = [{ t: performance.now(), p }]
+    itemId = undefined
+    target = null
+    scroller = null
+    scrolled = false
+    fromControl = false
+    carryCtl = false
+    zone = undefined
+    dtCandidate = dbl
+    camPress = true
+    mode = 'press'
+    if (stopTap) return
+    h.pressStart(undefined, null, p, e.pointerType !== 'mouse', dbl)
+    armHold()
   }
 
   // 스크롤 칸 위에서 시작한 끌기 = 그 칸 스크롤만. 끝에 닿아도·비스듬해도 보드엔 안 넘김(2026-11-14 사용자, 관성도 없음)
@@ -339,6 +384,16 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       last = p
       const far = Math.hypot(p.x - start.x, p.y - start.y)
       if (far < MOVE_TOL) return
+      if (camPress) {
+        const armed = !dtCandidate && !!opt.rectArmed?.()
+        if (dtCandidate && far < DECIDE_PX) return
+        if (armed || (dtCandidate && Math.abs(p.x - start.x) > Math.abs(p.y - start.y) * AREA_AXIS)) {
+          clearPress()
+          mode = 'rect'
+          h.rectMove?.(start, p)
+          return
+        }
+      }
       const lifts = !!itemId && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
       if (lifts && far < (opt.liftSlop?.(itemId!, target) ?? 0)) return
       clearPress(dtCandidate && !fromControl)
@@ -371,6 +426,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       panBy(p.x - last.x, p.y - last.y)
     }
     else if (mode === 'drag') h.dragMove(p)
+    else if (mode === 'rect') h.rectMove?.(start, p)
     else if (mode === 'hold') h.holdMove(p)
     else if (mode === 'resize') h.resizeMove(p.x - start.x, p.y - start.y)
     last = p
@@ -396,13 +452,17 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       return
     }
     if (pts.size > 0) return
+    if (camPress) eatClick() // 터치는 pointerdown preventDefault로도 click이 카드 단추에 감(시험 ①)
     if (mode === 'press' && stopTap) {
       clearPress()
       if (fromControl) eatClick()
     } else if (mode === 'press' && (cancel || fromControl || dtCandidate)) {
       clearPress() // 두 번째 누름을 끌지 않고 뗌 = dblTap만(E4 + DE2)
-      if (dtCandidate && !cancel && !fromControl) h.dblTap?.(itemId, target, start, { x: e.clientX, y: e.clientY })
+      if (dtCandidate && !cancel && !fromControl && !camPress) h.dblTap?.(itemId, target, start, { x: e.clientX, y: e.clientY })
       lastTap = { t: -Infinity, at: start } // 세 번째 누름이 다시 후보가 되지 않게
+    } else if (mode === 'press' && camPress) {
+      clearPress() // 카메라 모드 탭 = 아무 일 없음(고르기·풀기도 없음), 두 번 탭 판정만
+      lastTap = { t: performance.now(), at: start }
     } else if (mode === 'press') {
       if (timer) clearTimeout(timer)
       timer = 0
@@ -416,6 +476,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       if (scroller && isolate() && !cancel) coastScroll(scroller, v.y, scrollK)
     }
     else if (mode === 'drag') h.drop()
+    else if (mode === 'rect') h.rectEnd?.(start, last, cancel)
     else if (mode === 'resize') h.resizeEnd()
     mode = 'idle'
     pinchLeft = 0
@@ -428,7 +489,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const onWheel = (e: WheelEvent) => {
     if (foreign(el, e.target)) return
     stopCoast()
-    const zk = e.ctrlKey || e.altKey // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04)
+    const zk = e.ctrlKey || e.altKey || !!opt.camera?.() // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04) · 카메라 모드 = 늘
     if (isNative(e.target) && !zk) return // 입력칸 위 휠은 보드가 처리(입력칸은 스크롤 안 함)
     const sc = scrollerOf(e.target)
     if (sc && !zk && canScroll(sc, e.deltaY)) return
@@ -441,7 +502,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   // 휠-C(카드 위 Ctrl+휠·Alt+휠): 카드 안 요소보다 먼저 받는다(xterm 스크롤 칸 등이 휠을 멈춰도 탁자 확대).
   // 창(data-board-window) 안은 그 창이 받는다(IC2 창 크기) -> 거기선 지금처럼 거품 단계
   const onCtrlWheel = (e: WheelEvent) => {
-    if (!(e.ctrlKey || e.altKey) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
+    if (!(e.ctrlKey || e.altKey || opt.camera?.()) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
     e.stopPropagation()
     onWheel(e)
   }

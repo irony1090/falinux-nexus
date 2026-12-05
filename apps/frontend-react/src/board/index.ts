@@ -5,6 +5,7 @@ export { bounds, nextZ, snapTo, type ItemPatch, type SizeLimit } from './core/la
 export { Board, DEFAULT_TUNE, type BoardExpand, type BoardHandle, type BoardProps, type Corners, type DragInfo, type GestureTune, type ItemContext, type KeyboardView, type TapInfo } from './view/Board'
 export { PRESS_OFF, type MenuItem, type PressSpot } from './view/Press'
 export { DEFAULT_DROP, inRect, type DropTargetOptions } from './core/drop'
+export { edgePush, PUSH_EDGE, PUSH_SPEED } from './core/edgePush'
 export { useBoardUrl } from './view/useBoardUrl'
 export { DEFAULT_CAMERA, DEFAULT_INERTIA, DEFAULT_MAGNET, type CameraOptions, type Inertia, type MagnetOptions } from './core/motion'
 export { defaultLook, type BoardLook, type LookOverride } from './view/look'
