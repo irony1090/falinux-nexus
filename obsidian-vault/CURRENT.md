@@ -3,8 +3,8 @@
 ## 세션 시작 시 먼저 할 것 (12-06 새벽, 작업A·B 마감 직후)
 1. **작업A(배율 조정 중 터미널 깜빡임)·작업B(모아 보기 카드 `내 장비` 탭) 마감** — 사용자 test1 확인 뒤 "vault 정리, 커밋·머지, test3·집 서버 배포까지"(12-06):
    - 작업A = `597f5ac`, master 머지 `f1038c9` → `REF-term-zoom-flicker.md`
-   - 작업B = 브랜치 `feat/root-devices` -> master 머지(해시는 history `root-devices.md` 끝) → `REF-root-devices.md`(결정 B-Q1~B-Q7, 폴더 없는 주인 전용 장비 디렉토리, 터미널은 숨기지 않음 (나))
-   - 배포: 이번 묶음은 **`apps/core` 서버 변경 있음**(카드 종류 devinfo·devnew, 폴더 없는 길, SQL 쿼리 — 마이그레이션·env 추가 없음) → 진행·결과 = `REF-home-deploy-updater.md` 맨 위 묶음 절
+   - 작업B = `fd67476`, master 머지 `78800b8` → `REF-root-devices.md`(결정 B-Q1~B-Q7, 폴더 없는 주인 전용 장비 디렉토리, 터미널은 숨기지 않음 (나))
+   - **배포 상태**: test3 = 12-06 00:01 `261206-rootdev`로 교체 끝 · 집 서버 = `261206-rootdev` **12-06 사용자 배포 끝**, 공개 해시 `index-qChWG_Dd.js`(nexus·direct) curl 확인. 푸시 안 함(요청 때). 이번 묶음은 **`apps/core` 서버 변경 있음**(카드 종류 devinfo·devnew, 폴더 없는 길, SQL 쿼리 — 마이그레이션·env 추가 없음) → 진행·결과 = `REF-home-deploy-updater.md` 맨 위 묶음 절
    - 이전 마감 = 카메라 모드 · 터미널 글꼴 고정 → `INDEX-desk-1205.md`
 2. 대화 모델 = Opus
 
@@ -15,10 +15,10 @@
 
 ## 하던 일 / 다음 한 걸음 (12-05 낮)
 - **마감(12-05)**: 카메라 모드(`d3ce868`·머지 `c75627f`) · 터미널 글꼴 고정(`fix/term-font` 머지 — 14px + Cousine 내장, 사용자 test1 PC·폰 확인) → `INDEX-desk-1205.md`. 다음 파트는 사용자가 정함(후보 = `BACKLOG.md`)
-- 빌드 태그 = `cmd/desk/env` `DESK-CAMFONT-261205` · `cmd/worker/env` `WORKER-CAMFONT-261205`(다음 빌드 때 바꿀 것)
+- 빌드 태그 = `cmd/desk/env` `DESK-ROOTDEV-261206` · `cmd/worker/env` `WORKER-ROOTDEV-261206`(다음 빌드 때 바꿀 것)
 - 지금 코드 = `apps/core`(`cmd/desk` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
 - **git**: GitHub master·dev = 12-05 낮 push(카메라 모드 `c75627f` · 글꼴 `a0621bd` · vault 배포 기록 머지까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
-- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 `build/261205-camfont` = 카메라 모드·글꼴 머지본, 12-05 14:33 사용자 요청으로 교체) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261205-camfont/worker`(12-05 14:33 재시작, 보관 터미널 다시 붙음), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261205-camfont` 묶음(12-05 낮 배포 끝)**(공개 해시 `index-RI6Qt9Y2.js` 확인) · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 `build/261206-rootdev` = 작업A·B 머지본, 12-06 00:01 사용자 요청으로 교체) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261206-rootdev/worker`(12-06 00:01 재시작), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261206-rootdev` 묶음(12-06 배포 끝)**(공개 해시 `index-qChWG_Dd.js` 확인) · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
 - **herdr 칸**: w7:p4 `f3owner`(12-05 글꼴 시험 끝, Sonnet xhigh) · w7:p5 `fix-test`(끝) — 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
