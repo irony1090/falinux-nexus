@@ -1,4 +1,4 @@
-# REF — 터미널 글꼴·글자 크기 고정 (12-05 결정, 구현 전)
+# REF — 터미널 글꼴·글자 크기 고정 (12-05 결정·구현)
 
 > 이력 → `history/term-font.md` / 현재 진행 → `CURRENT.md` / 코드 = `apps/frontend-react/src/feature/process/store/term.store.ts`(`termFontSize`·`createHandle`) · `feature/process/component/TermView.tsx`(크기 주인 `layout`) / 크기 주인 설계 = `INDEX-react-rework.md`에서 새-7(크기 주인)
 
@@ -25,3 +25,15 @@
 - 계획: Opus 직접(하~중, 파일 2~3개) / 확인 = Sonnet high(herdr 칸, 같은 칸 수에서 PC 폭·360px 폭 터미널 폭 비교)
 - 남는 차이 = dpr 반올림(1% 안쪽) — 끝에 한 칸쯤 스크롤이 남을 수 있음
 - 시작 = 카메라 모드(`feat/camera-mode`) 마무리 뒤, **새 브랜치**
+
+## 구현 (12-05, 브랜치 `fix/term-font`, Opus 직접)
+- `@fontsource/cousine` 5.3.0(OFL-1.1)을 의존성으로 — `term.store.ts`가 `400.css`·`700.css`를 import(글자 범위별 파일, 브라우저는 쓰는 범위만 받음)
+- `TERM_FONT_SIZE = 14`, `TERM_FONT = 'Cousine, courier-new, courier, monospace'`, 받기 전 = `courier-new, courier, monospace`
+- `termFontReady()`: 첫 터미널을 열 때 `document.fonts.load`(400·700) 시작 -> 끝나면 `fontOk` + 열린 터미널 전부 `options.fontFamily = TERM_FONT`(같은 값 대입은 xterm이 무시하므로 받기 전엔 다른 값으로 열어 둠) -> `TermView`가 그 뒤 `schedule()`(주인은 칸 수 다시 맞춤)
+- 시험 = f3-term 묶음 `font`(font1(글꼴 적용)~font5(받은 뒤 다시 맞춤)), herdr w7:p4 Sonnet xhigh
+
+## 시험·확인 결과 (12-05)
+- f3-term 묶음 `font` 38/38: Cousine 14px로 그림 · 글꼴 파일은 앱 주소에서만(외부 0) · html 20px에서도 14px · PC(1440, dpr 1)와 폰 흉내(360, dpr 3) 둘 다 82x25, `.xterm-screen` 689x400, 칸 8.402x16(차이 0%) · 글꼴 1.5초 늦춰도 받은 뒤 칸 수 다시 맞춤(대조 63x19 -> 82x25)
+- 함정: headless는 같은 PC 글꼴이라 원래 증상(Windows·안드로이드 글꼴 차이)을 재현 못 함 -> **사용자가 test1에서 PC·폰 실기기 확인 = 잘 맞음**
+- 기존 `owner`(크기 주인) 묶음은 둘째 탭 html 22px로 칸 수 차이를 만들던 전제 -> 둘째 탭 `term.options.fontSize = 18`로 바꿈(`f3-term.mjs` 490행대). owner 16/0(1 SKIP = 원래 건너뜀): 비주인 18px 탭이 주인 82x25로 고정·스크롤, 크기 가져오기 -> 64x20
+- 빌드 = `261205-camfont`(카메라 모드와 같이, `REF-home-deploy-updater.md` "12-05 카메라·글꼴 묶음")

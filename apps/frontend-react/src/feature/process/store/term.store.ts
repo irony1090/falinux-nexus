@@ -1,3 +1,5 @@
+import '@fontsource/cousine/400.css'
+import '@fontsource/cousine/700.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { CatchErrorResponse } from '@/common/api/api.util'
@@ -91,8 +93,20 @@ const bytesToBase64 = (bytes: Uint8Array) => {
 }
 const utf8 = new TextEncoder()
 
-// 터미널 글자 = 0.875rem을 px로(html 글자 크기를 따름)
-const termFontSize = () => parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.875
+// 터미널 글꼴·크기 고정: 기기·브라우저 글꼴 설정과 무관하게 칸 크기를 같게(주인과 보는 쪽 칸 수가 같아도 폰에서만 넘쳤음, vault REF-term-font.md)
+const TERM_FONT_SIZE = 14
+const TERM_FONT = 'Cousine, courier-new, courier, monospace'
+const TERM_FONT_WAIT = 'courier-new, courier, monospace' // 받기 전(xterm 기본)
+// 순서 의존: 받기 전에 연 터미널은 옛 글꼴로 칸을 잼 -> 다 받은 뒤 fontFamily를 실제로 바꿔야 xterm이 다시 잼(같은 값 대입은 무시됨).
+// 그다음 주인은 칸 수를 다시 맞춰야 함 = TermView가 termFontReady() 뒤 layout
+let fontOk = false, fontReady: Promise<void> | null = null
+export const termFontReady = () =>
+  (fontReady ??= Promise.all([document.fonts.load(`${TERM_FONT_SIZE}px Cousine`), document.fonts.load(`700 ${TERM_FONT_SIZE}px Cousine`)])
+    .catch(() => undefined)
+    .then(() => {
+      fontOk = true
+      for (const h of handles.values()) h.term.options.fontFamily = TERM_FONT
+    }))
 
 // 상태가 PROCESS일 때만 보낸다(서버도 버리지만 불필요한 전송 방지, I3(PENDING 중 입력))
 const sendInput = (uid: string, bytes: Uint8Array) => {
@@ -101,7 +115,8 @@ const sendInput = (uid: string, bytes: Uint8Array) => {
 }
 
 function createHandle(uid: string): TermHandle {
-  const term = new Terminal({ convertEol: true, fontSize: termFontSize(), theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
+  void termFontReady()
+  const term = new Terminal({ convertEol: true, fontSize: TERM_FONT_SIZE, fontFamily: fontOk ? TERM_FONT : TERM_FONT_WAIT, theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
   const fit = new FitAddon()
   term.loadAddon(fit)
   const clip = bindClipboard(term, { allow: () => !replaying.has(uid), passKey: (ev) => passDeskKey(ev, uid) })

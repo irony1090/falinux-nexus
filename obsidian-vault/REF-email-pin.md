@@ -2,7 +2,7 @@
 
 > 이력 → `history/email-pin.md` / 메일 발송·지금 구현(링크 방식) → `REF-email.md` / 계정 → `REF-account.md` / 찰떡 → `REF-design-chaltteok.md` / 현재 진행 → `CURRENT.md`
 
-상태(11-24): 브랜치 `feat/mail-pin`에서 **마감**(핀-1(화면 시안)부터 핀-7(실제 메일 확인)까지 끝, 사용자 "좋아 맘에들어"). `feat/mail-pin`·`fix/mail-pin-text`(로그인 428 문구) master 머지. **test3·집 서버 배포 끝(11-24)** → `REF-home-deploy-updater.md` "11-24 인증번호(PIN) 묶음".
+상태(11-24): 브랜치 `feat/mail-pin`에서 **마감**(핀-1(화면 시안)부터 핀-7(실제 메일 확인)까지 끝, 사용자 "좋아 맘에들어"). `feat/mail-pin`·`fix/mail-pin-text`(로그인 428 문구) master 머지. **test3·집 서버 배포 끝(11-24)** → `REF-home-deploy-updater-1112.md` "11-24 인증번호(PIN) 묶음".
 
 ## 메일 서식 결정 (2026-11-24, 사용자)
 계기: 카카오톡 미리보기가 평문 링크를 잘라 인증 실패(`REF-email.md` "카카오톡 미리보기는 링크를 자른다") → BACKLOG "메일 서식 다듬기"를 파트로 올림.
