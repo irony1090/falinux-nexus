@@ -236,11 +236,11 @@ const pageOverflow = (page) => page.evaluate(() => ({ doc: document.documentElem
 async function gTab() {
   const { hash, rootId } = await newBoard('f8-tab')
   const p = await open('a')
-  await step('탭 셋', async () => {
+  await step('탭 넷', async () => {
     await goBoard(p, hash)
     const tabs = el(p, rootId, '[data-root-tabs] [data-tab]')
     const got = await tabs.evaluateAll((els) => els.map((e) => `${e.dataset.tab}:${e.textContent.trim()}`))
-    check('탭 셋: 카드 목록·내 루트·내 장비', JSON.stringify(got) === JSON.stringify(['cards:카드 목록', 'root:내 루트', 'devices:내 장비']), got)
+    check('탭 넷: 카드 목록·내 루트·내 장비·환경 변수', JSON.stringify(got) === JSON.stringify(['cards:카드 목록', 'root:내 루트', 'devices:내 장비', 'env:환경 변수']), got)
     check('처음 = 카드 목록(검색 칸 없음)', (await count(el(p, rootId, 'input[aria-label="검색"]'))) === 0)
   })
   await step('내 장비 탭 내용', async () => {

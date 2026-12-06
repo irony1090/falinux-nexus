@@ -7,7 +7,7 @@ import { tabReady } from '@/common/util/tabId.util'
 import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import type { Card } from '@/feature/desk/api/desk.api'
-import { busyStore, execScript, goIn, openDeviceDir, openFrom, runOn } from '@/feature/desk/cardActs'
+import { busyStore, execScript, execScriptPreset, goIn, openDeviceDir, openFrom, runOn } from '@/feature/desk/cardActs'
 import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { CardNav, CardScroll, Crumb, CrumbSep, PathBar, type PathEdit } from '@/feature/desk/component/dir/CardBody'
@@ -162,7 +162,7 @@ function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean;
   const rowDevice = (n: NodeResponse) => (n.kind === 'FOLDER' && n.permission === LEVEL.owner && canGo ? (n.deviceKey ?? deviceOwner?.deviceKey) : undefined)
   const itemsOf = (n: NodeResponse): RowMenuItem<NodeAct>[] => {
     const key = rowDevice(n)
-    return nodeActItems(n, { level: levelOf(card.level, n.permission), ready: ready && !reqBusy, selected: sel.has(n.id), openDir: key ? { online: onlineOf(key) > 0 } : undefined })
+    return nodeActItems(n, { level: levelOf(card.level, n.permission), ready: ready && !reqBusy, selected: sel.has(n.id), openDir: key ? { online: onlineOf(key) > 0 } : undefined, canExec: canExecNode(n) })
   }
   const infoOf = (n: NodeResponse) => {
     const rows: [string, string][] = [['종류', n.kind === 'SCRIPT' ? '스크립트' : '폴더']]
@@ -183,6 +183,7 @@ function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean;
       case 'select': return sel.toggle(n)
       case 'open': return openCardOf(n)
       case 'exec': return exec(n)
+      case 'execPreset': return void execScriptPreset(card, n)
       case 'vi': return void execScript(card, n, 'EDIT')
       case 'edit': return openScriptEdit(n, levelOf(card.level, n.permission) < LEVEL.edit)
       case 'copy': return copyNodes([n])

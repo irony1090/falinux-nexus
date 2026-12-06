@@ -1,6 +1,6 @@
 import { Box, ButtonBase, ListItemIcon, ListItemText, Menu, MenuItem, Typography } from '@mui/material'
 import {
-  mdiArrowTopRight, mdiCheckboxBlankOutline, mdiCheckboxMarkedOutline, mdiConsoleNetworkOutline, mdiDotsVertical, mdiDownload, mdiHarddisk, mdiPencilOutline,
+  mdiArrowTopRight, mdiCheckboxBlankOutline, mdiCheckboxMarkedOutline, mdiConsoleNetworkOutline, mdiDotsVertical, mdiDownload, mdiHarddisk, mdiPencilOutline, mdiPlayBoxMultipleOutline,
 } from '@mdi/js'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import { alertDialog } from '@/common/dialog/dialog'
@@ -8,7 +8,7 @@ import { tabReady } from '@/common/util/tabId.util'
 import { useStore, useStoreSel } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
-import { busyStore, EDITOR_CMD, execFile, goIn, openFrom, runOn, SHELL_CMD } from '@/feature/desk/cardActs'
+import { busyStore, EDITOR_CMD, execFile, execFilePreset, goIn, openFrom, runOn, SHELL_CMD } from '@/feature/desk/cardActs'
 import { folderIdOf } from '@/feature/desk/api/desk.api'
 import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
@@ -231,6 +231,8 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
     const n = downloadList(e).length
     return [
       { act: 'select', icon: checked.has(e.path) ? mdiCheckboxBlankOutline : mdiCheckboxMarkedOutline, title: checked.has(e.path) ? '선택 해제' : '선택' },
+      // 프리셋 골라 실행 = ▸ 실행이 있는 파일만, 켜짐도 같음(REF-user-env.md E7(메뉴 위치))
+      ...(e.exec ? [{ act: 'execPreset' as const, icon: mdiPlayBoxMultipleOutline, title: '프리셋 골라 실행…', disabled: !canRun }] : []),
       ...(view ? [{ act: 'view' as const, icon: viewIcon(view), title: '보기', disabled: !online || !canOpenCard }] : []),
       ...(isFileLike(e) ? [{ act: 'edit' as const, icon: mdiPencilOutline, title: '편집', disabled: !canRun }] : []),
       ...(downloadable(e) ? [{ act: 'download' as const, icon: mdiDownload, title: n > 1 ? `내려받기(선택 ${n}개)` : '내려받기', disabled: !canDownload }] : []),
@@ -239,6 +241,7 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
   }
   const onAct = (act: EntryAct, e: DirEntry) => {
     if (act === 'select') toggle(e)
+    else if (act === 'execPreset') void execFilePreset(card, e.path, e.name, parentPathOf(e.path))
     else if (act === 'view') viewEntry(e)
     else if (act === 'edit') editFile(e.path)
     else if (act === 'download') onDownloadFrom(e)

@@ -36,11 +36,15 @@ describe('nodeActItems', () => {
     expect(acts(folder(1), { level: 40, ready: true, selected: false, openDir: { online: false } }).find((i) => i.act === 'openDir')?.disabled).toBe(true)
   })
   it('스크립트: 내용 편집·vi, 장비 지정 없음', () => {
-    expect(acts({ kind: 'SCRIPT' }, { level: 40, ready: true, selected: false }).map((i) => i.act)).toEqual(['select', 'edit', 'vi', 'copy', 'cut', 'rename', 'remove'])
+    expect(acts({ kind: 'SCRIPT' }, { level: 40, ready: true, selected: false }).map((i) => i.act)).toEqual(['select', 'execPreset', 'edit', 'vi', 'copy', 'cut', 'rename', 'remove'])
+  })
+  it('스크립트: 프리셋 골라 실행 = 실행할 수 있을 때만', () => {
+    expect(acts({ kind: 'SCRIPT' }, { level: 40, ready: true, selected: false }).find((i) => i.act === 'execPreset')?.disabled).toBe(true)
+    expect(acts({ kind: 'SCRIPT' }, { level: 40, ready: true, selected: false, canExec: true }).find((i) => i.act === 'execPreset')?.disabled).toBe(false)
   })
   it('편집 미만 = 바꾸는 동작 비활성, 복사·선택은 됨', () => {
     const list = acts({ kind: 'SCRIPT' }, { level: 20, ready: true, selected: false })
-    expect(list.filter((i) => i.disabled).map((i) => i.act)).toEqual(['vi', 'cut', 'rename', 'remove'])
+    expect(list.filter((i) => i.disabled).map((i) => i.act)).toEqual(['execPreset', 'vi', 'cut', 'rename', 'remove'])
     expect(list.find((i) => i.act === 'edit')?.title).toBe('내용 보기')
   })
   it('보기 단계 폴더 = 새 카드 비활성', () => {

@@ -4,6 +4,7 @@ import { createStore, type ReadStore } from '@/common/util/store'
 import { adoptUnregistered, execProcess, execWorkerFile, type ExecPlace, type ExecResponse, type ProcessType } from '@/feature/process/api/process.api'
 import { registerExec } from '@/feature/process/store/term.store'
 import { listWorkerInstances, listWorkers, type WorkerInstanceResponse, type WorkerResponse } from '@/feature/worker/api/worker.api'
+import { pickPresets } from '@/feature/env/presetPick'
 import { folderIdOf, goCard as apiGoCard, type Card, type GoCardRequest, type OpenCardRequest } from './api/desk.api'
 import { applyCard, deskStore, openCard } from './store/desk.store'
 
@@ -120,6 +121,14 @@ export async function execScript(card: Card, node: { id: number; name: string },
   if (key) return execFrom(card, (place) => execProcess({ nodeId: node.id, authKey: key, type, place }))
 }
 
+// 폴더 카드: 프리셋 골라 실행(E7(메뉴 위치)) — 장비를 먼저 고르고 프리셋 창, 취소면 안 함
+export async function execScriptPreset(card: Card, node: { id: number; name: string }) {
+  const key = await chooseInstance(card, node.id, `실행할 장비: ${node.name}`, '이 스크립트를 실행할 장비가 접속해 있지 않습니다.')
+  if (!key) return
+  const presetIds = await pickPresets(node.name, key)
+  if (presetIds) return execFrom(card, (place) => execProcess({ nodeId: node.id, authKey: key, type: 'EXEC', place, presetIds }))
+}
+
 // 폴더 카드: 그 폴더(장비가 지정되거나 상속된)의 장비 디렉토리 카드를 엶
 export async function openDeviceDir(card: Card, folder: { id: number; name: string }) {
   const key = await chooseInstance(card, folder.id, `장비 디렉토리 열기: ${folder.name}`, '이 폴더의 장비가 접속해 있지 않습니다.')
@@ -146,10 +155,17 @@ export async function openOwnDeviceDir(card: Card, d: { mainKey: string; instanc
 // 장비 카드: 파일 실행·셸·편집기(cmd = 파일 경로 또는 셸·편집 토큰, cwd = 보고 있던 폴더)
 export const SHELL_CMD = '{WORKER_SHELL}'
 export const EDITOR_CMD = '{WORKER_EDITOR}'
-export function execFile(card: Card, cmd: string, cwd: string, args?: string[]) {
+export function execFile(card: Card, cmd: string, cwd: string, args?: string[], presetIds?: number[]) {
   if (!card.instance) return
   const instance = card.instance, folderId = folderIdOf(card)
-  return execFrom(card, (place) => execWorkerFile(instance, { folderId, cmd, cwd, args, place }))
+  return execFrom(card, (place) => execWorkerFile(instance, { folderId, cmd, cwd, args, place, presetIds }))
+}
+
+// 장비 카드: 파일을 프리셋 골라 실행
+export async function execFilePreset(card: Card, path: string, name: string, cwd: string) {
+  if (!card.instance) return
+  const presetIds = await pickPresets(name, card.instance)
+  if (presetIds) return execFile(card, path, cwd, undefined, presetIds)
 }
 
 // 장비 카드: 미등록 process 가져오기(F4-Q6(장비 카드 메뉴)) — 장비 카드 옆에 터미널 카드

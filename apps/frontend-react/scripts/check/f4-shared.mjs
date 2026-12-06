@@ -36,7 +36,7 @@ export async function gShared() {
       await R.locator('[data-root-list] [data-node-id]').first().waitFor()
     }
     await open()
-    check('탭 셋: 카드 목록·내 루트·내 장비', (await R.locator('[data-root-tabs] [data-tab]').count()) === 3 && (await R.locator('[data-tab="cards"]').innerText()).includes('카드 목록') && (await R.locator('[data-tab="root"]').innerText()).includes('내 루트') && (await R.locator('[data-tab="devices"]').innerText()).includes('내 장비'))
+    check('탭 넷: 카드 목록·내 루트·내 장비·환경 변수', (await R.locator('[data-root-tabs] [data-tab]').count()) === 4 && (await R.locator('[data-tab="env"]').innerText()).includes('환경 변수') && (await R.locator('[data-tab="cards"]').innerText()).includes('카드 목록') && (await R.locator('[data-tab="root"]').innerText()).includes('내 루트') && (await R.locator('[data-tab="devices"]').innerText()).includes('내 장비'))
     check('처음 = 카드 목록 탭', (await R.locator('[data-root-list]').count()) === 0)
     await toRoot()
     const rows = await R.locator('[data-root-list] [data-node-id]').allInnerTexts()
@@ -176,7 +176,7 @@ export async function gShared() {
     await tp.locator(`${item(dc)} [data-dir-cell]`).first().waitFor()
     const touch = await touchOf(tp)
     for (const [label, card] of [['모아 보기(내 루트)', root], ['폴더 카드', fc], ['장비 카드', dc]]) {
-      const sc = tp.locator(`${item(card)} [data-board-scroll]`)
+      const sc = tp.locator(`${item(card)} [data-board-scroll]`).last() // 모아 보기 카드는 탭 줄(가로 스크롤)도 data-board-scroll이라 목록 칸 = 마지막
       const m = await sc.evaluate((e) => ({ over: e.scrollHeight - e.clientHeight, ta: getComputedStyle(e).touchAction }))
       const b = await sc.boundingBox()
       const cam0 = await camOf(tp)

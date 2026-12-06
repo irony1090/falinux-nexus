@@ -120,7 +120,12 @@ func (r *workerRouter) exec(req protocol.Frame) (any, error) {
 
 	// env는 완전 대체 정책 → 베이스(os.Environ())를 여기서 조립해 넘긴다.
 	// TERM은 TUI 에디터(vi 등)에 사실상 필수라 강제한다.
-	env := append(append([]string{}, os.Environ()...), body.Env...)
+	base := append(append([]string{}, os.Environ()...), body.Env...)
+	userEnv, skipped := addOnlyEnv(base, body.UserEnv, foldEnv)
+	if len(skipped) > 0 {
+		log.Printf("[WORKER-EXEC] 환경 변수 프리셋 건너뜀(장비 환경에 이미 있음) %s: %v", body.UID, skipped)
+	}
+	env := append(base, userEnv...)
 	env = append(env, "TERM=xterm-256color")
 
 	spec := hold.Spec{UID: body.UID, Cmd: body.Cmd, Args: body.Args, Env: env, Cwd: body.Cwd}

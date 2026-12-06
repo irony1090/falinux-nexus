@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
+import { EnvTab } from '@/feature/env/EnvTab'
 import { useMemberDeviceList, useMyDevices } from '@/feature/member/api/queries'
 import { MemberListBody, type MoveTarget } from '@/feature/member/component/ListCard'
 import { useListChildren } from '@/feature/node/api/node.api'
@@ -17,14 +18,15 @@ import { MemberHost } from './MemberCards'
 import { useCardTitle } from '../useCardTitle'
 import { ZoneNote } from './ZoneNote'
 
-// 모아 보기 카드: 탭 셋(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점) + 내 장비(내 장비 페이지 목록, REF-root-devices.md)
-type Tab = 'cards' | 'root' | 'devices'
+// 모아 보기 카드: 탭 넷(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점) + 내 장비(내 장비 페이지 목록, REF-root-devices.md) + 환경 변수(REF-user-env.md)
+type Tab = 'cards' | 'root' | 'devices' | 'env'
 
 export function RootCardBody({ card, cards, onPick, titleFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
   const [tab, setTab] = useState<Tab>('cards')
   return (
     <Box data-board-ui="" sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Box sx={(t) => ({ flex: 'none', height: 28, display: 'flex', alignItems: 'center', borderBottom: `1px solid ${t.palette.divider}` })}>
+      {/* 탭 넷이 좁은 폭(240px)에 다 안 들어가면 가로 스크롤 */}
+      <Box data-board-scroll="" sx={(t) => ({ flex: 'none', height: 28, display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none', borderBottom: `1px solid ${t.palette.divider}` })}>
         <CtGroup edge="l" data-root-tabs="" sx={{ height: 28 }}>
           <CtSeg data-tab="cards" tone={tab === 'cards' ? 'accent' : 'plain'} onClick={() => setTab('cards')}>
             카드 목록
@@ -35,10 +37,17 @@ export function RootCardBody({ card, cards, onPick, titleFor, copy = false }: { 
           <CtSeg data-tab="devices" tone={tab === 'devices' ? 'accent' : 'plain'} onClick={() => setTab('devices')}>
             내 장비
           </CtSeg>
+          <CtSeg data-tab="env" tone={tab === 'env' ? 'accent' : 'plain'} onClick={() => setTab('env')}>
+            환경 변수
+          </CtSeg>
         </CtGroup>
       </Box>
       {card.level >= LEVEL.owner && card.zoneId !== null && <ZoneNote text="구역 사람에게 보이지 않는 카드입니다." />}
-      {tab === 'devices' ? (
+      {tab === 'env' ? (
+        <Box sx={{ flex: 1, minHeight: 0 }}>
+          <EnvTab card={card} />
+        </Box>
+      ) : tab === 'devices' ? (
         <Box sx={{ flex: 1, minHeight: 0 }}>
           <MemberHost card={card}>
             <DeviceTab card={card} cards={cards} copy={copy} />

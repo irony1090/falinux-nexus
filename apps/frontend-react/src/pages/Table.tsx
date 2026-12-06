@@ -8,6 +8,7 @@ import type { Card, CardKind } from '../feature/desk/api/desk.api'
 import type { CardBodyProps } from '../feature/desk/cardBody'
 import { revealStore } from '../feature/desk/cardActs'
 import { InstancePick } from '../feature/desk/component/InstancePick'
+import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
 import { camActive, camAltStore, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, watchCamAlt, ZoomPill } from '../feature/desk/component/CameraTools'
@@ -103,6 +104,7 @@ export function Table() {
       </Box>
       <TermKeyBar />
       <InstancePick />
+      <PresetPick />
       <ZoneSettings />
       <DragChip />
       <Snackbar open={!!desk.notice} message={desk.notice} autoHideDuration={4000} onClose={() => notify(null)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />

@@ -8,7 +8,7 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
-- 탁자 손질 12-04~05(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정) → `INDEX-desk-1205.md` (board-gesture-fix·camera-mode·term-font)
+- 탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A·작업B) → `INDEX-desk-1205.md` (board-gesture-fix·camera-mode·term-font·term-zoom-flicker·root-devices)
 - **React 탁자 프론트(마감 12-04 밤, 지금 코드의 설계 문서)** → `INDEX-react-rework.md` (react-rework·-build·-cards·-admin·-m)
 - 통신 인프라(마감) → `INDEX-infra.md` (transport·transfer·supervisor-web·project)
   - 2026-10-13 `history/supervisor-web.md`에 파트(서버 정리) 정리-2(세션 키 env)·정리-3(createdAt)·정리-4(확인) → 파트(서버 정리) 마감·커밋
@@ -88,8 +88,7 @@
 |---|---|---|
 | `history/decisions.md` | 확정 결정 상세(2026-10-26 MEMORY 슬림화 때 신설) ↔ `REF-decisions.md` | 10-26 밤 MEMORY 9.9k -> 5.8k자 |
 | `history/decisions-ui.md` | 확정 결정 상세: 화면(2026-10-29 분할) ↔ `REF-decisions-ui.md` | 10-29 터치 제스처·끌기(파트(타일 끌기) 마감) |
-| `history/term-zoom-flicker.md` | 폰 배율 변경 중 터미널 흰 깜빡임 ↔ `REF-term-zoom-flicker.md` | 12-05 진단·고침·폰 확인, 머지 `f1038c9` |
-| `history/root-devices.md` | 모아 보기 카드 `내 장비` 탭 + 탁자 장비 상세·등록 카드 ↔ `REF-root-devices.md` | 12-05 구현·시험, 12-05 밤 추가 요청(버튼 묶음·상세 카드 대상·폴더 없는 장비 디렉토리) 시험 통과·사용자 test1 확인 |
+| `history/user-env.md` | shell 환경 변수 프리셋(작업C) ↔ `REF-user-env.md` | 12-06 조율 E1~E9·시안 확정·구현(빠른 진행안)·시험 f9 통과(T1·T3 고침), 커밋 전·사용자 test1 확인 대기 |
 | `history/windows-vm.md` | Windows VM `nexus-win`(2026-10-23 `windows-worker`에서 분할) | 10-23 경로 직접 입력 확인, win-dev를 test3에 다시 붙임 |
 | `history/demo.md` | 시연 데이터(2026-10-16 신설) | 10-16 안 C(생산 지그 시나리오) 등록, 브라우저 경유 실행 미확인 |
 | `history/design-chaltteok.md` | 찰떡 규칙(디자인 규칙, 2026-10-25 신설) | 11-12 알림 drawer·토스트·전송 찰떡(`feat/notice-chaltteok`), `.tile-btn-row-end` 빠뜨림 정정 |

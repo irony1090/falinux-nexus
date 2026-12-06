@@ -78,6 +78,24 @@ type EmailToken struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type EnvPreset struct {
+	ID        int64
+	UserID    int64
+	Name      string
+	IsDefault bool
+	Sort      int32
+	CreatedAt pgtype.Timestamptz
+}
+
+type EnvVar struct {
+	ID        int64
+	PresetID  int64
+	Name      string
+	Value     string
+	Enabled   bool
+	CreatedAt pgtype.Timestamptz
+}
+
 type Node struct {
 	ID          int64
 	OwnerUserID int64

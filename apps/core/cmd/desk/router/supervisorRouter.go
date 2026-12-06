@@ -42,8 +42,9 @@ var upgrader = websocket.Upgrader{
 type supervisorRouter struct {
 	killPending    atomic.Bool // 판정을 기다리는 종료 요청이 있을 수 있음 — 꺼져 있으면 주기 검사를 쉼(killGrace.go)
 	workers        *manager.KeyValManager[string, *transport.Conn]
-	workerOS       *manager.KeyValManager[string, string] // InstanceKey -> OS(정규화), workers와 같은 수명 — WW5(OS 표시)
-	tabs           *tabRegistry                           // 브라우저 소켓 = 탭(tabs.go)
+	workerOS       *manager.KeyValManager[string, string]   // InstanceKey -> OS(정규화), workers와 같은 수명 — WW5(OS 표시)
+	workerEnv      *manager.KeyValManager[string, []string] // InstanceKey -> worker env 이름 목록(옛 worker = 없음), workers와 같은 수명 — REF-user-env.md
+	tabs           *tabRegistry                             // 브라우저 소켓 = 탭(tabs.go)
 	readers        *manager.KeyValManager[string, *sendJob]
 	sessions       *session.SessionManager[deskdb.User]
 	subscribeHub   *subscribe.Hub[*transport.Conn, protocol.MsgType]
@@ -97,6 +98,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router := &supervisorRouter{
 		workers:        manager.NewKeyValManager[string, *transport.Conn](),
 		workerOS:       manager.NewKeyValManager[string, string](),
+		workerEnv:      manager.NewKeyValManager[string, []string](),
 		tabs:           newTabRegistry(),
 		readers:        manager.NewKeyValManager[string, *sendJob](),
 		sessions:       session.NewSessionManager(sessionKey, sessionCookieName, getSessionKey),
@@ -161,6 +163,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountUpdates(api)
 	router.mountTransfers(api)
 	router.mountSettings(api)
+	router.mountEnvPresets(api)
 	router.mountBoards(api)
 	router.mountZones(api)
 	router.mountViewers(api)
@@ -201,6 +204,7 @@ func (router *supervisorRouter) handleWorkerWS(c echo.Context) error {
 	if key != "" {
 		router.workers.Remove(key)
 		router.workerOS.Remove(key)
+		router.workerEnv.Remove(key)
 		router.unregistered.drop(key)
 		recordSeen(key, false, "")
 		router.publishDevice(auth.Key)
