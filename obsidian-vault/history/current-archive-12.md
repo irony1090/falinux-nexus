@@ -21,3 +21,13 @@
 - **git**: master `3e7df26` = GitHub master·dev와 같음, 태그 `desk-261204`(원격 ssh + `id_irony1090`, 메모리 `git_remote_push`)
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 띄우는 명령 → `history/current-archive-11.md`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh` · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(`Loaded` 줄에 DB 비밀번호)
 - 옛 "하던 일" 블록·React 파트 진행 블록 원문 → `history/current-archive-11.md`
+
+## 12-06 밤 내려보냄 (작업I 1차 마감 정리 때)
+- **12-06 저녁~밤 사용자 요청 4개 — 순서 확정(사용자 "이대로")**: 1 작업F(폰 키보드 다시 뜸) -> 2 작업G(터치로 터미널 안 끌기) -> 3 작업D(새 카드 자리 = 카메라 쪽) -> 4 작업E(선택 모드). 작업마다 브랜치·test1 확인 뒤 커밋·`--no-ff` 머지
+  - 작업F 마감: 커밋 `bfb3e7b`·머지 `545092f` → `REF-mobile-viewport.md` 9절(키보드 닫힌 채 터치하면 터미널 포커스 blur, `kbFocus.ts`)
+  - 작업G 마감: 커밋 `854e031`·머지 `4d7dc42` → `REF-term-touch.md` "작업G"(마우스 모드 앱에서 400ms 길게 누른 뒤 끌기 = 합성 마우스 끌기)
+  - 작업D 마감: 커밋 `f63bdda`·머지 `89248db` → `REF-react-rework-s1.md` "자리 계산" 3번(부모 중심 -> 화면 가운데 선 위), 이력 `history/react-rework.md` 맨 끝
+  - **작업E 마감 + 작업H(맞춤 여백 줄이기, 12-06 밤 추가 요청) 마감**: 브랜치 `feat/select-mode` 커밋 `8d6481a` -> master `--no-ff` 머지 `09a7b2e`, 푸시 안 함(빌드·배포는 작업I 1차 묶음 `261206-pinch`에 같이). 남긴 것 = `BACKLOG.md` 찾음-E3(끄는 표시 색)·낡은 시험 3건 → `REF-select-mode.md` · `REF-camera-mode.md` "맞춤 여백 줄이기 — 작업H". herdr 칸 w7:p6 = 시험 칸(끝, 쉬는 중)
+- **작업C 마감**: 브랜치 `feat/user-env` -> 커밋 `68ca40e` -> master `--no-ff` 머지 `e35d7d8`(사용자 test1 확인 뒤 "커밋 머지 배포까지"). 빌드 `build/261206-userenv`(test3) · `build/261206-userenv-win` · 묶음 `build/home-update/261206-userenv`(169개, 마이그레이션 00008은 desk 시작 때 goose 자동)
+- 작업C 시안 = https://claude.ai/artifact/QNziEYSMwwoEp3b2xCApvj (작업E 시안을 만들 때 같은 방식 참고)
+- 이전 마감(작업A·B) = `INDEX-desk-1205.md`
