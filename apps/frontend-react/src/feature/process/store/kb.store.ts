@@ -1,5 +1,6 @@
 import { createStore, type ReadStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
+import { dropsKbFocus } from '../util/kbFocus'
 
 // 모바일 키보드 상태(F6, vault REF-react-rework-f6.md). 열림 판정은 보드 N7 한 곳(Table이 onKeyboard로 넘김) —
 // 여기서 따로 판정하면 보드의 카메라 맞춤과 어긋난다. 여기는 보이는 영역 좌표와 포커스 터미널만 읽는다
@@ -34,6 +35,10 @@ const onFocusIn = (e: FocusEvent) => patch({ termUid: termOf(e.target) })
 const onFocusOut = (e: FocusEvent) => {
   if (!termOf(e.relatedTarget)) patch({ termUid: null })
 }
+const onDown = (e: PointerEvent) => {
+  const a = document.activeElement
+  if (a instanceof HTMLElement && dropsKbFocus(e.pointerType, store.get().open, !!termOf(a))) a.blur() // 뒤로 버튼으로 내린 키보드가 탭마다 다시 뜨지 않게(kbFocus.ts)
+}
 
 // 탁자 화면이 떠 있는 동안만 듣는다
 export function watchKb() {
@@ -45,12 +50,14 @@ export function watchKb() {
   window.addEventListener('resize', measure)
   document.addEventListener('focusin', onFocusIn)
   document.addEventListener('focusout', onFocusOut)
+  document.addEventListener('pointerdown', onDown, true) // capture: 보드·단추가 pointerdown을 막기 전에
   return () => {
     vv?.removeEventListener('resize', measure)
     vv?.removeEventListener('scroll', measure)
     window.removeEventListener('resize', measure)
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
+    document.removeEventListener('pointerdown', onDown, true)
     patch({ open: false, termUid: null })
   }
 }
