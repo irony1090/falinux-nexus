@@ -8,6 +8,13 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 12-06 저녁 환경 변수 프리셋 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261206-userenv/`(파일 169개, 50M): `build/261206-userenv-win`의 `desk.exe` -> **`supervisor.exe`** (태그 `DESK-USERENV-261206`) · `worker.exe`(`WORKER-USERENV-261206`, **worker 코드 변경 있음** = `RegisterRequest.EnvNames`·`ProcessSpec.UserEnv`) · `web/`(`index-25_waYaE.js` = test3용 `build/261206-userenv`와 같음) + `261206-rootdev`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master `e35d7d8`: 작업C shell 환경 변수 프리셋(`REF-user-env.md`). **마이그레이션 00008**(`env_presets`·`env_vars` 표 추가만, 기존 표 안 바꿈 — desk 시작 때 goose가 자동 적용) · env 추가 없음
+- test3 = 12-06 16:25 `build/CURR/{desk,worker}` -> `261206-userenv`, `nexus-desk`·`nexus-worker` 재시작 -> goose v8 · 8013 200 `index-25_waYaE.js` · `/api/env-presets` 401(경로 있음) · worker는 집 서버 `wss://nexus.irony1090.app`에 다시 붙음(옛 desk는 `envNames`를 모르고 무시 = 안전)
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-25_waYaE.js`(nexus·direct), 직전 `index-qChWG_Dd.js` = `text/html`
+- **결과**: 사용자 배포 대기
+
 ## 12-06 내 장비 탭 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261206-rootdev/`(파일 169개, 50M): `build/261206-rootdev-win`의 `desk.exe`를 **`supervisor.exe`로 이름 바꿔** 넣음(태그 `DESK-ROOTDEV-261206`) · `worker.exe`(`WORKER-ROOTDEV-261206`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-qChWG_Dd.js` = test3용 `build/261206-rootdev`와 같음) + `261205-camfont`의 `steps.json`(`replace` 있음)·`nexus-steps/` 4개 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master `78800b8`: 작업A 배율 조정 중 터미널 깜빡임(`REF-term-zoom-flicker.md`) + 작업B 모아 보기 카드 `내 장비` 탭·장비 상세/등록 카드·폴더 없는 주인 전용 장비 디렉토리(`REF-root-devices.md`). **`apps/core` 변경 있음**(카드 종류 devinfo·devnew, `POST /cards/:id/registered`, folderId 0 길, SQL 쿼리) — **마이그레이션·env 추가 없음**

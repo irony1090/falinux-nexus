@@ -16,3 +16,6 @@
 - 시험(Sonnet xhigh): f9 206 중 204(tab 2 FAIL = 아래로 끌기), 회귀 f8·f4·f5·f2 = 알려진 낡은 실패만(시험 쪽 고침: 탭 셋 -> 넷, f4-shared 스크롤 칸 `.last()`, f4-folder 꺼진 메뉴에 `execPreset`). 메인이 스크린샷에서 회색 원 발견
 - 고침(사용자 "진행", Opus 직접): T1(아래로 끌기) = 손잡이 `setPointerCapture` 대신 끄는 동안 window pointer 이벤트(아래로 끌면 React가 줄을 다시 끼워 캡처가 풀렸음) · T3(프리셋 이름 대소문자) = 겹침 확인 `lower(name)`(사용자 "막기") · T2(회색 원) = 펼치기 물결 효과 추정, 다시 시험에서 확인만. 다시 시험 = w7:p6 Sonnet high(`user-env-retest.md`)
 - 다시 시험(Sonnet high, `ONLY=tab,check`): tab 58/58 · check 56/56 · 오류·정리 5/5, typecheck·vitest 292. T1(아래로 끌기) 두 칸·맨 아래·맨 위 모두 저장·새로고침 유지 · T2(회색 원) = 누르고 1.5초 뒤 ripple 0개, 원 없음(`out/f9/ripple-after.png`) → 앞 스크린샷이 누른 직후 물결 효과 도중이었을 뿐, 버그 아님 · T3 대소문자만 다른 이름 만들기·변경 409, 자기 이름 대소문자만 바꾸기 200. **작업C 시험 끝 → 사용자 test1 확인·커밋 물음**
+
+## 2026-12-06 저녁 — 마감
+- 사용자 test1 확인 뒤 "커밋 머지 배포까지" -> 커밋 `68ca40e`, master 머지 `e35d7d8` · test3 16:25 `261206-userenv`로 교체 · 집 서버 묶음 `build/home-update/261206-userenv`(배포 = 사용자) → `REF-home-deploy-updater.md` "12-06 저녁 환경 변수 프리셋 묶음"
