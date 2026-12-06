@@ -13,7 +13,7 @@
 - 내용 = master `fa94101`: 집 서버 지금(`261206-rootdev` = `78800b8`) 이후 전부 — 작업C 환경 변수 프리셋(**마이그레이션 00008**, 표 추가만, desk 시작 때 goose 자동) · 작업F·G·D · 작업E 선택 모드(서버 `POST /cards/move`) · 작업H 맞춤 여백 · 작업I 1차 핀치 깜빡임. **`261206-userenv` 묶음은 올리지 않아도 됨**(이 묶음에 다 들어 있음). env 추가 없음
 - test3 = 12-06 23:21 `build/CURR/{desk,worker}` -> `261206-pinch`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-rPW9d97r.js` · worker는 `wss://nexus.irony1090.app`에 다시 붙음
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-rPW9d97r.js`(nexus·direct), 직전 `index-qChWG_Dd.js` = `text/html`
-- **결과**: 사용자 배포 대기
+- **결과(12-06 밤)**: 사용자 배포 끝. 공개 `index.html` = `index-rPW9d97r.js`(nexus·direct) · 새 js = 200 `text/javascript` · 직전 `index-qChWG_Dd.js` = `text/html`(갈아치우기) · `/api/env-presets` 401(경로 있음 = 00008 적용된 desk) — Claude가 curl로 확인
 
 ## 12-06 저녁 환경 변수 프리셋 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261206-userenv/`(파일 169개, 50M): `build/261206-userenv-win`의 `desk.exe` -> **`supervisor.exe`** (태그 `DESK-USERENV-261206`) · `worker.exe`(`WORKER-USERENV-261206`, **worker 코드 변경 있음** = `RegisterRequest.EnvNames`·`ProcessSpec.UserEnv`) · `web/`(`index-25_waYaE.js` = test3용 `build/261206-userenv`와 같음) + `261206-rootdev`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
