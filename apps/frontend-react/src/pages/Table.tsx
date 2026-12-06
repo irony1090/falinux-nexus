@@ -1,5 +1,6 @@
 import { Box, Button, CircularProgress, Snackbar, Typography, useTheme } from '@mui/material'
-import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiShapeSquarePlus } from '@mdi/js'
+import { alpha } from '@mui/material/styles'
+import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiSelectionMultiple, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
@@ -11,7 +12,8 @@ import { InstancePick } from '../feature/desk/component/InstancePick'
 import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camActive, camAltStore, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, watchCamAlt, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { addPicks, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
 import { TransferPill } from '../feature/device/TransferPill'
@@ -23,7 +25,7 @@ import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
 import { ARROW, nearestInDir, revealCam, revealShift } from '../feature/desk/nav'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
-import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
+import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
 import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
 import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
@@ -77,7 +79,8 @@ export function Table() {
 
   const ready = desk.status === 'ready' && desk.hash === hash
   return (
-    <Box sx={{ position: 'fixed', inset: 0, bgcolor: (t) => t.color.ground }}>
+    <Box sx={(t) => ({ position: 'fixed', inset: 0, bgcolor: t.color.ground, [`& [data-board-picked] [${HEAD_ATTR}]`]: { backgroundImage: `linear-gradient(${alpha(t.color.select, 0.1)}, ${alpha(t.color.select, 0.1)})` } })}>
+      {/* 위 규칙 = 선택 모드에서 고른 카드의 머리 띠를 옅은 초록으로(고리는 보드 look.select) */}
       {ready && <Desk key={hash} />}
       {(desk.status === 'loading' || (!loaded && !param)) && (
         <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
@@ -124,21 +127,23 @@ function Desk() {
     return () => setDeskBoard(() => null)
   }, [])
   const [sel, setSel] = useState<string>()
-  // 카메라 모드(12-05): 탁자를 떠나면 끔. Esc = 끔(글자 입력 중이면 그 칸에 — 터미널 Esc는 그대로)
+  // 카메라·선택 모드(12-05·12-06): 탁자를 떠나면 끔. Esc = 끔(글자 입력 중이면 그 칸에 — 터미널 Esc는 그대로)
   const camMode = useStore(camModeStore)
-  const camAlt = useStore(camAltStore).held // Alt 누르는 동안(REF-camera-mode)
-  useEffect(() => () => setCamMode(false), [])
-  useEffect(watchCamAlt, [])
+  const selMode = useStore(selModeStore)
+  const hold = useStore(keyHoldStore)
+  const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
+  useEffect(() => () => setDeskMode('normal'), [])
+  useEffect(watchModeKeys, [])
   useEffect(() => {
-    if (!camMode.on) return
+    if (!camMode.on && !selMode.on) return
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null
       if (e.key !== 'Escape' || e.defaultPrevented || t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
-      setCamMode(false)
+      setDeskMode('normal')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [camMode.on])
+  }, [camMode.on, selMode.on])
 
   // 내가 치운 터미널 카드는 탁자에서 빼고 모아 보기 카드 목록에만(흐리게). 남이 아직 보면 자리 표시로 남김
   const all = useMemo(() => [...desk.cards.values()], [desk.cards])
@@ -177,6 +182,8 @@ function Desk() {
 
   useEffect(() => {
     if (sel && !desk.cards.has(Number(sel))) setSel(undefined)
+    // 닫히거나 치웠거나 옮길 권한이 없어진 카드는 고름에서 뺌(Q4(고를 수 있는 카드))
+    keepPicks((id) => { const c = desk.cards.get(Number(id)); return !!c && canOperate(c) && (!c.hidden || isSeat(c)) })
   }, [desk.cards, sel])
   // 처음 맞춘 카메라는 onCamChange로 오지 않음 -> 보드가 화면 크기를 잴 때까지 프레임마다 읽어 도구에 알림(최대 1초)
   useEffect(() => {
@@ -199,7 +206,7 @@ function Desk() {
     if (c.hidden) return void showCard(id) // 내가 치운 터미널 카드 = 다시 보기(모음-5)
     setSel(String(id))
     if (!h || !k || !v) return
-    const d = revealShift(c, v, REVEAL_MARGIN / k.s)
+    const d = revealShift(c, v, REVEAL_MARGIN / k.s, 0)
     if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
   }, [])
 
@@ -277,6 +284,12 @@ function Desk() {
 
   const card = (id: string) => desk.cards.get(Number(id))
   const onItemsChange = (ps: ItemPatch[]) => {
+    // 고른 카드 여러 장을 같이 옮김 = 한 요청(맞춤 없음 S3(같이 옮길 때 맞춤), 전부 되거나 전부 안 됨 Q5(같이 옮기기 실패))
+    const moves = ps.flatMap((p) => (p.x !== undefined && p.y !== undefined && p.w === undefined && p.h === undefined ? [{ id: Number(p.id), x: p.x, y: p.y }] : []))
+    if (moves.length > 1) {
+      void moveCards(moves)
+      return setLifted(null)
+    }
     for (const p of ps) {
       const { id, z, ...rect } = p
       const c = card(id)
@@ -292,7 +305,7 @@ function Desk() {
     if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
   }
   // 새-4(누르면 고름): 몸통은 data-board-ui라 보드가 누름을 안 봄. 카메라 모드면 안 고름(몸통 onPick은 React capture라 보드보다 먼저 옴, 시험 ④)
-  selectRef.current = (id) => !camActive() && id !== sel && onSelect(id)
+  selectRef.current = (id) => !camActive() && !selModeStore.get().on && id !== sel && onSelect(id)
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(초점-1). 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? card(t.id) : undefined
@@ -305,7 +318,7 @@ function Desk() {
   // 맞춤(F5-3): 카드를 끌어 구역 가장자리에 머물면 미리보기, 놓으면 그 칸에 맞춤. 맞춘 카드는 SNAP_KEEP 넘게 끌어야 풀림
   const onDragOver = (d: DragInfo) => {
     const h = board.current, k = h?.cam(), c = card(d.id)
-    if (c && k && canOperate(c)) hoverSnap(c.id, h?.clientToWorld(d.client), k.s)
+    if (c && k && canOperate(c) && !d.group.length) hoverSnap(c.id, h?.clientToWorld(d.client), k.s) // 같이 옮길 때는 구역 맞춤 없음(S3)
     setOut(zoneLiveStore.get().snap ? null : outOfZone(d))
   }
   const onDrop = (d: DragInfo) => {
@@ -352,6 +365,7 @@ function Desk() {
       ...(z ? [{ id: 'zone-settings', label: `구역 설정 · ${z.name || '이름 없는 구역'}`, icon: <MdiIcon path={mdiCogOutline} /> }] : []),
       { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
       { id: 'camera', label: camModeStore.get().on ? '카메라 모드 끝내기' : '카메라 모드', icon: <MdiIcon path={mdiCameraOutline} /> },
+      { id: 'select', label: selModeStore.get().on ? '선택 모드 끝내기' : '선택 모드', icon: <MdiIcon path={mdiSelectionMultiple} /> },
     ]
   }
   const onPick = (_id: string | undefined, item: string, at: Pt) => {
@@ -360,6 +374,7 @@ function Desk() {
       const z = zoneAt(at)
       if (z) openZoneSettings(z.id)
     } else if (item === 'camera') setCamMode(!camModeStore.get().on, true)
+    else if (item === 'select') setSelMode(!selModeStore.get().on, true)
     else if (item === 'fit') {
       const b = bounds([...shown, ...desk.zones])
       if (b) board.current?.show(b, 1)
@@ -408,7 +423,17 @@ function Desk() {
         camMode={camMode.on || camAlt}
         areaArmed={camMode.arm}
         onArea={(r) => fitArea(board.current, r)}
-        pressHint={(id) => (id ? undefined : { tap: false, dbl: false, hold: '탁자' })}
+        selecting={selMode.on ? selMode.picked : undefined}
+        selectGrab
+        canSelect={(id) => !!card(id) && canOperate(card(id)!)} // Q4(고를 수 있는 카드): 옮길 권한이 있는 카드만
+        onToggle={togglePick}
+        onSelectNone={clearPicks}
+        dblSelect // M1(들어가는 법): 두 번 탭 뒤 옆으로 끌면 사각형으로 고르며 선택 모드
+        onSelectRect={(ids) => {
+          setSelMode(true)
+          addPicks(ids)
+        }}
+        pressHint={(id) => (id ? undefined : { tap: selMode.on, dbl: false, hold: '탁자' })}
         under={() => <ZoneUnder />}
         over={(s) => floatBox ? null : ( // 띄운 터미널 위로 구역 손잡이·이름표가 올라오지 않게
           <>

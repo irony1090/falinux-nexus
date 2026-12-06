@@ -27,6 +27,7 @@ const LIGHT = {
   secondary: '#48A9A6',
   error: '#B00020', info: '#2196F3', success: '#4CAF50', warning: '#FB8C00',
   share: '#1F8F86', video: '#7B1FA2', // video = 탁자에서 새로 등록(12-01 사용자 "영상 = 보라")
+  select: '#2E7D32', onSelect: '#FFFFFF', // 선택 모드 알약·고리(12-06 Q3(초록 색): success는 흰 글자 대비 2.8:1이라 따로)
   terminal: TERMINAL.bg, onTerminal: TERMINAL.fg,
   surface: '#FFFFFF', raised: '#FFFFFF', page: '#F3F5F8', // raised = 떠 있는 창·메뉴 바탕
   ground: '#E8ECF1', dot: 'rgba(20, 40, 70, 0.20)', // 탁자 바탕 + 단위 점
@@ -37,6 +38,7 @@ const DARK: ColorSet = {
   secondary: '#54B6B2',
   error: '#CF6679', info: '#29B6F6', success: '#66BB6A', warning: '#FFA726',
   share: '#4FD1C5', video: '#BA68C8',
+  select: '#66BB6A', onSelect: '#0B1A2E',
   terminal: TERMINAL.bg, onTerminal: TERMINAL.fg,
   surface: '#242B34', raised: '#2C343F', page: '#1B2027',
   ground: '#181D24', dot: 'rgba(200, 215, 235, 0.16)',

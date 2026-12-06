@@ -298,7 +298,7 @@ export async function gFrame() {
     await p.mouse.dblclick(at.x, at.y)
     await settle(p, 600)
     const k = await camOf(p), r = await rectOf(p, 'new')
-    check('배율 200%(위 한도), 가로 가운데, 머리 띠가 화면 위(12)', near(k.s, 2, 0.002) && near(r.x, 160, 2) && near(r.y, 12, 2) && near(r.w, 960, 2), { cam: round(k), rect: round(r) })
+    check('배율 200%(위 한도), 가로 가운데, 머리 띠가 화면 맨 위(0, 작업H)', near(k.s, 2, 0.002) && near(r.x, 160, 2) && near(r.y, 0, 2) && near(r.w, 960, 2), { cam: round(k), rect: round(r) })
     check('카드 크기·자리는 그대로', rs(cardAt(p, 'new')) === '448,0,480,432', rs(cardAt(p, 'new')))
   })
 

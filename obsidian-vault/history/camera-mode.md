@@ -22,3 +22,9 @@
 - 가장자리 밀기 시험(`f6-edge`, Sonnet xhigh): I1~I6·GA9~GA11·GB3 PASS, 전체 191/2, f5 snap 96/4, f4 drag 78/78. 앱 문제 = 폰 구역 벽 맞춤과 밀기 겹침(snap FAIL 4) · 끄는 중 축소 지도 위 지나면 카메라 뜀(I-map FAIL 2) · 판단 = 오른쪽 Alt 끌기
 - 고침(사용자 "추천대로", Opus 직접): Board `edgeHold`(+`edgeSweep`)·Table 연결 · MiniMap `hasPointerCapture` · 오른쪽 Alt 끌기 그대로. vitest 276·typecheck. 확인(`f6-edge-fix`, Sonnet high): f6 I 34/34(`I-wall` 3항목 추가), f5 snap 103/103. 에이전트가 찾은 `pointercancel -> drop`은 BACKLOG
 - **파트 마감**: 사용자 Q-C(커밋 시점) "바로 커밋" -> `feat/camera-mode` 커밋 + master `--no-ff` 머지(12-05). Q1(두 번 탭 방향) 폰 확인은 남음
+
+## 2026-12-06 밤 — 작업H 맞춤 여백 줄이기
+- 사용자 "포커스 드래그 상단은 마진 없어야 … 확대가 덜 된 느낌, Ctrl+Alt+N·헤더 더블탭도 모두" -> 위-1(위 정렬) 늘 위에 붙임 · 위-2(옆·아래 여백) 영역 끌기 12px · 위-3(Ctrl+Alt 이동) 위 여백만 0
+- 구현 `CameraTools.tsx` `fitArea`·`fitWidthOn`·`FIT_SIDE`, `nav.ts` `revealShift` 넷째 인자 `top`(탁자·관리 탁자 0). 화면 시험 `f6-gesture.mjs` 묶음 J 28/28
+- 작업E(선택 모드)와 같은 브랜치 `feat/select-mode`로 커밋·머지 → `REF-camera-mode.md` "맞춤 여백 줄이기 — 작업H"
+

@@ -2,8 +2,8 @@
 # desk 구역·방문자·판정(S3) 확인 — 약속 문서(obsidian-vault/REF-react-rework-s3.md)대로 도는지, 막혀야 할 것이 막히는지(새는 곳이 없는지).
 # 임시 DB·desk 5051(·시험용 worker)을 직접 띄워 항목별 PASS/FAIL을 낸다
 # 실행: python3 scripts/check/desk/zones.py   (필요: docker postgres15, python websockets, go)
-# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,race,device,proc(골라 실행)
-#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap / worker가 필요한 묶음 = device · proc,
+# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,race,device,proc(골라 실행)
+#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move / worker가 필요한 묶음 = device · proc,
 #          그리고 perm(실행·종료 줄)·race(사람 빼기 대 실행)는 그 항목을 만날 때만 worker를 띄움(go build ./cmd/worker + 시험용 worker 한 개)
 #          DESK_BIN·WORKER_BIN(빌드 건너뜀 — 변이 빌드로 시험이 결함을 잡는지 볼 때도 씀) KEEP=1(작업 폴더 남김) RACE_ROUNDS=20(동시 묶음 반복 수)
 # 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속"). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
@@ -3712,6 +3712,175 @@ def snap_race():
     snap_inv(h, "S5 동시 뒤")
 
 
+# ============================================================ 같이 옮기기(작업E 선택 모드) — POST /boards/:hash/cards/move
+# S3(같이 옮길 때 맞춤 안 함) · S4(구역 = 놓인 자리) · Q4(카드마다 조작 이상) · Q5(한 장이라도 거절 = 전부 되돌림)
+def movec(h, moves, c=None, tab=""):
+    return (c or E.A).call("POST", f"/boards/{h}/cards/move", {"moves": moves}, tab=tab)
+
+
+def mv(cid, x, y):
+    return {"id": cid, "x": x, "y": y}
+
+
+def move_owner():
+    A = E.A
+    h = new_board(A, "e-move")
+    z1 = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    z2 = mkzone(h, 5000, 2000, 1200, 900)
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2500, 2100, 300, 200)
+    c = put(h, 100, 6000, 300, 200)
+    d = put(h, 2100, 2500, 300, 200)  # 같은 자리를 받는 카드
+    before = {i: card(i) for i in (a, b, c, d)}
+    want = {c: (5100, 2100), a: (2140, 2140), b: (100, 6400), d: (2100, 2500)}
+    s, r = movec(h, [mv(i, *want[i]) for i in (c, a, b, d)])
+    got = {i: card(i) for i in want}
+    rc = D(r).get("cards") or []
+    chk("주인이 4장 같이 옮김 = 200 · 응답 cards = 요청 순서", s == 200 and [x.get("id") for x in rc] == [c, a, b, d], (s, r))
+    chk("자리 = 받은 x·y 그대로 · 크기 그대로(300x200)", all(rect(got[i]) == (*want[i], 300, 200) for i in want), {i: rect(got[i]) for i in want})
+    chk("S4(구역): 밖 -> 구역2 = 구역2 · 구역1 안 = 구역1 · 구역1 -> 밖 = null", (got[c]["zoneId"], got[a]["zoneId"], got[b]["zoneId"]) == (z2.id, z1.id, None), (got[c]["zoneId"], got[a]["zoneId"], got[b]["zoneId"]))
+    chk("옮긴 카드 rev +1 · 자리가 안 바뀐 카드 rev 그대로", all(got[i]["rev"] == before[i]["rev"] + 1 for i in (a, b, c)) and got[d]["rev"] == before[d]["rev"], {i: (before[i]["rev"], got[i]["rev"]) for i in want})
+    chk("응답 카드 = 저장된 값(자리·크기·구역·rev·level·snap)", all((rect(x), x["zoneId"], x["rev"], x["snap"]) == (rect(got[x["id"]]), got[x["id"]]["zoneId"], got[x["id"]]["rev"], got[x["id"]]["snap"]) and x["level"] == 40 for x in rc), rc[:2])
+    chk("응답 카드의 키 = 카드 읽기(GET /cards/:id)와 같음", bool(rc) and all(set(x) == set(got[x["id"]]) for x in rc), (sorted(rc[0]) if rc else None, sorted(got[a])))
+    chk("z(앞뒤)는 그대로(맨 앞으로 없음)", all(got[i]["z"] == before[i]["z"] for i in want), {i: (before[i]["z"], got[i]["z"]) for i in want})
+    s, r = movec(h, [mv(a, z1.x + 9, z1.y + 9), mv(c, 5000 + 9, 2000 + 9)])
+    chk("S3(같이 옮길 때 맞춤 안 함): 구역 벽 바로 옆으로 옮겨도 snap null · 받은 자리 그대로", s == 200 and all(card(i)["snap"] is None for i in (a, c)) and pos(card(a)) == (z1.x + 9, z1.y + 9) and pos(card(c)) == (5009, 2009), (s, rect(card(a)), card(a)["snap"]))
+    s, r = movec(h, [mv(a, 2003, 2007)])
+    chk("한 장만 줘도 됨 · 격자에 안 맞춤(2003, 2007 그대로)", s == 200 and pos(card(a)) == (2003, 2007), (s, pos(card(a))))
+    inv(h, "같이 옮긴 뒤")
+
+
+def move_snapped():
+    A = E.A
+    h = new_board(A, "e-move-snap")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    s1 = put(h, 2100, 2100, 300, 200)
+    s2 = put(h, 100, 6000, 320, 240)
+    must_snap(s1, z.id, "l")
+    base = card(s1)
+    chk("전제: 맞춘 카드의 크기 = 칸 크기(맞추기 전 300x200과 다름)", (base["w"], base["h"]) != (300, 200) and snap_of(base) == ("l", 300, 200), (rect(base), snap_of(base)))
+    s, r = movec(h, [mv(s1, base["x"] + 40, base["y"] + 40), mv(s2, 140, 6040)])
+    g = card(s1)
+    rs = next((x for x in D(r).get("cards") or [] if x.get("id") == s1), {})
+    chk("맞춘 카드를 같이 옮기면 snap null(pre도 없음) · 크기 = 맞추기 전(300x200) · 자리 = 받은 값 · 응답 = 저장", s == 200 and g["snap"] is None and db_snap(s1) == "||" and rect(g) == (base["x"] + 40, base["y"] + 40, 300, 200) == rect(rs) and rs.get("snap") is None and g["rev"] > base["rev"], (s, rect(g), g["snap"], db_snap(s1), rs))
+    chk("같이 옮긴 안 맞춘 카드는 크기 그대로(320x240)", rect(card(s2)) == (140, 6040, 320, 240), rect(card(s2)))
+    patchc(s1, x=2100, y=2100, w=300, h=200)
+    must_snap(s1, z.id, "l")
+    base = card(s1)
+    s, r = movec(h, [mv(s1, base["x"], base["y"]), mv(s2, 180, 6080)])
+    g = card(s1)
+    chk("맞춘 카드를 같은 자리로 = 맞춤·자리·크기·rev 그대로(다른 카드만 바뀜)", s == 200 and snap_of(g) == ("l", 300, 200) and rect(g) == rect(base) and g["rev"] == base["rev"] and pos(card(s2)) == (180, 6080), (s, snap_of(g), rect(g), g["rev"], base["rev"]))
+    snap_inv(h, "같이 옮기기 맞춤 뒤")
+
+
+def move_visitor():
+    A, B, C, Dd, X = E.A, U("B"), U("C"), U("D"), U("X")
+    h = new_board(A, "e-move-v")
+    z1 = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    z2 = mkzone(h, 5000, 2000, 1200, 900, [("C", 10)])
+    z3 = mkzone(h, 8000, 2000, 1200, 900, [("D", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2500, 2100, 300, 200)
+    v = put(h, 5100, 2100, 300, 200)  # C는 보기(10)만
+    o = put(h, 8100, 2100, 300, 200)  # C가 안 든 구역
+    out = put(h, 100, 6000, 300, 200)  # 구역 밖 = 방문자에게 안 보임
+    s, r = movec(h, [mv(a, 2140, 2140), mv(b, 2540, 2140)], c=C)
+    rc = D(r).get("cards") or []
+    chk("방문자 C(구역1 조작)가 구역 안에서 2장 같이 옮김 = 200 · 자리 반영 · 응답 level = 20", s == 200 and pos(card(a)) == (2140, 2140) and pos(card(b)) == (2540, 2140) and [x.get("level") for x in rc] == [20, 20], (s, r))
+    deny("Q5: 조작할 수 있는 카드 + 보기만 하는 카드(403) 섞음 -> 전부 되돌림", 403, h, lambda: movec(h, [mv(a, 2180, 2180), mv(v, 5140, 2140)], c=C))
+    deny("Q5: 앞 카드는 되고 뒤 카드는 C가 안 든 구역(404) -> 전부 되돌림", 404, h, lambda: movec(h, [mv(a, 2180, 2180), mv(o, 8140, 2140)], c=C))
+    deny("Q5: 구역 밖 카드(방문자에게 안 보임) 섞음 = 404", 404, h, lambda: movec(h, [mv(out, 140, 6040), mv(a, 2180, 2180)], c=C))
+    deny("방문자가 한 장을 구역 밖으로 = 400(다른 한 장도 그대로)", 400, h, lambda: movec(h, [mv(a, 2180, 2180), mv(b, 100, 7000)], c=C))
+    s, r = movec(h, [mv(a, 2180, 2180), mv(b, 100, 7000)], c=C)
+    chk("  그 400의 문구 = 카드를 구역 밖으로 옮길 수 없습니다", s == 400 and "구역 밖으로 옮길 수 없습니다" in json.dumps(r, ensure_ascii=False), (s, r))
+    deny("방문자가 구역1 -> 구역2로(구역2에도 듦) = 400(구역 사이는 주인만)", 400, h, lambda: movec(h, [mv(a, 5300, 2100)], c=C))
+    deny("방문자가 구역에 49.67%만 걸치게(겹침 149/300, x = 2000 - 151) = 400", 400, h, lambda: movec(h, [mv(a, 2000 - 151, 2140)], c=C))
+    s, r = movec(h, [mv(a, 2000 - 150, 2140)], c=C)
+    chk("방문자가 구역에 정확히 50% 걸치게(겹침 150/300, x = 2000 - 150) = 200 · 구역1 그대로", s == 200 and card(a)["zoneId"] == z1.id, (s, r))
+    movec(h, [mv(a, 2140, 2140)], c=C)
+    deny("보기(10)인 B가 옮김 = 403", 403, h, lambda: movec(h, [mv(a, 2180, 2180)], c=B))
+    deny("D(다른 구역에만 듦)가 구역1 카드를 옮김 = 404", 404, h, lambda: movec(h, [mv(a, 2180, 2180)], c=Dd))
+    deny("X(이 탁자에 없음) = 404", 404, h, lambda: movec(h, [mv(a, 2180, 2180)], c=X))
+    s, r = movec(h, [mv(o, 8300, 2300)], c=Dd)
+    chk("D는 자기 구역(구역3) 카드는 옮길 수 있음", s == 200 and card(o)["zoneId"] == z3.id and pos(card(o)) == (8300, 2300), (s, r))
+    inv(h, "방문자 같이 옮기기 뒤")
+    leak_check(h, "방문자 같이 옮기기 뒤")
+
+
+def move_bad():
+    A = E.A
+    h = new_board(A, "e-move-bad")
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2500, 2100, 300, 200)
+    h2 = new_board(A, "e-move-other")
+    oc = put(h2, 2100, 2100, 300, 200)
+    oc0 = card(oc)
+    many = [mv(a + 100000 + i, 0, 0) for i in range(65)]
+    for label, body, want in [
+        ("빈 배열", {"moves": []}, 400),
+        ("moves 없음", {}, 400),
+        ("65장(상한 64 넘음)", {"moves": many}, 400),
+        ("id 중복", {"moves": [mv(a, 2140, 2140), mv(b, 2540, 2140), mv(a, 2180, 2180)]}, 400),
+        ("x 없음", {"moves": [mv(a, 2140, 2140), {"id": b, "y": 2140}]}, 400),
+        ("y 없음", {"moves": [{"id": b, "x": 2140}]}, 400),
+        ("범위 밖(x = 2,000,000)", {"moves": [mv(a, 2140, 2140), mv(b, 2_000_000, 0)]}, 400),
+        ("범위 밖(y = -2,000,000)", {"moves": [mv(b, 0, -2_000_000)]}, 400),
+        ("다른 탁자의 카드 섞음", {"moves": [mv(a, 2140, 2140), mv(oc, 2140, 2140)]}, 404),
+        ("없는 카드 섞음", {"moves": [mv(a, 2140, 2140), mv(a + 9_000_000, 0, 0)]}, 404),
+        ("id가 문자열", {"moves": [{"id": "x", "x": 0, "y": 0}]}, 400),
+    ]:
+        deny(label, want, h, lambda body=body: A.call("POST", f"/boards/{h}/cards/move", body))
+    g = card(oc)
+    chk("다른 탁자의 카드는 자리·rev 그대로", (rect(g), g["rev"]) == (rect(oc0), oc0["rev"]), (rect(g), g["rev"], oc0["rev"]))
+    s, _ = A.call("POST", "/boards/nosuchboard00/cards/move", {"moves": [mv(a, 0, 0)]})
+    chk("없는 탁자 = 404", s == 404, s)
+    ids = [a, b] + [must_open(h, kind="folder", nodeId=snap_node(), at={"x": 3000 + 40 * i, "y": 8000})["id"] for i in range(62)]
+    start = {i: card(i) for i in ids}
+    s, r = movec(h, [mv(i, start[i]["x"] + 10, start[i]["y"] - 10) for i in ids])
+    after = cards_of(A, h)
+    chk("64장(상한) = 200 · 모두 (+10, -10) 옮김 · 응답 64장", s == 200 and len(D(r).get("cards") or []) == 64 and all(pos(after[i]) == (start[i]["x"] + 10, start[i]["y"] - 10) for i in ids), (s, len(D(r).get("cards") or [])))
+
+
+def move_signal():
+    A, C = E.A, U("C")
+    h = new_board(A, "e-move-sig")
+    z1 = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    z2 = mkzone(h, 5000, 2000, 1200, 900, [("D", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 5100, 2100, 300, 200)
+    c = put(h, 100, 6000, 300, 200)
+    tab = {k: view_tab(U(k), h) for k in "ABCDX"}
+    _, got = sig_check("주인이 구역1·구역2·밖 카드를 같이 옮김", lambda: movec(h, [mv(a, 2140, 2140), mv(b, 5140, 2140), mv(c, 140, 6040)], tab="emove-A"), tab, h, cards="ABCD")
+    chk("  주인 탭이 받은 한 번의 CARDS:CHANGE에 세 카드 id가 다 있음", {a, b, c} <= ids_of(got["CARDS:CHANGE"]["A"]), got["CARDS:CHANGE"]["A"])
+    sig_check("주인이 구역1 카드를 밖으로(옛 구역 사람도 받음)", lambda: movec(h, [mv(a, 140, 6400)]), tab, h, cards="ABC", ids=[a])
+    movec(h, [mv(a, 2140, 2140)])
+    sig_check("방문자 C가 구역1 안에서", lambda: movec(h, [mv(a, 2180, 2180)], c=C, tab="emove-C"), tab, h, cards="ABC", ids=[a])
+    sig_check("같은 자리만 받음(바뀐 카드 없음)", lambda: movec(h, [mv(a, 2180, 2180), mv(b, 5140, 2140)]), tab, h)
+    sig_check("거절된 같이 옮기기(403)", lambda: movec(h, [mv(a, 2200, 2200), mv(b, 5200, 2200)], c=C), tab, h)
+
+
+def move_race():
+    # 같이 옮기기 둘(카드 순서 반대) + 한 장 옮기기가 동시에 — 교착·서버 오류 없이 모두 끝나고 불변식 유지
+    A = E.A
+    h = new_board(A, "e-move-race")
+    mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2500, 2100, 300, 200)
+    c = put(h, 2100, 2500, 300, 200)
+    rounds = max(1, min(RACE_ROUNDS, 10))
+    bad, slow = [], []
+    for k in range(rounds):
+        d = 10 * (k % 2)
+        res = race([lambda: movec(h, [mv(a, 2110 + d, 2110), mv(b, 2510 + d, 2110), mv(c, 2110 + d, 2510)]),
+                    lambda: movec(h, [mv(c, 2120 - d, 2520), mv(b, 2520 - d, 2120), mv(a, 2120 - d, 2120)], c=U("C")),
+                    lambda: patchc(b, x=2530, y=2130)])
+        bad += [(k, s) for s, _, _ in res if s != 200]
+        slow += [(k, round(t, 2)) for _, _, t in res if t > SLOW]
+    chk(f"동시 {rounds}판: 세 요청 모두 200", not bad, bad[:5])
+    chk(f"동시 {rounds}판: 서로 기다려 끊긴 요청 없음(각 {SLOW}초 안)", not slow, slow[:5])
+    inv(h, "같이 옮기기 동시 뒤")
+
+
 # ============================================================ 실행
 GROUPS = [
     ("api", "구역 API", [api_basic, api_limits, api_members, api_auth]),
@@ -3723,6 +3892,7 @@ GROUPS = [
     ("signal", "신호", [signal_cards, signal_zones]),
     ("name", "카드 이름", [name_visitor, name_signal]),
     ("snap", "맞춤·경계선·구역 옮기기(S5)", [snap_shape, snap_fit, snap_perm, snap_narrow, snap_release, snap_split, snap_move, snap_resize, snap_resplit, snap_overlap, snap_delete, snap_signal, snap_recheck, snap_race]),
+    ("move", "같이 옮기기(작업E)", [move_owner, move_snapped, move_visitor, move_bad, move_signal, move_race]),
     ("race", "동시", [race_zone_card, race_zone_zone, race_member, race_open_zone, race_member_exec]),
     ("device", "장비(worker)", [device_main, device_image]),
     ("proc", "프로세스 카드(worker)", [proc_visibility, proc_input, proc_hide, proc_kill]),

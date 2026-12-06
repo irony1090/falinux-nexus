@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -179,16 +180,22 @@ func lockCard(c echo.Context, id int64) deskdb.Card {
 // relevel: 탁자 행·카드 행을 잠근 뒤 단계를 다시 확인한다. 잠그는 사이 사람 목록이 바뀌었을 수 있어(putZoneMembers도 탁자 행을 잠금)
 // 방문자의 자격도 다시 읽어 acc에 적는다(시험-S5-4(맞춤·이동의 잠금 전 자격)). 주인은 바뀌지 않으므로 그대로
 func relevel(c echo.Context, acc *boardAccess, userID int64, b deskdb.Board, card deskdb.Card, min int16) int16 {
-	if !acc.owner {
-		fresh, err := loadBoardAccess(c.Request().Context(), TxQueries(c), userID, b)
-		if err != nil {
-			panic(web.Err(500, "%v", err))
-		}
-		*acc = fresh
-	}
+	refreshAccess(c, acc, userID, b)
 	level := acc.cardLevel(card)
 	checkPerm(level, min, "카드를 찾을 수 없습니다")
 	return level
+}
+
+// refreshAccess: 잠근 뒤 방문자의 자격을 다시 읽는다(relevel·moveCards). 주인은 그대로
+func refreshAccess(c echo.Context, acc *boardAccess, userID int64, b deskdb.Board) {
+	if acc.owner {
+		return
+	}
+	fresh, err := loadBoardAccess(c.Request().Context(), TxQueries(c), userID, b)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	*acc = fresh
 }
 
 // cardRoots: 새 카드·주인이 이동한 카드의 공유 뿌리 = 지금 자리(구역-14(공유 뿌리는 주인 기준))
@@ -467,29 +474,7 @@ func (r *supervisorRouter) placeCard(c echo.Context) error {
 				*f.dst = *f.src
 			}
 		}
-		if card.SnapSlot.Valid && body.W == nil && body.H == nil && (x != int(card.X) || y != int(card.Y)) {
-			w, h = int(card.PreW.Int32), int(card.PreH.Int32) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
-		}
-		if !board.ValidPos(x, y) {
-			panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
-		}
-		// 맞춘 카드는 칸 크기라 종류 최대를 넘을 수 있다 -> 자리나 크기가 바뀌는 요청만 종류 한계로 맞춘다(같은 값만 준 요청이 맞춤을 풀지 않게, 시험-F5-3)
-		size := board.Size{W: w, H: h}
-		if w != int(card.W) || h != int(card.H) || x != int(card.X) || y != int(card.Y) {
-			size = cardKind(card).Fit(w, h)
-		}
-		if x != int(card.X) || y != int(card.Y) || size.W != int(card.W) || size.H != int(card.H) {
-			zone := zoneOf(loadZones(c, b.ID), board.Rect{X: x, Y: y, W: size.W, H: size.H})
-			if !acc.owner && zone != card.ZoneID {
-				panic(web.Err(400, "카드를 구역 밖으로 옮길 수 없습니다"))
-			}
-			var err error
-			// 맞춤 칸은 안 줌 = 자리·크기를 직접 바꾸면 맞춤이 풀린다(분할-4(맞춤 유지 여유)는 프론트가 48px까지 요청을 안 보냄)
-			if card, err = q.UpdateCardPlace(ctx, deskdb.UpdateCardPlaceParams{ID: card.ID, X: int32(x), Y: int32(y), W: int32(size.W), H: int32(size.H), ZoneID: zone}); err != nil {
-				panic(web.Err(500, "%v", err))
-			}
-			changed = true
-		}
+		card, changed = placeAt(c, acc, func() []deskdb.Zone { return loadZones(c, b.ID) }, card, x, y, w, h, body.W != nil || body.H != nil)
 	}
 	if body.Front {
 		top, err := q.MaxCardZ(ctx, b.ID)
@@ -512,6 +497,134 @@ func (r *supervisorRouter) placeCard(c echo.Context) error {
 		AfterCommit(c, func() { r.reconcileProcCards([]procRef{ref}) })
 	}
 	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
+}
+
+// placeAt: 카드를 (x, y, w, h)에 놓는다 — placeCard·moveCards 공통. sized = 크기를 준 요청, zones = 바뀔 때만 부름.
+// 탁자 행·카드 행을 잠그고 단계를 확인한 뒤에 부를 것. 반환 = 바뀐 카드, 바뀌었는지
+func placeAt(c echo.Context, acc boardAccess, zones func() []deskdb.Zone, card deskdb.Card, x, y, w, h int, sized bool) (deskdb.Card, bool) {
+	if card.SnapSlot.Valid && !sized && (x != int(card.X) || y != int(card.Y)) {
+		w, h = int(card.PreW.Int32), int(card.PreH.Int32) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
+	}
+	if !board.ValidPos(x, y) {
+		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+	}
+	// 맞춘 카드는 칸 크기라 종류 최대를 넘을 수 있다 -> 자리나 크기가 바뀌는 요청만 종류 한계로 맞춘다(같은 값만 준 요청이 맞춤을 풀지 않게, 시험-F5-3)
+	size := board.Size{W: w, H: h}
+	if w != int(card.W) || h != int(card.H) || x != int(card.X) || y != int(card.Y) {
+		size = cardKind(card).Fit(w, h)
+	}
+	if x == int(card.X) && y == int(card.Y) && size.W == int(card.W) && size.H == int(card.H) {
+		return card, false
+	}
+	zone := zoneOf(zones(), board.Rect{X: x, Y: y, W: size.W, H: size.H})
+	if !acc.owner && zone != card.ZoneID {
+		panic(web.Err(400, "카드를 구역 밖으로 옮길 수 없습니다"))
+	}
+	// 맞춤 칸은 안 줌 = 자리·크기를 직접 바꾸면 맞춤이 풀린다(분할-4(맞춤 유지 여유)는 프론트가 48px까지 요청을 안 보냄)
+	card, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), deskdb.UpdateCardPlaceParams{ID: card.ID, X: int32(x), Y: int32(y), W: int32(size.W), H: int32(size.H), ZoneID: zone})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return card, true
+}
+
+const cardMoveMax = 64
+
+type cardMoveRequest struct {
+	Moves []cardMoveItem `json:"moves"`
+}
+
+type cardMoveItem struct {
+	ID int64 `json:"id"`
+	X  *int  `json:"x"`
+	Y  *int  `json:"y"`
+}
+
+type cardMoveResponse struct {
+	Cards []cardResponse `json:"cards"`
+}
+
+// POST /boards/:hash/cards/move {moves: [{id, x, y}]} — 선택 모드에서 고른 카드를 같이 옮김(작업E). 크기 그대로·front 없음.
+// S3(같이 옮길 때 맞춤 안 함) 받은 x·y 그대로 · S4(구역) 카드마다 놓인 자리의 구역 · Q4(고를 수 있는 카드) 카드마다 조작 이상 ·
+// Q5(같이 옮기기 실패) 한 장이라도 거절되면 panic -> 요청 트랜잭션 롤백으로 전부 되돌림
+func (r *supervisorRouter) moveCards(c echo.Context) error {
+	sess := r.requireSession(c)
+	b, acc := requireBoard(c, sess.Data.ID, c.Param("hash"))
+	body := bindBody[cardMoveRequest](c)
+	if len(body.Moves) == 0 || len(body.Moves) > cardMoveMax {
+		panic(web.Err(400, "옮길 카드는 1~%d장입니다", cardMoveMax))
+	}
+	ids := make([]int64, 0, len(body.Moves))
+	seen := map[int64]bool{}
+	for _, m := range body.Moves {
+		if m.X == nil || m.Y == nil {
+			panic(web.Err(400, "옮길 자리(x·y)가 없습니다"))
+		}
+		if seen[m.ID] {
+			panic(web.Err(400, "같은 카드가 두 번 있습니다"))
+		}
+		seen[m.ID] = true
+		ids = append(ids, m.ID)
+	}
+	q, ctx := TxQueries(c), c.Request().Context()
+	onBoard, err := q.ListCards(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	here := map[int64]bool{}
+	for _, card := range onBoard {
+		here[card.ID] = true
+	}
+	for _, id := range ids {
+		if !here[id] { // 다른 탁자의 카드 행은 잠그지 않는다
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+	}
+
+	// 순서 의존: 탁자 행 -> 카드 행(placeCard와 같음). 카드 행은 id 오름차순으로 잠근다 —
+	// 여러 장을 잠그는 두 요청이 서로 다른 순서로 잠그면 서로의 행을 기다리며 교착된다
+	lockBoard(c, b.ID)
+	slices.Sort(ids)
+	cards := make(map[int64]deskdb.Card, len(ids))
+	for _, id := range ids {
+		card := lockCard(c, id)
+		if card.BoardID != b.ID { // 목록을 읽은 뒤 잠그기 전에 다른 탁자로 갔음
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		cards[id] = card
+	}
+	refreshAccess(c, &acc, sess.Data.ID, b) // relevel과 같은 이유(시험-S5-4(맞춤·이동의 잠금 전 자격)), 한 번만 읽고 카드마다 단계를 봄
+
+	var zones []deskdb.Zone
+	loadOnce := func() []deskdb.Zone {
+		if zones == nil {
+			zones = loadZones(c, b.ID)
+		}
+		return zones
+	}
+	out := make([]deskdb.Card, 0, len(body.Moves))
+	var changedIDs []int64
+	var procs []procRef
+	for _, m := range body.Moves {
+		card := cards[m.ID]
+		checkPerm(acc.cardLevel(card), deskdb.PermOperate, "카드를 찾을 수 없습니다")
+		from := card.ZoneID
+		card, changed := placeAt(c, acc, loadOnce, card, *m.X, *m.Y, int(card.W), int(card.H), false)
+		if changed {
+			changedIDs = append(changedIDs, card.ID)
+		}
+		if card.ZoneID != from && card.ProcessUid.Valid { // 터미널 카드가 구역을 드나듦 -> 볼 수 있는 사람이 바뀜
+			procs = append(procs, procRef{cardID: card.ID, uid: card.ProcessUid.String})
+		}
+		out = append(out, card)
+	}
+	if len(changedIDs) > 0 {
+		r.publishCardsAfterCommit(c, b.Hash, changedIDs...)
+	}
+	if len(procs) > 0 {
+		AfterCommit(c, func() { r.reconcileProcCards(procs) })
+	}
+	return c.JSON(http.StatusOK, cardMoveResponse{Cards: cardViews(c, sess.Data.ID, b, acc, out)})
 }
 
 // snapCard: 카드를 구역의 칸에 맞춘다(분할-1(구역 가장자리 스냅)) — 조작 이상, 방문자는 카드가 놓인 구역 안에서만(분할-3(누가 쓸 수 있나)).

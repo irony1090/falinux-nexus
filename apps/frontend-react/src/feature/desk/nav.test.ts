@@ -21,6 +21,9 @@ it('화면 안이면 그대로, 밖이면 보이는 만큼만', () => {
   expect(revealShift(card(1, 1000, 100), view, 24)).toEqual({ dx: -124, dy: 0 })
   expect(revealShift(card(1, -50, -50), view, 24)).toEqual({ dx: 74, dy: 74 })
   expect(revealShift(card(1, 500, 0, 2000, 100), view, 24)).toEqual({ dx: -476, dy: 24 })
+  // 작업H: 위 여백 0 = 위로 넘친 카드는 화면 맨 위에 붙고, 위에 닿아 있는 카드는 안 움직임(옆·아래는 margin 그대로)
+  expect(revealShift(card(1, -50, -50), view, 24, 0)).toEqual({ dx: 74, dy: 50 })
+  expect(revealShift(card(1, 500, 0, 2000, 100), view, 24, 0)).toEqual({ dx: -476, dy: 0 })
 })
 
 it('옮긴 카메라에서 카드가 화면 안에 들어옴(시험-F2-1 재발 방지)', () => {

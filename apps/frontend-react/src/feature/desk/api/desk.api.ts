@@ -123,6 +123,9 @@ export const folderIdOf = (c: Pick<Card, 'nodeId'>) => c.nodeId ?? 0
 
 export const openCard = (hash: string, body: OpenCardRequest) => BaseAxios.post<Card>(`/boards/${hash}/cards`, body).then(data).catch(throwCatch)
 export const patchCard = (id: number, body: PatchCardRequest) => BaseAxios.patch<Card>(`/cards/${id}`, body).then(data).catch(throwCatch)
+// 여러 장을 한 번에 옮김(선택 모드): 하나라도 거절되면 전부 그대로(Q5(같이 옮기기 실패)). 응답 = 요청 순서대로
+export const moveCards = (hash: string, moves: readonly { id: number; x: number; y: number }[]) =>
+  BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/move`, { moves }).then(data).catch(throwCatch)
 export const goCard = (id: number, body: GoCardRequest) => BaseAxios.post<Card>(`/cards/${id}/go`, body).then(data).catch(throwCatch)
 // 닫기 = 부모가 올라간 자식 id. 터미널 카드는 내 화면에서만 치움(각자 닫음), all = 주인이 모두에게서 치움
 export const closeCard = (id: number, all = false) =>

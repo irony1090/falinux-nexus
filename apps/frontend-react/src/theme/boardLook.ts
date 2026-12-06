@@ -12,6 +12,7 @@ export const boardLookOf = (mode: Mode): LookOverride => {
     ring: { width: 2, color: COLOR.primary },
     handle: { color: COLOR.primary, border: COLOR.surface, ink: COLOR.onPrimary },
     landing: { fill: alpha(COLOR.primary, 0.07), border: COLOR.primary, width: 2, dash: 'dashed' },
+    select: { color: COLOR.select, fill: alpha(COLOR.select, 0.08), width: 2 }, // 선택 모드 초록(REF-select-mode Q3(초록 색))
     press: {
       // inkText = 진한 ink 바탕 위 글자(어둡게는 ink가 밝아지므로 어두운 바탕색)
       bg: COLOR.surface, line: onA(ALPHA.line), divider: onA(0.06), ink: onA(ALPHA.hi), inkText: dark ? COLOR.page : '#FFFFFF', text: onA(ALPHA.hi), sub: onA(ALPHA.mid), mute: onA(0.38),

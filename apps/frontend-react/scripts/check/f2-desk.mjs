@@ -58,12 +58,12 @@ async function waitFor(fn, ms = 4000, step = 100) {
 }
 const near = (a, b, tol = 1.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol
 const S = (id) => `[data-board-item="${id}"]`
-// 초점-1(머리 띠 두 번 누르기 = 가로 맞춤, F5부터): 좌우 12를 남기고 가로 가득(최대 200%), 세로는 남으면 가운데·넘치면 카드 위 끝이 12
+// 초점-1(머리 띠 두 번 누르기 = 가로 맞춤, F5부터): 좌우 12를 남기고 가로 가득(최대 200%), 카드 위 끝은 늘 화면 맨 위 0(작업H, 12-06)
 const fitWidthOk = (page, b, k) => {
   const v = page.viewportSize()
   if (!k || !b) return false
   const wide = near(k.s, 2, 0.01) || (near(b.x, 12, 3) && near(b.x + b.width, v.width - 12, 3))
-  const upright = b.height > v.height - 23 ? near(b.y, 12, 3) : near(b.y + b.height / 2, v.height / 2, 3)
+  const upright = near(b.y, 0, 3)
   return wide && near(b.x + b.width / 2, v.width / 2, 3) && upright
 }
 const fitWidthCam = (page, id) => waitFor(async () => { const k = await settleCam(page); return fitWidthOk(page, await box(page, id), k) ? k : false }, 6000)
@@ -676,7 +676,7 @@ async function gKeys() {
   k = await key('Control+Alt+ArrowUp')
   b = await box(page, U.id)
   check('Ctrl+Alt+↑ = 위(화면 밖) U 카드를 고름', (await sel()) === fmt([String(U.id)]), await sel())
-  check('위 끝이 여백 24px 에 오게 이동(배율 그대로)', near(k.s, 1, 0.001) && !!b && near(b.y, MARGIN, 3), `카드 위 끝=${b && Math.round(b.y)} ty ${k0.ty} -> ${k.ty}`)
+  check('위 끝이 화면 맨 위 0 에 오게 이동(작업H: 위 여백 0, 배율 그대로)', near(k.s, 1, 0.001) && !!b && near(b.y, 0, 3), `카드 위 끝=${b && Math.round(b.y)} ty ${k0.ty} -> ${k.ty}`)
 
   k0 = await fresh(M.id)
   k = await key('Control+Alt+ArrowDown')

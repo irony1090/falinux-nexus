@@ -134,6 +134,24 @@ export async function moveCard(id: number, body: PatchCardRequest) {
 
 export const frontCard = (id: number) => moveCard(id, { front: true })
 
+// 여러 장 같이 옮기기(선택 모드): 화면에 먼저 반영(맞춘 카드는 맞춤이 풀리고 맞추기 전 크기), 실패하면 전부 서버 값으로
+export async function moveCards(moves: readonly { id: number; x: number; y: number }[]) {
+  const { hash, cards } = store.get()
+  if (!hash || !moves.length) return
+  const next = new Map(cards)
+  for (const m of moves) {
+    const c = next.get(m.id)
+    if (c) next.set(m.id, c.snap ? { ...c, x: m.x, y: m.y, w: c.snap.preW, h: c.snap.preH, snap: null } : { ...c, x: m.x, y: m.y })
+  }
+  patch({ cards: next })
+  try {
+    for (const c of (await api.moveCards(hash, moves)).cards) upsert(c)
+  } catch (e) {
+    notify(errText(e))
+    void refetch(moves.map((m) => m.id))
+  }
+}
+
 // 닫기 중복(장비 상세 카드 = 삭제 성공 + 장비 404가 둘 다 닫음, 다른 창이 먼저 닫음): 같은 카드 요청 중이면 안 보냄, 404 = 이미 닫힘으로 조용히 지움 — REF-root-devices.md
 const closing = new Set<number>()
 export async function closeCard(id: number, all = false) {

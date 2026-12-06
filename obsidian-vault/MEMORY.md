@@ -103,7 +103,7 @@ sqlc.yaml  README.md  .gitignore
 - **탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A 깜빡임·작업B 내 장비 탭·작업C 환경 변수 프리셋·작업D 새 카드 자리·작업F 키보드 다시 뜸·작업G 터치 끌기)** → `INDEX-desk-1205.md`
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
-- **작업E 선택 모드 + Alt·Shift 길게 눌러 토글(진행, 시안 전)** → `REF-select-mode.md`
+- **작업E 선택 모드 + Alt·Shift 길게 눌러 토글(12-06 밤 마감·머지)** → `REF-select-mode.md` · 작업H 맞춤 여백 줄이기(같이 머지) → `REF-camera-mode.md`
 - **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)

@@ -51,8 +51,8 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
     resizeStart: (id, c) => log.push(`resizeStart:${id}:${c}`),
     resizeMove: (dx, dy) => log.push(`resizeMove:${dx},${dy}`),
     resizeEnd: () => log.push('resizeEnd'),
-    rectMove: (a, b) => log.push(`rect:${b.x - a.x},${b.y - a.y}`),
-    rectEnd: (a, b, cancel) => log.push(`rectEnd:${b.x - a.x},${b.y - a.y}${cancel ? ':cancel' : ''}`),
+    rectMove: (a, b, pick) => log.push(`${pick ? 'pick' : 'rect'}:${b.x - a.x},${b.y - a.y}`),
+    rectEnd: (a, b, cancel, pick) => log.push(`${pick ? 'pick' : 'rect'}End:${b.x - a.x},${b.y - a.y}${cancel ? ':cancel' : ''}`),
   }
   attachGestures(host as unknown as HTMLElement, h, opt)
   const ev = (x: number, y: number, target: unknown, id = 1): Ev => ({ pointerId: id, clientX: x, clientY: y, target, pointerType: 'touch', button: 0, preventDefault: () => {}, stopPropagation: () => {} })
@@ -615,5 +615,167 @@ describe('gesture 카메라 모드', () => {
     g.up(80, 52)
     expect(g.zooms.length).toBe(1)
     expect(g.log.some((x) => x.startsWith('rect'))).toBe(false)
+  })
+})
+
+// 선택 모드(12-06, REF-select-mode.md): 카드 안 누름을 전부 가져감, 탭 = tap(id), 머리 띠(carry) 끌기 = 끌기, 그 밖 끌기 = 고르기 사각형
+describe('gesture 선택 모드', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+    ;(globalThis as Record<string, unknown>).window = globalThis
+    ;(globalThis as Record<string, unknown>).Element = FakeEl
+  })
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+  // 머리 띠만 잡힘(탁자 canGrab)
+  const sel = (o: GestureOptions = {}): GestureOptions => ({ select: () => true, canHold: () => true, carry: (_id, t) => !!(t as unknown as FakeEl | null)?.closest('[data-head]'), ...o })
+
+  it('카드 몸통(data-board-ui) 탭 = tap(그 카드), 두 번 눌러도 두 번 탭 아님', () => {
+    const g = setup(sel())
+    const body = new FakeEl({ 'data-board-ui': '' }, g.card)
+    g.down(10, 10, body)
+    g.up(10, 10, body)
+    g.down(10, 10, body)
+    g.up(10, 10, body)
+    expect(g.log).toEqual(['down', 'pressStart:c1', 'tap:c1', 'release', 'down', 'pressStart:c1', 'tap:c1', 'release'])
+  })
+
+  it('선택 모드 누름 뒤 click은 먹음', () => {
+    const g = setup(sel())
+    const btn = new FakeEl({}, g.card)
+    g.down(10, 10, btn)
+    g.up(10, 10, btn)
+    let eaten = 0
+    g.fire('click:c', { ...{ pointerId: 1, clientX: 10, clientY: 10, target: btn, pointerType: 'touch', button: 0 }, preventDefault: () => eaten++, stopPropagation: () => eaten++ })
+    expect(eaten).toBe(2)
+  })
+
+  it('바탕 탭 = tap(-), 바탕 끌기 = 고르기 사각형(화면 이동 아님)', () => {
+    const g = setup(sel())
+    g.down(10, 10, g.bg)
+    g.up(10, 10, g.bg)
+    g.down(10, 10, g.bg)
+    g.move(40, 30, g.bg)
+    g.up(60, 50, g.bg)
+    expect(g.log).toEqual(['down', 'pressStart:-', 'tap:-', 'release', 'down', 'pressStart:-', 'pressEnd', 'pick:30,20', 'pickEnd:30,20', 'release'])
+  })
+
+  it('카드 몸통 끌기 = 고르기 사각형(카드 끌기·스크롤 아님)', () => {
+    const g = setup(sel())
+    const body = new FakeEl({ 'data-board-ui': '', 'data-board-scroll': '' }, g.card)
+    body.scrollHeight = 500
+    body.clientHeight = 100
+    g.down(10, 10, body)
+    g.move(10, 60, body)
+    g.up(10, 60, body)
+    expect(g.log).toContain('pick:0,50')
+    expect(g.log.some((x) => x === 'pan' || x.startsWith('lift'))).toBe(false)
+  })
+
+  it('머리 띠 끌기 = 카드 끌기(lift -> drop), 탭은 tap', () => {
+    const g = setup(sel())
+    const head = new FakeEl({ 'data-head': '' }, g.card)
+    g.down(10, 10, head)
+    g.move(40, 10, head)
+    g.up(40, 10, head)
+    expect(g.log).toEqual(['down', 'pressStart:c1', 'pressEnd', 'lift:c1', 'dragMove', 'drop', 'release'])
+  })
+
+  it('바탕을 누르고 있으면 hold(메뉴), 카드는 메뉴가 없으면 떼어서 tap', () => {
+    const g = setup(sel())
+    g.down(10, 10, g.bg)
+    vi.advanceTimersByTime(450)
+    g.up(10, 10, g.bg)
+    expect(g.log).toContain('hold:-')
+    const n = setup(sel(), false)
+    n.down(10, 10)
+    vi.advanceTimersByTime(450)
+    n.up(10, 10)
+    expect(n.log).toEqual(['down', 'pressStart:c1', 'hold:c1', 'tap:c1', 'release'])
+  })
+
+  it('카드 밖 data-board-ui(창·손잡이) = 가져가지 않음', () => {
+    const g = setup(sel())
+    g.down(10, 10, new FakeEl({ 'data-board-ui': '' }))
+    expect(g.log).toEqual([])
+  })
+
+  it('카메라 모드가 같이 켜지면(Alt 누르는 중) 카메라가 먼저', () => {
+    const g = setup(sel({ camera: () => true }))
+    g.down(10, 10)
+    g.move(40, 10)
+    g.up(40, 10)
+    expect(g.log).toContain('pan')
+    expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
+  })
+
+  it('두 손가락 = 화면 이동·확대(사각형 아님)', () => {
+    const g = setup(sel())
+    g.down(10, 10, g.bg, 1)
+    g.down(60, 10, g.bg, 2)
+    g.move(10, 40, g.bg, 1)
+    g.move(60, 40, g.bg, 2)
+    g.up(10, 40, g.bg, 1)
+    g.up(60, 40, g.bg, 2)
+    expect(g.log).toContain('pan')
+    expect(g.log.some((x) => x.startsWith('pick') || x.startsWith('tap'))).toBe(false)
+  })
+})
+
+// 기본 모드 두 번 탭 끌기(dblRect, M1(들어가는 법)): 옆 = 고르기 사각형, 위아래 = 확대
+describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+    ;(globalThis as Record<string, unknown>).window = globalThis
+    ;(globalThis as Record<string, unknown>).Element = FakeEl
+  })
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+  const dbl = (g: ReturnType<typeof setup>, t: unknown) => {
+    g.down(50, 50, t)
+    g.up(50, 50, t)
+    g.down(50, 50, t)
+  }
+
+  it('옆으로 = 고르기 사각형(확대·두 번 탭 없음)', () => {
+    const g = setup({ dblRect: () => true, canHold: () => true })
+    dbl(g, g.bg)
+    g.move(65, 55, g.bg)
+    g.move(150, 120, g.bg)
+    g.up(150, 120, g.bg)
+    expect(g.zooms).toEqual([])
+    expect(g.log).toContain('pick:15,5')
+    expect(g.log).toContain('pickEnd:100,70')
+    expect(g.log.some((x) => x.startsWith('dblTap'))).toBe(false)
+  })
+
+  it('위아래(20° 안) = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
+    const g = setup({ dblRect: () => true })
+    dbl(g, g.bg)
+    g.move(52, 70, g.bg)
+    g.move(120, 90, g.bg)
+    g.up(120, 90, g.bg)
+    expect(g.zooms.length).toBe(2)
+    expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
+  })
+
+  it('10px 전에는 정하지 않음, 끌지 않고 떼면 dblTap', () => {
+    const g = setup({ dblRect: () => true })
+    dbl(g, g.bg)
+    g.move(59, 50, g.bg)
+    expect(g.log.some((x) => x.startsWith('pick') || x === 'zoom')).toBe(false)
+    g.up(59, 50, g.bg)
+    expect(g.log).toContain('dblTap:-')
+  })
+
+  it('카메라 모드의 두 번 탭 옆 끌기는 그대로 영역(고르기 아님)', () => {
+    const g = setup({ dblRect: () => true, camera: () => true })
+    dbl(g, g.bg)
+    g.move(90, 52, g.bg)
+    g.up(90, 52, g.bg)
+    expect(g.log).toContain('rectEnd:40,2')
+    expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
   })
 })

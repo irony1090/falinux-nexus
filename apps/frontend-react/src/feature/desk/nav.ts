@@ -28,13 +28,13 @@ export function revealCam(k: { s: number; tx: number; ty: number }, d: { dx: num
   return { s: k.s, tx: k.tx + d.dx * k.s, ty: k.ty + d.dy * k.s }
 }
 
-// 카드가 다 보이도록 옮길 거리(보드 좌표). 이미 보이면 0. 카드가 화면보다 크면 왼쪽 위를 맞춤
-export function revealShift(card: Rect, view: Rect, margin: number): { dx: number; dy: number } {
-  const axis = (a: number, len: number, v: number, vlen: number) => {
-    if (len + margin * 2 >= vlen) return v + margin - a
-    if (a < v + margin) return v + margin - a
+// 카드가 다 보이도록 옮길 거리(보드 좌표). 이미 보이면 0. 카드가 화면보다 크면 왼쪽 위를 맞춤. top = 위 여백(작업H: 탁자는 0, 없으면 margin)
+export function revealShift(card: Rect, view: Rect, margin: number, top = margin): { dx: number; dy: number } {
+  const axis = (a: number, len: number, v: number, vlen: number, lo: number) => {
+    if (len + lo + margin >= vlen) return v + lo - a
+    if (a < v + lo) return v + lo - a
     if (a + len > v + vlen - margin) return v + vlen - margin - (a + len)
     return 0
   }
-  return { dx: axis(card.x, card.w, view.x, view.w), dy: axis(card.y, card.h, view.y, view.h) }
+  return { dx: axis(card.x, card.w, view.x, view.w, margin), dy: axis(card.y, card.h, view.y, view.h, top) }
 }
