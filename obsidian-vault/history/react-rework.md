@@ -55,3 +55,8 @@
 - 사용자: 결정-F = 추천(복사, `cmd/desk`) -> RR7(새 supervisor = 복사). 질문 "다 되면 옛 supervisor 지울 수 있나" -> 가능, 경계 규칙(desk는 옛 supervisor 패키지 import 금지) + 지우기 전 조건을 REF-react-rework "옛 것 지우기"에
 - 사용자: Fable도 쓸 수 있으니 전역으로 고려 + 대화는 Opus, Fable이 필요하면 Claude가 먼저 요청 -> 전역 CLAUDE.md 모델 4단계 표·(모델 전환) 표시·먼저 요청 규칙, 프로젝트 메모리 `fable_model_tier.md`. 계획 다시 짬(`-plan` 전부 새로, S0~S4·F0~F7·M)
 - 세션 끝 vault 정리(사용자 요청, 다음 세션에서 구현 착수): CURRENT의 React 줄을 방향·요구·시안·서버 로직·계획·다음·미정으로 다시 씀. MEMORY·HISTORY 색인 2단화 = 11월 마감 7개 파트를 INDEX로 접음(board-close·socket-reconnect·settings-account·column-flow·account·email·email-pin)
+
+## 2026-12-06 밤 — 작업D(새 카드 자리 = 카메라 쪽)
+- 사용자: 새 카드가 늘 부모 오른쪽 -> 부모 기준 지금 카메라 중심 쪽으로. Claude P1(상하좌우 중 가까운 순서)~P4 추천 -> 구현 -> 사용자 "대각선으론?" -> 여덟 자리 안 -> 사용자 "줄이 굳이 맞을 필요 없어" -> **부모 중심 -> 화면 가운데 선 위**(막히면 같은 방향으로 더 멀리) → `REF-react-rework-s1.md` "자리 계산" 3번
+- 요청 `view`(카드 열기·실행), 프론트 `cardActs` `deskViewCenter()`, 관리 탁자 `place.ts`도 같음. go test·vitest 297·API smoke 3/3 -> 사용자 test1 "맘에 들어" -> 커밋 `f63bdda`, 머지 `89248db`
+
