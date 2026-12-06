@@ -461,7 +461,7 @@ export async function gFolder() {
       await dotMenu(x1, 'run.sh', null)
       await page.locator('[role=menu]').waitFor()
       const off = await page.locator('[role=menu] [aria-disabled=true]').evaluateAll((els) => els.map((e) => e.getAttribute('data-act')))
-      check(`단계 ${level}: 바꾸는 메뉴 비활성`, off.join() === 'vi,cut,rename,remove', off.join())
+      check(`단계 ${level}: 바꾸는 메뉴 비활성${view ? '(+ 프리셋 골라 실행…)' : ''}`, off.join() === (view ? 'execPreset,vi,cut,rename,remove' : 'vi,cut,rename,remove'), off.join())
       await menuItem('edit').click()
       const ed = page.locator('[data-dialog=edit]')
       await waitFor(async () => (await ed.locator('textarea').inputValue()).includes('echo'))

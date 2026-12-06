@@ -8,7 +8,7 @@ import type { DirEntry } from '@/feature/worker/api/worker.api'
 import { entryIcon, isDirLike } from '@/feature/worker/util/workerDir'
 import { infoRows } from './entryText'
 
-export type EntryAct = 'select' | 'view' | 'edit' | 'download' | 'goto'
+export type EntryAct = 'select' | 'execPreset' | 'view' | 'edit' | 'download' | 'goto'
 
 interface Props {
   entries: readonly DirEntry[]

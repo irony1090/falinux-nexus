@@ -72,11 +72,12 @@ export const lookupProcesses = (uids: string[]) =>
   BaseAxios.get<ProcessResponse[]>('/processes/lookup', { params: { uids }, paramsSerializer: { indexes: null } }).then(data).catch(throwCatch)
 
 // 노드 실행. authKey = worker 인스턴스 키(main#sub). 요청 탭이 크기 주인이 됨
-export const execProcess = (body: { nodeId: number; authKey: string; type?: ProcessType; place?: ExecPlace }) =>
+// presetIds = 넣을 환경 변수 프리셋(없음 = 기본 프리셋, 빈 배열 = 없이) — vault REF-user-env.md
+export const execProcess = (body: { nodeId: number; authKey: string; type?: ProcessType; place?: ExecPlace; presetIds?: number[] }) =>
   BaseAxios.post<ExecResponse>('/processes/exec', body).then(data).catch(throwCatch)
 
 // 장비 디렉토리 파일 실행. cmd = 파일 전체 경로 또는 셸·편집 토큰, cwd = 보고 있던 폴더
-export const execWorkerFile = (instance: string, body: { folderId: number; cmd: string; cwd: string; args?: string[]; place?: ExecPlace }) =>
+export const execWorkerFile = (instance: string, body: { folderId: number; cmd: string; cwd: string; args?: string[]; place?: ExecPlace; presetIds?: number[] }) =>
   BaseAxios.post<ExecResponse>(`${workerPath(instance)}/exec`, body).then(data).catch(throwCatch)
 
 // 미등록 process 가져오기

@@ -1,4 +1,4 @@
-import { mdiConsoleLine, mdiContentCopy, mdiContentCut, mdiCheckboxBlankOutline, mdiCheckboxMarkedOutline, mdiDockWindow, mdiFileDocumentEditOutline, mdiFolderNetwork, mdiLanConnect, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js'
+import { mdiConsoleLine, mdiContentCopy, mdiPlayBoxMultipleOutline, mdiContentCut, mdiCheckboxBlankOutline, mdiCheckboxMarkedOutline, mdiDockWindow, mdiFileDocumentEditOutline, mdiFolderNetwork, mdiLanConnect, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js'
 import type { RowMenuItem } from '@/feature/desk/component/dir/RowMenu'
 import { LEVEL } from '@/feature/desk/kinds'
 import type { NodeKind, NodeResponse } from '@/feature/node/api/node.api'
@@ -33,14 +33,15 @@ export const pasteBlock = (mode: ClipMode, nodes: ReadonlyArray<ClipNode>, to: P
 
 // ===== 칸 메뉴(⋮·우클릭) =====
 
-// open = 새 카드(F4-Q1(폴더 두 번 누름)), exec = 실행(선택 1개의 더보기에만)
-export type NodeAct = 'select' | 'open' | 'exec' | 'edit' | 'vi' | 'copy' | 'cut' | 'rename' | 'device' | 'openDir' | 'remove'
+// open = 새 카드(F4-Q1(폴더 두 번 누름)), exec = 실행(선택 1개의 더보기에만), execPreset = 프리셋 골라 실행(REF-user-env.md E7(메뉴 위치))
+export type NodeAct = 'select' | 'open' | 'exec' | 'execPreset' | 'edit' | 'vi' | 'copy' | 'cut' | 'rename' | 'device' | 'openDir' | 'remove'
 
 export interface NodeActOpts {
   level: number // levelOf
   ready: boolean // 탭 id를 받았나(실행·vi는 그 전에 비활성)
   selected: boolean
   openDir?: { online: boolean } // 있으면 "장비 디렉토리 열기"(내 폴더 + 적용 장비)
+  canExec?: boolean // 스크립트 ▸ 실행이 켜지는 조건(프리셋 골라 실행도 같음)
 }
 
 export const nodeActItems = (node: Pick<NodeResponse, 'kind'>, o: NodeActOpts): RowMenuItem<NodeAct>[] => {
@@ -48,6 +49,7 @@ export const nodeActItems = (node: Pick<NodeResponse, 'kind'>, o: NodeActOpts): 
   const script = node.kind === 'SCRIPT'
   const list: Array<RowMenuItem<NodeAct> | false> = [
     { act: 'select', icon: o.selected ? mdiCheckboxBlankOutline : mdiCheckboxMarkedOutline, title: o.selected ? '선택 해제' : '선택' },
+    script && { act: 'execPreset', icon: mdiPlayBoxMultipleOutline, title: '프리셋 골라 실행…', disabled: !o.canExec },
     !script && { act: 'open', icon: mdiDockWindow, title: '새 카드', disabled: o.level < LEVEL.operate },
     script && { act: 'edit', icon: mdiFileDocumentEditOutline, title: ro ? '내용 보기' : '내용 편집' },
     script && { act: 'vi', icon: mdiConsoleLine, title: 'vi로 편집', disabled: ro || !o.ready },

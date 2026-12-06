@@ -25,6 +25,8 @@ type RegisterRequest struct {
 	SubKey string `json:"subKey,omitempty"` // 재접속 시에만 채워짐
 	OS     string `json:"os,omitempty"`     // worker runtime.GOOS(빈 값 = 옛 worker = linux) — WW5(OS 표시)
 	APIKey string `json:"apiKey,omitempty"` // 장비 API 키 — 회원-4(worker 접속 인증), REF-member.md
+	// worker 환경 변수 이름 목록(값은 안 보냄). nil = 옛 worker — 환경 변수 프리셋 탭의 겹침 확인(REF-user-env.md E4(덮어쓰기))
+	EnvNames []string `json:"envNames,omitempty"`
 }
 
 // NormalizeOS는 빈 OS(옛 worker·이전 명부 행)를 linux로 본다.
@@ -311,9 +313,11 @@ type ProcessSpec struct {
 	Cmd  string   `json:"cmd,omitempty"`  // EDIT: 비우면 worker가 $EDITOR 해석
 	Args []string `json:"args,omitempty"`
 	Cwd  string   `json:"cwd,omitempty"`
-	Env  []string `json:"env,omitempty"`  // "KEY=VALUE" 형식
-	Rows uint16   `json:"rows,omitempty"` // 초기 터미널 창 크기
-	Cols uint16   `json:"cols,omitempty"`
+	Env  []string `json:"env,omitempty"` // "KEY=VALUE" 형식
+	// 사용자 환경 변수 프리셋("KEY=VALUE") — worker가 자기 환경에 이미 있는 이름은 빼고 넣음(E4(덮어쓰기)). 옛 worker는 이 필드를 모르니 안 넣음
+	UserEnv []string `json:"userEnv,omitempty"`
+	Rows    uint16   `json:"rows,omitempty"` // 초기 터미널 창 크기
+	Cols    uint16   `json:"cols,omitempty"`
 
 	Direct bool `json:"direct,omitempty"` // 장비 파일을 그대로 실행(형식 변환·확장자 강제 없음, 실행 가능한 파일만) — 폴더-4(실행)
 

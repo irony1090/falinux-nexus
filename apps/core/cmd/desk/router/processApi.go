@@ -93,10 +93,11 @@ func (r *supervisorRouter) lookupProcesses(c echo.Context) error {
 
 // execRequest: POST /processes/exec
 type execRequest struct {
-	NodeID  int64      `json:"nodeId" validate:"required"`
-	AuthKey string     `json:"authKey" validate:"required"`               // worker 인스턴스 키(main#sub). 후보 = GET /workers?nodeId=
-	Type    string     `json:"type" validate:"omitempty,oneof=EXEC EDIT"` // 비우면 EXEC
-	Place   *execPlace `json:"place"`                                     // 터미널 카드 자리(실행한 카드). 없으면 기본 탁자
+	NodeID    int64      `json:"nodeId" validate:"required"`
+	AuthKey   string     `json:"authKey" validate:"required"`               // worker 인스턴스 키(main#sub). 후보 = GET /workers?nodeId=
+	Type      string     `json:"type" validate:"omitempty,oneof=EXEC EDIT"` // 비우면 EXEC
+	Place     *execPlace `json:"place"`                                     // 터미널 카드 자리(실행한 카드). 없으면 기본 탁자
+	PresetIDs *[]int64   `json:"presetIds"`                                 // 환경 변수 프리셋: 없음 = 기본 프리셋, 배열 = 그것만(EXEC만) — REF-user-env.md
 }
 
 // execProcess: EXEC = 조작(20) / EDIT = 편집(30) 이상. 요청 탭이 크기 소유자(router.Exec)
@@ -132,9 +133,13 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 	spot := resolveExecPlace(c, sess.Data.ID, node.OwnerUserID, body.Place, func(parent deskdb.Card) bool {
 		return cardKind(parent).NodeRoot && parent.RootNodeID.Valid && nodeUnder(c, node.ID, parent.RootNodeID.Int64)
 	}, nil)
+	var userEnv []string
+	if protocol.ExecType(body.Type) != protocol.ExecTypeEdit {
+		userEnv = requireRunEnv(c, sess.Data.ID, body.PresetIDs)
+	}
 	EndTx(c) // 인가 끝 — worker를 기다리는 동안 DB 연결을 잡지 않고, 방금 만든 기본 탁자가 카드 넣는 트랜잭션에 보이게
 
-	uid, err := r.Exec(sess.Data.ID, body.AuthKey, protocol.ExecType(body.Type), node, tabID)
+	uid, err := r.Exec(sess.Data.ID, body.AuthKey, protocol.ExecType(body.Type), node, tabID, userEnv)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

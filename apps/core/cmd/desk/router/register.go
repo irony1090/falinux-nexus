@@ -43,6 +43,10 @@ func (r *supervisorRouter) register(conn *transport.Conn, body *protocol.Registe
 		os := protocol.NormalizeOS(body.OS)
 		r.workerOS.Remove(key)
 		r.workerOS.Append(key, os) // workers보다 먼저 — 보이는 worker는 OS도 있게
+		r.workerEnv.Remove(key)
+		if body.EnvNames != nil {
+			r.workerEnv.Append(key, body.EnvNames)
+		}
 		r.workers.Append(key, conn)
 		recordSeen(key, true, os)
 		go r.publishDevice(body.Key)
