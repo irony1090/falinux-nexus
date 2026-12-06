@@ -42,6 +42,7 @@ export interface ExecPlace {
   hash?: string
   parentId?: number
   at?: { x: number; y: number }
+  view?: { x: number; y: number } // OpenCardRequest.view와 같음
 }
 
 export interface ExecResponse {

@@ -2,6 +2,7 @@ package board
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 )
@@ -84,7 +85,7 @@ func TestPlaceAroundParent(t *testing.T) {
 		{"조금 겹쳐도 넘어감", []Rect{parent, {831, 299, 50, 50}}, Point{0, 332}},
 	}
 	for _, c := range cases {
-		if got := Place(size, &parent, nil, c.others); got != c.want {
+		if got := Place(size, &parent, nil, nil, c.others); got != c.want {
 			t.Errorf("%s: %+v, 기대 %+v", c.name, got, c.want)
 		}
 	}
@@ -95,11 +96,11 @@ func TestPlaceStepOff(t *testing.T) {
 	size := Size{400, 300}
 	parent := Rect{0, 0, 400, 300}
 	full := []Rect{parent, {432, 0, 400, 300}, {0, 332, 400, 300}, {-432, 0, 400, 300}, {0, -332, 400, 300}}
-	if got := Place(size, &parent, nil, full); got != (Point{464, 32}) {
+	if got := Place(size, &parent, nil, nil, full); got != (Point{464, 32}) {
 		t.Errorf("한 장 가림: %+v", got)
 	}
 	stair := append(append([]Rect{}, full...), Rect{464, 32, 400, 300})
-	if got := Place(size, &parent, nil, stair); got != (Point{496, 64}) {
+	if got := Place(size, &parent, nil, nil, stair); got != (Point{496, 64}) {
 		t.Errorf("계단: %+v", got)
 	}
 }
@@ -111,7 +112,7 @@ func TestPlaceStairBigCards(t *testing.T) {
 	others := []Rect{parent, {452, 0, 480, 420}, {0, 512, 480, 420}, {-512, 0, 480, 420}, {0, -452, 480, 420}}
 	want := []Point{{484, 32}, {516, 64}, {548, 96}}
 	for i, w := range want {
-		got := Place(size, &parent, nil, others)
+		got := Place(size, &parent, nil, nil, others)
 		if got != w {
 			t.Fatalf("%d번째: %+v, 기대 %+v", i+1, got, w)
 		}
@@ -123,16 +124,16 @@ func TestPlaceStairBigCards(t *testing.T) {
 func TestPlaceAtPartial(t *testing.T) {
 	size := Size{400, 300}
 	others := []Rect{{200, 150, 400, 300}}
-	if got := Place(size, nil, &Point{0, 0}, others); got != (Point{0, 0}) {
+	if got := Place(size, nil, &Point{0, 0}, nil, others); got != (Point{0, 0}) {
 		t.Errorf("일부 겹침: %+v", got)
 	}
 	// 작은 새 카드는 큰 카드를 가리지 않는다
-	if got := Place(Size{100, 100}, nil, &Point{10, 10}, []Rect{{0, 0, 400, 300}}); got != (Point{10, 10}) {
+	if got := Place(Size{100, 100}, nil, &Point{10, 10}, nil, []Rect{{0, 0, 400, 300}}); got != (Point{10, 10}) {
 		t.Errorf("작은 카드: %+v", got)
 	}
 	// at이 부모 주변 규칙보다 먼저
 	parent := Rect{0, 0, 400, 300}
-	if got := Place(size, &parent, &Point{1000, 1000}, []Rect{parent}); got != (Point{1000, 1000}) {
+	if got := Place(size, &parent, &Point{1000, 1000}, nil, []Rect{parent}); got != (Point{1000, 1000}) {
 		t.Errorf("at 우선: %+v", got)
 	}
 	// 같은 자리 카드가 maxShift보다 많아도 끝난다
@@ -140,7 +141,7 @@ func TestPlaceAtPartial(t *testing.T) {
 	for i := range 40 {
 		pile = append(pile, Rect{i * Gap, i * Gap, 400, 300})
 	}
-	Place(size, nil, &Point{0, 0}, pile)
+	Place(size, nil, &Point{0, 0}, nil, pile)
 }
 
 func TestHistory(t *testing.T) {
@@ -264,5 +265,44 @@ func TestFolderless(t *testing.T) {
 		if k.Folderless(true) {
 			t.Errorf("%s: node가 있는데 Folderless", name)
 		}
+	}
+}
+
+// 작업D: 화면 가운데(view) 방향으로 — 부모 안·없음 = 오른쪽, 상하좌우는 그대로, 대각선은 선 위
+func TestPlaceTowardView(t *testing.T) {
+	size := Size{400, 300}
+	parent := Rect{0, 0, 400, 300}
+	cases := []struct {
+		name string
+		view *Point
+		want Point
+	}{
+		{"view 없음 = 오른쪽", nil, Point{432, 0}},
+		{"부모 안 = 오른쪽", &Point{200, 150}, Point{432, 0}},
+		{"정왼쪽", &Point{-1000, 150}, Point{-432, 0}},
+		{"정위", &Point{200, -900}, Point{0, -332}},
+		{"정아래", &Point{200, 1200}, Point{0, 332}},
+		// 중심 (200,150) -> (-900,-300): 왼쪽 변으로 나감 t = 432/(1100/L) -> 세로 = 150 - 432*450/1100 = -26.7 -> 왼쪽 위 = (-432, -177)
+		{"왼쪽 위 비스듬히 = 선 위", &Point{-900, -300}, Point{-432, -177}},
+	}
+	for _, c := range cases {
+		if got := Place(size, &parent, nil, c.view, []Rect{parent}); got != c.want {
+			t.Errorf("%s: %+v, 기대 %+v", c.name, got, c.want)
+		}
+	}
+	// 막히면 같은 방향으로 더 멀리: 결과는 아무것과도 안 겹치고, 중심이 선 위(1px 안)이며 처음 자리보다 멀다
+	view, blocker := Point{-1000, 400}, Rect{-432, 0, 400, 300}
+	got := Place(size, &parent, nil, &view, []Rect{parent, blocker})
+	r := Rect{got.X, got.Y, size.W, size.H}
+	if r.overlaps(parent) || r.overlaps(blocker) {
+		t.Errorf("막힘: 겹침 %+v", got)
+	}
+	gx, gy := float64(got.X+200)-200, float64(got.Y+150)-150
+	if cross := gx*(400-150) - gy*(-1000-200); math.Abs(cross)/math.Hypot(1200, 250) > 1 || gx >= -432 {
+		t.Errorf("막힘: 선 밖이거나 안 멀어짐 %+v", got)
+	}
+	// at이 있으면 view는 안 봄
+	if got := Place(size, &parent, &Point{5000, 5000}, &Point{-1000, 0}, []Rect{parent}); got != (Point{5000, 5000}) {
+		t.Errorf("at 우선: %+v", got)
 	}
 }

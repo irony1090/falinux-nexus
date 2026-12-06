@@ -56,6 +56,11 @@ export const dragPos: ReadStore<DragPoint> = pos
 // ===== 탁자 보드(빈 곳에 놓을 때 좌표 바꾸기·가장자리 카메라 밀기) =====
 let boardOf: () => BoardHandle | null = () => null
 export const setDeskBoard = (get: () => BoardHandle | null) => void (boardOf = get)
+// 지금 화면 가운데(탁자 좌표, 정수) — 새 카드를 부모의 카메라 쪽에 놓게 서버에 보냄(작업D)
+export const deskViewCenter = () => {
+  const v = boardOf()?.viewCenter()
+  return v ? { x: Math.round(v.x), y: Math.round(v.y) } : undefined
+}
 
 // ===== 다른 카드의 놓을 곳 =====
 const targets = new Set<DropTarget>()

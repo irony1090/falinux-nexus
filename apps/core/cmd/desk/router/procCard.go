@@ -83,6 +83,7 @@ type execPlace struct {
 	Hash     string     `json:"hash"`
 	ParentID *int64     `json:"parentId"`
 	At       *cardPoint `json:"at"`
+	View     *cardPoint `json:"view"` // 실행한 사람 화면 가운데(작업D, cardOpenRequest.View와 같음)
 }
 
 // execSpot: 실행 전에 확인해 둔 자리. was = 부모 카드가 있던 자리(그 사이 닫혀도 그 근처에 놓음, 카드-라(부모가 닫혔으면)).
@@ -92,6 +93,7 @@ type execSpot struct {
 	parentID *int64
 	was      *board.Rect
 	at       *board.Point
+	view     *board.Point
 	zone     pgtype.Int8
 }
 
@@ -136,6 +138,7 @@ func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, u
 		}
 		spot.at = &board.Point{X: place.At.X, Y: place.At.Y}
 	}
+	spot.view = viewPoint(place.View)
 	if place.ParentID == nil {
 		if !acc.owner {
 			panic(web.Err(403, "방문자는 열려 있는 카드에서만 실행할 수 있습니다"))
@@ -190,7 +193,7 @@ func dirNode(folderID int64) pgtype.Int8 {
 // spotOnBoard: 그 탁자에서 새 카드가 놓일 자리와 구역(S1 자리 계산). 탁자 행을 잠근 뒤에 부를 것.
 // 기준 = at / 부모 카드(지금도 있으면) / was(부모가 있던 자리) / 모아 보기 카드.
 // pin = 방문자가 만든 카드가 놓여야 하는 구역 — 그 안으로 밀어 넣는다(크기가 줄 수 있음). 그 사이 구역이 지워졌으면 그냥 놓인 자리의 구역
-func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at *board.Point, pin pgtype.Int8) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
+func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
 	cards, err := q.ListCards(ctx, boardID)
 	if err != nil {
 		return board.Rect{}, pgtype.Int8{}, pgtype.Int8{}, err
@@ -216,7 +219,7 @@ func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind boa
 	if anchor == nil {
 		anchor = root
 	}
-	p := board.Place(size, anchor, at, others)
+	p := board.Place(size, anchor, at, view, others)
 	rect := board.Rect{X: p.X, Y: p.Y, W: size.W, H: size.H}
 	if z, ok := findZone(zones, pin); ok {
 		rect = board.FitZone(rect, kind.Min, zoneRect(z))
@@ -230,7 +233,7 @@ func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind boa
 // 이미 카드가 있으면(실행과 고아 안전망이 겹침) 그 카드를 돌려준다 — process 1 : 카드 1은 process_uid UNIQUE가 지킨다
 func insertProcCard(ctx context.Context, q *deskdb.Queries, b deskdb.Board, uid string, spot execSpot, createdBy int64) (deskdb.Card, error) {
 	kind := board.Kinds[board.KindTerminal]
-	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.zone)
+	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.view, spot.zone)
 	if err != nil {
 		return deskdb.Card{}, err
 	}
@@ -495,7 +498,7 @@ func moveLiveProcCards(c echo.Context, from, def deskdb.Board) []deskdb.Card {
 		if card.SnapSlot.Valid { // 맞춘 카드는 맞추기 전 크기로 옮겨진다(MoveCardToBoard)
 			size = board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
 		}
-		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, pgtype.Int8{})
+		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, nil, pgtype.Int8{})
 		if err == nil {
 			card, err = q.MoveCardToBoard(ctx, deskdb.MoveCardToBoardParams{ID: card.ID, BoardID: def.ID, X: int32(rect.X), Y: int32(rect.Y), ZoneID: zone})
 		}

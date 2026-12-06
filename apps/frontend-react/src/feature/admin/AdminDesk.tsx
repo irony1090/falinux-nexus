@@ -102,7 +102,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         setCards((cs) => {
           if (cs.some((c) => c.key === key)) return front(cs, key)
           const size = spec.kindOf(key).def, par = cs.find((c) => c.key === (from ?? LIST_KEY)) ?? null
-          const at = place(size, par, null, cs)
+          const at = place(size, par, null, cs, board.current?.viewCenter() ?? null)
           return [...cs, { key, ...at, ...size, parent: par?.key ?? null }]
         })
         pending.current = key
