@@ -56,3 +56,15 @@
 - `ProcessTerminal.vue`: `onMounted` 연결·`onBeforeUnmount` 해제, `.ProcessTerminal { touch-action: pan-x }`
 - 헤드리스 11/11(`touch/swipe.html`·`swipe.mjs`): 손가락 아래 = 스크롤백 위 / 위 = 아래 / 페이지 안 움직임 / 쓸기는 포커스 안 함 / 탭은 포커스 / 관성 / 가로 쓸기 무시 / 스크롤바 드래그 유지 / 크기 고정 = 작은 쓸기는 상자만, 상자 끝 뒤 스크롤백 / alt 화면 = 화살표 키
 - 확인 함정: 테스트 상자보다 터미널이 크면 스크롤바 slider가 잘린 영역에 있어 터치가 안 닿음(실제 앱은 fit으로 맞춤)
+
+## 작업G(터치로 터미널 안 끌기) — 2026-12-06 React (사용자: herdr 분할선을 터치로 끌어 크기 조절)
+| 항목 | 내용 |
+|---|---|
+| 몸짓 | **움직이지 않고 400ms(`HOLD_MS`) 누른 뒤 끌기 = 마우스 끌기**. 그 전에 10px 움직이면 지금처럼 쓸어서 스크롤. Android 길게 누름 메뉴(약 500ms)보다 먼저 |
+| 조건 | 앱이 마우스 모드(`term.modes.mouseTrackingMode !== 'none'`)일 때만. 아니면 길게 눌러도 지금처럼(T2(마우스 모드 아닐 때)) |
+| 보냄 | 손가락 아래 요소에 합성 `MouseEvent` mousedown(buttons 1) -> mousemove(buttons 1) -> mouseup — 휠과 같은 방식, xterm이 SGR 보고(`ESC[<0;x;yM` · `ESC[<32;..M` · `ESC[<0;..m`)로 바꿈 |
+| 표시 | 손가락 아래 원(`[data-term-touch-drag]`, 36px, 흰 테두리) + `navigator.vibrate(15)` (T3(표시)) |
+| 함정 | xterm은 mousedown에서 입력칸 `focus()` -> 닫혀 있던 키보드가 뜰 수 있어 원래 포커스가 아니었으면 바로 blur(작업F와 같은 이유, `REF-mobile-viewport.md` 9절). 끄는 동안 `contextmenu`·`selectstart`를 막음(Android 길게 누름 글자 선택) |
+| 파일 | React `feature/process/util/touchScroll.ts` `bindTouchScroll`(`startDrag`·`endDrag`). 터미널 몸통은 `data-board-ui`라 탁자 몸짓이 안 가져감(길게 눌러도 탁자 메뉴 없음) |
+| 확인 | headless(실제 xterm + CDP 터치, 시험 페이지는 scratchpad `touchdrag/`, 세션 한정) 7/7: 길게 누름 끌기 = 누름·끌기·뗌 보고 · 원 표시·지움 · 끈 뒤 포커스 없음 · 빠른 쓸기 = 휠 보고만 · 마우스 모드 꺼짐 = 보고 없음 · 짧게 누르고 옆으로 = 누름 없음. 사용자 폰(herdr) 확인 대기 |
+

@@ -13,3 +13,7 @@
 
 ## 2026-10-19(2)
 - 사용자 실기기 확인: 안 나(쓸어서 스크롤) "잘돼" -> 파트(터미널 터치 스크롤) 마감, `INDEX-term-touch.md`로 접음, 코드(`ProcessTerminal.vue`·`touchScroll.util.ts`)+vault 한 커밋. 확인용 노드 215·216은 남겨 둠
+
+## 2026-12-06 저녁 — 작업G(터치로 터미널 안 끌기)
+- 사용자 "herdr 분할선을 터치로 끌어 크기 조절" -> 추천안 T1~T3 그대로(길게 누른 뒤 끌기·마우스 모드일 때만·원 + 진동) -> `touchScroll.ts`에 구현, headless 7/7 → REF "작업G". 사용자 폰 확인 대기
+- 사용자 test1 폰 확인 "크기변경 잘돼" -> 커밋 `854e031`(`feat/term-touch-drag`), master 머지
