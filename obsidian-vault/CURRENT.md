@@ -1,22 +1,20 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-06 밤, 작업D·F·G 마감 → 다음 = 작업E 시안)
-1. **작업E(선택 모드 + 길게 눌러 토글) 시안을 만든다** — 사용자 "다음으로 넘어가도 될 듯"(12-06 밤). 결정은 전부 `REF-select-mode.md`(S1~S4·M1~M4·G1~G4·K3, 초록, 헤더 잡고 같이 옮기기). 시안 = Design 캔버스(작업C 시안 방식), 찰떡 규칙 `REF-design-chaltteok.md`·흐름까지 보이기(메모리 `feedback_mockup_show_flow`). 사용자 확인 뒤 구현 계획 표(난이도·모델·herdr)
-2. 집 서버 묶음 `build/home-update/261206-userenv`(작업C) = 사용자 배포 대기. "배포 했어" 하면 curl로 공개 `index.html`(nexus·direct)이 `index-25_waYaE.js`인지 확인하고 `REF-home-deploy-updater.md` "12-06 저녁 환경 변수 프리셋 묶음" 결과 줄 채움. 작업D·F·G·E는 다음 묶음(작업E까지 끝나고 한 번 — 사용자가 따로 말하면 그때). 푸시 안 함(요청 때 `git push origin master master:refs/heads/dev`)
-3. 대화 모델 = Opus
+## 세션 시작 시 먼저 할 것 (12-06 밤, 작업E·작업H 마감·머지 끝)
+1. 없음 — 사용자 지시를 기다린다(사용자 "다음 작업이 더 있어"). 새 작업을 받으면 이해 조율부터
+2. 집 서버 묶음 `build/home-update/261206-userenv`(작업C) = 사용자 배포 대기. "배포 했어" 하면 curl로 공개 `index.html`(nexus·direct)이 `index-25_waYaE.js`인지 확인하고 `REF-home-deploy-updater.md` "12-06 저녁 환경 변수 프리셋 묶음" 결과 줄 채움. 작업D·F·G·E·H는 다음 묶음(사용자가 말할 때). 푸시 안 함(요청 때 `git push origin master master:refs/heads/dev`)
+3. 대화 모델: 12-06 밤 사용자가 `/model`로 **Fable**로 바꿈(새 세션 기본으로도 저장됨). Fable로 할 일(작업E 4·5번)은 끝 -> **Opus로 돌아가자고 말함**(기본 = Opus), 다음 작업이 최상 난이도면 그대로
 
 ## 열린 질문 (답을 못 받은 것)
-| 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
-|---|---|---|---|---|
-| Q1(두 번 탭 방향) | 두 번 탭 후 처음 10px 방향이 세로 20° 안이면 확대, 밖이면 영역 — "한번 써보고 확인" | 판정 각도·거리가 폰 손맛에 맞는지. 답에 따라 `AREA_AXIS`·`DECIDE_PX` 조정. **작업E가 같은 판정을 기본 모드에도 씀** -> 작업E 확인 때 같이 물으면 좋음 | 그대로 추천 — 사용자 폰 확인 대기(급하지 않음) | `REF-camera-mode.md` 결정 표 Q1 |
+없음 (Q1(두 번 탭 방향) = 12-06 밤 "판정 좋아"로 확정)
 
 ## 하던 일 / 다음 한 걸음 (12-06 밤)
 - **12-06 저녁~밤 사용자 요청 4개 — 순서 확정(사용자 "이대로")**: 1 작업F(폰 키보드 다시 뜸) -> 2 작업G(터치로 터미널 안 끌기) -> 3 작업D(새 카드 자리 = 카메라 쪽) -> 4 작업E(선택 모드). 작업마다 브랜치·test1 확인 뒤 커밋·`--no-ff` 머지
   - 작업F 마감: 커밋 `bfb3e7b`·머지 `545092f` → `REF-mobile-viewport.md` 9절(키보드 닫힌 채 터치하면 터미널 포커스 blur, `kbFocus.ts`)
   - 작업G 마감: 커밋 `854e031`·머지 `4d7dc42` → `REF-term-touch.md` "작업G"(마우스 모드 앱에서 400ms 길게 누른 뒤 끌기 = 합성 마우스 끌기)
   - 작업D 마감: 커밋 `f63bdda`·머지 `89248db` → `REF-react-rework-s1.md` "자리 계산" 3번(부모 중심 -> 화면 가운데 선 위), 이력 `history/react-rework.md` 맨 끝
-  - **작업E 다음**: `REF-select-mode.md` "다음 할 것"
-- 개발 desk 8022 = 작업D 서버 코드로 재시작(12-06 밤), desk worker 다시 붙음(로그 scratchpad `dev/desk-worker.log`). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
+  - **작업E 마감 + 작업H(맞춤 여백 줄이기, 12-06 밤 추가 요청) 마감**: 브랜치 `feat/select-mode` 커밋 -> master `--no-ff` 머지(해시 = 아래 "git" 줄 또는 `git log`), 푸시·빌드 안 함 → `REF-select-mode.md` · `REF-camera-mode.md` "맞춤 여백 줄이기 — 작업H". herdr 칸 w7:p6 = 시험 칸(끝, 쉬는 중)
+- 개발 desk 8022 = **작업E 서버 코드로 재시작(12-06 20:39)**, desk worker 다시 붙음(로그 scratchpad `dev/desk-worker.log`). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
 - **작업C 마감**: 브랜치 `feat/user-env` -> 커밋 `68ca40e` -> master `--no-ff` 머지 `e35d7d8`(사용자 test1 확인 뒤 "커밋 머지 배포까지"). 빌드 `build/261206-userenv`(test3) · `build/261206-userenv-win` · 묶음 `build/home-update/261206-userenv`(169개, 마이그레이션 00008은 desk 시작 때 goose 자동)
 - 작업C 시안 = https://claude.ai/artifact/QNziEYSMwwoEp3b2xCApvj (작업E 시안을 만들 때 같은 방식 참고)
 - 이전 마감(작업A·B) = `INDEX-desk-1205.md`

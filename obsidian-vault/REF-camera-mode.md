@@ -70,3 +70,21 @@
 - **축소 지도**: `MiniMap` onPointerMove는 `hasPointerCapture`일 때만(전엔 `e.buttons`만 봐서 다른 데서 시작한 끌기가 지나가면 카메라가 뜀, 옛 버그가 밀기 띠와 겹쳐 드러남)
 - 오른쪽 Alt 누른 채 끌기 = 기존 Alt 끌기로 움직임 그대로(`altKey`는 좌우 구분 없음, 사용자 "추천대로")
 - 알려진 것(BACKLOG): 끄는 중 `pointercancel`도 `drop()` — 그전부터 있던 동작
+
+## 맞춤 여백 줄이기 — 작업H (12-06 밤 결정, 구현 전)
+사용자: "포커스 드래그, 상단은 마진 없어야 될 것 같아. 확대가 덜 된 느낌. Ctrl+Alt+N, 헤더 더블탭도 모두"
+
+| 동작 | 그전 | 정한 것 |
+|---|---|---|
+| 카메라 모드 영역 끌기(`fitArea` -> 보드 `show`) | 영역 바깥 보드 12px(`FOCUS_PAD`) + 화면 사방 48px(폭 600 미만 16px, `camera.ts` `fit`), 화면 가운데 | **위 0, 옆·아래 12px, 늘 위에 붙임** |
+| 머리 띠 두 번 탭(`fitWidthOn`) | 옆 12px, 세로로 다 들어가면 세로 가운데·넘치면 위 12px | **위 0, 늘 위에 붙임**(옆 12px 그대로) |
+| Ctrl+Alt+숫자·화살표(`Table.tsx` `pick` -> `nav.ts` `revealShift`, `REVEAL_MARGIN` 24) | 배율 유지, 화면 밖일 때만 이동, 사방 24px | **위 여백만 0**(배율 유지·이미 보이면 안 움직임·옆·아래 24px 그대로) |
+
+- 질문 이름: 위-1(위 정렬) = 늘 위에 붙임 / 위-2(옆·아래 여백) = 영역 끌기 12px / 위-3(Ctrl+Alt 이동) = 여백만 0
+- `show`는 전체 보기·메뉴 `전체 보기`도 씀 -> 영역 맞춤만 바뀌게 따로 계산(전체 보기 여백은 그대로)
+- **구현 끝(12-06 21:15, 커밋 전)**: `CameraTools.tsx` `FIT_SIDE` 12 · `fitArea`(보드 `show` 대신 직접 계산해 `restoreCam`) · `fitWidthOn`(늘 `ty = -r.y * s`) / `nav.ts` `revealShift(card, view, margin, top = margin)` · `Table.tsx`·`AdminDesk.tsx`가 `top` 0으로 부름(관리 탁자도 같이). typecheck·vitest 311 통과. 브랜치 = `feat/select-mode`에 같이
+- **화면 시험 끝(12-06 21:25, Sonnet high 칸)**: `f6-gesture.mjs` 새 묶음 J(맞춤 여백) 28/28(영역 700x100 = 위 0·옆 12·배율 1.966 / 150x600 = 위 0·아래 12 / 머리 띠 두 번 = 위 0 / Ctrl+Alt = 위 0·아래 24·보이면 그대로 / `전체 보기`는 그전 여백) · G 112 · I 34 · `f2-desk` `ONLY=cam,keys` 42. 기대값을 새 동작으로 고친 곳 = `f6-gesture`(G5·G7·G9·GA3·I3) · `f2-desk`(`fitWidthOk`·Ctrl+Alt+위) · `f5-overlap`(작은·큰 카드) · `f7-frame`(머리 띠 두 번). 스크린샷 `scripts/check/out/f6g-look-fit-*.png` 메인이 봄(정상)
+- **마감(12-06 밤)**: 사용자 test1 확인 "좋아 맘에든다" -> 작업E와 같이 커밋·머지. Q1(두 번 탭 방향)도 "판정 좋아"로 확정
+- 작업H와 무관한 낡은 시험(고치지 않음, `BACKLOG.md`에 적음): `f5-overlap` "두 손가락을 같이 옮기면 탁자 이동"이 두 배(80,-160) — 멈추지 않고 떼서 12-04 두 손가락 관성(Q6·Q7)이 더해진 것으로 봄(`f10` T4도 같은 일로 멈춤 구간을 넣음, 옛 코드로 돌려 확인하지는 않음) / `f7-frame` 새 카드 자리 5개(작업D "카메라 쪽" 뒤 기대값 낡음) · `button[aria-label="축소"]` 없음(배율 알약 바뀐 뒤 낡음)
+- 시험: 단위 시험(`nav.test.ts` 등) + `f6-gesture.mjs` 영역 맞춤 항목 기대값(가운데 ±30px -> 위 0·옆 12px)
+

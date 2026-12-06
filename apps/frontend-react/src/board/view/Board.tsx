@@ -82,6 +82,11 @@ export interface BoardProps {
   selecting?: ReadonlySet<string> // GP9 선택 모드(있으면 켜짐): 탭 = onToggle, 고를 수 있는 항목을 누르고 움직이면 고른 것 전부 같이 끌기, 드래그 유지 메뉴 없음
   canSelect?(id: string): boolean // 선택 모드에서 고를 수 있는 항목(없으면 전부)
   onToggle?(id: string): void // 고르기·풀기. 안 고른 항목을 끌기 시작해도 부름(같이 옮김, C4 Q1)
+  // 탁자 방식 선택 모드(selecting과 같이 씀, vault REF-select-mode.md): 카드 안 누름을 전부 보드가 가져감(몸통 data-board-ui도) · canGrab 자리를 끌어야 옮김(고른 항목이면 고른 것 전부, 아니면 그 항목만) · 그 밖 끌기 = 고르기 사각형 · 바탕 탭 = onSelectNone · 바탕 드래그 유지 메뉴는 그대로 · 체크 표시 대신 look.select 고리
+  selectGrab?: boolean
+  dblSelect?: boolean // 선택 모드가 아닐 때 두 번 탭 끌기: 옆이면 고르기 사각형(onSelectRect, 사용처가 선택 모드를 켬), 위아래면 확대
+  onSelectRect?(ids: string[]): void // 고르기 사각형을 뗌: 걸친 항목 중 canSelect인 것(없으면 빈 배열)
+  onSelectNone?(): void // 선택 모드 바탕 탭
   arranging?: string // GP4 이동·크기 상태 항목: 누르고 움직이면 바로 끌기 + 크기 손잡이
   onArrangeEnd?(next?: string, tapped?: string): void // 이동·크기 상태 끝(바깥 탭·Esc, 그 탭의 결과는 실행 안 함 QC2). next = 다른 항목을 탭·끌어 그 항목으로 넘김(C4 Q8), tapped = 탭한 항목(넘겨받지 못해도)
   arrangeOf?(id: string, target: Element | null): string | undefined // C4 Q8: 이동·크기 상태에서 이 자리를 누르면 넘겨받을 항목(없으면 = 넘기지 않음, 탭 = 상태 끝)
@@ -177,7 +182,7 @@ export function Board(p: BoardProps) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [rsz, setRsz] = useState<Rsz | null>(null)
   const [extLanding, setExtLanding] = useState<readonly Rect[]>([]) // 다른 보드에서 끌어온 카드의 놓일 자리(showLanding)
-  const [area, setArea] = useState<{ a: Pt; b: Pt } | null>(null) // 카메라 모드 영역 그리기(보드 기준 화면 px)
+  const [area, setArea] = useState<{ a: Pt; b: Pt; pick: boolean } | null>(null) // 카메라 모드 영역·고르기 사각형(보드 기준 화면 px)
   const [hover, setHover] = useState<string>()
   const anim = useRef({ raf: 0, on: false })
   const fling = useRef({ raf: 0, on: false })
@@ -345,6 +350,12 @@ export function Board(p: BoardProps) {
   const picking = (id: string) => {
     const s = S.current
     return !!s.p.selecting && s.p.canSelect?.(id) !== false && s.p.items.some((x) => x.id === id)
+  }
+  const grabSelNow = () => !!S.current.p.selecting && !!S.current.p.selectGrab // 탁자 방식 선택 모드(핸들러용, 지금 값)
+  // 고르기 사각형(보드 좌표)에 걸친 항목 중 고를 수 있는 것
+  const hitBy = (a: Pt, b: Pt) => {
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), s = S.current
+    return s.p.items.filter((it) => it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0 && s.p.canSelect?.(it.id) !== false).map((it) => it.id)
   }
   // C4 Q8: 이동·크기 상태에서 다른 항목을 누름 = 넘겨받을 항목(지금 항목·그 묶음이면 없음)
   const arrNext = (id: string | undefined, target: Element | null) => {
@@ -805,7 +816,7 @@ export function Board(p: BoardProps) {
       pressStart: (id, target, at, _touch, dbl) => {
         const s = S.current, p = s.p, h = p.pressHint?.(id, target) ?? { tap: !!id, dbl: false } // GR1(2026-11-27 사용자): 고리는 기본으로 어디서나(버튼·입력칸 제외 = gesture ctl)
         // 보드가 실제로 부르는 것만 켜짐: 누르고 있기 = 메뉴가 있는 보드, 두 번 탭 = onDoubleTap을 부르는 때(선택 모드·자석 제외)
-        const spot = h && { ...h, hold: p.menuFor && !p.selecting ? h.hold : undefined, dbl: h.dbl && !!p.onDoubleTap && !p.selecting && !s.magnet }
+        const spot = h && { ...h, hold: p.menuFor && (!p.selecting || p.selectGrab) ? h.hold : undefined, dbl: h.dbl && !!p.onDoubleTap && !p.selecting && !s.magnet }
         if (dbl) {
           pressing.current = { on: true } // 두 번째 누름 = 두 번 탭 유지는 어디서나(자리와 상관없이)
           press.current?.second(at, spot)
@@ -846,10 +857,10 @@ export function Board(p: BoardProps) {
         const size = s.p.onLift?.(id)
         const off = size ? { x: (w.x - it.x) * (size.w / (it.w || 1)), y: Math.min(w.y - it.y, size.h - 1) } : { x: w.x - it.x, y: w.y - it.y }
         const hb = el.getBoundingClientRect()
-        // GP9: 고른 것 전부 같이(안 고른 항목을 집으면 고르면서 같이)
-        const sel = picking(id) ? s.p.selecting! : undefined
-        if (sel && !sel.has(id)) s.p.onToggle?.(id)
-        const group = (sel ? [...sel] : s.p.carryOf?.(id) ?? []).filter((x) => x !== id && s.p.items.some((i) => i.id === x))
+        // GP9: 고른 것 전부 같이(안 고른 항목을 집으면 고르면서 같이). 탁자 방식(selectGrab)은 안 고른 항목을 집으면 그 항목만(REF-select-mode Q2(고르지 않은 카드 헤더))
+        const all = picking(id) && !(s.p.selectGrab && !s.p.selecting!.has(id)) ? s.p.selecting! : undefined
+        if (all && !all.has(id)) s.p.onToggle?.(id)
+        const group = (all ? [...all] : s.p.carryOf?.(id) ?? []).filter((x) => x !== id && s.p.items.some((i) => i.id === x))
         trackOver({ id, off, x: w.x - off.x, y: w.y - off.y, at, origin: { x: hb.left, y: hb.top }, land: false, group, q: screenScale(el) })
         press.current?.grab(at, 'move') // GR2 옮기는 중 = 꺾쇠 4개가 손가락을 따라감
       },
@@ -887,7 +898,7 @@ export function Board(p: BoardProps) {
         if (pressing.current.on) press.current?.tap()
         pressing.current = { on: false }
         // GP9 선택 모드: 고를 수 있는 항목 탭 = 고르기·풀기, 그 밖(바탕·창 등) = 아무 일 없음
-        if (s.p.selecting) return void (id && picking(id) && s.p.onToggle?.(id))
+        if (s.p.selecting) return void (id ? picking(id) && s.p.onToggle?.(id) : s.p.selectGrab && s.p.onSelectNone?.())
         // QC2: 이동·크기 상태 밖을 탭 = 상태만 끝(그 탭의 선택·들어가기는 없음). C4 Q8: 넘겨받을 항목이면 그 항목으로 넘김
         if (s.p.arranging && id !== s.p.arranging && !(id && s.p.items.find((x) => x.id === id)?.follow === s.p.arranging)) return void s.p.onArrangeEnd?.(arrNext(id, target), id)
         const w = toWorld(s.cam, at)
@@ -994,21 +1005,23 @@ export function Board(p: BoardProps) {
         edgeAt(at, () => H.resizeMove(dx, dy))
       },
       // 시작점은 보드 좌표로 둠: 가장자리 밀기로 카메라가 움직여도 그린 곳에 남음
-      rectMove: (a, b) => {
+      rectMove: (a, b, pick) => {
         const k = S.current.cam
         if (!k) return
         areaW ??= toWorld(k, a)
-        setArea({ a: toScreen(k, areaW), b })
-        edgeAt(b, () => H.rectMove?.(a, b))
+        setArea({ a: toScreen(k, areaW), b, pick })
+        edgeAt(b, () => H.rectMove?.(a, b, pick))
       },
-      rectEnd: (a, b, cancel) => {
+      rectEnd: (a, b, cancel, pick) => {
         edgeOff()
         setArea(null)
         const k = S.current.cam, w0 = areaW
         areaW = null
         if (!k) return
         const p0 = w0 ?? toWorld(k, a), s0 = toScreen(k, p0)
-        if (cancel || Math.max(Math.abs(b.x - s0.x), Math.abs(b.y - s0.y)) < AREA_MIN) return void S.current.p.onArea?.(null)
+        const small = cancel || Math.max(Math.abs(b.x - s0.x), Math.abs(b.y - s0.y)) < AREA_MIN
+        if (pick) return void (small || S.current.p.onSelectRect?.(hitBy(p0, toWorld(k, b)))) // 너무 작은 사각형 = 아무 일 없음(모드도 안 켬)
+        if (small) return void S.current.p.onArea?.(null)
         const p1 = toWorld(k, b)
         S.current.p.onArea?.({ x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y), w: Math.abs(p1.x - p0.x), h: Math.abs(p1.y - p0.y) })
       },
@@ -1026,15 +1039,17 @@ export function Board(p: BoardProps) {
     // carry = 이동·크기 상태 항목(묶음을 따라 움직이는 항목이면 그 앞 항목)만 바로 끌기(GP4)
     const carry = (id: string, target: Element | null) => {
       const s = S.current, a = s.p.arranging
+      if (grabSelNow()) return s.p.mode === 'edit' && s.p.canDrag?.(id) !== false && !!s.p.canGrab?.(id, target) // 고르지 못하는 항목도 잡는 자리로는 옮김
       if (picking(id)) return s.p.mode === 'edit' && s.p.canDrag?.(id) !== false
       if (s.p.mode === 'edit' && !s.p.selecting && s.p.canDrag?.(id) !== false && s.p.canGrab?.(id, target)) return true
       return !!a && s.p.mode === 'edit' && (id === a || s.p.items.find((x) => x.id === id)?.follow === a || !!arrNext(id, target))
     }
     const detach = attachGestures(el, H, {
       panFromControls: () => !!S.current.magnet || !!S.current.p.panFromControls, isolateScroll: () => !S.current.magnet, inertia: () => S.current.p.inertia ?? DEFAULT_INERTIA,
-      canHold: () => !!S.current.p.menuFor && !S.current.p.selecting, carry, holdMs: () => S.current.tune.holdMs, dblMs: () => S.current.tune.dblMs,
+      canHold: () => !!S.current.p.menuFor && (!S.current.p.selecting || !!S.current.p.selectGrab), carry, holdMs: () => S.current.tune.holdMs, dblMs: () => S.current.tune.dblMs,
       liftSlop: (id) => S.current.p.grabSlop?.(id) ?? 0,
       camera: () => !!S.current.p.camMode, rectArmed: () => !!S.current.p.areaArmed,
+      select: grabSelNow, dblRect: () => !!S.current.p.dblSelect && !S.current.p.selecting,
     })
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons) return
@@ -1079,7 +1094,7 @@ export function Board(p: BoardProps) {
     let ctxOff: (() => void) | undefined
     const ctxMenu = (e: MouseEvent) => {
       const s = S.current, type = (e as PointerEvent).pointerType
-      if (ctxOff || !s.cam || !s.p.menuFor || s.p.selecting || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
+      if (ctxOff || !s.cam || !s.p.menuFor || (s.p.selecting && !s.p.selectGrab) || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
       const tg = e.target instanceof Element ? e.target : null
       if (tg?.closest('[data-board-ui], input, textarea, select, button, a[href]')) return
       const id = closestIn(el, tg, '[data-board-item]')?.getAttribute('data-board-item') ?? undefined
@@ -1205,6 +1220,14 @@ export function Board(p: BoardProps) {
   }, [p.grid, p.items, drag, rsz, extLanding, p.selected, p.selecting, p.expanded, p.settle])
 
   const focus = useMemo(() => new Set([p.selected, hover].filter((x): x is string => !!x)), [p.selected, hover])
+  // 탁자 방식 선택 모드: 그리는 고르기 사각형에 걸린 항목(뗄 때 고를 것)을 미리 고리로 보임
+  const grabSel = !!p.selecting && !!p.selectGrab
+  const areaHit = useMemo(() => {
+    if (!area?.pick || !cam || Math.max(Math.abs(area.b.x - area.a.x), Math.abs(area.b.y - area.a.y)) < AREA_MIN) return undefined // 너무 작으면 떼도 안 고름
+    const a = toWorld(cam, area.a), b = toWorld(cam, area.b), x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y)
+    return new Set(p.items.filter((it) => it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0 && p.canSelect?.(it.id) !== false).map((it) => it.id))
+  }, [area, cam, p.items, p.canSelect])
+  const landLook = grabSel ? { ...look.landing, fill: look.select.fill, border: look.select.color } : look.landing
   // BU2: 처음 그릴 때 있던 항목은 0(애니메이션 없음), 그 뒤 생긴 항목은 생긴 시각
   const now = typeof performance === 'undefined' ? 0 : performance.now()
   if (vp && cam) {
@@ -1225,13 +1248,13 @@ export function Board(p: BoardProps) {
   const us = uiS.current ?? cam?.s ?? 1 // 장식 크기용 배율(움직이는 동안 묶임, markMoving)
 
   return (
-    <div ref={host} data-board-host="" data-board-cam={p.camMode ? '' : undefined} style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>
+    <div ref={host} data-board-host="" data-board-cam={p.camMode || grabSel ? '' : undefined} style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>
       {/* 스크롤 칸은 브라우저가 터치를 가져가 끌기가 끊김(touch-action은 가장 가까운 스크롤 칸까지만 봄) -> 보드가 panBy로 스크롤 */}
       <style>{'[data-board-host] [data-board-scroll]{touch-action:none}'}</style>
       {/* 재발 방지: data-board-ui 안(또는 같은 요소)의 스크롤 칸은 보드가 누름을 무시함 -> touch-action:none이면 아무도 스크롤 못 함(F4 장비 카드 실기 확인) */}
       <style>{'[data-board-host] [data-board-ui] [data-board-scroll],[data-board-host] [data-board-ui][data-board-scroll]{touch-action:pan-x pan-y}'}</style>
-      {/* 카메라 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
-      {p.camMode && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
+      {/* 카메라·선택 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
+      {(p.camMode || grabSel) && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
       <style>{`@keyframes board-appear{from{opacity:0;transform:scale(${look.appear.scale})}to{opacity:1;transform:none}}@keyframes board-leave{to{opacity:0;transform:scale(${look.appear.scale})}}`}</style>
       {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(cam.s)}</div>}
       {vp && cam && p.backdrop !== false && <Backdrop ref={backdrop} cam={cam} look={look.backdrop} />}
@@ -1242,9 +1265,13 @@ export function Board(p: BoardProps) {
               key={i} data-board-landing=""
               style={{
                 position: 'absolute', left: landing.x, top: landing.y, width: landing.w, height: landing.h, zIndex: landing.z, pointerEvents: 'none', boxSizing: 'border-box',
-                background: look.landing.fill, border: `${look.landing.width / cam.s}px ${look.landing.dash} ${look.landing.border}`, borderRadius: radiusCss(shapeFor(landing.shape)),
+                background: landLook.fill, border: `${landLook.width / cam.s}px ${landLook.dash} ${landLook.border}`, borderRadius: radiusCss(shapeFor(landing.shape)),
               }}
             />
+          ))}
+          {/* 선택 모드: 끄는 동안 원래 자리를 점선으로 남김 */}
+          {grabSel && drag && p.items.filter((it) => it.id === drag.id || carriedBy(drag, it)).map((it) => (
+            <div key={it.id} data-board-origin="" style={{ position: 'absolute', left: it.x, top: it.y, width: it.w, height: it.h, zIndex: it.z, pointerEvents: 'none', boxSizing: 'border-box', border: `${look.select.width / cam.s}px dashed ${look.select.color}`, opacity: 0.55, borderRadius: radiusCss(shapeFor(it)) }} />
           ))}
           {edgesUnder.length > 0 && <Edges edges={edgesUnder} rects={shownRects} world={world} scale={scaleNow} style={p.lineStyle ?? 'elbow'} focus={focus} look={look.edge} bg={look.background} moveMs={look.move.ms} />}
           {edgesOver.length > 0 && <Edges edges={edgesOver} rects={shownRects} world={world} scale={scaleNow} style={p.lineStyle ?? 'elbow'} focus={focus} look={look.edge} bg={look.background} moveMs={look.move.ms} z={topZ + 1} />}
@@ -1274,7 +1301,7 @@ export function Board(p: BoardProps) {
           })}
           {[...p.items.map((it) => {
             const r = shownRects.get(it.id)!
-            const picked = !!p.selecting?.has(it.id), sel = p.selecting ? picked : p.selected === it.id, dragging = drag?.id === it.id, carried = carriedBy(drag, it), exp = p.expanded?.id === it.id
+            const picked = !!p.selecting?.has(it.id) || !!areaHit?.has(it.id), sel = p.selecting ? picked : p.selected === it.id, dragging = drag?.id === it.id, carried = carriedBy(drag, it), exp = p.expanded?.id === it.id
             const ring = look.ring.width / us // 화면 px 고정
             const mark = p.markOf?.(it), mw = (look.ring.width + 1) / us
             const hs = (coarse ? look.handle.coarseSize : look.handle.size) / us
@@ -1283,22 +1310,23 @@ export function Board(p: BoardProps) {
               <div
                 key={it.id}
                 data-board-item={it.id}
+                data-board-picked={picked && (grabSel || !p.selecting) ? '' : undefined}
                 style={{
                   // 끄는 동안은 document.body 위 사본이 보인다(자리는 남겨 연결선 기준점이 유지되게)
                   position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, zIndex: zOf(it), visibility: dragging || carried ? 'hidden' : undefined,
                   animation: appearing(it.id) ? `board-appear ${look.appear.ms}ms ease-out both` : undefined,
                 }}
               >
-                {remember(it, r, <ItemBody render={p.renderItem} it={it} selected={sel} mode={p.mode} dragging={dragging} />)}
+                {remember(it, r, <ItemBody render={p.renderItem} it={it} selected={sel && !grabSel} mode={p.mode} dragging={dragging} />)}
                 {/* R7: 상태 테두리는 콘텐츠 바깥, 기본도 같은 두께 투명 -> 상태가 바뀌어도 흔들림 없음 */}
                 <div
                   style={{
                     position: 'absolute', inset: -ring, pointerEvents: 'none', borderStyle: 'solid', borderWidth: ring,
-                    borderColor: sel ? (p.ringOf?.(it) ?? look.ring.color) : 'transparent', borderRadius: radiusCss(shapeFor(it), ring),
+                    borderColor: picked && (grabSel || !p.selecting) ? look.select.color : sel ? (p.ringOf?.(it) ?? look.ring.color) : 'transparent', borderRadius: radiusCss(shapeFor(it), ring),
                   }}
                 />
                 {mark && <div data-board-mark="" style={{ position: 'absolute', inset: -(ring + mw), pointerEvents: 'none', borderStyle: 'solid', borderWidth: mw, borderColor: mark, borderRadius: radiusCss(shapeFor(it), ring + mw) }} />}
-                {picked && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={us} />}
+                {picked && p.selecting && !p.selectGrab && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={us} />}
                 {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} ink={look.handle.ink} font={look.press.font} size={snapResize(rsz.r0, rsz.r, rsz.corner, p.grid)} />}
                 {p.mode === 'edit' && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
                   CORNERS.map((c) => (
@@ -1324,13 +1352,16 @@ export function Board(p: BoardProps) {
         </div>
       )}
       {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: cam.s }}><PressRelayCtx.Provider value={relay}>{p.over(cam.s)}</PressRelayCtx.Provider></div>}
-      {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />)} />}
+      {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id && !grabSel} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && (p.selectGrab
+        ? <div style={{ position: 'absolute', inset: -look.ring.width / cam.s, pointerEvents: 'none', border: `${look.ring.width / cam.s}px solid ${look.select.color}`, borderRadius: radiusCss(shapeFor(it), look.ring.width / cam.s) }} />
+        : <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />))} />}
       {area && (
         <div
-          data-board-area=""
+          data-board-area={area.pick ? 'pick' : ''}
           style={{
             position: 'absolute', left: Math.min(area.a.x, area.b.x), top: Math.min(area.a.y, area.b.y), width: Math.abs(area.b.x - area.a.x), height: Math.abs(area.b.y - area.a.y),
-            boxSizing: 'border-box', border: `${look.landing.width}px ${look.landing.dash} ${look.landing.border}`, background: look.landing.fill, borderRadius: 4, pointerEvents: 'none',
+            boxSizing: 'border-box', borderRadius: 4, pointerEvents: 'none',
+            ...(area.pick ? { border: `${look.select.width}px dashed ${look.select.color}`, background: look.select.fill } : { border: `${look.landing.width}px ${look.landing.dash} ${look.landing.border}`, background: look.landing.fill }),
           }}
         />
       )}

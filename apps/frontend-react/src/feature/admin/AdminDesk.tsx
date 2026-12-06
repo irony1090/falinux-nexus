@@ -78,7 +78,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     if (!c) return
     setSel(key)
     if (!h || !k || !v) return
-    const d = revealShift(c, v, REVEAL_MARGIN / k.s)
+    const d = revealShift(c, v, REVEAL_MARGIN / k.s, 0)
     if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
   }, [])
   useEffect(() => {
