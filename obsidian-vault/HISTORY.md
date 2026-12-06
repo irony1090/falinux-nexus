@@ -7,6 +7,9 @@
 - 빌드·배포(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
+## 진행 중
+- 작업I 폰 핀치 깜빡임 → `history/pinch-flicker.md` ↔ `REF-pinch-flicker.md` (12-06 밤 진단·고침, 확인 시험 중)
+
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
 - 탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A·작업B·C·D·F·G) → `INDEX-desk-1205.md` (board-gesture-fix·camera-mode·term-font·term-zoom-flicker·root-devices)
 - **React 탁자 프론트(마감 12-04 밤, 지금 코드의 설계 문서)** → `INDEX-react-rework.md` (react-rework·-build·-cards·-admin·-m)

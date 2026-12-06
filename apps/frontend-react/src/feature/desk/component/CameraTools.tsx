@@ -400,12 +400,14 @@ export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>
       {cards.map((c) => (
         <Box
           key={c.id}
-          sx={(t) => ({ position: 'absolute', left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k, borderRadius: '1.5px', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
+          style={{ left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k }}
+          sx={(t) => ({ position: 'absolute', borderRadius: '1.5px', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
         />
       ))}
       <Box
+        style={{ left: ox + (view.x - x1) * k, top: oy + (view.y - y1) * k, width: view.w * k, height: view.h * k }}
         sx={(t) => ({
-          position: 'absolute', left: ox + (view.x - x1) * k, top: oy + (view.y - y1) * k, width: view.w * k, height: view.h * k,
+          position: 'absolute',
           border: `1.5px solid ${t.palette.primary.main}`, bgcolor: alpha(t.palette.primary.main, 0.1), borderRadius: '2px',
         })}
       />
@@ -422,8 +424,9 @@ export function NameTags({ cards, s }: { cards: readonly Card[]; s: number }) {
         return (
           <Box
             key={c.id}
+            style={{ left: c.x, top: c.y, zIndex: c.z, transform: `scale(${1 / s})` }} // 자주 바뀌는 값은 style로(sx면 값마다 새 클래스가 쌓임)
             sx={(th) => ({
-              position: 'absolute', left: c.x, top: c.y, zIndex: c.z, transformOrigin: '0 0', transform: `scale(${1 / s})`, pointerEvents: 'none',
+              position: 'absolute', transformOrigin: '0 0', pointerEvents: 'none',
               display: 'flex', alignItems: 'center', gap: 0.75, height: 26, pl: 1.125, pr: 1.5, borderRadius: '0 999px 999px 0',
               bgcolor: `color-mix(in srgb, ${th.kind[c.kind]} 72%, #000)`, color: '#fff', whiteSpace: 'nowrap',
             })}

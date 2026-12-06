@@ -118,8 +118,8 @@ export interface BoardProps {
   ringOf?(item: BoardItem): string | undefined // 항목별 선택 고리 색. 없으면 look.ring.color
   markOf?(item: BoardItem): string | undefined // 항목별 유지 표시 색(CM-D19 도착 윤곽선). 선택 고리 바깥, 화면 px 고정
   backdrop?: boolean // 바탕 점 격자 + (0,0) 기준 축. 기본 켜짐
-  under?(s: number): ReactNode // 보드 좌표 층(카드·점 격자 아래, 카메라를 따라감). s = 지금 배율. 누르기는 지나감
-  over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). CSS 변수 --board-s = 지금 배율(다시 안 그려도 따라감)
+  under?(s: number): ReactNode // 보드 좌표 층(카드·점 격자 아래, 카메라를 따라감). s = 장식 크기용 배율(움직이는 동안 시작 배율로 묶임). 누르기는 지나감
+  over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). s·CSS 변수 --board-s = 장식 크기용 배율(움직이는 동안 묶임, 멈추면 지금 배율)
   onKeyboard?(open: boolean): void // 모바일 키보드 열림·닫힘(N7 판정, 어느 입력칸이든)
   keyboardFit?(el: Element, view: KeyboardView): Cam | null | undefined // N7 맞춤을 사용처가 정함: Cam = 그 카메라로, null = 안 움직임, undefined = 기본(입력칸 가운데). Nexus 터미널 카드(F6)
   camMode?: boolean // 카메라 모드: 카드 위도 카메라 조작, 휠 = 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역(REF-camera-mode.md)
@@ -259,19 +259,25 @@ export function Board(p: BoardProps) {
   const moving = useRef(0)
   // 움직이는 동안 화면 px 고정 장식(고름 테두리·크기 조절 띠·손잡이 = 값/배율)은 시작 때 배율로 묶고 멈추면 한 번 맞춤.
   // 배율 걸음마다 바꾸면 그 카드 내용(터미널)까지 다시 래스터해 폰에서 흰 칸이 보였음(12-05, vault REF-term-zoom-flicker.md)
+  // 작업I(12-06): under·over 층도 같이 레이어로 올리고(--board-s·over(s)도 묶은 배율), 배율이 바뀌면 배경 점은 숨김.
+  // 묶기만 하거나 층만 올리면 오히려 래스터가 늘었음 — 둘을 같이 해야 줄어듦(vault REF-pinch-flicker.md)
   const uiS = useRef<number | null>(null)
   const [, setUiTick] = useState(0)
-  const markMoving = () => {
+  const layers = () => [world.current, underEl.current, overEl.current]
+  const dots = () => backdrop.current?.children[0] as HTMLElement | undefined
+  const markMoving = (zoom: boolean) => {
     const w = world.current
     if (!w) return
     if (!moving.current) {
-      w.style.willChange = 'transform'
+      for (const l of layers()) if (l) l.style.willChange = 'transform'
       uiS.current = S.current.cam?.s ?? null
     }
+    if (zoom) dots()?.style.setProperty('visibility', 'hidden') // React style에 없는 속성이라 다시 그려도 안 덮임
     clearTimeout(moving.current)
     moving.current = window.setTimeout(() => {
       moving.current = 0
-      if (world.current) world.current.style.willChange = ''
+      for (const l of layers()) if (l) l.style.willChange = ''
+      dots()?.style.removeProperty('visibility')
       if (uiS.current !== null) {
         uiS.current = null
         setUiTick((n) => n + 1)
@@ -285,7 +291,7 @@ export function Board(p: BoardProps) {
     rendered.current = k
     if (world.current) world.current.style.transform = worldTransform(k)
     for (const l of [underEl.current, overEl.current]) if (l) l.style.transform = worldTransform(k)
-    overEl.current?.style.setProperty('--board-s', String(k.s))
+    overEl.current?.style.setProperty('--board-s', String(uiS.current ?? k.s)) // 움직이는 동안 묶음(markMoving)
     const b = backdrop.current
     if (b) {
       const t = backdropTransforms(k, S.current.look.backdrop)
@@ -300,7 +306,7 @@ export function Board(p: BoardProps) {
     const s = S.current, b = kb.current
     // 키보드가 열린 동안·돌아가는 동안은 범위 제한 없음(입력칸 맞춤은 내용 밖으로 나갈 수 있음)
     const next = s.p.mode === 'view' && s.p.bounded !== false && !s.magnet && s.vp && !b.open && !b.restoring ? clampToContent(k, s.content, s.vp, s.minS, zoom) : k
-    if (s.cam) markMoving()
+    if (s.cam) markMoving(s.cam.s !== next.s)
     const prev = live.current
     s.cam = next
     live.current = next
@@ -1256,7 +1262,7 @@ export function Board(p: BoardProps) {
       {/* 카메라·선택 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
       {(p.camMode || grabSel) && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
       <style>{`@keyframes board-appear{from{opacity:0;transform:scale(${look.appear.scale})}to{opacity:1;transform:none}}@keyframes board-leave{to{opacity:0;transform:scale(${look.appear.scale})}}`}</style>
-      {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(cam.s)}</div>}
+      {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(us)}</div>}
       {vp && cam && p.backdrop !== false && <Backdrop ref={backdrop} cam={cam} look={look.backdrop} />}
       {vp && cam && (
         <div ref={world} data-board-world="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam) }}>
@@ -1351,7 +1357,7 @@ export function Board(p: BoardProps) {
           ))]}
         </div>
       )}
-      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: cam.s }}><PressRelayCtx.Provider value={relay}>{p.over(cam.s)}</PressRelayCtx.Provider></div>}
+      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
       {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id && !grabSel} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && (p.selectGrab
         ? <div style={{ position: 'absolute', inset: -look.ring.width / cam.s, pointerEvents: 'none', border: `${look.ring.width / cam.s}px solid ${look.select.color}`, borderRadius: radiusCss(shapeFor(it), look.ring.width / cam.s) }} />
         : <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />))} />}
