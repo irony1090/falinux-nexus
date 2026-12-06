@@ -25,7 +25,7 @@
 - worker는 이미 받은 env를 자기 환경 뒤에 붙임(`cmd/worker/router/process.go:123` `os.Environ() + body.Env + TERM`). Go `exec.Cmd`는 같은 이름이면 **뒤 값**을 씀 → 추가만(E4)은 worker가 `body.Env`에서 자기 환경에 있는 이름을 빼서 지킴(Windows = 대소문자 무시)
 - 옛 worker(이름 목록을 안 알리는 worker)에는 desk가 사용자 env를 **보내지 않음**(안전한 쪽)
 
-## 구현 (12-06, 빠른 진행안 — 서버 = 메인, 프론트 = Opus herdr 칸, 커밋 전)
+## 구현 (12-06, 빠른 진행안 — 서버 = 메인, 프론트 = Opus herdr 칸, 커밋 `68ca40e`·머지 `e35d7d8`)
 | 쪽 | 파일 | 요점 |
 |---|---|---|
 | DB | `internal/desk/db/migrations/00008_env_presets.sql`, `query/envPresets.sql` | `env_presets`(user_id·name·is_default·sort, 이름 겹침 확인은 대소문자 무시 = T3) · `env_vars`(preset_id·name·value·enabled, `(preset_id, upper(name))` 유일, 이름 형식·값 4096바이트 CHECK) |
