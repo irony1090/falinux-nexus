@@ -92,7 +92,16 @@ type cardOpenRequest struct {
 	NodeID   *int64     `json:"nodeId"`
 	Instance *string    `json:"instance"`
 	Path     *string    `json:"path"`
-	At       *cardPoint `json:"at"` // 프론트가 놓을 자리를 직접 줌(끌어다 놓아 열기 등)
+	At       *cardPoint `json:"at"`   // 프론트가 놓을 자리를 직접 줌(끌어다 놓아 열기 등)
+	View     *cardPoint `json:"view"` // 연 사람 화면 가운데(탁자 좌표) — 부모 주변 후보를 그쪽부터(작업D)
+}
+
+// viewPoint: 화면 가운데는 순서만 정하므로 범위를 벗어나면 400 대신 없는 것으로
+func viewPoint(v *cardPoint) *board.Point {
+	if v == nil || !board.ValidPos(v.X, v.Y) {
+		return nil
+	}
+	return &board.Point{X: v.X, Y: v.Y}
 }
 
 type cardRegisteredRequest struct {
@@ -396,7 +405,7 @@ func (r *supervisorRouter) openCard(c echo.Context) error {
 	if body.At != nil {
 		at = &board.Point{X: body.At.X, Y: body.At.Y}
 	}
-	spot := board.Place(kind.Default, anchor, at, others)
+	spot := board.Place(kind.Default, anchor, at, viewPoint(body.View), others)
 	rect := board.Rect{X: spot.X, Y: spot.Y, W: kind.Default.W, H: kind.Default.H}
 
 	// 구역: 주인 = 놓인 자리가 덮는 구역 / 방문자 = 부모 카드의 구역 안으로 밀어 넣음(S3-Q3(방문자가 연 카드의 자리))

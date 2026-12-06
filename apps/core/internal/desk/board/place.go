@@ -1,11 +1,14 @@
 package board
 
+import "math"
+
 // 새 카드 자리 계산 — 자리-1(부모와 이음선) ~ 자리-3(완전히 가리면 사선으로), REF-react-rework-s1.md "자리 계산"
 
 const (
 	Gap        = 32  // 부모와의 간격·사선으로 비켜 놓는 양
 	CoverRatio = 0.7 // 어떤 카드 넓이의 이만큼을 덮으면 "가림"
 	maxShift   = 20
+	maxRay     = 20 // 화면 쪽 자리가 막히면 같은 방향으로 Gap씩 더 멀리, 이만큼까지
 )
 
 type Point struct{ X, Y int }
@@ -27,14 +30,21 @@ func (r Rect) covers(o Rect) bool {
 }
 
 // Place: 새 카드의 왼쪽 위 자리. others = 그 탁자의 다른 카드 전부(부모 포함).
-// at이 있으면 그 자리가 기준(프론트가 놓을 곳을 줌), 없으면 부모 주변. 둘 다 없으면 (0, 0)
-func Place(size Size, parent *Rect, at *Point, others []Rect) Point {
+// at이 있으면 그 자리가 기준(프론트가 놓을 곳을 줌), 없으면 부모 주변. 둘 다 없으면 (0, 0).
+// view = 연 사람 화면 가운데(탁자 좌표, 없으면 nil) — 부모 밖이면 부모 중심에서 그 방향으로 놓는다(towardView)
+func Place(size Size, parent *Rect, at *Point, view *Point, others []Rect) Point {
 	base := Point{}
 	switch {
 	case at != nil:
 		base = *at
 	case parent != nil:
 		p := *parent
+		if c, first, ok := towardView(size, p, view, others); ok {
+			return c
+		} else if first != nil {
+			base = *first
+			break
+		}
 		// 오른쪽 -> 아래 -> 왼쪽 -> 위. 조금도 안 겹치는 첫 후보
 		cands := []Point{
 			{p.X + p.W + Gap, p.Y},
@@ -50,6 +60,41 @@ func Place(size Size, parent *Rect, at *Point, others []Rect) Point {
 		base = cands[0]
 	}
 	return stepOff(size, base, others)
+}
+
+// towardView: 작업D(REF-react-rework-s1.md "자리 계산") — 새 카드 중심을 부모 중심에서 view로 가는 선 위, 부모와 Gap 떨어지는
+// 가장 가까운 곳에 둔다(줄 맞춤 없음, 사용자 12-06). 막히면 같은 방향으로 Gap씩 maxRay번까지 더 멀리.
+// ok = 빈자리를 찾음 / first = 다 막혔을 때 비켜 놓기를 시작할 처음 자리 / 둘 다 없음 = view가 없거나 부모 안(상하좌우 그대로)
+func towardView(size Size, p Rect, view *Point, others []Rect) (Point, *Point, bool) {
+	if view == nil || (view.X >= p.X && view.X <= p.X+p.W && view.Y >= p.Y && view.Y <= p.Y+p.H) {
+		return Point{}, nil, false
+	}
+	cx, cy := float64(p.X)+float64(p.W)/2, float64(p.Y)+float64(p.H)/2
+	dx, dy := float64(view.X)-cx, float64(view.Y)-cy
+	l := math.Hypot(dx, dy)
+	dx, dy = dx/l, dy/l
+	// 새 카드 중심이 이 상자(부모 + Gap + 새 카드 반 크기) 밖이면 부모와 Gap 이상 떨어진다 -> 선이 상자를 나가는 곳
+	hw, hh := float64(size.W)/2, float64(size.H)/2
+	ex, ey := float64(p.W)/2+Gap+hw, float64(p.H)/2+Gap+hh
+	t := math.Inf(1)
+	if dx != 0 {
+		t = ex / math.Abs(dx)
+	}
+	if dy != 0 {
+		t = min(t, ey/math.Abs(dy))
+	}
+	var first Point
+	for k := range maxRay + 1 {
+		d := t + float64(k*Gap)
+		c := Point{int(math.Round(cx + dx*d - hw)), int(math.Round(cy + dy*d - hh))}
+		if k == 0 {
+			first = c
+		}
+		if !overlapsAny(Rect{c.X, c.Y, size.W, size.H}, others) {
+			return c, nil, true
+		}
+	}
+	return Point{}, &first, false
 }
 
 func overlapsAny(r Rect, others []Rect) bool {

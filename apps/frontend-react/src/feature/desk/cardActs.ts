@@ -6,6 +6,7 @@ import { registerExec } from '@/feature/process/store/term.store'
 import { listWorkerInstances, listWorkers, type WorkerInstanceResponse, type WorkerResponse } from '@/feature/worker/api/worker.api'
 import { pickPresets } from '@/feature/env/presetPick'
 import { folderIdOf, goCard as apiGoCard, type Card, type GoCardRequest, type OpenCardRequest } from './api/desk.api'
+import { deskViewCenter } from './drag/cellDrag'
 import { applyCard, deskStore, openCard } from './store/desk.store'
 
 // 카드 몸통이 같이 쓰는 동작(F4-1(공용 바탕), vault REF-react-rework-f4.md): 새 카드 열기 · 실행 -> 터미널 카드 · 열린 카드로 가기 · 카드별 진행 표시
@@ -49,7 +50,7 @@ export async function goIn(card: Card, body: GoCardRequest) {
 
 // ===== 새 카드 열기 =====
 
-// 부모 카드 옆에 새 카드(자리는 서버, 이음선은 parentId). 이미지·영상은 같은 탁자에 같은 파일 카드가 있으면 그리로(F4-Q3(같은 파일 카드))
+// 부모 카드 옆에 새 카드(자리는 서버 — 화면 가운데 쪽부터, 이음선은 parentId). 이미지·영상은 같은 탁자에 같은 파일 카드가 있으면 그리로(F4-Q3(같은 파일 카드))
 export async function openFrom(parent: Card, req: Omit<OpenCardRequest, 'parentId'>) {
   if (req.kind === 'image' || req.kind === 'video') {
     const same = [...deskStore.get().cards.values()].find((c) => c.kind === req.kind && c.instance === req.instance && c.path === req.path)
@@ -59,7 +60,7 @@ export async function openFrom(parent: Card, req: Omit<OpenCardRequest, 'parentI
     }
   }
   const c = await runOn(parent.id, async () => {
-    const r = await openCard({ ...req, parentId: parent.id })
+    const r = await openCard({ ...req, parentId: parent.id, view: deskViewCenter() })
     if (!r) throw { message: '카드를 열지 못했습니다' }
     return r
   })
@@ -72,7 +73,7 @@ export async function openFrom(parent: Card, req: Omit<OpenCardRequest, 'parentI
 // place = 지금 탁자 + 실행한 카드. 응답의 process를 터미널 스토어에 먼저 등록하고(그 전에 온 출력은 보관함에서) 카드를 반영
 async function execFrom(card: Card, run: (place: ExecPlace) => Promise<ExecResponse>) {
   const hash = deskStore.get().hash ?? undefined
-  const r = await runOn(card.id, () => run({ hash, parentId: card.id }))
+  const r = await runOn(card.id, () => run({ hash, parentId: card.id, view: deskViewCenter() }))
   if (!r) return
   registerExec(hash, r.process)
   applyCard(r.card)

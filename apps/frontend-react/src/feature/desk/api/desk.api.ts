@@ -93,6 +93,7 @@ export interface OpenCardRequest {
   instance?: string
   path?: string
   at?: { x: number; y: number }
+  view?: { x: number; y: number } // 연 사람 화면 가운데(탁자 좌표) — 서버가 부모 주변 자리를 그쪽부터 봄(작업D)
 }
 
 export interface PatchCardRequest {
