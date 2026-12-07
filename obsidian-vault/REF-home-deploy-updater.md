@@ -13,7 +13,7 @@
 - 내용 = master `e3956e5`: 작업I 2차(카드·아래·위 층 늘 레이어 + 점 서서히, `REF-pinch-flicker.md`). 프론트만, 마이그레이션·env 추가 없음
 - test3 = 12-07 10:2x `build/CURR/{desk,worker}` -> `261207-pinchrel`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-CgY7anWq.js` · worker 다시 붙음(로그 오류 0)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CgY7anWq.js`(nexus·direct), 직전 `index-rPW9d97r.js` = `text/html`
-- 결과: 사용자 업로드·배포 대기
+- **결과(12-07)**: 사용자 배포 끝. 공개 `index.html` = `index-CgY7anWq.js` · 새 js = 200 `text/javascript` · 직전 `index-rPW9d97r.js` = `text/html`(갈아치우기) — Claude가 curl로 확인
 
 ## 12-06 밤 핀치 깜빡임 1차 묶음 (Claude가 만듦, 업로드·배포 = 사용자) — `261206-userenv`를 대신함
 - `build/home-update/261206-pinch/`(파일 169개, 50M): `build/261206-pinch-win`의 `desk.exe` -> **`supervisor.exe`**(태그 `DESK-PINCH-261206`) · `worker.exe`(`WORKER-PINCH-261206`) · `web/`(`index-rPW9d97r.js` = test3용 `build/261206-pinch`와 같음) + `261206-userenv`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외

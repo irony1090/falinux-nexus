@@ -1,7 +1,7 @@
 # CURRENT
 
 ## 세션 시작 시 먼저 할 것 (12-07 — 작업I 마감, 다음 = 작업J·K)
-1. **집 서버 배포 확인**: 묶음 `build/home-update/261207-pinchrel/`(작업I 2차) — 사용자가 "올렸어/교체했어"라고 하면 공개 `index.html`이 `index-CgY7anWq.js`인지·직전 `index-rPW9d97r.js`가 `text/html`인지 curl로 확인하고 `REF-home-deploy-updater.md` 맨 위 절 "결과"를 채움. 아직 말이 없으면 올렸는지 한 줄 묻기
+1. 집 서버 배포 = **12-07 끝**(공개 `index-CgY7anWq.js` 확인, `REF-home-deploy-updater.md` 맨 위) — 할 일 없음
 2. **작업J(키보드 카메라 카드별 기억) 시작** — 사용자 "세션 재시작 후 다음 작업 진행". 첫 응답 = 코드 조사(`board/view/Board.tsx` `watchKeyboard`·`fitInput`·`boardInput`·`saved`, `feature/process/store/kb.store.ts`, `pages/Table.tsx` 키보드 부분, 머리 띠 두 번 누르기 맞춤) -> 이해 되짚기(표) + 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 작업K(모드 들어가면 포커스 해제)도 같이 계획 표에(묶을지 따로 할지는 조사 뒤 추천)
 3. 대화 모델 = **Opus**. 작업J가 "최상"(새 설계·과거 버그 몰린 곳 = 키보드 맞춤)이라 판단되면 시작 전 Fable 전환 요청
 
@@ -17,7 +17,7 @@
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 12-07 사용자 "추천대로"(측정 뒤 정함). 측정 결과 이름표 래스터는 작아 깜빡임과 무관 = 취향 문제. 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
 ## 하던 일 / 다음 한 걸음 (12-07)
-- **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 묶음 사용자 업로드 대기 → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
+- **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 배포 끝(12-07) → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
 - 개발 desk 8022 = **작업E 서버 코드로 재시작(12-06 20:39)**, desk worker 다시 붙음(로그 scratchpad `dev/desk-worker.log`). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
 - 12-06 마감한 작업C·D·E·F·G·H 줄(커밋·머지 해시, REF 포인터) → `history/current-archive-12.md` / 파트 색인 `INDEX-desk-1205.md`·`REF-select-mode.md`
 
@@ -26,7 +26,7 @@
 - 빌드 태그 = `cmd/desk/env` `DESK-PINCHREL-261207` · `cmd/worker/env` `WORKER-PINCHREL-261207`(다음 빌드 때 바꿀 것)
 - 지금 코드 = `apps/core`(`cmd/desk` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
 - **git**: GitHub master·dev = 12-06 push(`06fa1f5` = 작업A·B 머지 + vault 배포 기록 머지까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
-- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261207-pinchrel` = master `e3956e5`, 12-07 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261207-pinchrel/worker`(12-07 재시작, `261206-pinch/worker`· `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261206-pinch` 묶음(12-06 밤 배포 끝)**(공개 해시 `index-rPW9d97r.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261207-pinchrel` = master `e3956e5`, 12-07 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261207-pinchrel/worker`(12-07 재시작, `261206-pinch/worker`· `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261207-pinchrel` 묶음(12-07 배포 끝)**(공개 해시 `index-CgY7anWq.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
 - **herdr 칸**: w7:p6 = 시험 칸(12-07 `reldiag`·`startdiag`·`fixtest2` Sonnet xhigh, 끝나서 쉬는 중, 매번 `/exit` 뒤 새로 켬). 옛 w7:p4·p5는 없음. 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
