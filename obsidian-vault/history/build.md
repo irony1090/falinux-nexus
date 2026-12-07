@@ -43,3 +43,8 @@
 - Claude 세션 위치: 보관 프로세스 38265(setsid, 자기 세션) PTY 안 -> worker만 SIGTERM해도 안전
 - 조치(Claude, 18:49): `setsid nohup`으로 worker 끄기 + `261123-email/worker -env ../worker.env` 실행 -> 등록 성공. **그런데 `CLAUDE*` 변수를 안 지우고 띄움**(`REF-build.md` "Claude가 띄운 빌드본" 규칙 놓침, 12개 상속) -> 18:50 `env -u CLAUDE*`로 다시 재시작, pid 3173487 `CLAUDE*` 0개·`[hold] 다시 붙음`·등록 성공. 작업 폴더 = `261123-email`, 로그 = `build/worker-261123.log`(`Loaded` 줄에 API 키 평문)
 - 교훈: Claude가 worker를 띄우기 전에 `REF-build.md` "Claude가 띄운 빌드본"을 먼저 연다. 근본 대책(코드) 후보 → BACKLOG "hold 실행 경로 = /proc/self/exe"
+
+## 2026-12-07 빌드 폴더 정리 (최신 3개 + 옛 supervisor)
+- 사용자 "빌드들 최신 3개 남겨두고 오래된 것들은 지워줘" -> 목록 확인받음, `261124-pin`은 옛 Vue supervisor 되돌리기 거리라 따로 물음 -> 사용자 "pin만 남기도록"
+- 지우기 전 `/proc/*/exe` 확인: `261207-pinchrel/worker` 3개(보관 터미널)·`261207-spots/{desk,worker}`만 씀. 옛 `261124-pin/worker` 보관 터미널은 이미 없음
+- 지움(약 830MB): `261206-userenv`·`261206-rootdev`(각 -win·home-update 묶음) · `261205-camfont`(-win) · `261204-gesture`(-win) · `261204-desk`(_win·-b·-c). 남김: `261207-spots`·`261207-pinchrel`·`261206-pinch`(각 -win·home-update) · `261124-pin`(_win) · 빌드 아닌 것(update-store·marks-bak·view-cache·CURR·env·DB·home-update 스크립트)
