@@ -3,7 +3,7 @@
 ## 세션 시작 시 먼저 할 것 (12-07 낮 — 작업K·L·M·N 확인 끝, 다음 = 작업J)
 1. **작업J(키보드 카메라 카드별 기억) 시작 전 Fable 전환 요청**(`/model`, 이유 = 새 설계 + 키보드 맞춤은 과거 버그가 몰린 곳). 사용자가 거절하면 Opus로
 2. 첫 응답 = 작업J 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 조사는 12-07에 끝남(아래 "작업J 조사 메모")
-3. 작업K·L·M·N = **사용자 확인 끝·커밋 전**(→ `REF-desk-1207.md`). 커밋은 파트 마감 때 사용자에게 물음(작업J까지 묶을지 포함)
+3. 작업K·L·M·N = **마감·커밋 끝**(`36e1588`·머지 `a39042b`, 브랜치 `feat/desk-1207`, push 안 함 → `REF-desk-1207.md`). 작업J는 새 브랜치에서
 
 ## 다음 작업 — 작업J (12-07 조율 끝)
 | 작업 | 사용자 요청 | 조율 답 |
@@ -13,9 +13,9 @@
 - 12-07 추가 조율(사용자 "추천대로"): 조율 2(화면 폭) = 기억에 화면 폭도 저장, **폭 다르면 기억 안 쓰고 자동 맞춤**(지우지 않음) · 조율 3(키보드 열린 채 머리 띠 두 번) = **기억 지움 + 키보드 자동 맞춤**, 닫힐 때 열기 전 카메라로 돌아가는 것 유지(지금은 `restoreCam`이 `kb.saved`를 지움) · 큰 화면(폭 600 이상)·띄우기 방식 = 기억 적용 안 함(지금도 카메라 안 움직임)
 - **작업J 조사 메모**: 맞춤 = `board/view/Board.tsx` N7(`watchKeyboard` 507줄 근처·`fitInput`·`boardInput`, `kb` ref의 `saved`·`fit`, 사용자가 움직이면 `kb.fit` 지움 = `pan` 942줄 근처) · 사용처가 카메라를 정함 = `keyboardFit` 속성(`Table.tsx` -> `kbFit.ts` `containCam`, 터미널만·`null` = 안 움직임) · 머리 띠 두 번 = `Table.tsx` `onDoubleTap` -> `CameraTools.tsx` `fitWidthOn` -> `restoreCam` · 작업K가 더한 `keepKeyboardCam`(모드 들어갈 때). 설계 안(12-07 계획 때): 보드는 공용이라 "닫힐 때 이번에 사용자가 움직였으면 그 카메라를 알림" 콜백만 더하고, 기억(카드 id -> 배율·카드 기준 위치·카드 크기·화면 폭, userPrefs)은 Table, 적용은 `keyboardFit`이 돌려줌
 
-## 12-07 끝낸 것 (커밋 전, 사용자 확인 끝) → `REF-desk-1207.md` · `history/desk-1207.md`
+## 12-07 끝낸 것 (마감: 커밋 `36e1588`·머지 `a39042b`, push 안 함) → `REF-desk-1207.md` · `history/desk-1207.md`
 - 작업K(모드 들어가면 포커스 해제) · 작업L(구역 포커스 버튼 여백) · 작업M(구역 크기 라벨) · 작업N(구역 칸 맞춘 카드끼리 자리 바꾸기, 서버 `POST /cards/:id/swap` 포함)
-- 바뀐 파일(커밋 대상): `apps/core/cmd/desk/router/{card,board}.go` · `apps/frontend-react/src/{board/core/sizeTag.ts(+test),board/view/Board.tsx,board/index.ts,feature/desk/deskMode.ts,feature/desk/component/CameraTools.tsx,feature/desk/api/desk.api.ts,feature/desk/zone/{zone.store.ts,ZoneLayer.tsx,zoneCam.ts,zoneCam.test.ts},pages/Table.tsx}` · 시험 `scripts/check/desk/zones.py` · `apps/frontend-react/scripts/check/{f2-desk,f5-zones,f6-cam,f6-gesture,f6-float,f6-etc}.mjs` + 새 `f5-size.mjs`·`f5-swap.mjs` · vault
+- 바뀐 파일(커밋됨): `apps/core/cmd/desk/router/{card,board}.go` · `apps/frontend-react/src/{board/core/sizeTag.ts(+test),board/view/Board.tsx,board/index.ts,feature/desk/deskMode.ts,feature/desk/component/CameraTools.tsx,feature/desk/api/desk.api.ts,feature/desk/zone/{zone.store.ts,ZoneLayer.tsx,zoneCam.ts,zoneCam.test.ts},pages/Table.tsx}` · 시험 `scripts/check/desk/zones.py` · `apps/frontend-react/scripts/check/{f2-desk,f5-zones,f6-cam,f6-gesture,f6-float,f6-etc}.mjs` + 새 `f5-size.mjs`·`f5-swap.mjs` · vault
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |

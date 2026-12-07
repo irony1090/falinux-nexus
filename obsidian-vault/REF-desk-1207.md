@@ -1,7 +1,7 @@
 # REF — 탁자 손질 12-07 (작업K·L·M·N)
 
 > 이력 → `history/desk-1207.md` / 현재 진행 → `CURRENT.md` / 앞 묶음 = `INDEX-desk-1205.md` · 카메라 모드 = `REF-camera-mode.md` · 구역 맞춤 약속 = `REF-react-rework-f5.md`
-> 12-07 사용자 확인 끝, **커밋 전**(파트 마감 때 같이). 다음 = 작업J(키보드 카메라 카드별 기억, `CURRENT.md`)
+> 12-07 사용자 확인 끝, **마감**: 커밋 `36e1588`·머지 `a39042b`(브랜치 `feat/desk-1207`, push 안 함). 다음 = 작업J(키보드 카메라 카드별 기억, `CURRENT.md`)
 
 ## 번호-이름
 | 번호(이름) | 한 줄 |
