@@ -60,7 +60,7 @@
 ## 기술 스택 (확정)
 - **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend-react`(React + MUI, 12-04부터 유일한 프론트). **옛 `apps/frontend`(Vue)·`cmd/supervisor`·`internal/supervisor`는 M-5(옛 것 지우기, 12-04 밤)에서 지움**
 - **프론트**: React + TS + MUI(`apps/frontend-react`) → `REF-react-rework-front.md`·`-theme`. 옛 Vue 줄(색 이름 의존·글자 단계 규칙의 유래) → `REF-frontend.md` 맨 위
-- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/supervisor`(12-07 작업P 전 이름 `cmd/desk`, test3 서비스는 `nexus-desk` 그대로), `cmd/worker`, `cmd/updater`, `cmd/deskmove`), Go 1.26
+- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/supervisor`(12-07 전 `cmd/desk`), `cmd/worker`, `cmd/updater`, `cmd/deskmove`), Go 1.26
 - **DB**: worker → SQLite(`modernc.org/sqlite`, CGO 없음) / supervisor → PostgreSQL(`pgx/v5`)
 - **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`deskdb` 분리 생성(옛 `superdb`는 M-5에서 지움)
 - **마이그레이션**: goose (스키마 단일 진실 = goose 파일, sqlc가 schema로 읽음)
