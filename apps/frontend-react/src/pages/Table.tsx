@@ -31,6 +31,7 @@ import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
 import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
 import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
+import { bindSpotDesk, goSpot, hasSpot, spotLetter } from '../feature/desk/camSpots'
 import { ensure, prune, termStore } from '../feature/process/store/term.store'
 import { deskKeysOffAt } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
@@ -226,7 +227,10 @@ function Desk() {
     pick(reveal.id)
   }, [reveal, desk.cards, pick])
 
-  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판)
+  // 작업O(화면 글자 등록): 이 탁자의 등록 글자·등록 모드(Ctrl 길게 = CameraTools watchModeKeys)
+  useEffect(() => bindSpotDesk(desk.hash, { board: () => board.current, notify }), [desk.hash])
+
+  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E), Ctrl+Alt+글자 = 등록한 화면(작업O). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판)
   const navRef = useRef({ sel, shown, all })
   navRef.current = { sel, shown, all }
   useEffect(() => {
@@ -235,6 +239,14 @@ function Desk() {
       const { sel: s, shown: list, all: every } = navRef.current
       const dir = ARROW[e.code]
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
+      const letter = spotLetter(e.code)
+      if (letter) {
+        // 등록 안 된 글자 + 터미널 안 = 터미널 프로그램 몫(OQ9) -> 그대로 둠
+        if (!hasSpot(letter) && e.target instanceof Element && e.target.closest('[data-term-uid]')) return
+        e.preventDefault()
+        if (!goSpot(letter, board.current)) notify(`${letter}에 등록된 화면 없음`)
+        return
+      }
       let to: number | undefined
       if (dir) {
         const from = (s && list.find((c) => c.id === Number(s))) ?? viewCenter(board.current)
