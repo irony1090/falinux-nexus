@@ -1,23 +1,25 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-07 저녁 — 탁자 손질 12-06~07 마감, test3·집 서버 배포 끝)
-1. **마감(12-07 저녁)**: 작업I·작업K·L·M·N·작업J·작업O → `INDEX-desk-1207.md`. master = 작업O 머지 `161141a` + vault 마감 머지(push 안 함)
-2. **test3 교체 끝(12-07 17:04) · 집 서버 배포 끝(12-07 저녁, 공개 해시 `index-BYroRkL3.js` 확인)**: 태그 `DESK-SPOTS-261207`(이름 바꾸기 전 빌드)·`WORKER-SPOTS-261207` · test3용 `build/261207-spots`(web `index-BYroRkL3.js`) · `build/261207-spots-win` · 집 서버 묶음 `build/home-update/261207-spots/`(169개 50M, `261207-pinchrel` 단계 그대로) → `REF-home-deploy-updater.md` "12-07 저녁 화면 글자 등록 묶음". test3 = 사용자 요청으로 교체 끝(8013 `index-BYroRkL3.js`·swap 401·worker 다시 붙음) · 집 서버 = **묶음 다시 안 만들어도 됨**(집 서버는 이미 `supervisor.exe` 이름, 이름 바꾸기와 무관) 업로드·배포 = 사용자, 끝나면 Claude가 공개 해시 curl 확인
-3. **작업P(desk -> supervisor 이름 바꾸기) = 12-07 저녁 끝**(머지 `1f83e17`): `cmd/supervisor`·빌드 대상 `supervisor`·태그 `SUPERVISOR-`. test3 서비스 `nexus-desk`·`desk.env`·`CURR/desk` 이름은 그대로(옛 supervisor 되돌리기 보존) -> **다음 test3 교체 = `ln -sfn ../<새 폴더>/supervisor desk`** → `REF-build-scripts.md` "작업P". 다음 파트 후보 = `BACKLOG.md`
-4. 12-07 진행 줄 원문(작업J·O 조율·시험 경과, 작업K·L·M·N 끝낸 것) → `history/current-archive-13.md`
+## 세션 시작 시 먼저 할 것 (12-07 밤 — 다음 = 웹 푸시 알림 조율)
+1. **웹 푸시 알림 조율을 이어서 한다**(사용자 12-07 밤 "정리가 다 된 듯하니 원래 진행하기로 했던 웹 푸시 쪽을 다시 해 볼 생각"). 사용자가 진행 전 질문을 하는 중이었음 — 첫 질문 "무조건 크롬에서만 알림이 오나?"는 답함(아래 "하던 일"). **추가 질문이 있는지 먼저 묻고**, 없으면 12-06 정리(`REF-user-env.md` "배경"·"웹 푸시 메모")를 되짚는 표 + 열린 질문 N1(명령 끝 판정)·N2(받는 사람 범위)·N4(눌렀을 때)를 다시 묻는다. 코드는 조율이 끝나고 "진행" 뒤에
+2. 웹 푸시는 새 설계(서비스 워커·VAPID·구독 테이블 마이그레이션·토큰 = 되돌리기 어려운 데이터 모양) = **최상 → 계획 표를 보이기 전에 Fable 전환 요청**(전역 CLAUDE.md "Fable이 필요한 상황이면 내가 먼저 요청")
+3. 12-07 저녁까지 끝낸 것(마감·배포·작업P·push `60022b0`) 원문 → `history/current-archive-13.md` "12-07 밤 내려보냄"
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
+| N1(명령 끝 판정) | "명령이 끝난 것을 무엇으로 알까요? ① AI(Claude Code Stop 훅 등)가 API를 불러 알림 ② shell 프로세스 종료를 worker가 감지" | 12-06 웹 푸시 조사 때 물음. ①이면 API + 토큰 + 훅 예시만, ②면 worker·프로토콜까지 손댐 | ① 추천(AI가 언제 끝났는지 제일 잘 앎), ②는 나중 | `BACKLOG.md`에서 옮긴 줄(아래 "하던 일") · `REF-user-env.md` "배경" |
+| N2(받는 사람 범위) | "알림을 누구에게 보낼 수 있게 할까요? 기본 = 토큰 주인 본인 / 다른 회원에게도" | 다른 회원이면 권한 판정(공유 관계)·스팸 막기가 필요해 범위가 커짐 | 기본 토큰 주인 본인, 다른 회원은 나중 추천 | 같은 곳 |
+| N4(눌렀을 때) | "알림을 누르면 어디로 갈까요?" | 서비스 워커 notificationclick 동작·API 본문에 링크 칸이 필요한지가 정해짐 | 보낼 때 링크를 같이 받음, shell에서 보낸 것은 그 터미널 카드로 추천 | 같은 곳 |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 12-07 사용자 "추천대로"(측정 뒤 정함). 측정 결과 이름표 래스터는 작아 깜빡임과 무관 = 취향 문제. 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
-## 하던 일 / 다음 한 걸음 (12-07)
-- **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 배포 끝(12-07) → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
+## 하던 일 / 다음 한 걸음 (12-07 밤)
+- **웹 푸시 알림(BACKLOG에서 올림, 12-07 밤 조율 시작 전)**: 원래 줄 = "받을 사람·내용 자유 API + 사용자 토큰 관리(GitHub 개인 토큰 방식, 값은 만들 때 한 번만, 해시 저장) + `NEXUS_NOTIFY_URL` 자동 주입(작업C 프리셋과 같은 shell 환경 주입 자리) + 서비스 워커·VAPID(env 추가)·구독 테이블(마이그레이션) + Claude Code Stop 훅 예시. 알림함(목록 저장)은 나중 추천. 아이폰 = 홈 화면 설치 필요(manifest)" → `REF-user-env.md` "배경"·"웹 푸시 메모"
+  - 사용자 질문 "무조건 크롬에서만 알림이 오나?" -> 답함: 아니오, 표준(Push API + VAPID). PC Chrome·Edge·Firefox·Opera(브라우저가 백그라운드로라도 켜져 있어야), Mac Safari(macOS 13+), 안드로이드(닫아도 받음), 아이폰·아이패드 = iOS 16.4+ **홈 화면 앱으로 추가해야**, Brave = 설정 켜야. 구독은 브라우저·기기마다 따로 -> **구독 테이블 = 사용자 1 : 구독 N**
+### 그 전 (12-07)
 - 개발 supervisor 8022 = **12-07 17:19 `cmd/supervisor`에서 다시 띄움**(작업P 폴더 이동, 로그 `cmd/supervisor/log/desk.log`), 개발 worker는 안 붙어 있음(터미널 확인 때 `cmd/worker`에서 `go run . -env desk.env`, 시험 칸이 쓸 땐 직접 띄우고 끔). 8022 재시작 = PID로 `supervisor`와 부모 `go` 끄고 `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
-- 12-06 마감한 작업C·D·E·F·G·H 줄(커밋·머지 해시, REF 포인터) → `history/current-archive-12.md` / 파트 색인 `INDEX-desk-1205.md`·`REF-select-mode.md`
 
 ### 그 전 (12-05 낮)
-- **마감(12-05)**: 카메라 모드(`d3ce868`·머지 `c75627f`) · 터미널 글꼴 고정(`fix/term-font` 머지 — 14px + Cousine 내장, 사용자 test1 PC·폰 확인) → `INDEX-desk-1205.md`. 다음 파트는 사용자가 정함(후보 = `BACKLOG.md`)
 - 빌드 태그 = `cmd/supervisor/env` `SUPERVISOR-SPOTS-261207` · `cmd/worker/env` `WORKER-SPOTS-261207`(다음 빌드 때 바꿀 것)
 - 지금 코드 = `apps/core`(`cmd/supervisor` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
 - **git**: GitHub master·dev = 12-07 저녁 push(`8e51b9e` = 작업J·O·P + vault까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
