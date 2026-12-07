@@ -1,11 +1,11 @@
-// 키 길게 눌러 모드 토글(12-06, vault REF-select-mode.md "키 토글"): Alt = 카메라 모드, Shift = 선택 모드
+// 키 길게 눌러 모드 토글(12-06, vault REF-select-mode.md "키 토글"): Alt = 카메라 모드, Shift = 선택 모드, Ctrl = 화면 등록 모드(작업O, REF-cam-spots.md)
 // G1(게이지 시간): HOLD_SHOW_MS 뒤 게이지 보임, HOLD_FIRE_MS에 fire(전환). 그 전에 떼면 취소
 // G2(누르는 동안 마우스): Alt를 누른 채 마우스를 쓰면 게이지 취소 + 누르는 동안만 카메라(used), 떼면 끝. Shift는 그냥 취소
-export type HoldKey = 'alt' | 'shift'
-// held = 누르는 중(전환·취소 전) / gauge = 게이지 보임 / used = Alt를 누른 채 마우스를 씀(일시 카메라 모드)
-export interface KeyHold { key: HoldKey | null; held: boolean; gauge: boolean; used: boolean }
+export type HoldKey = 'alt' | 'shift' | 'ctrl'
+// held = 누르는 중(전환·취소 전) / gauge = 게이지 보임 / used = Alt를 누른 채 마우스를 씀(일시 카메라 모드) / ready = 다 참, 떼면 전환
+export interface KeyHold { key: HoldKey | null; held: boolean; gauge: boolean; used: boolean; ready: boolean }
 export const HOLD_SHOW_MS = 200, HOLD_FIRE_MS = 800
-export const HOLD_IDLE: KeyHold = { key: null, held: false, gauge: false, used: false }
+export const HOLD_IDLE: KeyHold = { key: null, held: false, gauge: false, used: false, ready: false }
 
 type Target = Pick<Window, 'addEventListener' | 'removeEventListener' | 'setTimeout' | 'clearTimeout'>
 type Doc = Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>
@@ -13,19 +13,23 @@ type Doc = Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibili
 export interface KeyHoldOpt {
   skip?(e: KeyboardEvent): boolean // true = 이 키는 안 받음(탁자 단축키를 끈 터미널)
   fire?(key: HoldKey): void // HOLD_FIRE_MS 동안 그 키만 누름 = 모드 토글
+  // true = 이 누름은 다 차도 바로 전환하지 않고 뗄 때 전환(OQ8(입력 중 길게 누르기): 다 찬 뒤 글자를 쳐도 전환되지 않게). 누르기 시작할 때 한 번 물음
+  onRelease?(key: HoldKey, e: KeyboardEvent): boolean
   bindCancel?(cancel: () => void): void // 지금 누름을 끔(알약 X). 다시 켜려면 뗐다 누름
 }
 
 // 왼쪽 Alt만(오른쪽 Alt = 한/영·AltGr). 다른 수식키가 같이면 안 받음(Ctrl+Alt = 카드 이동, Shift+Alt 등)
 const keyOf = (e: KeyboardEvent): HoldKey | null =>
   e.key === 'Alt' && e.code === 'AltLeft' && !e.ctrlKey && !e.shiftKey && !e.metaKey ? 'alt'
-    : e.key === 'Shift' && !e.ctrlKey && !e.altKey && !e.metaKey ? 'shift' : null
+    : e.key === 'Shift' && !e.ctrlKey && !e.altKey && !e.metaKey ? 'shift'
+      : e.key === 'Control' && !e.altKey && !e.shiftKey && !e.metaKey ? 'ctrl' : null
+const isKey = (k: HoldKey, e: KeyboardEvent) => (k === 'alt' ? e.code === 'AltLeft' : e.key === (k === 'shift' ? 'Shift' : 'Control'))
 
 // 반환 = 해제 함수. set은 바뀔 때만 부름
 export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, win: Target = window, doc: Doc = document): () => void {
-  let s = HOLD_IDLE, show = 0, fire = 0
+  let s = HOLD_IDLE, show = 0, fire = 0, late = false // late = 이 누름은 뗄 때 전환
   const put = (n: KeyHold) => {
-    if (n.key === s.key && n.held === s.held && n.gauge === s.gauge && n.used === s.used) return
+    if (n.key === s.key && n.held === s.held && n.gauge === s.gauge && n.used === s.used && n.ready === s.ready) return
     s = n
     set(s)
   }
@@ -44,16 +48,22 @@ export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, wi
     if (!k || opt.skip?.(e)) return off()
     if (k === 'alt') e.preventDefault() // Windows: Alt만 눌렀다 떼면 브라우저 메뉴로 포커스가 감
     if (e.repeat || s.key) return // 자동 반복: 취소·전환 뒤 뗄 때까지 다시 안 켜짐
-    put({ key: k, held: true, gauge: false, used: false })
+    late = !!opt.onRelease?.(k, e)
+    put({ key: k, held: true, gauge: false, used: false, ready: false })
     show = win.setTimeout(() => put({ ...s, gauge: true }), HOLD_SHOW_MS)
     fire = win.setTimeout(() => {
+      if (late) return put({ ...s, gauge: true, ready: true })
       off() // 전환한 누름은 끝(held도 풂: 끈 모드가 떼기 전까지 일시 모드로 남지 않게)
       opt.fire?.(k)
     }, HOLD_FIRE_MS)
   }
   const up = (e: KeyboardEvent) => {
     if (e.code === 'AltLeft') e.preventDefault() // 전환 뒤 뗄 때도 메뉴 포커스를 막음
-    if ((s.key === 'alt' && e.code === 'AltLeft') || (s.key === 'shift' && e.key === 'Shift')) off()
+    if (!s.key) return
+    if (!isKey(s.key, e)) return void (s.used || off()) // 다른 키를 뗌 = 그 키를 누른 것(한글 조합 중엔 keydown이 안 옴)
+    const k = s.key, go = s.ready
+    off()
+    if (go) opt.fire?.(k)
   }
   const use = () => {
     if (!s.key) return
@@ -61,6 +71,8 @@ export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, wi
     stopTimers()
     put({ ...s, gauge: false, used: true })
   }
+  // 재발 방지(찾음-O1(한글 Shift), 12-07): 한글 조합 중엔 글자의 keydown이 안 오고 compositionstart·input·keyup만 옴 -> 글자가 들어가면 취소
+  const typed = () => s.key && !s.used && off()
   // 창 전환(Alt+Tab 등)으로 포커스를 잃으면 keyup이 안 올 수 있음
   const hide = () => doc.visibilityState === 'hidden' && off()
   opt.bindCancel?.(off)
@@ -69,6 +81,8 @@ export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, wi
   win.addEventListener('pointerdown', use, true)
   win.addEventListener('wheel', use, true)
   win.addEventListener('blur', off)
+  win.addEventListener('compositionstart', typed, true)
+  win.addEventListener('input', typed, true)
   doc.addEventListener('visibilitychange', hide)
   return () => {
     off()
@@ -77,6 +91,8 @@ export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, wi
     win.removeEventListener('pointerdown', use, true)
     win.removeEventListener('wheel', use, true)
     win.removeEventListener('blur', off)
+    win.removeEventListener('compositionstart', typed, true)
+    win.removeEventListener('input', typed, true)
     doc.removeEventListener('visibilitychange', hide)
   }
 }

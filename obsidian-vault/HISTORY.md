@@ -8,6 +8,7 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
+- 작업O 화면 글자 등록(12-07 구현·시험 끝, 사용자 PC 확인 대기) → `history/cam-spots.md` ↔ `REF-cam-spots.md`
 - 작업J 키보드 카메라 카드별 기억(12-07 사용자 폰 확인 끝, 커밋 `9c88b38`·머지 `a7b4acc`) → `history/kb-cam-memo.md` ↔ `REF-kb-cam-memo.md`
 - 탁자 손질 12-07(작업K 모드 포커스 해제·작업L 구역 포커스 여백·작업M 크기 라벨·작업N 맞춘 카드 맞바꾸기, 12-07 마감 `a39042b`) → `history/desk-1207.md` ↔ `REF-desk-1207.md`
 - 작업I 폰 핀치 깜빡임 → `history/pinch-flicker.md` ↔ `REF-pinch-flicker.md` (12-06 1차·12-07 2차 마감 — 세 층 늘 레이어)
