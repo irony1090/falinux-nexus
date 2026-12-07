@@ -3,7 +3,7 @@ import { alpha } from '@mui/material/styles'
 import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiSelectionMultiple, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { Board, bounds, useBoardUrl, type SizeTagSpec, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
+import { Board, bounds, useBoardUrl, type SizeTagSpec, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type Cam, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
 import { useStore, useStoreSel } from '../common/util/useStore'
 import type { Card, CardKind } from '../feature/desk/api/desk.api'
 import type { CardBodyProps } from '../feature/desk/cardBody'
@@ -30,6 +30,7 @@ import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/
 import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
 import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
 import { containCam } from '../feature/process/util/kbFit'
+import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
 import { ensure, prune, termStore } from '../feature/process/store/term.store'
 import { deskKeysOffAt } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
@@ -261,13 +262,22 @@ function Desk() {
   // 카메라 방식: 작은 화면만 카드 전체가 키보드 위에 보이게. 큰 화면·띄우기 = 카메라 그대로(null). 터미널이 아닌 입력칸 = 보드 기본(undefined)
   const itemsRef = useRef(items)
   itemsRef.current = items
-  const keyboardFit = useCallback((el: Element, v: KeyboardView) => {
-    const uid = el.closest('[data-term-uid]')?.getAttribute('data-term-uid')
-    if (!uid) return undefined
+  // 작업J(키보드 카메라 카드별 기억): 작은 화면이면 손으로 맞춰 둔 카메라가 자동 맞춤보다 먼저(터미널 아닌 입력칸도). 띄우기 터미널은 기억 없음
+  const kbTarget = (el: Element, v: KeyboardView) => {
+    const uid = el.closest('[data-term-uid]')?.getAttribute('data-term-uid') ?? undefined
     const id = el.closest('[data-board-item]')?.getAttribute('data-board-item')
     const it = itemsRef.current.find((x) => x.id === id)
-    if (!it || kbModeStore.get() === 'float' || v.w >= SMALL_W) return null
-    return containCam(it, { w: v.w, top: v.top, bottom: v.h - (keyBarOn(uid) ? KEY_BAR_H : 0) }, ZOOM_MIN)
+    const memo = !!it && v.w < SMALL_W && !(uid && kbModeStore.get() === 'float')
+    return { uid, it, memo, area: { w: v.w, top: v.top, bottom: v.h - (uid && keyBarOn(uid) ? KEY_BAR_H : 0) } }
+  }
+  const keyboardFit = useCallback((el: Element, v: KeyboardView) => {
+    const t = kbTarget(el, v)
+    if (!t.it || !t.memo) return t.uid ? null : undefined
+    return kbCamOf(t.it, t.area) ?? (t.uid ? containCam(t.it, t.area, ZOOM_MIN) : undefined)
+  }, [])
+  const onKeyboardCam = useCallback((el: Element, k: Cam, v: KeyboardView) => {
+    const t = kbTarget(el, v)
+    if (t.it && t.memo) saveKbCam(t.it, k, t.area)
   }, [])
 
   const selectRef = useRef<(id?: string) => void>(() => {})
@@ -318,6 +328,11 @@ function Desk() {
     if (!c || !inHead(t.target)) return
     if (c.level >= LEVEL.owner && t.target?.closest(`[${TITLE_ATTR}]`)) return startNaming(c.id)
     const it = items.find((x) => x.id === t.id) // 끄는 중·맞춤에서 뺀 크기 반영
+    // 작업J: 키보드가 열린 채 포커스 카드의 머리 띠 = 기억을 지우고 키보드 자동 맞춤으로(닫히면 열기 전 카메라로 돌아가는 것은 그대로)
+    if (kbStore.get().open && document.activeElement?.closest('[data-board-item]')?.getAttribute('data-board-item') === t.id) {
+      dropKbCam(String(c.id))
+      if (board.current?.refitKeyboard() || floatBox?.id === t.id) return // 띄운 카드는 이미 화면을 채움(가로 맞춤 카메라로 옮기면 띄운 자리가 어긋남)
+    }
     fitWidthOn(board.current, it ?? c)
   }
 
@@ -397,6 +412,7 @@ function Desk() {
         expanded={floatBox}
         onKeyboard={onKeyboard}
         keyboardFit={keyboardFit}
+        onKeyboardCam={onKeyboardCam}
         renderItem={renderItem}
         mode="edit"
         bounded={false}

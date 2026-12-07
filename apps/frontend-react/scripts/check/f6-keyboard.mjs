@@ -1,6 +1,6 @@
 // F6 시험: 모바일 키보드(F6)를 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
 // 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f5 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f6-keyboard.mjs   환경변수: ONLY=bar,cam,float,input,pc,ios DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f6/look-*.png)
+// 실행: node scripts/check/f6-keyboard.mjs   환경변수: ONLY=bar,cam,float,input,pc,ios,memo DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f6/look-*.png)
 // 키보드 열림 흉내 = 창 높이를 340 줄임(Android resizes-content). ios 묶음만 가짜 visualViewport. 기준 = vault REF-react-rework-f6.md, 값은 앱 상수를 읽지 않고 시험에 직접 적음
 // 헤드리스로 못 보는 것: 실제 가상 키보드 높이·브라우저 막대, 두 손가락(키 줄 누른 채 + 가상 키보드), 한글 조합
 import { chromium } from 'playwright-core'
@@ -14,6 +14,7 @@ import { gBar } from './f6-bar.mjs'
 import { gCam } from './f6-cam.mjs'
 import { gFloat } from './f6-float.mjs'
 import { gInput, gIos, gPc } from './f6-etc.mjs'
+import { gMemo } from './f6-memo.mjs'
 
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
 const T0 = Date.now()
@@ -24,6 +25,7 @@ const GROUPS = [
   ['input', '일반 입력칸', gInput],
   ['pc', 'PC(터치 없음)', gPc],
   ['ios', 'iOS 경로(가짜 visualViewport)', gIos],
+  ['memo', '키보드 카메라 기억', gMemo],
 ]
 const unknown = ONLY.filter((k) => !GROUPS.some(([g]) => g === k))
 if (unknown.length) {
