@@ -674,6 +674,115 @@ func (r *supervisorRouter) snapCard(c echo.Context, b deskdb.Board, acc boardAcc
 	return card, true
 }
 
+type cardSwapRequest struct {
+	With int64 `json:"with"`
+}
+
+// POST /cards/:id/swap {with} — 구역 칸에 맞춘 카드 둘의 칸을 맞바꾼다(작업N(맞춘 카드끼리 자리 바꾸기)). :id = 끄는 카드 A, with = B.
+// 둘 다 조작 이상·같은 구역·다른 칸(NQ3(둘 다 맞춘 카드)), B는 그 칸 맨 위 맞춘 카드(NQ4(겹친 칸), 아니면 409).
+// 칸이 종류 최소보다 좁으면 경계선을 옮기고 그래도 안 되면 400(NQ2(크기 다른 칸)). 맞추기 전 크기는 각자 그대로, A만 맨 앞으로
+func (r *supervisorRouter) swapCards(c echo.Context) error {
+	sess := r.requireSession(c)
+	userID := sess.Data.ID
+	ca, b, acc := requireCard(c, userID, paramID(c), deskdb.PermOperate)
+	body := bindBody[cardSwapRequest](c)
+	if body.With == 0 {
+		panic(web.Err(400, "바꿀 카드가 없습니다"))
+	}
+	if body.With == ca.ID {
+		panic(web.Err(400, "같은 카드와는 바꿀 수 없습니다"))
+	}
+	cb, bb, _ := requireCard(c, userID, body.With, deskdb.PermOperate)
+	if bb.ID != b.ID {
+		panic(web.Err(400, "같은 구역의 카드끼리만 바꿀 수 있습니다"))
+	}
+	q, ctx := TxQueries(c), c.Request().Context()
+
+	// 순서 의존: 탁자 행 -> 카드 행 둘을 id 오름차순으로(moveCards와 같음).
+	// 두 카드를 잠그는 요청(바꾸기·같이 옮기기)이 서로 다른 순서로 잠그면 서로의 행을 기다리며 교착된다
+	lockBoard(c, b.ID)
+	locked := map[int64]deskdb.Card{}
+	for _, id := range []int64{min(ca.ID, cb.ID), max(ca.ID, cb.ID)} {
+		card := lockCard(c, id)
+		if card.BoardID != b.ID { // 읽은 뒤 잠그기 전에 다른 탁자로 갔음
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		locked[id] = card
+	}
+	ca, cb = locked[ca.ID], locked[cb.ID]
+	refreshAccess(c, &acc, userID, b) // relevel과 같은 이유, 한 번만 읽고 두 카드의 단계를 봄
+	checkPerm(acc.cardLevel(ca), deskdb.PermOperate, "카드를 찾을 수 없습니다")
+	checkPerm(acc.cardLevel(cb), deskdb.PermOperate, "카드를 찾을 수 없습니다")
+
+	if !ca.SnapSlot.Valid || !cb.SnapSlot.Valid {
+		panic(web.Err(400, "맞춘 카드끼리만 바꿀 수 있습니다"))
+	}
+	if ca.ZoneID != cb.ZoneID {
+		panic(web.Err(400, "같은 구역의 카드끼리만 바꿀 수 있습니다"))
+	}
+	if ca.SnapSlot.String == cb.SnapSlot.String {
+		panic(web.Err(400, "같은 칸의 카드와는 바꿀 수 없습니다"))
+	}
+	z, ok := findZone(loadZones(c, b.ID), ca.ZoneID)
+	if !ok {
+		panic(web.Err(404, "구역을 찾을 수 없습니다"))
+	}
+	cards, err := q.ListCards(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	if top := topSnapped(cards, z.ID, cb.SnapSlot.String); top != cb.ID {
+		panic(web.Err(409, "바꿀 카드가 바뀌었습니다"))
+	}
+	rest := slices.DeleteFunc(snappedIn(cards, z.ID, ca.ID), func(x deskdb.Card) bool { return x.ID == cb.ID })
+	slotA, slotB := ca.SnapSlot, cb.SnapSlot
+	split, ok := zoneSplit(z).Clamp(zoneRect(z), append(snappedList(rest),
+		board.Snapped{Slot: slotB.String, Min: cardKind(ca).Min}, board.Snapped{Slot: slotA.String, Min: cardKind(cb).Min}))
+	if !ok {
+		panic(web.Err(400, "구역이 좁아 바꿀 수 없습니다"))
+	}
+	if split != zoneSplit(z) {
+		z = r.setZoneSplit(c, b, z, split, rest, "") // snapCard와 같음: 요청 탭도 이웃 카드·비율을 다시 읽게
+	}
+	ca = putInSlot(c, ca, z, split, slotB)
+	cb = putInSlot(c, cb, z, split, slotA)
+	top, err := q.MaxCardZ(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	if ca.Z < top {
+		if ca, err = q.RaiseCard(ctx, ca.ID); err != nil {
+			panic(web.Err(500, "%v", err))
+		}
+	}
+	r.publishCardsAfterCommit(c, b.Hash, ca.ID, cb.ID)
+	return c.JSON(http.StatusOK, cardMoveResponse{Cards: cardViews(c, userID, b, acc, []deskdb.Card{ca, cb})})
+}
+
+// topSnapped: 그 구역 그 칸에 맞춘 카드 중 맨 위(z 최대, 같으면 id 큰 쪽 = 화면에서 나중에 그림). 없으면 0
+func topSnapped(cards []deskdb.Card, zoneID int64, slot string) int64 {
+	var top deskdb.Card
+	for _, card := range snappedIn(cards, zoneID, 0) {
+		if card.SnapSlot.String == slot && (top.ID == 0 || card.Z > top.Z || (card.Z == top.Z && card.ID > top.ID)) {
+			top = card
+		}
+	}
+	return top.ID
+}
+
+// putInSlot: 맞춘 카드를 그 칸 자리·크기로(구역·맞추기 전 크기는 그대로)
+func putInSlot(c echo.Context, card deskdb.Card, z deskdb.Zone, split board.Split, slot pgtype.Text) deskdb.Card {
+	rect := board.SlotRect(zoneRect(z), split, slot.String)
+	card, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), deskdb.UpdateCardPlaceParams{
+		ID: card.ID, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H),
+		ZoneID: card.ZoneID, SnapSlot: slot, PreW: card.PreW, PreH: card.PreH,
+	})
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return card
+}
+
 // PUT /cards/:id/name {name} — 카드 이름은 탁자 주인만(이름-Q1(누가)). 방문자에게도 같은 이름이 보임(카드에 저장)
 func (r *supervisorRouter) nameCard(c echo.Context) error {
 	sess := r.requireSession(c)

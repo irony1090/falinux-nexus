@@ -2,8 +2,8 @@
 # desk 구역·방문자·판정(S3) 확인 — 약속 문서(obsidian-vault/REF-react-rework-s3.md)대로 도는지, 막혀야 할 것이 막히는지(새는 곳이 없는지).
 # 임시 DB·desk 5051(·시험용 worker)을 직접 띄워 항목별 PASS/FAIL을 낸다
 # 실행: python3 scripts/check/desk/zones.py   (필요: docker postgres15, python websockets, go)
-# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,race,device,proc(골라 실행)
-#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move / worker가 필요한 묶음 = device · proc,
+# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,swap,race,device,proc(골라 실행)
+#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move · swap / worker가 필요한 묶음 = device · proc,
 #          그리고 perm(실행·종료 줄)·race(사람 빼기 대 실행)는 그 항목을 만날 때만 worker를 띄움(go build ./cmd/worker + 시험용 worker 한 개)
 #          DESK_BIN·WORKER_BIN(빌드 건너뜀 — 변이 빌드로 시험이 결함을 잡는지 볼 때도 씀) KEEP=1(작업 폴더 남김) RACE_ROUNDS=20(동시 묶음 반복 수)
 # 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속"). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
@@ -3881,6 +3881,191 @@ def move_race():
     inv(h, "같이 옮기기 동시 뒤")
 
 
+# ============================================================ 맞춘 카드끼리 칸 바꾸기(작업N) — POST /cards/:id/swap {with}
+# NQ2(크기 다른 칸) 1/2 <-> 1/4도, 경계선 옮김(Clamp) · NQ3(둘 다 맞춘 카드) · NQ4(겹친 칸 = 맨 위 하나와만, 아니면 409) · A만 맨 앞으로
+def swapc(a, b, c=None, tab=""):
+    return (c or E.A).call("POST", f"/cards/{a}/swap", {"with": b}, tab=tab)
+
+
+def max_z(h):
+    return max(c["z"] for c in board_of(E.A, h)["cards"])
+
+
+def swap_basic():
+    A = E.A
+    h = new_board(A, "n-swap")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2600, 2100, 320, 240)
+    must_snap(a, z.id, "l")
+    must_snap(b, z.id, "r")
+    before = {i: card(i) for i in (a, b)}
+    zb = getz(h, z.id)
+    s, r = swapc(a, b)
+    got = {i: card(i) for i in (a, b)}
+    zz = getz(h, z.id)
+    rc = D(r).get("cards") or []
+    chk("1/2 <-> 1/2: 200 · 응답 cards = [A, B]", s == 200 and [x.get("id") for x in rc] == [a, b], (s, r))
+    chk("  A = r 칸(식) · B = l 칸(식) · 맞추기 전 크기 각자 그대로", rect(got[a]) == slot_rect(zz, "r") and rect(got[b]) == slot_rect(zz, "l") and snap_of(got[a]) == ("r", 300, 200) and snap_of(got[b]) == ("l", 320, 240), (rect(got[a]), snap_of(got[a]), rect(got[b]), snap_of(got[b])))
+    chk("  경계선 그대로(0.5) · 구역 자리 그대로", splits(zz) == splits(zb) == (0.5, 0.5, 0.5) and rect(zz) == rect(zb), (splits(zz), rect(zz)))
+    chk("  A = 맨 앞(z = 탁자 최대) · B의 z 그대로", got[a]["z"] == max_z(h) and got[a]["z"] > before[a]["z"] and got[b]["z"] == before[b]["z"], {i: (before[i]["z"], got[i]["z"]) for i in (a, b)})
+    chk("  rev: A·B 모두 올라감 · zoneId 그대로", got[a]["rev"] > before[a]["rev"] and got[b]["rev"] == before[b]["rev"] + 1 and got[a]["zoneId"] == got[b]["zoneId"] == z.id, {i: (before[i]["rev"], got[i]["rev"]) for i in (a, b)})
+    chk("  응답 카드 = 저장된 값(자리·크기·snap·z·rev·level) · 키 = 카드 읽기와 같음", len(rc) == 2 and all((rect(x), x["snap"], x["z"], x["rev"]) == (rect(got[x["id"]]), got[x["id"]]["snap"], got[x["id"]]["z"], got[x["id"]]["rev"]) and x["level"] == 40 and set(x) == set(got[x["id"]]) for x in rc), rc)
+    s, r = swapc(a, b)
+    got2 = {i: card(i) for i in (a, b)}
+    chk("다시 바꾸면 원래 칸으로(A = l · B = r)", s == 200 and snap_of(got2[a]) == ("l", 300, 200) and snap_of(got2[b]) == ("r", 320, 240) and rect(got2[a]) == slot_rect(zz, "l"), (s, snap_of(got2[a]), snap_of(got2[b])))
+    snap_inv(h, "1/2 바꾸기")
+
+
+def swap_quarter():
+    A = E.A
+    h = new_board(A, "n-swap-q")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2700, 2100, 300, 200)
+    c = put(h, 2700, 2500, 300, 200)
+    must_snap(a, z.id, "l")
+    must_snap(b, z.id, "tr")
+    must_snap(c, z.id, "br")
+    c0 = card(c)
+    s, r = swapc(a, b)
+    zz = getz(h, z.id)
+    ga, gb, gc = card(a), card(b), card(c)
+    chk("1/2(l) <-> 1/4(tr): 200 · A = tr 칸(식) · B = l 칸(식)", s == 200 and snap_of(ga)[0] == "tr" and snap_of(gb)[0] == "l" and rect(ga) == slot_rect(zz, "tr") and rect(gb) == slot_rect(zz, "l"), (s, r, snap_of(ga), rect(ga), snap_of(gb), rect(gb)))
+    chk("  그 구역의 다른 맞춘 카드(br)는 자리·rev 그대로", (rect(gc), gc["rev"], snap_of(gc)) == (rect(c0), c0["rev"], snap_of(c0)), (rect(gc), gc["rev"], c0["rev"]))
+    s, r = swapc(c, b)
+    chk("1/4(br) <-> 1/2(l) 반대 방향도 200 · br 카드 = l · l 카드 = br", s == 200 and snap_of(card(c))[0] == "l" and snap_of(card(b))[0] == "br" and rect(card(b)) == slot_rect(getz(h, z.id), "br"), (s, r))
+    snap_inv(h, "1/4 바꾸기")
+
+
+def swap_split():
+    A = E.A
+    h = new_board(A, "n-swap-split")
+    # 폭 500: 이미지(최소 160) r 뒤 폴더(최소 240) l -> 경계선 252/500. 바꾸면 폴더 r(240)을 위해 248/500으로
+    z = mkzone(h, 2000, 2000, 500, 600)
+    img = put(h, 2100, 2100, 200, 150, kind="image")
+    fld = put(h, 2150, 2300, 300, 200)
+    must_snap(img, z.id, "r")
+    must_snap(fld, z.id, "l")
+    chk("전제: 경계선 252/500", near(splits(getz(h, z.id)), (252 / 500, 0.5, 0.5)), splits(getz(h, z.id)))
+    s, r = swapc(fld, img)
+    zz = getz(h, z.id)
+    chk("최소가 큰 종류(폴더)를 좁은 쪽으로: 200 · 경계선 248/500(필요한 만큼) · yl·yr 그대로", s == 200 and near(splits(zz), (248 / 500, 0.5, 0.5)), (s, r, splits(zz)))
+    chk("  폴더 = r 폭 240 · 이미지 = l 폭 236 · 둘 다 식", rect(card(fld)) == (2252, 2008, 240, 584) == slot_rect(zz, "r") and rect(card(img)) == (2008, 2008, 236, 584) == slot_rect(zz, "l"), (rect(card(fld)), rect(card(img))))
+    rs = {x["id"]: x for x in D(r).get("cards") or []}
+    chk("  응답 카드 자리 = 새 경계선 기준", rect(rs.get(fld, {})) == (2252, 2008, 240, 584) and rect(rs.get(img, {})) == (2008, 2008, 236, 584), rs)
+    snap_inv(h, "경계선 옮겨 바꾸기")
+    # 폭 300: 폴더 full + 이미지 l은 되지만, 바꾸면 폴더 l(240 + 빈 오른쪽 15%)이 안 들어감
+    z2 = mkzone(h, 5000, 2000, 300, 600)
+    f2 = put(h, 5020, 2100, 240, 200)
+    i2 = put(h, 5030, 2350, 200, 150, kind="image")
+    must_snap(f2, z2.id, "full")
+    must_snap(i2, z2.id, "l")
+    deny("구역 폭 300: 폴더 full <-> 이미지 l(폴더가 l에 안 들어감)", 400, h, lambda: swapc(f2, i2))
+    snap_inv(h, "좁아서 못 바꿈")
+
+
+def swap_bad():
+    A = E.A
+    h = new_board(A, "n-swap-bad")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    z2 = mkzone(h, 4000, 2000, 1200, 900)
+    a = put(h, 2100, 2100, 300, 200)
+    b1 = put(h, 2600, 2100, 300, 200)
+    b2 = put(h, 2650, 2150, 300, 200)  # b1보다 나중에 열어 z가 큼
+    l2 = put(h, 2150, 2450, 300, 200)
+    free = put(h, 2300, 2600, 300, 200)
+    o = put(h, 4100, 2100, 300, 200)
+    for cid, slot in ((a, "l"), (b1, "r"), (b2, "r"), (l2, "l")):
+        must_snap(cid, z.id, slot)
+    must_snap(o, z2.id, "l")
+    h2 = new_board(A, "n-swap-other")
+    zo = mkzone(h2, 2000, 2000, 1200, 900)
+    oc = put(h2, 2600, 2100, 300, 200)
+    must_snap(oc, zo.id, "r")
+    chk("전제: 겹친 r 칸 = b2가 위(z 큼)", card(b2)["z"] > card(b1)["z"], (card(b1)["z"], card(b2)["z"]))
+    for label, want, act in [
+        ("맞추지 않은 카드(A)", 400, lambda: swapc(free, b2)),
+        ("맞추지 않은 카드(B)", 400, lambda: swapc(a, free)),
+        ("다른 구역의 맞춘 카드", 400, lambda: swapc(a, o)),
+        ("같은 칸(l)의 맞춘 카드", 400, lambda: swapc(a, l2)),
+        ("겹친 칸의 맨 위가 아닌 카드(b1)", 409, lambda: swapc(a, b1)),
+        ("자기 자신", 400, lambda: swapc(a, a)),
+        ("with 없음", 400, lambda: A.call("POST", f"/cards/{a}/swap", {})),
+        ("없는 카드", 404, lambda: swapc(a, a + 9_000_000)),
+        ("없는 카드(:id)", 404, lambda: swapc(a + 9_000_000, a)),
+        ("다른 탁자의 맞춘 카드", 400, lambda: swapc(a, oc)),
+    ]:
+        deny(f"바꾸기 거절: {label}", want, h, act)
+    s, r = swapc(a, b2)
+    chk("겹친 칸의 맨 위(b2)와는 200 · A = r · b2 = l · b1은 r 그대로", s == 200 and snap_of(card(a))[0] == "r" and snap_of(card(b2))[0] == "l" and snap_of(card(b1))[0] == "r", (s, r))
+    chk("  A가 맨 앞이 되어 이제 r 칸 맨 위 = A", card(a)["z"] > card(b1)["z"], (card(a)["z"], card(b1)["z"]))
+    deny("바꾸기 거절: 이제 r 칸 맨 위가 아닌 b1", 409, h, lambda: swapc(l2, b1))
+    snap_inv(h, "바꾸기 거절 뒤")
+
+
+def swap_perm():
+    A, B, C, D_, X = E.A, U("B"), U("C"), U("D"), U("X")
+    h = new_board(A, "n-swap-perm")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    z2 = mkzone(h, 4000, 2000, 1200, 900, [("D", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2600, 2100, 300, 200)
+    o = put(h, 4100, 2100, 300, 200)
+    must_snap(a, z.id, "l")
+    must_snap(b, z.id, "r")
+    must_snap(o, z2.id, "l")
+    deny("바꾸기 권한: 보기(B)", 403, h, lambda: swapc(a, b, c=B))
+    deny("바꾸기 권한: X(어느 구역에도 없음)", 404, h, lambda: swapc(a, b, c=X))
+    deny("바꾸기 권한: D(다른 구역에만 조작)", 404, h, lambda: swapc(a, b, c=D_))
+    deny("바꾸기 권한: C가 안 든 구역의 카드와(B 카드가 안 보임)", 404, h, lambda: swapc(a, o, c=C))
+    s, r = swapc(a, b, c=C)
+    rc = D(r).get("cards") or []
+    chk("조작(C) = 200 · 응답 level 20 · A = r · B = l", s == 200 and [x.get("level") for x in rc] == [20, 20] and snap_of(card(a))[0] == "r" and snap_of(card(b))[0] == "l", (s, r))
+    g = guest_of(z.id)
+    deny("바꾸기 권한: 초대 링크 손님(보기)", 403, h, lambda: swapc(a, b, c=g))
+    leak_check(h, "바꾸기 권한 뒤")
+    snap_inv(h, "바꾸기 권한")
+
+
+def swap_signal():
+    A, C = E.A, U("C")
+    h = new_board(A, "n-swap-sig")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    mkzone(h, 5000, 2000, 800, 800, [("D", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2600, 2100, 300, 200)
+    must_snap(a, z.id, "l")
+    must_snap(b, z.id, "r")
+    tab = {k: view_tab(U(k), h) for k in "ABCDX"}
+    sig_check("주인이 바꿈", lambda: swapc(a, b, tab="nswap-A"), tab, h, cards="ABC", ids=[a, b])
+    sig_check("조작(C)이 바꿈", lambda: swapc(a, b, c=C, tab="nswap-C"), tab, h, cards="ABC", ids=[a, b])
+    sig_check("거절된 바꾸기(같은 카드)", lambda: swapc(a, a), tab, h)
+
+
+def swap_race():
+    # 같은 두 카드를 반대 순서로 바꾸기 둘 + 같이 옮기기(id 반대 순서)가 동시에 — 교착 없이 정해진 코드로 끝나고 불변식 유지
+    A = E.A
+    h = new_board(A, "n-swap-race")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 2600, 2100, 300, 200)
+    rounds = max(1, min(RACE_ROUNDS, 10))
+    odd, slow = [], []
+    for k in range(rounds):
+        must_snap(a, z.id, "l")
+        must_snap(b, z.id, "r")
+        res = race([lambda: swapc(a, b), lambda: swapc(b, a, c=U("C")), lambda: movec(h, [mv(b, 2610, 2110), mv(a, 2110, 2110)])])
+        odd += [(k, i, s) for i, (s, _, _) in enumerate(res) if s not in ((200, 400) if i < 2 else (200,))]
+        slow += [(k, round(t, 2)) for _, _, t in res if t > SLOW]
+        bad = snap_problems(h)
+        if bad:
+            odd.append((k, "불변식", bad[:2]))
+    chk(f"동시 {rounds}판: 바꾸기 = 200 또는 400(먼저 옮겨져 맞춤이 풀림) · 같이 옮기기 = 200 · 매 판 불변식", not odd, odd[:5])
+    chk(f"동시 {rounds}판: 서로 기다려 끊긴 요청 없음(각 {SLOW}초 안)", not slow, slow[:5])
+    snap_inv(h, "바꾸기 동시 뒤")
+
+
 # ============================================================ 실행
 GROUPS = [
     ("api", "구역 API", [api_basic, api_limits, api_members, api_auth]),
@@ -3893,6 +4078,7 @@ GROUPS = [
     ("name", "카드 이름", [name_visitor, name_signal]),
     ("snap", "맞춤·경계선·구역 옮기기(S5)", [snap_shape, snap_fit, snap_perm, snap_narrow, snap_release, snap_split, snap_move, snap_resize, snap_resplit, snap_overlap, snap_delete, snap_signal, snap_recheck, snap_race]),
     ("move", "같이 옮기기(작업E)", [move_owner, move_snapped, move_visitor, move_bad, move_signal, move_race]),
+    ("swap", "맞춘 카드끼리 칸 바꾸기(작업N)", [swap_basic, swap_quarter, swap_split, swap_bad, swap_perm, swap_signal, swap_race]),
     ("race", "동시", [race_zone_card, race_zone_zone, race_member, race_open_zone, race_member_exec]),
     ("device", "장비(worker)", [device_main, device_image]),
     ("proc", "프로세스 카드(worker)", [proc_visibility, proc_input, proc_hide, proc_kill]),

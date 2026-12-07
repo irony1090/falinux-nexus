@@ -1,6 +1,6 @@
 // F5(구역·방문자 화면) 프론트 시험: 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 PC(1280x800)·폰(390x844 터치)을 확인한다.
 // 격리 환경은 f4-env.mjs(임시 DB + desk 5051 + vite 5062)라 개발 서버·개발 DB는 안 건드린다. f4-cards·f2-desk·desk/*.py와 동시에 돌리지 않음
-// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,settings,visitor,invite,overlap DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
+// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,size,swap,settings,visitor,invite,overlap DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
 // 기준 = 약속 문서(vault REF-react-rework-f5·s3·s4). 값(간격·시간·식)은 앱 상수를 읽지 않고 시험 파일에 직접 적었다
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
@@ -13,7 +13,9 @@ import { gInvite } from './f5-invite.mjs'
 import { gLayer } from './f5-layer.mjs'
 import { gOverlap } from './f5-overlap.mjs'
 import { gSettings } from './f5-settings.mjs'
+import { gSize } from './f5-size.mjs'
 import { gSnap } from './f5-snap.mjs'
+import { gSwap } from './f5-swap.mjs'
 import { gVisitor } from './f5-visitor.mjs'
 
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
@@ -21,6 +23,8 @@ const T0 = Date.now()
 const GROUPS = [
   ['layer', '구역 층', gLayer],
   ['snap', '맞춤', gSnap],
+  ['size', '크기 라벨(작업M)', gSize],
+  ['swap', '맞춘 카드 맞바꾸기(작업N)', gSwap, 'worker'],
   ['settings', '구역 설정 창', gSettings],
   ['visitor', '방문자 화면', gVisitor, 'worker'],
   ['invite', '초대 페이지', gInvite],

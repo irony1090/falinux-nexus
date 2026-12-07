@@ -1,6 +1,6 @@
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import { createStore, type ReadStore } from '@/common/util/store'
-import type { SnapSlot, Zone } from '../api/desk.api'
+import type { Card, SnapSlot, Zone } from '../api/desk.api'
 import * as deskApi from '../api/desk.api'
 import * as api from '../api/zone.api'
 import { KINDS } from '../kinds'
@@ -26,6 +26,8 @@ export interface SnapPreview {
   slot: SnapSlot
   rect: Rect
   armed: boolean
+  swap?: { withId: number; rect: Rect } // 작업N: 맞춘 카드 위 = 그 카드와 칸 맞바꾸기(rect = 끄는 카드가 갈 B 칸, swap.rect = B가 갈 A 칸)
+  bad?: boolean // 바꾸면 칸이 종류 최소보다 좁음 = 못 바꿈(armed 안 됨)
 }
 
 export interface ZoneLive {
@@ -34,9 +36,10 @@ export interface ZoneLive {
   snap: SnapPreview | null
   lifted: number | null // 맞춤에서 끌어낸 카드(끄는 동안 맞추기 전 크기로 보임)
   out: Rect | null // 방문자가 구역 밖으로 끄는 카드의 자리(빨간 점선, 놓으면 제자리로)
+  resizing: { id: number; at: string } | null // 손잡이로 크기를 바꾸는 중인 구역·잡은 손잡이(작업M 크기 라벨)
 }
 
-const store = createStore<ZoneLive>({ draft: null, draw: null, snap: null, lifted: null, out: null })
+const store = createStore<ZoneLive>({ draft: null, draw: null, snap: null, lifted: null, out: null, resizing: null })
 export const zoneLiveStore: ReadStore<ZoneLive> = store
 const patch = (p: Partial<ZoneLive>) => store.set({ ...store.get(), ...p })
 const errText = (e: unknown) => (e as CatchErrorResponse)?.message || '요청에 실패했습니다'
@@ -65,7 +68,8 @@ export function draftSplit(zone: Zone, sp: Split) {
   if (split && cards) patch({ draft: { id: zone.id, rect, split, bad: false, cards } })
 }
 
-export const cancelDraft = () => patch({ draft: null })
+export const cancelDraft = () => patch({ draft: null, resizing: null })
+export const setResizing = (resizing: ZoneLive['resizing']) => patch({ resizing })
 
 // 놓음: 서버에 보내고 탁자를 다시 읽은 뒤에 미리보기를 지운다(그 사이 옛 자리로 튀지 않게)
 export async function commitDraft() {
@@ -133,12 +137,13 @@ export function hoverSnap(cardId: number, p: { x: number; y: number } | undefine
     if (cur) patch({ snap: null })
   }
   if (!card || !p) return clear()
+  if (hoverSwap(card, p, cur)) return
   const zone = desk.zones.find((z) => z.level >= 20 && (desk.owner || z.id === card.zoneId) && p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h)
   const slot = zone ? snapSlotAt(zone, p, s) : null
   // 칸이 그 카드 종류 최소보다 좁으면 서버가 경계선을 옮겨 준다 -> 미리보기도 옮긴 뒤의 칸
   const split = zone && slot ? clampSplit(zone, splitOf(zone), [...snappedOf(desk.cards.values(), zone.id, cardId), { slot, min: KINDS[card.kind].min }]) : null
   if (!zone || !slot || !split) return clear()
-  if (cur?.cardId === cardId && cur.zoneId === zone.id && cur.slot === slot) return // 같은 칸에 머무는 중
+  if (cur?.cardId === cardId && cur.zoneId === zone.id && cur.slot === slot && !cur.swap) return // 같은 칸에 머무는 중
   window.clearTimeout(snapTimer)
   patch({ snap: { cardId, zoneId: zone.id, slot, rect: slotRect(zone, split, slot), armed: false } })
   snapTimer = window.setTimeout(() => {
@@ -152,9 +157,49 @@ export function dropSnap(cardId: number): boolean {
   window.clearTimeout(snapTimer)
   const n = store.get().snap
   patch({ snap: null })
+  if (n?.swap && n.bad && n.cardId === cardId) return patch({ lifted: null }), true // NQ5: 못 바꾸는 채 놓음 = 원래 칸 그대로(맞춤 유지)
   if (!n?.armed || n.cardId !== cardId) return false
-  void snapCard(cardId, n.zoneId, n.slot, n.rect)
+  if (n.swap) void swapCard(cardId, n.swap.withId, n.rect, n.swap.rect)
+  else void snapCard(cardId, n.zoneId, n.slot, n.rect)
   return true
+}
+
+// 작업N(맞춘 카드끼리 자리 바꾸기): 맞춘 카드 A를 같은 구역의 다른 칸 맞춘 카드 B 위로 끌면 맞바꾸기 미리보기(NQ1·NQ3).
+// B = 포인터 아래 맞춘 카드 중 맨 위(z, 같으면 id 큰 쪽 = 서버 topSnapped와 같음, NQ4). 처리했으면 true
+function hoverSwap(card: Card, p: { x: number; y: number }, cur: SnapPreview | null): boolean {
+  const desk = deskStore.get(), zone = card.snap && desk.zones.find((z) => z.id === card.zoneId && z.level >= 20)
+  if (!zone || !card.snap) return false
+  let b: Card | undefined
+  for (const c of desk.cards.values()) {
+    if (c.id === card.id || !c.snap || c.zoneId !== zone.id || c.snap.slot === card.snap.slot || c.level < 20) continue
+    if (p.x < c.x || p.x > c.x + c.w || p.y < c.y || p.y > c.y + c.h) continue
+    if (!b || c.z > b.z || (c.z === b.z && c.id > b.id)) b = c
+  }
+  if (!b?.snap) return false
+  if (cur?.cardId === card.id && cur.swap?.withId === b.id) return true // 같은 카드 위에 머무는 중
+  const rest = [...desk.cards.values()].filter((c) => c.id !== b.id)
+  const split = clampSplit(zone, splitOf(zone), [...snappedOf(rest, zone.id, card.id), { slot: b.snap.slot, min: KINDS[card.kind].min }, { slot: card.snap.slot, min: KINDS[b.kind].min }])
+  const sp = split ?? splitOf(zone)
+  window.clearTimeout(snapTimer)
+  const n: SnapPreview = { cardId: card.id, zoneId: zone.id, slot: b.snap.slot, rect: slotRect(zone, sp, b.snap.slot), armed: false, swap: { withId: b.id, rect: slotRect(zone, sp, card.snap.slot) }, bad: !split }
+  patch({ snap: n })
+  if (split) snapTimer = window.setTimeout(() => store.get().snap === n && patch({ snap: { ...n, armed: true } }), SNAP_MS)
+  return true
+}
+
+// 맞바꾸기: 화면에 먼저 반영(맞추기 전 크기는 각자 그대로)하고 응답 두 카드로 맞춤. 경계선이 옮겨졌으면 ZONES:CHANGE로 다시 읽음
+async function swapCard(id: number, withId: number, rect: Rect, other: Rect) {
+  const cards = deskStore.get().cards, a = cards.get(id), b = cards.get(withId)
+  if (!a?.snap || !b?.snap) return
+  applyCard({ ...a, ...rect, snap: { ...a.snap, slot: b.snap.slot } })
+  applyCard({ ...b, ...other, snap: { ...b.snap, slot: a.snap.slot } })
+  patch({ lifted: null })
+  try {
+    for (const c of (await deskApi.swapCards(id, withId)).cards) applyCard(c)
+  } catch (e) {
+    notify(errText(e))
+    void reload()
+  }
 }
 
 // 맞춤: 화면에 먼저 반영하고 응답으로 맞춤. 서버가 경계선을 옮겼으면 ZONES:CHANGE로 탁자를 다시 읽는다

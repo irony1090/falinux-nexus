@@ -240,6 +240,7 @@ export async function gIos() {
   await step('띄우기', async () => {
     await page.locator(`${item(t.id)} [data-act="kb-mode"]`).tap()
     await sleep(300)
+    await focusOnly(page, t) // 작업F(bfb3e7b): 키보드가 닫힌 채 터치(이 단추)는 터미널 포커스를 풂 -> 키보드를 여는 쪽(vv(KB))이 터미널 포커스를 쥐도록 다시 줌
     const k0 = await camOf(page), r0 = await rectOf(page, item(t.id)), size = await termSize(page, t.uid)
     await vv(KB)
     await barAt('열림', visH)

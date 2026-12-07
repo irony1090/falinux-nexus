@@ -384,12 +384,14 @@ async function gMove() {
   await gotoBoard(page, hash, '0,0,1', 5)
   let b = await box(page, M.id)
   const m0 = await cur(M.id)
-  let label = '', markN = 0, mark1 = null
+  let label = '', labelInItem = null, markN = 0, mark1 = null
   await dragMouse(page, { x: b.x + b.width + 5, y: b.y + b.height + 5 }, { x: b.x + b.width + 5 + 50, y: b.y + b.height + 5 + 37 }, {
     during: async () => {
       markN = await page.locator(`${S(M.id)} [data-board-mark]`).count()
       mark1 = await markGeom(page, M.id)
-      label = await page.locator(`${S(M.id)}`).evaluate((it) => [...it.querySelectorAll('div')].map((d) => d.textContent).find((t) => /^\d+ × \d+$/.test(t ?? '')) ?? '')
+      // 작업M: 크기 라벨은 카드 요소 밖 보드 맨 위 층(`[data-board-size-tag]`)에 있음
+      label = await page.locator('[data-board-size-tag]').first().evaluate((t) => (/^\d+ × \d+$/.test(t.textContent ?? '') ? t.textContent : ''), null, { timeout: 500 }).catch(() => '')
+      labelInItem = await page.locator('[data-board-size-tag]').first().evaluate((t) => !!t.closest('[data-board-item]'), null, { timeout: 500 }).catch(() => null)
       await shot(page, 'f2-resize.png')
     },
   })
@@ -398,8 +400,9 @@ async function gMove() {
   check('꼭짓점(남동)을 끌면 왼쪽 위 자리는 그대로', !!m1 && m1.x === m0.x && m1.y === m0.y)
   check('크기 조절 중에 꺾쇠(data-board-mark)가 보임', markN >= 1, `markN=${markN}`)
   check('크기 조절 중에 `w × h` 글자가 보이고 최종 크기와 같음', !!m1 && label === `${m1.w} × ${m1.h}`, `label="${label}" 서버=${m1?.w}x${m1?.h}`)
+  check('크기 라벨은 카드 요소 밖(보드 맨 위 층, 작업M)', labelInItem === false, `inItem=${labelInItem}`)
   check('꺾쇠 모양(배율 100%): 팔 13px · 선 3px · primary · 카드에서 7px 바깥', !!mark1 && near(mark1.w, 13, 1.5) && near(mark1.h, 13, 1.5) && mark1.bw === '3px' && mark1.col === PRIMARY && near(mark1.right, 7, 1.5) && near(mark1.bottom, 7, 1.5), fmt(mark1))
-  check('놓으면 꺾쇠·크기 글자가 사라짐', await waitFor(async () => (await page.locator('[data-board-mark]').count()) === 0, 2000))
+  check('놓으면 꺾쇠·크기 글자가 사라짐', await waitFor(async () => (await page.locator('[data-board-mark]').count()) === 0 && (await page.locator('[data-board-size-tag]').count()) === 0, 2000))
 
   // 변 바깥 끌기 = 한 축만
   async function sideDrag(name, pointOf, delta, changed, same) {

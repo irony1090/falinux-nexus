@@ -7,6 +7,7 @@ import { edgePush } from '../core/edgePush'
 import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
 import { closestIn, foreign, screenScale } from '../core/scale'
+import { dirOf, NO_INSET, tagAt, type Inset } from '../core/sizeTag'
 import { bounds, bringToFront, CORNERS, DEFAULT_SIZE, SIDES, inflate, nextZ, resizedFrom, snapResize, snapTo, type Corner, type ItemPatch, type SizeLimit } from '../core/layout'
 import {
   axisUnlocked, DEFAULT_INERTIA, DEFAULT_MAGNET, flingStart, flingStep, keepCamera, magnetExit, magnetFit, magnetRange, magnetUnits, magnetZone, nearestInDirection, rubber, unitOf,
@@ -41,6 +42,7 @@ export interface BoardHandle {
   show(r: Rect, maxS?: number): void // 보드 좌표 영역이 화면에 다 보이게 카메라 이동(자석 아닐 때도). 배율 상한 기본 1
   cam(): Cam | undefined // 지금 카메라(움직이는 중 포함). 처음 맞춘 카메라는 onCamChange로 오지 않으므로 여기서 읽음
   restoreCam(k: Cam): void // cam()으로 받아 둔 카메라로 부드럽게 되돌림(여백 맞춤 없음)
+  keepKeyboardCam(): void // 이번 키보드가 닫혀도 열기 전 카메라로 안 돌아감(N7, Nexus 작업K: 모드에 들어가며 포커스를 풀 때)
   panBy(dx: number, dy: number): void // 화면 px만큼 카메라를 부드럽게 옮김(보드 밖 화면 층을 화면 안으로 들일 때)
   nudge(dx: number, dy: number): void // 화면 px만큼 바로 옮김(애니메이션 없음) — 카드 안 칸을 끌다 가장자리에서 매 프레임
   view(): Rect | undefined // 지금 보이는 영역(보드 좌표). 탁자 위 창을 열 자리 고를 때(GT1)
@@ -94,6 +96,8 @@ export interface BoardProps {
   canResize?(id: string): boolean // CH1: true = 꼭짓점 바깥 zone(화면 px 고정, 그 항목이 보이는 층)을 끌면 상태 없이 크기 조절
   edgeResize?: boolean // canResize zone을 변 넷에도(변 바깥 띠, 한 축만 바뀜). Nexus 탁자(12-01 사용자 "꼭지점 + 변")
   resizeMark?: boolean // 크기를 바꾸는 동안 잡은 꼭짓점·변에 꺾쇠 + 크기 값(손가락을 따라가는 잡기 꺾쇠 대신). 평소엔 안 보임(12-01 사용자)
+  sizeTag?: SizeTagSpec // 사용처가 띄우는 크기 라벨(Nexus 구역 크기 조절). 카드 크기 조절 중이면 그쪽이 먼저
+  tagInset?: Partial<Inset> // 크기 라벨이 피할 화면 가장자리(px, 예: 아래 배율 알약 띠)
   canGrab?(id: string, target: Element | null): boolean // CH2: true = 이 자리(예: 카드 띠)를 누르고 움직이면 상태 없이 바로 끌기
   grabSlop?(id: string): number | undefined // 그 항목은 이만큼(화면 px) 끌어야 집힘(예: 자리에 맞춰 둔 카드). 없으면 기본 8px
   onLift?(id: string): { w: number; h: number } | void // 집는 순간. 크기를 돌려주면 = 끄는 동안 그 크기(사용처가 items도 그 크기로 바꿈) -> 잡은 점의 가로 비율을 유지
@@ -149,6 +153,7 @@ const carriedBy = (d: Drag | null | undefined, it: BoardItem) => !!d && (it.foll
 interface Rsz { id: string; corner: Corner; r0: Rect; r: Rect } // r0 = 시작 사각형, r = 끄는 중(격자 전)
 
 export type Corners = readonly [number, number, number, number]
+export interface SizeTagSpec { rect: Rect; at: string; text: string; color?: string; ink?: string } // rect = 보드 좌표, at = 잡은 꼭짓점·변(n·s·e·w 또는 t·b·l·r)
 // 고리는 콘텐츠 바깥 width만큼 -> 둥근 모서리는 r + width(같은 중심), 각진 모서리(0)는 그대로 각지게
 const radiusCss = (c: Corners, width = 0) => c.map((r) => `${r > 0 ? r + width : 0}px`).join(' ')
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -632,6 +637,10 @@ export function Board(p: BoardProps) {
       kb.current.saved = undefined // show와 같은 재발 방지(N7이 다시 되돌리지 않게)
       kb.current.fit = undefined
       animateTo(k)
+    },
+    keepKeyboardCam: () => {
+      kb.current.saved = undefined
+      kb.current.fit = undefined
     },
     panBy: (dx, dy) => {
       const k = S.current.cam
@@ -1341,7 +1350,7 @@ export function Board(p: BoardProps) {
                 />
                 {mark && <div data-board-mark="" style={{ position: 'absolute', inset: -(ring + mw), pointerEvents: 'none', borderStyle: 'solid', borderWidth: mw, borderColor: mark, borderRadius: radiusCss(shapeFor(it), ring + mw) }} />}
                 {picked && p.selecting && !p.selectGrab && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={us} />}
-                {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} ink={look.handle.ink} font={look.press.font} size={snapResize(rsz.r0, rsz.r, rsz.corner, p.grid)} />}
+                {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} />}
                 {p.mode === 'edit' && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
                   CORNERS.map((c) => (
                     <div
@@ -1366,6 +1375,12 @@ export function Board(p: BoardProps) {
         </div>
       )}
       {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: 'transform', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
+      {vp && cam && (() => {
+        // 크기 라벨은 모든 카드·over 층 위(작업M: 카드 안에 그리면 위에 놓인 카드에 가려졌음), 화면 px로 그려 화면 밖이면 안쪽으로
+        const sz = rsz && p.resizeMark ? snapResize(rsz.r0, rsz.r, rsz.corner, p.grid) : undefined
+        const t: SizeTagSpec | undefined = rsz && sz ? { rect: rsz.r, at: rsz.corner, text: `${sz.w} × ${sz.h}` } : p.sizeTag
+        return t && <SizeTag spec={t} cam={cam} vp={vp} inset={{ ...NO_INSET, ...p.tagInset }} color={t.color ?? look.handle.color} ink={t.ink ?? look.handle.ink} font={look.press.font} />
+      })()}
       {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id && !grabSel} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && (p.selectGrab
         ? <div style={{ position: 'absolute', inset: -look.ring.width / cam.s, pointerEvents: 'none', border: `${look.ring.width / cam.s}px solid ${look.select.color}`, borderRadius: radiusCss(shapeFor(it), look.ring.width / cam.s) }} />
         : <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />))} />}
@@ -1387,9 +1402,8 @@ export function Board(p: BoardProps) {
 // PF2: 카드 내용. 카메라·끌기 위치가 바뀌어도 다시 그리지 않는다(renderItem이 바뀌면 = 사용처가 다시 그려지면 다시 그림)
 // 크기를 바꾸는 동안의 꺾쇠(시안 가 v3: 팔 13px·선 3px·굽은 곳 9px·카드에서 7px 바깥, 변 = 34x4 막대 8px 바깥) + 크기 값.
 // 크기 = 화면 px, 축소할 때는 최대 2.4배까지 덜 줄어듦(보드 좌표 값 = 화면 px * k / s)
-function ResizeMark({ corner, s, color, ink, font, size }: { corner: Corner; s: number; color: string; ink: string; font: string; size: Rect }) {
+function ResizeMark({ corner, s, color }: { corner: Corner; s: number; color: string }) {
   const k = Math.min(2.4, Math.max(1, 1 / s)), u = (px: number) => px * k
-  const inv = 1 / s
   let mark: CSSProperties
   if (corner.length === 2) {
     const west = corner[1] === 'w', north = corner[0] === 'n', bw = u(3), r = u(9)
@@ -1404,18 +1418,26 @@ function ResizeMark({ corner, s, color, ink, font, size }: { corner: Corner; s: 
       ? { left: '50%', width: u(34), marginLeft: -u(17), height: u(4), [corner === 'n' ? 'top' : 'bottom']: -u(8), background: color, borderRadius: 999 }
       : { top: '50%', height: u(34), marginTop: -u(17), width: u(4), [corner === 'w' ? 'left' : 'right']: -u(8), background: color, borderRadius: 999 }
   }
+  return <div data-board-mark="" style={{ position: 'absolute', boxSizing: 'border-box', pointerEvents: 'none', ...mark }} />
+}
+
+function SizeTag({ spec, cam, vp, inset, color, ink, font }: { spec: SizeTagSpec; cam: Cam; vp: Viewport; inset: Inset; color: string; ink: string; font: string }) {
+  const el = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(80) // 글자 폭은 그려 본 뒤에 앎(처음 한 프레임은 어림값)
+  useLayoutEffect(() => {
+    const n = el.current?.offsetWidth
+    if (n && n !== w) setW(n)
+  })
+  const a = toScreen(cam, { x: spec.rect.x, y: spec.rect.y })
+  const at = tagAt({ x: a.x, y: a.y, w: spec.rect.w * cam.s, h: spec.rect.h * cam.s }, dirOf(spec.at), { w, h: 20 }, vp, inset)
   return (
-    <>
-      <div data-board-mark="" style={{ position: 'absolute', boxSizing: 'border-box', pointerEvents: 'none', ...mark }} />
-      <div
-        style={{
-          position: 'absolute', right: 0, bottom: 0, transform: `translate(calc(100% + ${8 * inv}px), calc(100% + ${8 * inv}px)) scale(${inv})`, transformOrigin: '0 0',
-          height: 20, padding: '0 9px', borderRadius: 999, background: color, color: ink, font: `11px/20px ${font}`, whiteSpace: 'nowrap', pointerEvents: 'none',
-        }}
-      >
-        {size.w} × {size.h}
-      </div>
-    </>
+    <div
+      ref={el}
+      data-board-size-tag={spec.at}
+      style={{ position: 'absolute', left: at.x, top: at.y, height: 20, padding: '0 9px', borderRadius: 999, background: color, color: ink, font: `11px/20px ${font}`, whiteSpace: 'nowrap', pointerEvents: 'none' }}
+    >
+      {spec.text}
+    </div>
   )
 }
 
