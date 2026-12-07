@@ -8,7 +8,7 @@ dir="$out/web"
 refuse_exists "$dir"
 mkdir -p "$out"
 echo "[frontend-react] 타입 검사 + vite build"
-# VITE_API_URL을 비워 같은 출처로 요청한다(desk가 web/과 /api를 같이 내보냄)
+# VITE_API_URL을 비워 같은 출처로 요청한다(supervisor가 web/과 /api를 같이 내보냄)
 if ! (cd "$root/apps/frontend-react" && npx tsc -b && VITE_API_URL= npx vite build --outDir "$dir" --emptyOutDir); then
     fail_clean "$dir" "[frontend-react] 실패 -> $dir 지움"
 fi

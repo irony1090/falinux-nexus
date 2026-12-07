@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"nexus/cmd/desk/process"
+	"nexus/cmd/supervisor/process"
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/ring"
 	"nexus/internal/web"

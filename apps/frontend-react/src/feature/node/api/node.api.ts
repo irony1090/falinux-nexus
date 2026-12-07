@@ -3,7 +3,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { BaseAxios, throwCatch, type CatchErrorResponse } from '@/common/api/api.util'
 import { queryClient } from '@/common/api/queryClient'
 
-// 백엔드: apps/core/cmd/desk/router/node.go(group "/nodes")·nodeDto.go·nodeRuns.go·nodeSuggest.go·nodeOrder.go. Vue feature/node/api/node.api.ts를 옮김
+// 백엔드: apps/core/cmd/supervisor/router/node.go(group "/nodes")·nodeDto.go·nodeRuns.go·nodeSuggest.go·nodeOrder.go. Vue feature/node/api/node.api.ts를 옮김
 // 시각 값은 unix 초 그대로(Date로 바꾸지 않음)
 
 export type NodeKind = 'FOLDER' | 'SCRIPT'

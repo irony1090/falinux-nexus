@@ -46,7 +46,7 @@ nexus/
 cd apps/core
 go build ./...
 # clone 직후: cmd/*/env(embed, 배포 값, git 제외)가 없으면 컴파일이 안 된다 -> dev.env를 env로 복사해 배포 값으로 채울 것
-go run ./cmd/desk -env dev.env
+go run ./cmd/supervisor -env dev.env
 go run ./cmd/worker -env dev.env
 
 # 프론트엔드

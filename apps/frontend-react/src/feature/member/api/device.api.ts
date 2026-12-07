@@ -1,7 +1,7 @@
 import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 import type { WorkerInstanceResponse } from '@/feature/worker/api/worker.api'
 
-// 백엔드: apps/core/cmd/desk/router/device.go("/devices") · admin.go("/admin") · deviceMove.go — REF-member.md. 옛 Vue device.api.ts를 옮김
+// 백엔드: apps/core/cmd/supervisor/router/device.go("/devices") · admin.go("/admin") · deviceMove.go — REF-member.md. 옛 Vue device.api.ts를 옮김
 
 export type DeviceResponse = {
   mainKey: string

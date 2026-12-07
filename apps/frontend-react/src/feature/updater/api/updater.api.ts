@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { BaseAxios, getBaseURL, throwCatch, throwThen } from '@/common/api/api.util'
 import { queryClient } from '@/common/api/queryClient'
 
-// 백엔드: apps/core/cmd/desk/router/update.go · updateFiles.go · updateZip.go · updaterDeploy.go · updaterRun.go ("/admin/updates", vault REF-update-deploy.md)
+// 백엔드: apps/core/cmd/supervisor/router/update.go · updateFiles.go · updateZip.go · updaterDeploy.go · updaterRun.go ("/admin/updates", vault REF-update-deploy.md)
 
 export type BundleKind = 'build' | 'common'
 export type FileScope = 'main' | 'sub'

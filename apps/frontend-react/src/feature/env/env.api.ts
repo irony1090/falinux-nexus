@@ -1,7 +1,7 @@
 import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 
-// 백엔드: apps/core/cmd/desk/router (group "/env-presets"·"/env-vars") — 본인 것만(남의 id = 404). 결정 = vault REF-user-env.md
+// 백엔드: apps/core/cmd/supervisor/router (group "/env-presets"·"/env-vars") — 본인 것만(남의 id = 404). 결정 = vault REF-user-env.md
 
 export type EnvVar = { id: number; name: string; value: string; enabled: boolean }
 export type EnvPreset = { id: number; name: string; isDefault: boolean; vars: EnvVar[] } // vars = 만든 순서

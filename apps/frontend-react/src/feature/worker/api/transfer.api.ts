@@ -2,7 +2,7 @@ import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 import { splitInstance, workerPath, type DirEntry } from './worker.api'
 
-// 백엔드: apps/core/cmd/desk/router/upload.go·transferList.go·download.go·copy.go — REF-transfer-ext.md, REF-transfer-down.md
+// 백엔드: apps/core/cmd/supervisor/router/upload.go·transferList.go·download.go·copy.go — REF-transfer-ext.md, REF-transfer-down.md
 // 서버 칸 이름 tileId(옛 타일) = 이제 시작한(받는) 카드 id를 글자로 넣음(Q27(카드 막대 범위))
 
 export type TransferKind = 'upload' | 'download' | 'copy'

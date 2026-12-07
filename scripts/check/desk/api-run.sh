@@ -27,8 +27,8 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$work/web" "$work/view" "$work/store" "$work/tmp"
-(cd "$root/apps/core" && go build -o "$work/desk" ./cmd/desk && go build -o "$work/updater" ./cmd/updater)
-sed -E -e 's/^PORT=.*/PORT=5051/' -e 's/^IP=.*/IP=127.0.0.1/' -e "s/^DB_NAME=.*/DB_NAME=$CHECK_DB/" "$root/apps/core/cmd/desk/dev.env" > "$work/desk.env"
+(cd "$root/apps/core" && go build -o "$work/desk" ./cmd/supervisor && go build -o "$work/updater" ./cmd/updater)
+sed -E -e 's/^PORT=.*/PORT=5051/' -e 's/^IP=.*/IP=127.0.0.1/' -e "s/^DB_NAME=.*/DB_NAME=$CHECK_DB/" "$root/apps/core/cmd/supervisor/dev.env" > "$work/desk.env"
 printf '\nWEB_DIR="%s/web"\nVIEW_CACHE_DIR="%s/view"\nUPDATE_STORE_DIR="%s/store"\n' "$work" "$work" "$work" >> "$work/desk.env"
 # 치환이 안 먹으면 개발 DB에 붙거나 실제 메일이 나가므로 띄우기 전에 멈춘다
 for want in PORT=5051 IP=127.0.0.1 "DB_NAME=$CHECK_DB"; do

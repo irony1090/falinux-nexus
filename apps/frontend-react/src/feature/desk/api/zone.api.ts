@@ -2,7 +2,7 @@ import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 import type { Zone } from './desk.api'
 
-// 구역·사람·초대 링크·누가 와 있나 — 백엔드 cmd/desk/router/zone.go·invite.go
+// 구역·사람·초대 링크·누가 와 있나 — 백엔드 cmd/supervisor/router/zone.go·invite.go
 // 약속 = vault REF-react-rework-s3.md(구역 API)·-s4.md(초대 링크·손님)·-f5.md(맞춤·경계선)
 // 구역이 바뀌면 서버가 ZONES:CHANGE를 보내고 desk.store가 탁자를 통째로 다시 읽는다(내가 바꿨어도) -> 응답을 스토어에 직접 넣지 않아도 됨
 
