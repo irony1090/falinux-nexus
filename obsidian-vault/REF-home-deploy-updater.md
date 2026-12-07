@@ -8,6 +8,13 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+## 12-07 핀치 깜빡임 2차 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261207-pinchrel/`(파일 169개, 50M): `build/261207-pinchrel-win`의 `desk.exe` -> **`supervisor.exe`**(태그 `DESK-PINCHREL-261207`) · `worker.exe`(`WORKER-PINCHREL-261207`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-CgY7anWq.js` = test3용 `build/261207-pinchrel`와 같음) + `261206-pinch`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master `e3956e5`: 작업I 2차(카드·아래·위 층 늘 레이어 + 점 서서히, `REF-pinch-flicker.md`). 프론트만, 마이그레이션·env 추가 없음
+- test3 = 12-07 10:2x `build/CURR/{desk,worker}` -> `261207-pinchrel`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-CgY7anWq.js` · worker 다시 붙음(로그 오류 0)
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CgY7anWq.js`(nexus·direct), 직전 `index-rPW9d97r.js` = `text/html`
+- 결과: 사용자 업로드·배포 대기
+
 ## 12-06 밤 핀치 깜빡임 1차 묶음 (Claude가 만듦, 업로드·배포 = 사용자) — `261206-userenv`를 대신함
 - `build/home-update/261206-pinch/`(파일 169개, 50M): `build/261206-pinch-win`의 `desk.exe` -> **`supervisor.exe`**(태그 `DESK-PINCH-261206`) · `worker.exe`(`WORKER-PINCH-261206`) · `web/`(`index-rPW9d97r.js` = test3용 `build/261206-pinch`와 같음) + `261206-userenv`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master `fa94101`: 집 서버 지금(`261206-rootdev` = `78800b8`) 이후 전부 — 작업C 환경 변수 프리셋(**마이그레이션 00008**, 표 추가만, desk 시작 때 goose 자동) · 작업F·G·D · 작업E 선택 모드(서버 `POST /cards/move`) · 작업H 맞춤 여백 · 작업I 1차 핀치 깜빡임. **`261206-userenv` 묶음은 올리지 않아도 됨**(이 묶음에 다 들어 있음). env 추가 없음

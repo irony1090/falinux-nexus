@@ -1,40 +1,38 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-06 밤 마감 — 작업I 1차 배포 끝, 2차는 다음 날 바로)
-1. **작업I 2차(핀치 놓을 때 한 번 깜빡) 바로 착수** — 사용자 "내일 바로 오늘 테스트한 내용들을 토대로 조사하고 수정할테니까 신경써줘". 첫 응답 = ① 증상·추정 되짚기(표, `REF-pinch-flicker.md` "남은 문제") ② 열린 질문 Q8·Q9 ③ 계획 표(아래) 내고 "진행" 신호 기다림. 측정 지시문 초안 = `REF-pinch-flicker.md` "2차 시작점"(scratchpad 지시문은 재부팅 때 지워질 수 있어 거기 옮겨 둠)
-   | 작업 | 난이도 | 추천 모델 | 직접/에이전트 |
-   |---|---|---|---|
-   | 안3 측정: `f3-tags.mjs`에 "놓는 순간" 묶음(①~④ 가르기 + 안1·안2 흉내 변형) | 중(도구 있음) | Sonnet xhigh (herdr 칸 w7:p6, 새로 켬) | 에이전트 |
-   | 고침(안1 서서히 나타나기 / 안2 점 숨김 빼기 / 측정이 가리키는 것) | 중 | Opus (직접) | 직접(`markMoving` 맥락) |
-   | 확인: `f3-tagfix.mjs`(C1~C5) + 새 놓는 순간 항목 + 회귀 `f3-layers SETTLE=1`·`f6-gesture`·`f10-selmode`·`f5-zones` | 중 | Sonnet high (herdr 칸) | 에이전트 |
-   | 사용자 test1 폰 확인 -> 커밋·머지(`fix/pinch-release` 등) -> 배포는 사용자가 말할 때 | | | |
-2. 열린 질문 Q7(dev 머지 뜻)도 짧게 다시 묻는다
-3. 대화 모델 = **Opus**. 작업I 2차는 중 난이도라 Fable 전환 불필요
+## 세션 시작 시 먼저 할 것 (12-07 — 작업I 마감, 다음 = 작업J·K)
+1. **집 서버 배포 확인**: 묶음 `build/home-update/261207-pinchrel/`(작업I 2차) — 사용자가 "올렸어/교체했어"라고 하면 공개 `index.html`이 `index-CgY7anWq.js`인지·직전 `index-rPW9d97r.js`가 `text/html`인지 curl로 확인하고 `REF-home-deploy-updater.md` 맨 위 절 "결과"를 채움. 아직 말이 없으면 올렸는지 한 줄 묻기
+2. **작업J(키보드 카메라 카드별 기억) 시작** — 사용자 "세션 재시작 후 다음 작업 진행". 첫 응답 = 코드 조사(`board/view/Board.tsx` `watchKeyboard`·`fitInput`·`boardInput`·`saved`, `feature/process/store/kb.store.ts`, `pages/Table.tsx` 키보드 부분, 머리 띠 두 번 누르기 맞춤) -> 이해 되짚기(표) + 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 작업K(모드 들어가면 포커스 해제)도 같이 계획 표에(묶을지 따로 할지는 조사 뒤 추천)
+3. 대화 모델 = **Opus**. 작업J가 "최상"(새 설계·과거 버그 몰린 곳 = 키보드 맞춤)이라 판단되면 시작 전 Fable 전환 요청
+
+## 다음 작업 — 정한 것 (12-07 사용자 조율 끝)
+| 작업 | 사용자 요청 | 조율 답 |
+|---|---|---|
+| 작업J(키보드 카메라 카드별 기억) | "모바일에서 가상 키보드를 띄운 채 화면 이동/배율 조정해 맞춰 둔 상태를 카드별로 기억해서, 그 카드로 다시 키보드를 띄우면 그 위치로" | 지금 = 키보드 열림 시 카드 전체 자동 맞춤(최대 200%), 닫히면 열기 전 카메라로(`REF-react-rework-f6.md` 맞춤 줄). JQ1(기억하는 곳) = **이 브라우저만** · JQ2(카드가 움직이면) = **카드 기준 상대 위치로 따라감, 카드 크기가 바뀌면 기억 지우고 자동 맞춤** · JQ3(기억 지우기) = **키보드 열린 채 머리 띠 두 번 누르기(맞춤)가 기억도 지움** · JQ4(대상 카드) = **키보드가 뜨는 모든 카드 입력칸(경로 입력 등)으로 통일** · 닫힐 때 열기 전 카메라로 돌아가는 것은 그대로 |
+| 작업K(모드 들어가면 포커스 해제) | "터미널에 포커스를 둔 채로 카메라 모드에서 ESC로 빠져나올 수가 없어 … 선택/카메라 모드로 바뀌면 포커스를 전부 해제할 수 있을까?" | 원인 = `Table.tsx` Esc가 입력칸·textarea 포커스면 일부러 안 끔(`REF-camera-mode.md`). KQ1(누르는 동안 모드) = **유지되는 모드(메뉴·단추·길게 누르기·두 번 탭 옆 끌기)로 바뀔 때만 해제, Alt·Shift 잠깐 누르는 건 그대로** · KQ2(나올 때 되돌리기) = **모드에서 나오면 원래 포커스로 되돌림** · KQ2b(폰) = **키보드 열린 채 들어갔을 때만 되돌림**(닫힌 채 들어갔으면 안 엶) · KQ3b(키보드 닫힘) = 폰에서 길게 누르기 메뉴·두 번 탭 끌기로 들어가면 포커스 해제 = 키보드 닫힘 OK. 참고: 카메라 단추(`data-desk-tools`)는 키보드+터미널 포커스 동안 숨김(`Table.tsx:449`) |
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
-| Q8(이름표 안 보인 핀치) | "이름표가 안 보였던 핀치는 50% 이상 배율에서 시작한 것이었나요?" | 1차 고침이 이름표 기준 배율을 핀치 시작 값에 묶어, 50% 이상에서 시작하면 50% 아래로 내려가도 놓을 때까지 이름표가 안 생김 = 의도된 대가인지, 다른 버그인지 가름 | 답을 들은 뒤 판단 | `REF-pinch-flicker.md` "남은 문제" ② |
-| Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요? 다만 경계에서 켜고 끄는 것도 깜빡임의 한 원인이었습니다" | 켜면 핀치 중 이름표가 보이지만 켜지는 순간 다시 그림이 생김. 안 켜면 놓을 때 한꺼번에 나타남(놓을 때 깜빡의 후보 ②) | 측정(안3) 뒤 정하기 추천 — 경계 영향은 1차 진단에서 작았음(프레임당 0.7 이하) | 같은 곳 |
-| Q7(dev 머지 뜻) | "'dev 머지까지만'은 로컬 master 머지까지 하고 푸시·빌드·배포는 하지 않는다는 뜻으로 이해했습니다 … 원격 dev에 올리라는 뜻이었다면 말씀해 주세요" | 답에 따라 푸시(`git push origin master master:refs/heads/dev`)를 할지 갈림. 12-06 밤 두 번 물었고 답 없음 | 로컬 머지만(지금 상태) 추천 — 푸시는 사용자 요청 때만 | 메모리 `git_remote_push.md` |
+| Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 12-07 사용자 "추천대로"(측정 뒤 정함). 측정 결과 이름표 래스터는 작아 깜빡임과 무관 = 취향 문제. 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
-## 하던 일 / 다음 한 걸음 (12-06 밤)
-- **작업I(폰 핀치 중 이름표·디렉토리 카드·공유 구역 깜빡임) 1차 마감·배포 끝**: 진단(`f3-tags.mjs`, 변형 T0~T12) -> 고침(T10 + 배경 점 숨김 T11, `Board.tsx` `markMoving(zoom)`·`CameraTools.tsx`) -> 확인(`f3-tagfix.mjs` C1~C5 34/34, 회귀 통과) -> 사용자 폰 "깜빡임은 없어졌어" -> 커밋 `1a89cdd`·머지 `fa94101` -> 빌드 `261206-pinch` -> test3 교체(23:21) -> 집 서버 배포 끝(공개 `index-rPW9d97r.js` 확인). **남은 문제 = 놓을 때 한 번(화면 전체) 깜빡, 핀치 중 이름표·점 안 보임** → `REF-pinch-flicker.md` "남은 문제"·"2차 시작점". 결과 파일 = `apps/frontend-react/scripts/check/out/f3-tags/`(진단 `result-phone/pc/extra-*.json`·고친 뒤 `result-fix.json`)·`out/f3-tagfix/`(git 제외, 디스크에 남음). 이력 `history/pinch-flicker.md`
+## 하던 일 / 다음 한 걸음 (12-07)
+- **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 묶음 사용자 업로드 대기 → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
 - 개발 desk 8022 = **작업E 서버 코드로 재시작(12-06 20:39)**, desk worker 다시 붙음(로그 scratchpad `dev/desk-worker.log`). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
 - 12-06 마감한 작업C·D·E·F·G·H 줄(커밋·머지 해시, REF 포인터) → `history/current-archive-12.md` / 파트 색인 `INDEX-desk-1205.md`·`REF-select-mode.md`
 
 ### 그 전 (12-05 낮)
 - **마감(12-05)**: 카메라 모드(`d3ce868`·머지 `c75627f`) · 터미널 글꼴 고정(`fix/term-font` 머지 — 14px + Cousine 내장, 사용자 test1 PC·폰 확인) → `INDEX-desk-1205.md`. 다음 파트는 사용자가 정함(후보 = `BACKLOG.md`)
-- 빌드 태그 = `cmd/desk/env` `DESK-PINCH-261206` · `cmd/worker/env` `WORKER-PINCH-261206`(다음 빌드 때 바꿀 것)
+- 빌드 태그 = `cmd/desk/env` `DESK-PINCHREL-261207` · `cmd/worker/env` `WORKER-PINCHREL-261207`(다음 빌드 때 바꿀 것)
 - 지금 코드 = `apps/core`(`cmd/desk` = supervisor · `cmd/worker` · `cmd/updater` · `cmd/deskmove`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [desk worker frontend-react updater deskmove] [--os windows]`(대상 생략 = desk worker frontend-react) → `REF-build-scripts.md`
 - **git**: GitHub master·dev = 12-06 push(`06fa1f5` = 작업A·B 머지 + vault 배포 기록 머지까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
-- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261206-pinch` = master `fa94101`, 12-06 23:21 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261206-pinch/worker`(12-06 23:21 재시작, `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261206-pinch` 묶음(12-06 밤 배포 끝)**(공개 해시 `index-rPW9d97r.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261207-pinchrel` = master `e3956e5`, 12-07 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261207-pinchrel/worker`(12-07 재시작, `261206-pinch/worker`· `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261206-pinch` 묶음(12-06 밤 배포 끝)**(공개 해시 `index-rPW9d97r.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
-- **herdr 칸**: w7:p6 = 작업I 시험 칸(12-06 밤 `tagdiag` Sonnet xhigh -> `tagfix` Sonnet high, 끝나서 쉬는 중, 매번 `/exit` 뒤 새로 켬). 옛 w7:p4·p5는 없음. 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
+- **herdr 칸**: w7:p6 = 시험 칸(12-07 `reldiag`·`startdiag`·`fixtest2` Sonnet xhigh, 끝나서 쉬는 중, 매번 `/exit` 뒤 새로 켬). 옛 w7:p4·p5는 없음. 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜
-2026-12-06
+2026-12-07
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
 
