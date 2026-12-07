@@ -2,7 +2,7 @@
 
 > 이력 → `history/kb-cam-memo.md` / 현재 진행 → `CURRENT.md` / 키보드 맞춤 바탕(N7·`keyboardFit`) = `REF-react-rework-f6.md` · 모드 포커스(작업K `keepKeyboardCam`) = `REF-desk-1207.md` · 반복 주제 = `REF-mobile-viewport.md`
 
-> 12-07 커밋 `9c88b38`·머지 `a7b4acc`(브랜치 `feat/kb-cam-memory`, push 안 함)
+> 12-07 마감(`INDEX-desk-1207.md`) · 커밋 `9c88b38`·머지 `a7b4acc`(브랜치 `feat/kb-cam-memory`, push 안 함)
 
 ## 무엇
 폰에서 가상 키보드를 띄운 채 손으로(끌기·핀치) 맞춰 둔 카메라를 **카드별로 기억**하고, 그 카드로 다시 키보드를 열면 자동 맞춤 대신 그 상태로 간다. 닫히면 열기 전 카메라로 돌아가는 것은 그대로.

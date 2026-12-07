@@ -103,10 +103,7 @@ sqlc.yaml  README.md  .gitignore
 - **탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A 깜빡임·작업B 내 장비 탭·작업C 환경 변수 프리셋·작업D 새 카드 자리·작업F 키보드 다시 뜸·작업G 터치 끌기·작업E 선택 모드·작업H 맞춤 여백)** → `INDEX-desk-1205.md`
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
-- **작업I 폰 핀치·카메라 깜빡임(12-07 마감)** → `REF-pinch-flicker.md`(불변: 카드·아래·위 층은 늘 `will-change`(움직일 때만 올리고 풀면 시작·멈춤에 깜빡) · 보드 좌표 층의 화면 px 고정 크기는 `over(s)`의 s·`--board-s`만, 카메라마다 바뀌는 값은 sx 말고 style)
-- **탁자 손질 12-07(작업K·L·M·N, 마감 `a39042b`)** → `REF-desk-1207.md`(불변: 모드 전환 포커스 = `setDeskMode` 한 곳 · 맞바꾸기 잠금 = 탁자 행 -> 카드 id 오름차순)
-- **작업J 키보드 카메라 카드별 기억(12-07)** → `REF-kb-cam-memo.md`(불변: 보드는 기억을 모름 = `onKeyboardCam` 알림·`refitKeyboard`만 · `tellKbCam`은 `animateTo` 앞)
-- **작업O 화면 글자 등록(12-07)** → `REF-cam-spots.md`(불변: 등록 모드 키는 창 capture + stopImmediatePropagation · 길게 누르기 "뗄 때 전환" = `keyHold` `onRelease`)
+- **탁자 손질 12-06~07(마감: 작업I 핀치 깜빡임·작업K·L·M·N·작업J 키보드 카메라 기억·작업O 화면 글자 등록)** → `INDEX-desk-1207.md`(불변: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup))
 - **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
