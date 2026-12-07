@@ -104,7 +104,7 @@ sqlc.yaml  README.md  .gitignore
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
 - **작업I 폰 핀치·카메라 깜빡임(12-07 마감)** → `REF-pinch-flicker.md`(불변: 카드·아래·위 층은 늘 `will-change`(움직일 때만 올리고 풀면 시작·멈춤에 깜빡) · 보드 좌표 층의 화면 px 고정 크기는 `over(s)`의 s·`--board-s`만, 카메라마다 바뀌는 값은 sx 말고 style)
-- **탁자 손질 12-07(작업K·L·M·N, 커밋 전)** → `REF-desk-1207.md`(불변: 모드 전환 포커스 = `setDeskMode` 한 곳 · 맞바꾸기 잠금 = 탁자 행 -> 카드 id 오름차순)
+- **탁자 손질 12-07(작업K·L·M·N, 마감 `a39042b`)** → `REF-desk-1207.md`(불변: 모드 전환 포커스 = `setDeskMode` 한 곳 · 맞바꾸기 잠금 = 탁자 행 -> 카드 id 오름차순)
 - **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
