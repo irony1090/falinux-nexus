@@ -21,7 +21,7 @@
 | 시안 | https://claude.ai/artifact/QNziEYSMwwoEp3b2xCApvj (Design 캔버스, 화면 ①탭 ②메뉴 ③고르는 창(눌러 볼 수 있음) ④터미널) — 사용자 "시안대로"(12-06). 시안에서 정한 것: 값 고치기 = 변수 ⋮ `값 수정`, 프리셋 ⋮ = `이름 변경`·`복제`·`삭제`, 탭 맨 아래 "그냥 실행할 때 들어가는 변수 N개" 요약. 시안의 `새` 표시는 실제 메뉴에 안 넣음 |
 
 ## 꼭 지킬 것 (코드 조사 12-06)
-- **process 행에 사용자 env를 저장하지 않는다.** `processes.env`는 그 터미널을 볼 수 있는 모두(방문자 포함)에게 응답으로 나감(`cmd/desk/router/processDto.go:19` `Env`). 그래서 넣는 곳 = worker로 실행을 보내는 한 곳 `cmd/desk/router/process.go:85` `entry.Spec()` 바로 뒤
+- **process 행에 사용자 env를 저장하지 않는다.** `processes.env`는 그 터미널을 볼 수 있는 모두(방문자 포함)에게 응답으로 나감(`cmd/supervisor/router/processDto.go:19` `Env`). 그래서 넣는 곳 = worker로 실행을 보내는 한 곳 `cmd/supervisor/router/process.go:85` `entry.Spec()` 바로 뒤
 - worker는 이미 받은 env를 자기 환경 뒤에 붙임(`cmd/worker/router/process.go:123` `os.Environ() + body.Env + TERM`). Go `exec.Cmd`는 같은 이름이면 **뒤 값**을 씀 → 추가만(E4)은 worker가 `body.Env`에서 자기 환경에 있는 이름을 빼서 지킴(Windows = 대소문자 무시)
 - 옛 worker(이름 목록을 안 알리는 worker)에는 desk가 사용자 env를 **보내지 않음**(안전한 쪽)
 
@@ -29,7 +29,7 @@
 | 쪽 | 파일 | 요점 |
 |---|---|---|
 | DB | `internal/desk/db/migrations/00008_env_presets.sql`, `query/envPresets.sql` | `env_presets`(user_id·name·is_default·sort, 이름 겹침 확인은 대소문자 무시 = T3) · `env_vars`(preset_id·name·value·enabled, `(preset_id, upper(name))` 유일, 이름 형식·값 4096바이트 CHECK) |
-| API | `cmd/desk/router/envPreset.go` | `GET/POST /env-presets` · `PATCH/DELETE /env-presets/:id` · `POST /:id/copy`(원본 바로 아래, "… 복사") · `PUT /env-presets/order {ids}`(전부) · `POST /:id/vars` · `PATCH/DELETE /env-vars/:id` · `GET /env-presets/devices`(내 접속 instance의 env **이름**, null = 옛 worker). 남의 id = 404, 겹침 = 409, 프리셋 32·변수 64 |
+| API | `cmd/supervisor/router/envPreset.go` | `GET/POST /env-presets` · `PATCH/DELETE /env-presets/:id` · `POST /:id/copy`(원본 바로 아래, "… 복사") · `PUT /env-presets/order {ids}`(전부) · `POST /:id/vars` · `PATCH/DELETE /env-vars/:id` · `GET /env-presets/devices`(내 접속 instance의 env **이름**, null = 옛 worker). 남의 id = 404, 겹침 = 409, 프리셋 32·변수 64 |
 | 실행 | `processApi.go`·`workerExec.go` `presetIds`(없음 = 기본, 배열 = 그것만, 남의 id = 400, **편집 제외**) -> `requireRunEnv`(EndTx 전) -> `Exec/ExecFile/launch(..., userEnv)` -> `ProcessSpec.UserEnv` | `runEnv` = 목록 순서로 앞이 이김, 이름 대소문자 무시, 꺼진 변수 뺌(`envPreset_test.go`) |
 | worker | `cmd/worker/router/userEnv.go` | 접속 때 `RegisterRequest.EnvNames`(이름만) -> desk `workerEnv`. 실행 때 `addOnlyEnv`(worker 환경에 있는 이름 건너뜀, Windows 대소문자 무시, 로그 `[WORKER-EXEC] 환경 변수 프리셋 건너뜀`). 옛 worker는 `UserEnv`를 몰라 안 넣음 |
 | 프론트 | `src/feature/env/`(api·queries·util+시험·`EnvTab`·`EnvTextDialog`·`PresetPick`), `RootCardBody`(탭 `env`), `cardActs`(`execScriptPreset`·`execFilePreset`), `process.api`(`presetIds`), `rules.ts`·`FolderCard`·`DeviceCard`·`EntryGrid`(⋮ `프리셋 골라 실행…`), `pages/Table.tsx`(PresetPick) | 시험용 data 속성 표 = scratchpad `user-env-front-report.md`(세션 한정) |

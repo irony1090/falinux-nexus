@@ -1,7 +1,7 @@
 # REF — React 탁자 프론트: S2(프로세스 카드) 약속 — 실행·닫기·종료·정리
 
 > → `REF-react-rework-s1.md`(S1(탁자 저장) 약속: 표·카드 JSON·잠금 순서) · `REF-react-rework-server-rules.md`(서버-4(프로세스 카드 자리): 카드-가 ~ 카드-바·각자 닫음 확정) · `REF-process-kill.md`(지금 종료 규칙) · `REF-react-rework-desk.md`(S0에서 꺼 둔 것) / → `history/react-rework.md` · `CURRENT.md`
-> 2026-12-01 Claude 초안 -> **같은 날 사용자 확인 끝("제안대로 좋아")**. 서버(`cmd/desk`)와 프론트 F3(터미널 카드)이 같이 지키는 약속
+> 2026-12-01 Claude 초안 -> **같은 날 사용자 확인 끝("제안대로 좋아")**. 서버(`cmd/supervisor`)와 프론트 F3(터미널 카드)이 같이 지키는 약속
 
 ## 범위
 | S2(프로세스 카드)에서 함 | 뒤 단계로 |

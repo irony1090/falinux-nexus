@@ -1,5 +1,6 @@
 # REF — React 탁자 프론트 (타일 칼럼 배치 -> 자유 배치 카드, 새 프론트)
 
+> 12-07 작업P: `cmd/desk` -> `cmd/supervisor` 이름 바꿈. 지금 문서(REF·INDEX)의 코드 경로는 새 이름으로 고쳤고 history는 그때 이름 그대로 → `REF-build-scripts.md` "작업P"
 > → `history/react-rework.md` / → `CURRENT.md` / 원본 = community(앗차) `~/irony/community/apps/frontend/app/board/` + 그쪽 vault `INDEX-board.md`
 
 ## 결정 (2026-11-30 사용자)
@@ -10,7 +11,7 @@
 | RR3(옛 것 그대로·새 것 따로) | **11-30 고침**(처음 = "Vue 남김": Vue 프론트를 남기고 옆에 새 프론트): **지금 supervisor + Vue 프론트는 그대로 두고, 별도의 supervisor + 카드 방식 프론트(React)를 새로 만든다.** 두 쌍이 같은 보드·공유 데이터를 같이 쓰지 않음(DB 따로). worker는 그대로(→ 아래 "RR3 재검토") |
 | RR4(보드 유틸 공유) | community `app/board/`를 **복사**해 와서 씀 -> 나중에 두 벌을 토대로 **별도 패키지**로 빼는 것을 생각(지금 아님) |
 | RR5(UI 라이브러리) | community처럼 **MUI + `tokens.ts`**. Vuetify·찰떡 입력칸 `Ct*`는 새로 만듦 |
-| RR7(새 supervisor = 복사) | **12-01 결정-F(새 supervisor 코드 위치) 확정**: 같은 저장소·같은 Go 모듈에 `cmd/desk`(이름 = Claude 제안 `desk`, 사용자 "추천 방식") + 자기 router·DB(`nexus_desk`, 마이그레이션·sqlc 생성 따로). 옛 router를 복사해 보드·공유·인가를 새로 씀. `internal/` 공용 패키지는 더하기만 + 옛 `run.sh` 통과. **다 되면 옛 supervisor를 지움**(사용자 질문 "없애버릴 수 있을까" -> 가능, 아래 "옛 것 지우기") |
+| RR7(새 supervisor = 복사) | **12-01 결정-F(새 supervisor 코드 위치) 확정**: 같은 저장소·같은 Go 모듈에 `cmd/supervisor`(이름 = Claude 제안 `desk`, 사용자 "추천 방식") + 자기 router·DB(`nexus_desk`, 마이그레이션·sqlc 생성 따로). 옛 router를 복사해 보드·공유·인가를 새로 씀. `internal/` 공용 패키지는 더하기만 + 옛 `run.sh` 통과. **다 되면 옛 supervisor를 지움**(사용자 질문 "없애버릴 수 있을까" -> 가능, 아래 "옛 것 지우기") |
 | RR6(배율 = 자유 확대·축소) | 결정-B(터미널과 배율) 확정(11-30): community 탁자처럼 어느 배율에서든 조작. 터미널 마우스 좌표만 보정(시험 통과 → `REF-react-rework-board.md` "배율 시험"). 사용자 지적 = 배율은 판 전체를 키우는 것이지 카드 안 배율이 따로 바뀌는 게 아님 |
 
 ## RR3 재검토 경위 — 2026-11-30 사용자 제기 -> 같은 날 확정(RR3(옛 것 그대로·새 것 따로))
@@ -33,10 +34,10 @@
 ## 옛 것 지우기 (12-01, RR7(새 supervisor = 복사))
 | 지울 것 | 남는 것 |
 |---|---|
-| `cmd/supervisor` · `internal/supervisor/*`(bind·db·mail·store·updstore) · `apps/frontend`(Vue) · sqlc의 옛 PostgreSQL 대상 · 옛 시험 `scripts/check` 중 옛 화면용 | `internal/` 공용(transport·protocol·execute·transfer·subscribe·web·util 등) · `cmd/worker` · `cmd/desk` · `apps/frontend-react` |
-- **경계 규칙(개발 중 계속 지킴)**: `cmd/desk`·`internal/desk`는 `cmd/supervisor`·`internal/supervisor/*`를 import하지 않음(필요하면 복사) -> 지울 때 폴더 삭제만으로 끝남. 시험으로 검사(`go list -deps`). 12-01 확인 = 지금 공용 `internal/`은 `internal/supervisor`를 import하지 않음
+| `cmd/supervisor` · `internal/supervisor/*`(bind·db·mail·store·updstore) · `apps/frontend`(Vue) · sqlc의 옛 PostgreSQL 대상 · 옛 시험 `scripts/check` 중 옛 화면용 | `internal/` 공용(transport·protocol·execute·transfer·subscribe·web·util 등) · `cmd/worker` · `cmd/supervisor` · `apps/frontend-react` |
+- **경계 규칙(개발 중 계속 지킴)**: `cmd/supervisor`·`internal/desk`는 `cmd/supervisor`·`internal/supervisor/*`를 import하지 않음(필요하면 복사) -> 지울 때 폴더 삭제만으로 끝남. 시험으로 검사(`go list -deps`). 12-01 확인 = 지금 공용 `internal/`은 `internal/supervisor`를 import하지 않음
 - 지우기 전 조건: 데이터 옮김(옛 `tile_trees`·공유 -> `boards`·`cards`·`zones`, 구역-20) · 관리·업데이트·계정·이메일·updater 화면과 API까지 옮김 · test3·집 서버가 desk로 갈아탐(worker는 desk에 붙임)
-- 지운 뒤 `cmd/desk`를 `cmd/supervisor`로 이름 바꿀지는 그때 정함
+- 지운 뒤 `cmd/supervisor`를 `cmd/supervisor`로 이름 바꿀지는 그때 정함
 
 ## 전제 (Claude 제안, 사용자 반대 없음)
 - Nexus는 **정적 파일 방식 유지**: supervisor가 `web/`을 내보냄·집 서버 업데이트도 `web`만 교체 -> community의 Node SSR은 안 가져옴, React + Vite 정적 빌드

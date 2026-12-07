@@ -55,7 +55,7 @@
 - ps1을 눈으로 본 것(실행 안 함): `deskmove`가 성공 때도 표준 오류에 8줄 -> PowerShell 5.1이 오류로 다루면 `move` 실패 가능 · `08-verify`는 화면 200만 봄 · `07-env-desk`는 env를 UTF-8로 읽음(CP949 한글 주석이면 깨짐, 백업은 남음) · 문법 문제는 못 찾음
 
 ## 찾음-A 고침 (12-04 12:30, Fable 직접)
-- `desk-common.ps1`에 `Clear-StoreMarks(<DB 이름들>)`: 후보 폴더(env `UPDATE_STORE_DIR`·`VIEW_CACHE_DIR` 값(상대면 `TARGET_DIR` 기준) + `TARGET_DIR\update-store`·`view-cache` + `TARGET_DIR` 옆의 같은 이름)에서 `.nexus-db`를 읽어 **적힌 DB 이름이 넘겨받은 이름 중 하나일 때만** 지움(다른 서버 것이면 `store mark kept` 찍고 둠). 후보를 셋 보는 이유 = 폴더 위치가 env 키·키 없음(기본)·빌드에 박힌 env 값(`../update-store`) 세 갈래로 정해짐(`cmd/desk/constants/env.go`)
+- `desk-common.ps1`에 `Clear-StoreMarks(<DB 이름들>)`: 후보 폴더(env `UPDATE_STORE_DIR`·`VIEW_CACHE_DIR` 값(상대면 `TARGET_DIR` 기준) + `TARGET_DIR\update-store`·`view-cache` + `TARGET_DIR` 옆의 같은 이름)에서 `.nexus-db`를 읽어 **적힌 DB 이름이 넘겨받은 이름 중 하나일 때만** 지움(다른 서버 것이면 `store mark kept` 찍고 둠). 후보를 셋 보는 이유 = 폴더 위치가 env 키·키 없음(기본)·빌드에 박힌 env 값(`../update-store`) 세 갈래로 정해짐(`cmd/supervisor/constants/env.go`)
 - `07-env-desk.ps1`: env를 고친 뒤 `Clear-StoreMarks @(옛 DB, 새 DB)`(실패 = 단계 실패 -> 자동 되돌리기) · `r1-env-back.ps1`: env를 되돌린 뒤 같은 것(실패해도 **경고만** — 되돌리기는 서버를 다시 켜는 것이 먼저), 그 뒤 백업 env 삭제
 - 안전한 점: `desk-common.ps1`은 첫 단계 `precheck`가 먼저 읽음 -> 문법 오류면 서버를 끄기 전에 실패
 - `cutover.py`: sh 판 `clear_marks` 추가, 진단 변형(진-5·진-6) 없애고 리-5·리-6이 보관소 확인(`with_store`)까지. ps1 해시 표(`PORTED_FROM`) 갱신

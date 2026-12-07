@@ -20,7 +20,7 @@
   | 옛 표 | 옮김 | 메모 |
   |---|---|---|
   | `users` | 전부, id 그대로 | `is_guest` = 기본값(false) |
-  | `user_sessions` | 전부 | ~~env `SESSION_KEY`를 그대로 쓰면 로그인이 유지됨~~ **틀림(12-04 리허설 찾음-B)**: desk 쿠키 이름 = `desk_sid`, 옛 서버 = `sid`(`cmd/desk/router/supervisorRouter.go:77`) -> 행은 옮겨져도 브라우저는 다시 로그인해야 함 |
+  | `user_sessions` | 전부 | ~~env `SESSION_KEY`를 그대로 쓰면 로그인이 유지됨~~ **틀림(12-04 리허설 찾음-B)**: desk 쿠키 이름 = `desk_sid`, 옛 서버 = `sid`(`cmd/supervisor/router/supervisorRouter.go:77`) -> 행은 옮겨져도 브라우저는 다시 로그인해야 함 |
   | `devices` · `worker_instances` | 전부 | env `KEY_SECRET`을 그대로 써야 worker 키가 맞음 -> worker는 주소만 같으면 그대로 다시 붙음 |
   | `nodes` | 전부, id 그대로 | `ord` numeric -> bigint(소수·중복 0 확인됨, 소수가 있으면 도구가 멈춤) · `position_x/y` 버림 |
   | `processes` | 전부(끝난 것 포함) | 실행 중인데 카드 없는 process = desk 카드-바(고아 안전망)가 주인의 기본 탁자에 카드로 놓음. 끝난 것은 desk 자동 삭제 규칙이 치움 |
@@ -47,7 +47,7 @@
   - 옛 DB에는 쓰지 않음. 실패하면 새 DB엔 빈 표만 남아 다시 돌릴 수 있음. 출력은 영어(Windows 콘솔)
 - **확인(Claude 직접)**: test3 `nexus_build` -> 임시 `nexus_move_tmp`: 18개 표 행 수 일치 · 다시 돌리면 거절 · `-drop` 다시 복사 · `users`·`devices`·`user_sessions`·`nodes` 내용 md5 일치 · 빌드한 desk를 5052에 옮긴 DB로 띄움(화면 200 · `/api/boards` 401 · 로그 오류 0). 임시 DB·프로세스 정리함. 안 본 것 = 옮긴 계정으로 실제 로그인(비밀번호 모름 -> 갈아탄 뒤 사용자 확인)
 - **빌드 스크립트**: `scripts/build/desk.sh`·`deskmove.sh`·`frontend-react.sh` + `scripts/build.sh` 대상에 `desk|deskmove|frontend-react`(`frontend`와 `frontend-react`는 같은 `web/` 자리 -> 한 폴더에 하나). desk 묶음 = `scripts/build.sh <폴더> desk worker deskmove frontend-react`
-- embed env: `cmd/desk/env` = `cmd/supervisor/env` 복사 + 태그 `# DESK-261204` + `DB_NAME=nexus_build_desk`(그전 내용은 `dev.env`와 같았음) · `cmd/worker/env` 태그 `# WORKER-DESK-261204`. env 키 이름은 옛 supervisor와 desk가 같음(코드 `Getenv` 비교)
+- embed env: `cmd/supervisor/env` = `cmd/supervisor/env` 복사 + 태그 `# DESK-261204` + `DB_NAME=nexus_build_desk`(그전 내용은 `dev.env`와 같았음) · `cmd/worker/env` 태그 `# WORKER-DESK-261204`. env 키 이름은 옛 supervisor와 desk가 같음(코드 `Getenv` 비교)
 - **빌드본 `build/261204-desk/`**(Linux: desk·worker·deskmove·`web/`, 테마 포함·커밋 전 소스) — 12-04 만듦
 - **test3 갈아타기 절차(준비됨, 사용자 확인 뒤 실행)**: ① `build/desk.env` = `build/supervisor.env` 복사 + `DB_NAME=nexus_build_desk`(chmod 600) ② `nexus-supervisor` stop ③ `deskmove -env build/supervisor.env -to nexus_build_desk` ④ 새 서비스 `nexus-desk.service`(옛 unit 복사, `ExecStart=build/CURR/desk -env ../desk.env`) + `build/CURR/desk` 링크 -> enable·start, `nexus-supervisor` disable ⑤ 확인(8013 화면·로그인). worker 서비스는 안 건드림(옛 worker도 desk에 붙음, 이 PC worker는 집 서버에 붙어 있음). **되돌리기 = `systemctl --user stop nexus-desk` -> `start nexus-supervisor`**(옛 DB `nexus_build` 그대로)
 
@@ -61,9 +61,9 @@
 - 주의: desk 시작 로그의 `Loaded {…}` 줄에 DB 비밀번호가 평문으로 찍힘(옛 supervisor와 같은 동작) -> `journalctl -u nexus-desk` 출력을 그대로 붙이지 말 것
 
 ## M-5(옛 것 지우기) 결과 (12-04 밤, 브랜치 `chore/m5-remove-old`)
-- 사용자 답: M5-Q1(옛 API 시험) = desk로 옮김 · M5-Q2(`cmd/desk` 이름 바꾸기) = 안 바꿈(BACKLOG) · M5-Q3(git 밖 파일) = 폴더째 지움 · 진행 = 빠른 진행안
+- 사용자 답: M5-Q1(옛 API 시험) = desk로 옮김 · M5-Q2(`cmd/supervisor` 이름 바꾸기) = 안 바꿈(BACKLOG) · M5-Q3(git 밖 파일) = 폴더째 지움 · 진행 = 빠른 진행안
 - **지움**: `cmd/supervisor` · `internal/supervisor` · `apps/frontend`(Vue, git 밖 `.env`·`node_modules` 포함) · `internal/broadcaster`·`internal/worker/manager`(이미 아무도 안 씀) · `internal/desk/boundary_test.go`(경계 규칙 검사 — 지킬 대상이 사라짐) · `scripts/build/{supervisor,frontend}.sh` · 옛 시험 `scripts/check/*`(화면 시험·`dropped/`·`run.sh`·API 시험 4개)
-- **고침**: `sqlc.yaml`(superdb 뺌) · `build.sh`(대상 = desk·worker·frontend-react·updater·deskmove, 생략 = desk worker frontend-react, 태그 비교 경고 뺌) · `.gitignore` · README 2개 · `cmd/desk/main.go` 안내 문구 · React 주석의 옛 경로 5곳
+- **고침**: `sqlc.yaml`(superdb 뺌) · `build.sh`(대상 = desk·worker·frontend-react·updater·deskmove, 생략 = desk worker frontend-react, 태그 비교 경고 뺌) · `.gitignore` · README 2개 · `cmd/supervisor/main.go` 안내 문구 · React 주석의 옛 경로 5곳
 - **옮김(herdr `port-tests`, Sonnet xhigh)**: `scripts/check/desk/{email-api,updates-api,updater-run,updater-deploy}.py` + 실행기 `api-run.sh`(임시 DB `nexus_deskapi_tmp`·5051, 인자로 시험 하나만, 끝까지 돌고 실패 이름 모음). 확인 항목 수 옛 것과 같음 · **230 · 44 · 34 · 49 전부 PASS** · desk 코드 고칠 일 없었음 · `pkill -f`를 PID 종료로 바꿈
 - **시험(herdr `m5-check`, Sonnet high)**: go build·vet · go test 64(+하위 16) · sqlc compile · tsc·vitest 240 · `build.sh` Linux(desk·worker·web)·Windows(.exe 4개) · `go mod tidy -diff` 바뀔 것 없음 → 전부 통과
 - 손대지 않음(BACKLOG "갈아탄 뒤 정리"): 옛 빌드 폴더 · 옛 DB(`nexus_build`·집 `nexus`·개발 `nexus`) · test3 `nexus-supervisor` 서비스

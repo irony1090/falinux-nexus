@@ -17,6 +17,7 @@
 | 할 일 | 명령 |
 |---|---|
 | 새 빌드로 교체 | `cd build/CURR && ln -sfn ../<새 폴더>/supervisor supervisor && ln -sfn ../<새 폴더>/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker` |
+| 새 빌드로 교체(12-04 desk 뒤 · 12-07 작업P 뒤) | 서비스 `nexus-desk` = `build/CURR/desk -env ../desk.env`. 작업P 뒤 빌드는 바이너리가 `supervisor`라 **`ln -sfn ../<새 폴더>/supervisor desk`**(링크 이름 desk 그대로) + `ln -sfn ../<새 폴더>/worker worker` -> `systemctl --user restart nexus-desk nexus-worker`. 옛 supervisor 되돌리기 = `systemctl --user disable --now nexus-desk && systemctl --user enable --now nexus-supervisor` |
 | 상태 | `systemctl --user status nexus-supervisor nexus-worker` |
 | 로그 | `journalctl --user -u nexus-worker -f` / `-n 100` / `-b` / `-g "다시 붙음"`(journal 영구 저장, `--user` 필수) |
 | 끄기만 | `systemctl --user stop ...`(worker는 KillMode=process라 보관 프로세스 남음) |

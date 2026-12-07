@@ -1,4 +1,4 @@
-# REF — React 탁자 프론트: desk 서버 구현 지도 (`cmd/desk`)
+# REF — React 탁자 프론트: desk 서버 구현 지도 (`cmd/supervisor`)
 
 > → `REF-react-rework.md`(RR7(새 supervisor = 복사)·경계 규칙) · `REF-react-rework-plan.md`(단계) · `REF-react-rework-s1.md`(S1(탁자 저장) 약속) / → `history/react-rework.md` · `CURRENT.md`
 > 2026-12-01 S0(desk 뼈대) 끝. herdr 칸 `desk-s0`(Sonnet xhigh)가 만들고 Claude가 빌드·시험·경계·옛 코드 변경 없음을 다시 확인
@@ -6,15 +6,15 @@
 ## 구조
 | 위치 | 내용 |
 |---|---|
-| `apps/core/cmd/desk/` | `main.go` · `constants/` · `process/` · `router/`(옛 70개에서 13개 뺌 + `helpers.go`) · `dev.env` · `env`(첫 줄 태그 `# DESK-DEV`) · `log/`·`view-cache/`·`update-store/`(gitignore) |
+| `apps/core/cmd/supervisor/` | `main.go` · `constants/` · `process/` · `router/`(옛 70개에서 13개 뺌 + `helpers.go`) · `dev.env` · `env`(첫 줄 태그 `# DESK-DEV`) · `log/`·`view-cache/`·`update-store/`(gitignore) |
 | `apps/core/internal/desk/` | `bind`·`store`·`mail`·`updstore`(복사) · `db/migrations/00001_init.sql`(옛 24개를 하나로) · `db/query/`(`shares.sql`·`tileTrees.sql` 대신 `perm.sql`) · `db/gen`(패키지 `deskdb`) · `boundary_test.go` · `board/`(순수 규칙, S1) |
 | 옛 쪽에서 바뀐 것 | `sqlc.yaml`(세 번째 대상)·`.gitignore`뿐 |
 
 - 뺀 router 파일: `share` `shareAccess` `tile` `tileDoc`(+시험) `tileKind` `tileNotice` `tileOrderMigrate` `tilePlace` `workspace` `videoTile` `viewerList` `active`
 - 판정 함수 `node_permission`·`process_permission`: S0 = "내 것만" -> S3(카드로 판정)에서 본문을 다시 씀(`00004_zone_share.sql`)
-- 경계 시험 `internal/desk/boundary_test.go` = `go list -deps nexus/cmd/desk`에 옛 supervisor 패키지가 있으면 실패
+- 경계 시험 `internal/desk/boundary_test.go` = `go list -deps nexus/cmd/supervisor`에 옛 supervisor 패키지가 있으면 실패
 
-## S0에서 꺼 둔 것 (`grep -rn "TODO(S\|TODO(F" cmd/desk internal/desk`)
+## S0에서 꺼 둔 것 (`grep -rn "TODO(S\|TODO(F" cmd/supervisor internal/desk`)
 | 꺼 둔 것 | 위치 | 되살릴 단계 |
 |---|---|---|
 | 실행 -> 터미널 카드, 강제 종료 판정, 끝난 process 정리, 보기 사본 정리, 실행 목록의 카드 위치, 크기 주인·보는 중의 "그 탁자를 보는 탭" | `procCard.go` 등 | **S2(프로세스 카드)에서 되살림(12-01)** → `REF-react-rework-s2.md` "구현" |
@@ -28,14 +28,14 @@
 ## 개발 실행
 | 대상 | 값 |
 |---|---|
-| desk | `apps/core/cmd/desk`에서 `go run . -env dev.env` -> `127.0.0.1:8022`, DB `nexus_desk`, 로그 `cmd/desk/log/desk.log` |
-| desk worker | `apps/core/cmd/worker`에서 `go run . -env desk.env`(gitignore, API 키 있음) -> 장비 `desk-dev`, sqlite `worker-desk.db`, 로그 `cmd/desk/log/desk-worker.log` |
+| desk | `apps/core/cmd/supervisor`에서 `go run . -env dev.env` -> `127.0.0.1:8022`, DB `nexus_desk`, 로그 `cmd/supervisor/log/desk.log` |
+| desk worker | `apps/core/cmd/worker`에서 `go run . -env desk.env`(gitignore, API 키 있음) -> 장비 `desk-dev`, sqlite `worker-desk.db`, 로그 `cmd/supervisor/log/desk-worker.log` |
 | 계정 | `deskadmin` / `Desk!2026`(관리자, 첫 회원) |
 | 쿠키 | 이름 = 코드 상수 `desk_sid`(`supervisorRouter.go`). 옛 것은 `sid` — `SESSION_KEY`는 쿠키 이름이 아니라 **서명 키**(지시문이 틀렸던 곳) |
 | 끄기 | `go run`은 부모(`go`)와 자식(바이너리)이 따로 뜸 -> 둘 다 PID로 `kill`. `pkill` 금지 |
 
 ## 함정 (S0에서 알게 된 것)
-- `VIEW_CACHE_DIR`·`UPDATE_STORE_DIR` 상대 경로 = `cmd/desk` 기준(`view-cache`·`update-store`로 적음)
+- `VIEW_CACHE_DIR`·`UPDATE_STORE_DIR` 상대 경로 = `cmd/supervisor` 기준(`view-cache`·`update-store`로 적음)
 - 첫 가입도 이메일 **입력**은 필요(면제는 인증뿐)
 - `exec`에는 소켓으로 받은 `X-Tab-Id` 필요, 스크립트 첫 줄 `#!` 없으면 `exec format error`
 - 노드 `PATCH` 본문 = `{"name":{"valid":true,"value":"..."}}`(`patch.Field`)

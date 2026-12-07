@@ -29,7 +29,7 @@
 |---|---|
 | HTTP 경로(옛 133 · desk 133, `grep` 등록 줄 비교) | 옛 것에만 = 공유(`/nodes/:id/shares`·`/processes/:id/shares`·`/shares/mine`)·타일 문서(`PUT /tiles`·`/:hash/tiles/move`·`/bind`·`/processes/:id/tile`)·`/viewers`·`/tabs/active` = 전부 카드·구역 API로 바뀐 것. 그 밖의 경로는 desk에 다 있음 |
 | 소켓 토픽 | desk에 더해짐 = `BOARD:PRESENCE`·`BOARDS:CHANGE`·`CARDS:CHANGE`·`ZONES:CHANGE`, 옛 것에만 있는 것 없음(`grep` 기준) |
-| 남은 TODO | `pages/Table.tsx` 설정 "앱 단축키 끄기" 연결 · `cmd/desk/router/subscribe.go` active 배지 |
+| 남은 TODO | `pages/Table.tsx` 설정 "앱 단축키 끄기" 연결 · `cmd/supervisor/router/subscribe.go` active 배지 |
 | BACKLOG에서 갈아타기 전에 볼 것 | 다크 테마("F7 또는 M 전에"라고 적어 둠) · 탁자 알림 · 업데이트 글 편집기(textarea) |
 | 빌드 스크립트 | `scripts/build/`에 supervisor·frontend(Vue)·worker·updater만 있음 -> desk·React용 없음(M-3) |
 | worker | 브랜치에서 worker·protocol이 바뀜(`root.go` 뿌리 밖 거절, `protocol/messages.go` +13줄, master 대비 10파일) -> 갈아탈 때 **새 worker 배포 필요**. 옛 worker <-> desk, 새 worker <-> 옛 supervisor 호환은 안 봄(M-3·M-4에서 확인) |
