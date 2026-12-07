@@ -1,27 +1,26 @@
 import type { Cam } from '@/board/core/types'
 import { GRID } from '../kinds'
-import { ZONE_LABEL_H, type Rect } from './snap'
+import type { Rect } from './snap'
 
 // 구역 카메라(카메라-1(과녁 = 가로 맞춤)·카메라-2(변 두 번 누르기)). 약속 = vault REF-react-rework-f5.md
 // 두 기능이 같은 여백을 써야 네 변을 다 누른 구역에서 과녁을 눌러도 카메라가 그대로다(카메라-3(네 변 = 과녁))
-export const CAM_PAD = 24 // 화면 px
-export const CAM_PAD_TOP = CAM_PAD + ZONE_LABEL_H // 위 = 이름표 자리
-export const CAM_PAD_BOTTOM = CAM_PAD + 48 // 아래 = 배율 알약 띠
+export const PILL_BAND = 40 // 화면 아래 배율 알약이 차지하는 높이(알약 30 + 띄움 8 + 여유) — 크기 라벨이 피함(작업M)
+export const CAM_PAD_BOTTOM = 32 // 아래 = 배율 알약 띠(알약 38px에 살짝 가려도 됨, 12-07 사용자). 옆·위 = 0(작업L: 구역이 화면을 채우고 이름표는 화면 위 밖)
 export type Side = 't' | 'r' | 'b' | 'l'
 
-// 카메라-1: 구역 가로가 여백 뺀 화면 가로를 채움. 세로가 남으면 가운데, 넘치면 이름표가 화면 위
+// 카메라-1: 구역 가로가 화면 가로를 채움. 세로가 남으면 가운데, 넘치면 구역 위 변이 화면 맨 위
 export function focusCam(z: Rect, vw: number, vh: number, maxS: number): Cam {
-  const bw = vw - 2 * CAM_PAD, bh = vh - CAM_PAD_TOP - CAM_PAD_BOTTOM
-  const s = Math.min(maxS, bw / z.w)
-  const tx = CAM_PAD + (bw - z.w * s) / 2 - z.x * s
-  const ty = z.h * s <= bh ? CAM_PAD_TOP + (bh - z.h * s) / 2 - z.y * s : CAM_PAD_TOP - z.y * s
+  const bh = vh - CAM_PAD_BOTTOM
+  const s = Math.min(maxS, vw / z.w)
+  const tx = (vw - z.w * s) / 2 - z.x * s
+  const ty = z.h * s <= bh ? (bh - z.h * s) / 2 - z.y * s : -z.y * s
   return { s, tx, ty }
 }
 
-// 지금 화면(보드 좌표 v, 배율 s)에서 여백을 뺀 상자. 정수로 안쪽에 맞춤
+// 지금 화면(보드 좌표 v, 배율 s)에서 아래 여백을 뺀 상자. 정수로 안쪽에 맞춤
 export function viewBox(v: Rect, s: number): Rect {
-  const x = Math.ceil(v.x + CAM_PAD / s), y = Math.ceil(v.y + CAM_PAD_TOP / s)
-  return { x, y, w: Math.floor(v.x + v.w - CAM_PAD / s) - x, h: Math.floor(v.y + v.h - CAM_PAD_BOTTOM / s) - y }
+  const x = Math.ceil(v.x), y = Math.ceil(v.y)
+  return { x, y, w: Math.floor(v.x + v.w) - x, h: Math.floor(v.y + v.h - CAM_PAD_BOTTOM / s) - y }
 }
 
 const edgeOf = (r: Rect, side: Side) => (side === 'l' ? r.x : side === 'r' ? r.x + r.w : side === 't' ? r.y : r.y + r.h)

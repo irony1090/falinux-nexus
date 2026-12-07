@@ -3,7 +3,7 @@ import { alpha } from '@mui/material/styles'
 import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiSelectionMultiple, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { Board, bounds, useBoardUrl, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
+import { Board, bounds, useBoardUrl, type SizeTagSpec, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
 import { useStore, useStoreSel } from '../common/util/useStore'
 import type { Card, CardKind } from '../feature/desk/api/desk.api'
 import type { CardBodyProps } from '../feature/desk/cardBody'
@@ -13,7 +13,7 @@ import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
 import { camActive, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
-import { addPicks, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
+import { addPicks, bindModeFocus, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
 import { TransferPill } from '../feature/device/TransferPill'
@@ -36,6 +36,7 @@ import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
+import { PILL_BAND } from '../feature/desk/zone/zoneCam'
 import { SHARE_AT, shareIn, type Rect } from '../feature/desk/zone/snap'
 import { openZoneSettings, setZoneDrawing } from '../feature/desk/zone/zoneUi.store'
 import { MdiIcon } from '../components/MdiIcon'
@@ -118,7 +119,8 @@ export function Table() {
 // 탁자 하나(탁자를 바꾸면 새로 마운트 -> 처음 카메라를 다시 맞춤: 주소 cam > 카드 전체)
 function Desk() {
   const desk = useStore(deskStore)
-  const look = boardLooks[useTheme().palette.mode]
+  const theme = useTheme()
+  const look = boardLooks[theme.palette.mode]
   const url = useBoardUrl()
   const board = useRef<BoardHandle>(null)
   // 칸 끌기가 빈 곳 좌표·가장자리 카메라에 씀(F4-5a(끌기 바탕))
@@ -127,12 +129,13 @@ function Desk() {
     return () => setDeskBoard(() => null)
   }, [])
   const [sel, setSel] = useState<string>()
-  // 카메라·선택 모드(12-05·12-06): 탁자를 떠나면 끔. Esc = 끔(글자 입력 중이면 그 칸에 — 터미널 Esc는 그대로)
+  // 카메라·선택 모드(12-05·12-06): 탁자를 떠나면 끔. Esc = 끔(들어갈 때 포커스를 풂(작업K) — 모드 안에서 다시 누른 입력칸의 Esc는 그 칸에)
   const camMode = useStore(camModeStore)
   const selMode = useStore(selModeStore)
   const hold = useStore(keyHoldStore)
   const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
+  useEffect(() => bindModeFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam() }), []) // 작업K: 모드 들어가면 포커스 해제
   useEffect(watchModeKeys, [])
   useEffect(() => {
     if (!camMode.on && !selMode.on) return
@@ -168,6 +171,9 @@ function Desk() {
       }),
     [shown, live.draft, live.lifted],
   )
+  // 작업M: 구역 손잡이를 끄는 동안 크기 라벨(카드 크기 조절과 같은 보드 라벨, 구역 색)
+  const zr = live.resizing && live.draft?.id === live.resizing.id ? live.draft.rect : undefined
+  const zoneTag: SizeTagSpec | undefined = zr && live.resizing ? { rect: zr, at: live.resizing.at, text: `${zr.w} × ${zr.h}`, color: theme.color.share, ink: theme.palette.getContrastText(theme.color.share) } : undefined
   // 가려진 부분 표시(겹침-1): 끄는 카드는 자리가 보드 안에만 있어 빼고, 놓으면 다시
   const [dragging, setDragging] = useState<string | null>(null)
   const overlaps = useMemo<OverlapCard[]>(
@@ -414,6 +420,8 @@ function Desk() {
         canGrab={(id, target) => inHead(target) && !!card(id) && canOperate(card(id)!)}
         edgeResize
         resizeMark
+        sizeTag={zoneTag}
+        tagInset={{ bottom: PILL_BAND }}
         grid={GRID}
         lineStyle="elbow"
         look={look}

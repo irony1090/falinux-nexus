@@ -46,24 +46,22 @@ export function zoomTo(h: BoardHandle | null, s: number, instant = false) {
 export { camModeStore, type CamMode }
 const BACK_MAX = 10
 const patchMode = (p: Partial<CamMode>) => camModeStore.set({ ...camModeStore.get(), ...p })
-// refocus = 탁자 메뉴로 켬: 메뉴를 연 오른쪽 클릭이 뺏은 포커스를 되돌림(단추는 keepFocus라 안 뺏음 -> 되돌리면 일부러 빠져나온 것까지 되돌림)
+// refocus = 탁자 메뉴로 켬: 메뉴를 연 오른쪽 클릭이 뺏은 포커스를 원래 포커스로 넘김(모드에서 나올 때 되돌림, 작업K)
 // 켜면 다른 모드는 꺼짐(K3(서로 바꾸기)), 끄면 그 모드일 때만 기본으로
 const setModeOf = (m: Exclude<DeskMode, 'normal'>) => (on: boolean, refocus = false) => {
-  if (on) setDeskMode(m)
+  if (on) setDeskMode(m, refocus ? takeLost() : null)
   else if (deskMode() === m) setDeskMode('normal')
-  if (on && refocus) requestAnimationFrame(giveBack)
 }
 export const setCamMode = setModeOf('cam')
 export const setSelMode = setModeOf('sel')
-// 켜는 순간 포커스(시험 ⑤, 사용자 "입력 중 터미널 키보드는 그대로"): 바탕 오른쪽 클릭(메뉴)이 카드 안 포커스를 body로 뺏음
-// -> 마우스로 방금(LOST_MS 안) 빠진 카드 안 포커스를 되돌림. 터치는 되돌리지 않음(폰 키보드가 다시 뜸)
+// 바탕 오른쪽 클릭(메뉴)이 카드 안 포커스를 body로 뺏음 -> 마우스로 방금(LOST_MS 안) 빠진 카드 안 포커스 = 모드에서 나올 때 되돌릴 곳
 const LOST_MS = 5000
 let lost: { el: HTMLElement; t: number } | null = null
 let mouseDown = false
-function giveBack() {
-  const a = document.activeElement
-  if (lost && lost.el.isConnected && performance.now() - lost.t < LOST_MS && (!a || a === document.body)) lost.el.focus({ preventScroll: true })
+function takeLost() {
+  const l = lost
   lost = null
+  return l && l.el.isConnected && performance.now() - l.t < LOST_MS ? l.el : null
 }
 function watchLost(): () => void {
   const down = (e: PointerEvent) => void (mouseDown = e.pointerType === 'mouse')
@@ -81,7 +79,7 @@ function watchLost(): () => void {
     document.removeEventListener('focusin', inn, true)
   }
 }
-const keepFocus = (e: { preventDefault(): void }) => e.preventDefault() // 단추를 눌러도 터미널 포커스를 뺏지 않음
+const keepFocus = (e: { preventDefault(): void }) => e.preventDefault() // 단추가 포커스를 가져가지 않음(켤 때 원래 포커스를 기억, 끌 때 되돌릴 자리를 비워 둠)
 export const armArea = (arm: boolean) => patchMode({ arm })
 // Alt 누르는 동안의 일시 카메라 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
 const altHeld = (k: KeyHold) => k.key === 'alt' && k.held

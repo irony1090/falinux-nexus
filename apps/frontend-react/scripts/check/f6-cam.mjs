@@ -1,6 +1,7 @@
 // F6 시험 묶음 cam: 카메라 방식(F6-3a) — 카드 전체가 [보이는 영역 - 키 줄] 안 · 배율 한도 · 높이 바뀜 · 다른 터미널 · 닫힘 복귀 · 가로 600 경계 · 56 줄임
+// + 작업K 폰(12-07): 모드(카메라·선택)에 들어가면 포커스 해제, 키보드 열린 채 들어갔을 때만 끝에 되돌림 (PC는 f6-gesture.mjs 묶음 K)
 import {
-  BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusedUid, goBoard, item, kbClose, kbOpen, look, newBoard, openPage, patchCard,
+  BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, newBoard, openPage, patchCard,
   rectOf, round, runShell, same, sameCam, sameRect, serverCard, serverSize, settle, skip, sleep, step, takeOwner, tapTerm, termSize,
 } from './f6-lib.mjs'
 
@@ -86,7 +87,10 @@ export async function gCam() {
     await f.swipe({ x: 200, y: 120 }, -40, 60)
     await settle(page, 600)
     const k1 = await camOf(page)
-    check('(준비) 바탕을 밀어 카메라를 옮김 + 터미널 포커스 그대로', !sameCam(k1, b.k0) && (await focusedUid(page)) === t.uid, { k0: round(b.k0), k1: round(k1), focus: await focusedUid(page) })
+    // 작업F(bfb3e7b): 키보드가 닫힌 채 터치하면 터미널 포커스를 풂(뒤로 버튼으로 내린 키보드가 다시 안 뜨게) -> 밀기 뒤 포커스를 프로그램으로 다시 줌
+    const droppedByTouch = (await focusedUid(page)) === null
+    await focusOnly(page, t)
+    check('(준비) 바탕을 밀어 카메라를 옮김 + 터미널 포커스(밀기가 풀었으면 다시 줌)', !sameCam(k1, b.k0) && (await focusedUid(page)) === t.uid, { k0: round(b.k0), k1: round(k1), focus: await focusedUid(page), droppedByTouch })
     await kbOpen(page)
     await checkFit('카메라를 옮긴 뒤 열림 = 맞춤', page, t, b.card, visH)
     await kbClose(page)
@@ -164,6 +168,92 @@ export async function gCam() {
     await look(page, 'cam-tablet')
     await kbClose(page)
     check('태블릿: 닫혀도 그대로', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
+  })
+
+  // ===== 작업K(2026-12-07, vault REF-camera-mode.md): 모드(카메라·선택)에 들어가면 포커스를 풀고, 나오면 되돌림 =====
+  // 폰은 키보드가 열린 채 들어갔을 때만 되돌림(KQ2b). headless는 진짜 키보드가 없어서 "포커스 해제 뒤 키보드 닫힘"은 kbClose로 흉내(포커스가 있어도 창 높이는 그대로라 알아서 안 닫힘)
+  const BG = { x: 195, y: 60 } // 카드(가로 맞춤, 화면 가운데) 밖 바탕
+  const activeTag = (p) => p.evaluate(() => document.activeElement?.tagName ?? null)
+  const modeUi = (p) => p.evaluate(() => ({ cam: !!document.querySelector('[data-cam-pill]'), sel: !!document.querySelector('[data-sel-pill]') }))
+  // 길게 누르기 메뉴: 바탕을 누른 채 기다려 메뉴가 뜨면 그 줄 위로 밀어 뗌(누른 채 밀어서 고름)
+  async function longMenu(p, label) {
+    const f = await finger(p)
+    await f.down(BG)
+    const row = p.locator('[data-row]').filter({ hasText: label }).first()
+    const shown = await row.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)
+    if (shown) {
+      await sleep(250)
+      const r = await row.boundingBox()
+      await f.move({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+      await sleep(120)
+    }
+    await f.up()
+    await sleep(350)
+    return shown
+  }
+  const endTap = (p, mode) => p.locator(`[data-${mode}-pill] [data-${mode}-toggle]`).tap()
+
+  await step('작업K 폰: 키보드 열린 채 길게 누르기 메뉴로 카메라 모드', async () => {
+    page = await openPage(PHONE, { who: 'cam-k-phone' })
+    const b = await prepare({ w: 720, h: 240 })
+    check('(준비) pointer: coarse(폰 판정) + 이 탭이 크기 주인', b.owned && (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)))
+    check('(준비) 터미널 포커스', await tapTerm(page, t), await focusedUid(page))
+    await sleep(300)
+    const k0 = await camOf(page)
+    await kbOpen(page)
+    await checkFit('키보드 열림 = 카드에 맞춤(k1)', page, t, b.card, visH)
+    const k1 = await camOf(page)
+    check('(준비) 카메라가 실제로 움직임(k0 != k1)', !sameCam(k1, k0), { k0: round(k0), k1: round(k1) })
+    check('(준비) 키보드+터미널 포커스 동안 알약 숨김', (await around(page, t)).tools === 'none', await around(page, t))
+
+    check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
+    await sleep(400)
+    const m = await modeUi(page), tag = await activeTag(page), foc = await focusedUid(page)
+    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림(터미널 아님, body)', m.cam && foc === null && tag === 'BODY', { m, tag, foc })
+    check('포커스가 풀려 키 줄이 사라지고 알약이 보임', (await barOf(page)) === null && (await around(page, t)).tools !== 'none', { bar: await barOf(page), around: await around(page, t) })
+    // 키보드가 닫힘을 흉내: 열기 전 카메라(k0)로 돌아가지 않고 그 자리(k1, 창이 커지면 보드가 화면 가운데를 지키는 원래 규칙으로 아래로 KB/2)
+    await kbClose(page)
+    const k2 = await camOf(page)
+    const inPlace = sameCam(k2, k1), shifted = sameCam(k2, { ...k1, ty: k1.ty + KB / 2 })
+    check('키보드 닫힘 흉내 = 열기 전 카메라(k0)로 안 돌아감', !sameCam(k2, k0), { k0: round(k0), k1: round(k1), k2: round(k2) })
+    check('키보드 닫힘 흉내 = 카메라가 그 자리(k1, 또는 창이 커지는 화면 가운데 규칙 +KB/2)', inPlace || shifted, { k1: round(k1), k2: round(k2), inPlace, shifted })
+    info(`작업K 폰: 닫힘 뒤 카메라 = ${inPlace ? 'k1 그대로' : shifted ? 'k1에서 ty +KB/2(화면 가운데 규칙)' : '둘 다 아님'}`)
+
+    await endTap(page, 'cam')
+    await sleep(500)
+    const e = await modeUi(page), foc2 = await focusedUid(page)
+    check('끝내기 단추 = 모드 꺼짐 + 포커스가 그 터미널로 돌아옴(실제 폰에선 키보드도 다시 열림)', !e.cam && !e.sel && foc2 === t.uid, { e, foc2 })
+    await blur(page)
+  })
+
+  await step('작업K 폰: 키보드 열린 채 선택 모드(길게 누르기 메뉴)도 같음', async () => {
+    await prepare({ w: 720, h: 240 })
+    check('(준비) 터미널 포커스', await tapTerm(page, t), await focusedUid(page))
+    await sleep(300)
+    await kbOpen(page)
+    check('길게 누르기 메뉴에 "선택 모드"가 뜸', await longMenu(page, '선택 모드'))
+    await sleep(400)
+    const m = await modeUi(page), foc = await focusedUid(page)
+    check('메뉴로 선택 모드 켜짐 + 포커스 풀림', m.sel && !m.cam && foc === null && (await activeTag(page)) === 'BODY', { m, foc })
+    await kbClose(page)
+    await endTap(page, 'sel')
+    await sleep(500)
+    check('끝내기 단추 = 선택 모드 꺼짐 + 포커스가 그 터미널로 돌아옴', !(await modeUi(page)).sel && (await focusedUid(page)) === t.uid, { m: await modeUi(page), foc: await focusedUid(page) })
+    await blur(page)
+  })
+
+  await step('작업K 폰: 키보드 닫힌 채 터미널 포커스 -> 모드 -> 끝 = 포커스 안 돌아옴(키보드를 안 열려고)', async () => {
+    await prepare({ w: 720, h: 240 })
+    check('(준비) 터미널 포커스(키보드 안 열음)', await tapTerm(page, t), await focusedUid(page))
+    await sleep(300)
+    check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
+    await sleep(400)
+    const m = await modeUi(page), foc = await focusedUid(page)
+    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림', m.cam && foc === null && (await activeTag(page)) === 'BODY', { m, foc, tag: await activeTag(page) })
+    await endTap(page, 'cam')
+    await sleep(500)
+    const e = await modeUi(page), foc2 = await focusedUid(page)
+    check('끝내기 단추 = 모드 꺼짐 + 포커스는 안 돌아옴(들어갈 때 키보드가 닫혀 있었음)', !e.cam && foc2 === null && (await activeTag(page)) === 'BODY', { e, foc2, tag: await activeTag(page) })
   })
 
   await closeAll()

@@ -15,7 +15,7 @@ import { GRID, LEVEL } from '../kinds'
 import { boardsStore, deskStore } from '../store/desk.store'
 import { presenceStore, presentIn } from './presence.store'
 import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
-import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
+import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
 import { focusCam, reachEdge, viewBox, type Side } from './zoneCam'
 
@@ -183,22 +183,28 @@ function SplitBar({ board, zone, axis, x, y, len }: { board: RefObject<BoardHand
 
 // ===== 맞춤 미리보기: 머무는 동안 아래 막대가 차고(SNAP_MS), 다 차면 놓을 때 맞춤 =====
 function SnapMark({ snap }: { snap: SnapPreview }) {
-  const t = useTheme(), c = t.color.share, r = snap.rect
+  const t = useTheme(), c = snap.bad ? t.palette.error.main : t.color.share, r = snap.rect, o = snap.swap?.rect
+  // 작업N: 맞바꾸기 = 끄는 카드가 갈 칸(채움) + 그 칸 카드가 갈 칸(점선). 못 바꾸면 빨강, 채움 막대 없음
+  const label = snap.swap ? (snap.bad ? '좁아서 못 바꿈' : '바꾸기') : SLOT_LABEL[snap.slot]
   return (
-    <Box
-      data-zone-snap={snap.armed ? 'armed' : 'wait'}
-      data-zone-snap-slot={snap.slot}
-      style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-      sx={{
-        position: 'absolute', boxSizing: 'border-box', borderRadius: 2, overflow: 'hidden', border: `2px ${snap.armed ? 'solid' : 'dashed'} ${c}`, bgcolor: alpha(c, snap.armed ? 0.16 : 0.06),
-        '@keyframes zone-snap-fill': { from: { width: 0 }, to: { width: '100%' } },
-      }}
-    >
-      <Box key={`${snap.zoneId}-${snap.slot}`} sx={{ position: 'absolute', left: 0, bottom: 0, height: 4, bgcolor: c, animation: `zone-snap-fill ${SNAP_MS}ms linear both` }} />
-      <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) scale(${KEEP})`, px: 1.5, height: 22, borderRadius: 999, bgcolor: c, color: t.palette.getContrastText(c), font: `600 13px/22px ${t.mono}`, whiteSpace: 'nowrap' }}>
-        {SLOT_LABEL[snap.slot]}
+    <>
+      {o && <Box data-zone-swap-to="" style={{ left: o.x, top: o.y, width: o.w, height: o.h }} sx={{ position: 'absolute', boxSizing: 'border-box', borderRadius: 2, border: `2px dashed ${c}`, bgcolor: alpha(c, 0.06) }} />}
+      <Box
+        data-zone-snap={snap.armed ? 'armed' : snap.bad ? 'bad' : 'wait'}
+        data-zone-snap-slot={snap.slot}
+        data-zone-swap={snap.swap ? snap.swap.withId : undefined}
+        style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+        sx={{
+          position: 'absolute', boxSizing: 'border-box', borderRadius: 2, overflow: 'hidden', border: `2px ${snap.armed ? 'solid' : 'dashed'} ${c}`, bgcolor: alpha(c, snap.armed ? 0.16 : 0.06),
+          '@keyframes zone-snap-fill': { from: { width: 0 }, to: { width: '100%' } },
+        }}
+      >
+        {!snap.bad && <Box key={`${snap.zoneId}-${snap.slot}-${snap.swap?.withId ?? ''}`} sx={{ position: 'absolute', left: 0, bottom: 0, height: 4, bgcolor: c, animation: `zone-snap-fill ${SNAP_MS}ms linear both` }} />}
+        <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) scale(${KEEP})`, px: 1.5, height: 22, borderRadius: 999, bgcolor: c, color: t.palette.getContrastText(c), font: `600 13px/22px ${t.mono}`, whiteSpace: 'nowrap' }}>
+          {label}
+        </Box>
       </Box>
-    </Box>
+    </>
   )
 }
 
@@ -307,7 +313,7 @@ function ZoneHandle({ board, zone, rect, at }: { board: RefObject<BoardHandle | 
   // 마지막으로 된 값에서 목표 쪽으로 격자 한 칸씩 가며 갈 수 있는 데까지 따라간다(축마다 따로) — 빨리 끌어도 한계에 딱 붙게
   const lastTap = useRef(0)
   const drag = useWorldDrag<{ s: Rect; dx: number; dy: number }>(board, {
-    start: () => ({ s: rectOf(zone), dx: 0, dy: 0 }),
+    start: () => (setResizing({ id: zone.id, at }), { s: rectOf(zone), dx: 0, dy: 0 }),
     move: (st, mx, my) => {
       const reach = (from: number, to: number, ok: (v: number) => boolean) => {
         for (let v = to; v !== from; v += from > v ? GRID : -GRID) if (ok(v)) return v
@@ -317,6 +323,7 @@ function ZoneHandle({ board, zone, rect, at }: { board: RefObject<BoardHandle | 
       st.dy = reach(st.dy, snap16(my), (v) => draftZone(zone, resized(st.s, at, st.dx, v)))
     },
     end: (st) => {
+      setResizing(null)
       if (st.dx || st.dy) return void commitDraft()
       // 안 움직이고 두 번 누름 = 그 변(꼭짓점은 두 변)을 화면 끝까지(카메라-2(변 두 번 누르기))
       const now = performance.now(), dbl = now - lastTap.current < DBL_MS

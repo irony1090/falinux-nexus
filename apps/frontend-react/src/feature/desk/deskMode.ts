@@ -20,11 +20,48 @@ export const keyHoldStore = createStore<KeyHold>(HOLD_IDLE)
 export const deskMode = (): DeskMode => (camModeStore.get().on ? 'cam' : selModeStore.get().on ? 'sel' : 'normal')
 
 // 모드를 바꾸면 그 전 모드의 상태(카메라 되돌리기 기록·고른 카드)는 버림. 같은 모드면 그대로
-export function setDeskMode(m: DeskMode) {
-  if (m === deskMode()) return
+// lost = 메뉴를 연 오른쪽 클릭이 방금 뺏은 포커스(그 칸을 원래 포커스로 기억)
+export function setDeskMode(m: DeskMode, lost?: HTMLElement | null) {
+  const from = deskMode()
+  if (m === from) return
+  if (from === 'normal') parkFocus(lost ?? null)
   const cam = camModeStore.get(), sel = selModeStore.get()
   if (cam.on || m === 'cam') camModeStore.set({ on: m === 'cam', arm: false, back: [] })
   if (sel.on || m === 'sel') selModeStore.set({ on: m === 'sel', picked: NONE })
+  if (m === 'normal') unparkFocus()
+}
+
+// 작업K(모드 들어가면 포커스 해제, vault REF-camera-mode.md): 기본 -> 카메라·선택 = 포커스를 풀고 기억(터미널에 포커스가 있으면 Esc로 못 나왔음),
+// 기본으로 돌아오면 되돌림. 폰은 키보드가 열린 채 들어갔을 때만 되돌림(KQ2b). Alt 누르는 동안의 일시 모드는 setDeskMode를 안 거쳐 그대로
+// 순서 의존: keepCam은 blur보다 먼저 — blur로 키보드가 닫히면 보드가 열기 전 카메라로 돌아가는데, 모드에 들어온 사람에겐 화면이 튐(조율 1)
+export interface ModeFocusHooks { kbOpen(): boolean; keepCam(): void }
+const NO_HOOKS: ModeFocusHooks = { kbOpen: () => false, keepCam: () => {} }
+let hooks = NO_HOOKS
+let parked: { el: HTMLElement; kb: boolean } | null = null
+export function bindModeFocus(h: ModeFocusHooks) {
+  hooks = h
+  return () => {
+    hooks = NO_HOOKS
+    parked = null
+  }
+}
+function parkFocus(lost: HTMLElement | null) {
+  const a = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+  const el = lost?.isConnected ? lost : a
+  const kb = hooks.kbOpen()
+  parked = el ? { el, kb } : null
+  if (!a) return
+  if (kb) hooks.keepCam()
+  a.blur()
+}
+function unparkFocus() {
+  const p = parked
+  parked = null
+  if (!p || !p.el.isConnected) return
+  const a = document.activeElement
+  if (a && a !== document.body) return // 모드 안에서 다른 칸에 포커스를 줬으면 그대로
+  if (!p.kb && window.matchMedia('(pointer: coarse)').matches) return
+  p.el.focus({ preventScroll: true })
 }
 
 const setPicked = (picked: ReadonlySet<string>) => selModeStore.set({ ...selModeStore.get(), picked })

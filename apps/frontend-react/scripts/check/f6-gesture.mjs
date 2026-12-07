@@ -4,7 +4,8 @@
 // J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·머리 띠 두 번 누르기·Ctrl+Alt 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md)
 // 떠 있는 개발 서버(test1 vite 8011 -> desk 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
 // 시험 탁자·폴더·터미널은 만들고 끝나면 지운다. 로그인 = 로그인 폼 기본값(.env.development.local) 그대로 누름
-// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J
+// K = 모드(카메라·선택)에 들어가면 포커스 해제, 나오면 되돌림(작업K, 2026-12-07, vault REF-camera-mode.md). 폰 쪽은 f6-cam.mjs "작업K 폰"
+// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K
 import { OUT, open, sleep } from './lib.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:8011'
@@ -824,47 +825,55 @@ async function gG() {
     const off = await camUi()
     await check('G8 Esc(포커스 body) = 모드 꺼짐', focus0.tag === 'BODY' && !off.pill && !off.frame, { focus: focus0, ui: off })
 
-    // 켠 직후 포커스 그대로(알약 단추를 누른 상태)에서 Esc
+    // 알약 단추로 켠 직후 = 포커스 body(작업K: 모드에 들어가면 포커스를 풂)에서 Esc
     await goBoard()
     await camOn()
     const focusBtn = await focusInfo()
     await page.keyboard.press('Escape')
     await sleep(300)
-    await check('(추가) G8 단추로 켠 직후 Esc = 꺼짐', !(await camUi()).pill, { focus: focusBtn })
+    await check('(추가) G8 단추로 켠 직후(포커스 body) Esc = 꺼짐', focusBtn.tag === 'BODY' && !(await camUi()).pill, { focus: focusBtn })
 
+    // 터미널에 포커스를 둔 채 켬 = 포커스 풀림. 카메라 모드는 카드 안 클릭을 가져가므로 켜진 동안 터미널을 눌러도 포커스가 안 생기고 글자도 터미널에 안 들어감
     await goBoard()
+    await focusTerm()
+    const focusPre = await focusInfo()
     await camOn()
-    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
-    await sleep(200)
     const focus1 = await focusInfo()
-    await page.keyboard.press('Control+c')
-    // 켜진 동안 끌기·클릭이 터미널 포커스를 빼앗지 않는지, 글자가 그대로 들어가는지
     await drag(page, await bgPoint(), { x: 40, y: 0 })
     await page.mouse.click(...Object.values(await termPoint()))
     await sleep(300)
     const focus2 = await focusInfo()
     await page.keyboard.type('qzcamq')
-    const typed = await waitFor(async () => (await termState(page, S.uid)).lines.some((l) => l.includes('qzcamq')), 5000)
-    await check('(추가) G8 터미널 입력 중: 켜진 채 끌기·클릭해도 포커스·글자 입력 그대로', focus2.tag === 'TEXTAREA' && focus2.item === String(S.term) && !!typed, { focus: [focus1, focus2], typed: !!typed })
-    await page.keyboard.press('Control+c')
+    await sleep(600)
+    const leaked = (await termState(page, S.uid)).lines.some((l) => l.includes('qzcamq'))
+    await check('G8 터미널에 포커스를 두고 카메라 모드를 켜면 포커스가 풀림(body)', isTerm(focusPre) && isBody(focus1) && (await camUi()).pill, { before: focusPre, after: focus1 })
+    await check('(추가) G8 켜진 동안 끌기·터미널 클릭해도 포커스 안 생김(카드 안 클릭은 카메라 모드가 가져감), 글자도 터미널에 안 들어감', isBody(focus2) && !leaked, { focus: [focus1, focus2], leaked })
     await page.keyboard.press('Escape')
     await sleep(500)
-    const ui = await camUi()
-    await check('G8 터미널에 포커스가 있으면 Esc로 안 꺼짐', focus1.tag === 'TEXTAREA' && focus1.item === String(S.term) && ui.pill && ui.frame, { focus: focus1, ui })
+    const ui = await camUi(), focus3 = await focusInfo()
+    await check('G8 포커스가 풀려 있으므로 Esc로 꺼짐 + 원래 터미널로 포커스 복귀', !ui.pill && !ui.frame && isTerm(focus3), { focus: focus3, ui })
+    await check('(추가) G8 복귀한 터미널에 글자 입력이 들어감', await typedInTerm())
+
+    // 모드 안에서 터미널에 직접 포커스(프로그램) = textarea라 Esc는 터미널로 가고 모드 그대로
+    await goBoard()
+    await camOn()
+    await focusTerm()
+    const focus4 = await focusInfo()
+    await page.keyboard.press('Escape')
+    await sleep(500)
+    const ui4 = await camUi()
+    await check('G8 모드 안에서 터미널에 포커스를 주면 Esc로 안 꺼짐(그 칸이 받음)', isTerm(focus4) && ui4.pill && ui4.frame, { focus: focus4, ui: ui4 })
     await page.keyboard.press('Control+c') // 셸의 Esc 대기 상태를 풂
 
-    // 참고: 터미널에 입력하던 중 모드를 켜면 포커스가 어디로 가나
-    await goBoard()
-    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
-    await sleep(200)
-    await page.locator('[data-cam-toggle]').click()
-    await sleep(300)
-    info(`터미널 포커스 상태에서 카메라 단추로 켬 -> 포커스 ${fmt(await focusInfo())}`)
-    await goBoard()
-    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), S.uid)
-    await sleep(200)
-    await menuPick('카메라 모드')
-    info(`터미널 포커스 상태에서 바탕 메뉴로 켬 -> 포커스 ${fmt(await focusInfo())}`)
+    // 터미널에 입력하던 중 모드를 켬: 알약 단추·바탕 메뉴 둘 다 포커스 body (작업K, 위 info 2줄이던 것)
+    for (const [how, enter] of [['카메라 단추', () => page.locator('[data-cam-toggle]').click()], ['바탕 메뉴', () => menuPick('카메라 모드')]]) {
+      await goBoard()
+      await focusTerm()
+      await enter()
+      await sleep(300)
+      const f = await focusInfo()
+      await check(`G8 터미널 포커스 상태에서 ${how}로 켬 -> 포커스 body`, isBody(f) && (await camUi()).pill, { focus: f })
+    }
   })
 
   await sub('G9', async () => {
@@ -1524,7 +1533,8 @@ async function gAlt() {
     await menuPick('카메라 모드')
     await sleep(300)
     const g1 = await focusInfo()
-    await check('GB1 (대조) 터미널 -> 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 터미널로 돌아옴', g0.item === String(S.term) && g1.tag === 'TEXTAREA' && g1.item === String(S.term) && (await camUi()).pill, { focus: [g0, g1] })
+    // 작업K(12-07): 예전엔 메뉴가 뺏은 포커스를 터미널로 되돌렸지만, 지금은 모드에 들어가면 포커스를 풀고 나올 때 되돌림
+    await check('GB1 터미널 -> 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 포커스 body(풀림, 작업K)', g0.item === String(S.term) && g1.tag === 'BODY' && (await camUi()).pill, { focus: [g0, g1] })
     await goBoard()
     await focusTerm()
     await page.locator('[data-cam-toggle]').click()
@@ -1533,7 +1543,7 @@ async function gAlt() {
     await page.locator('[data-cam-toggle]').click()
     await sleep(400)
     const h2 = await focusInfo()
-    await check('(추가) GB1 터미널 입력 중 알약 단추로 켜기·끄기 = 포커스 그대로', h1.item === String(S.term) && h1.tag === 'TEXTAREA' && h2.item === String(S.term) && h2.tag === 'TEXTAREA', { focus: [h1, h2] })
+    await check('(추가) GB1 터미널 입력 중 알약 단추로 켜면 포커스 body, 끄면 그 터미널로 복귀(작업K)', h1.tag === 'BODY' && h2.item === String(S.term) && h2.tag === 'TEXTAREA', { focus: [h1, h2] })
   })
 
   await subAlt('GB2', async () => {
@@ -2470,8 +2480,164 @@ async function gJ() {
   })
 }
 
+// ---- K. 모드에 들어가면 포커스 해제(작업K, 2026-12-07, vault REF-camera-mode.md) ----
+// 규칙: 기본 -> 카메라·선택(알약 단추·메뉴·Alt 길게) = 포커스를 풀고 기억 / 모드 -> 기본(Esc·끝내기 단추·메뉴) = 원래 포커스로 되돌림
+//       Alt 짧게·누르는 동안 일시 모드 = 포커스 그대로 / 카메라 <-> 선택 = 기억 유지 / 모드 안에서 다른 입력칸에 준 포커스 = 나올 때 그대로
+// 폰(키보드 열린 채 들어감 등)은 f6-cam.mjs "작업K 폰"이 봄. 선택 모드 "두 번 탭 뒤 옆으로 끌기"는 첫 누름이 바탕을 눌러 포커스가 원래 풀리므로 포커스 시험 대상 아님
+const modeOf = (p = page) =>
+  p.evaluate(() => ({ cam: !!document.querySelector('[data-cam-pill]'), sel: !!document.querySelector('[data-sel-pill]') }))
+const isTerm = (f) => f.tag === 'TEXTAREA' && f.item === String(S.term)
+const isBody = (f) => f.tag === 'BODY'
+let kWord = 0
+// 터미널에 글자가 들어가는지(그 칸에 포커스가 있다는 증거) + 셸 입력줄 비우기
+async function typedInTerm(p = page) {
+  const word = `qzk${++kWord}q`
+  await p.keyboard.type(word)
+  const ok = await waitFor(async () => (await termState(p, S.uid)).lines.some((l) => l.includes(word)), 5000)
+  await p.keyboard.press('Control+c')
+  await sleep(150)
+  return !!ok
+}
+const camBtn = () => page.locator('[data-cam-toggle]').click()
+const endBtn = (mode) => page.locator(`[data-${mode}-pill] [data-${mode}-toggle]`).click()
+const NAME = { cam: '카메라 모드', sel: '선택 모드' }
+
+// 터미널에 포커스 -> enter 로 mode 켬(포커스 body) -> exit 로 끔(포커스가 그 터미널로 + 글자 입력)
+async function kRun(label, mode, enter, exit) {
+  await goBoard()
+  await focusTerm()
+  const f0 = await focusInfo()
+  await enter()
+  await sleep(300)
+  const on = await modeOf(), f1 = await focusInfo()
+  const other = mode === 'cam' ? 'sel' : 'cam'
+  await check(`K ${label}: 켜짐(${NAME[mode]}) + 포커스 풀림(body)`, isTerm(f0) && on[mode] && !on[other] && isBody(f1), { f0, on, f1 })
+  await exit()
+  await sleep(400)
+  const off = await modeOf(), f2 = await focusInfo()
+  const typed = !off.cam && !off.sel && isTerm(f2) ? await typedInTerm() : false
+  await check(`K ${label}: 꺼짐 + 포커스가 그 터미널(textarea)로 돌아옴 + 글자 입력이 그 터미널에 들어감`, !off.cam && !off.sel && isTerm(f2) && typed, { off, f2, typed })
+}
+
+async function gK() {
+  const EXIT = {
+    Esc: () => page.keyboard.press('Escape'),
+    '끝내기 단추': (mode) => endBtn(mode),
+    '바탕 메뉴': (mode) => menuPick(`${NAME[mode]} 끝내기`),
+  }
+  await sub('K1', async () => {
+    await kRun('알약 카메라 단추 -> Esc', 'cam', camBtn, EXIT.Esc)
+    await kRun('알약 카메라 단추 -> 끝내기 단추', 'cam', camBtn, () => EXIT['끝내기 단추']('cam'))
+    await kRun('알약 카메라 단추 -> 바탕 메뉴 끝내기', 'cam', camBtn, () => EXIT['바탕 메뉴']('cam'))
+  })
+  await sub('K2', async () => {
+    await kRun('바탕 메뉴 카메라 모드 -> Esc', 'cam', () => menuPick('카메라 모드'), EXIT.Esc)
+    await kRun('바탕 메뉴 카메라 모드 -> 끝내기 단추', 'cam', () => menuPick('카메라 모드'), () => EXIT['끝내기 단추']('cam'))
+  })
+  await sub('K3', async () => {
+    await kRun('바탕 메뉴 선택 모드 -> Esc', 'sel', () => menuPick('선택 모드'), EXIT.Esc)
+    await kRun('바탕 메뉴 선택 모드 -> 끝내기 단추', 'sel', () => menuPick('선택 모드'), () => EXIT['끝내기 단추']('sel'))
+    await kRun('바탕 메뉴 선택 모드 -> 바탕 메뉴 끝내기', 'sel', () => menuPick('선택 모드'), () => EXIT['바탕 메뉴']('sel'))
+  })
+
+  // 카메라 <-> 선택으로 바꿔도 기억 유지: 처음 터미널로 복귀
+  await sub('K4', async () => {
+    for (const [from, to, enter] of [['cam', 'sel', camBtn], ['sel', 'cam', () => menuPick('선택 모드')]]) {
+      await goBoard()
+      await focusTerm()
+      await enter()
+      await sleep(300)
+      const f1 = await focusInfo(), m1 = await modeOf()
+      await waitFor(async () => (await page.locator('[data-row]').count()) === 0, 3000) // 앞 메뉴가 사라지는 중이면 같은 이름 줄이 둘 잡힘
+      await menuPick(NAME[to])
+      await sleep(300)
+      const f2 = await focusInfo(), m2 = await modeOf()
+      await page.keyboard.press('Escape')
+      await sleep(400)
+      const f3 = await focusInfo(), m3 = await modeOf()
+      const typed = isTerm(f3) ? await typedInTerm() : false
+      await check(`K4 ${NAME[from]} -> 메뉴로 ${NAME[to]}로 바꿈 -> Esc: 바꾸는 동안 포커스 body, 꺼진 뒤 처음 터미널로 복귀`, m1[from] && m2[to] && !m2[from] && isBody(f1) && isBody(f2) && !m3.cam && !m3.sel && isTerm(f3) && typed, { f1, f2, f3, m1, m2, m3, typed })
+    }
+  })
+
+  // Alt: 짧게(게이지 다 차기 전)·누르는 동안 일시 모드 = 포커스 그대로 / 길게(게이지 다 참) = 모드 켜짐 + 포커스 해제, Esc = 복귀
+  await subAlt('K5', async () => {
+    await goBoard()
+    await focusTerm()
+    await page.keyboard.down('Alt')
+    await sleep(300)
+    const mid = { f: await focusInfo(), ui: await altUi() }
+    await page.keyboard.up('Alt')
+    await sleep(250)
+    const after = { f: await focusInfo(), ui: await altUi() }
+    await check('K5 터미널 포커스 + Alt 0.3초(게이지 다 차기 전 뗌) = 게이지만 뜨고 포커스 그대로, 모드 없음', mid.ui.gauge === 'cam' && isTerm(mid.f) && isTerm(after.f) && altOff(after.ui), { mid, after })
+
+    await goBoard()
+    await focusTerm()
+    let during
+    await drag(page, await termPoint(), { x: 100, y: 0 }, { alt: true, during: async () => (during = { f: await focusInfo(), ui: await altUi() }) })
+    const f2 = await focusInfo(), ui2 = await altUi()
+    await check('K5 터미널 포커스 + Alt 누른 채 끌기(일시 카메라 모드) = 끄는 동안·뗀 뒤 포커스 그대로', during.ui.pill && isTerm(during.f) && isTerm(f2) && altOff(ui2), { during, after: { f2, ui2 } })
+
+    await goBoard()
+    await focusTerm()
+    await page.keyboard.down('Alt')
+    await sleep(950)
+    const fired = { f: await focusInfo(), m: await modeOf() }
+    await page.keyboard.up('Alt')
+    await sleep(250)
+    const kept = { f: await focusInfo(), m: await modeOf() }
+    await check('K5 터미널 포커스 + Alt 0.95초(게이지 다 참) = 카메라 모드 켜짐 + 포커스 풀림(body), 떼도 그대로', fired.m.cam && isBody(fired.f) && kept.m.cam && isBody(kept.f), { fired, kept })
+    await page.keyboard.press('Escape')
+    await sleep(400)
+    const f3 = await focusInfo(), m3 = await modeOf()
+    const typed = isTerm(f3) ? await typedInTerm() : false
+    await check('K5 그 모드에서 Esc = 꺼짐 + 포커스가 그 터미널로 복귀 + 글자 입력이 들어감', !m3.cam && !m3.sel && isTerm(f3) && typed, { f3, m3, typed })
+  })
+
+  // 모드 안에서 다른 입력칸에 포커스를 줌 -> 나올 때 그대로(터미널로 안 되돌림). 그 칸이 Esc를 받음
+  await sub('K6', async () => {
+    const mkInput = () =>
+      page.evaluate(() => {
+        const i = document.createElement('input')
+        i.id = 'f6k-input'
+        document.body.appendChild(i)
+        i.focus()
+      })
+    const inputFocused = () => page.evaluate(() => document.activeElement?.id === 'f6k-input')
+    for (const [mode, enter] of [['cam', camBtn], ['sel', () => menuPick('선택 모드')]]) {
+      await goBoard()
+      await focusTerm()
+      await enter()
+      await sleep(300)
+      await mkInput()
+      await sleep(100)
+      await page.keyboard.press('Escape')
+      await sleep(300)
+      const still = await modeOf(), keptInput = await inputFocused()
+      await check(`K6 ${NAME[mode]} 안에서 입력칸에 포커스 + Esc = 그 칸이 받아 모드 그대로`, still[mode] && keptInput, { still, keptInput })
+      await endBtn(mode)
+      await sleep(400)
+      const off = await modeOf(), f = await focusInfo(), onInput = await inputFocused()
+      await check(`K6 그 뒤 끝내기 단추 = 꺼짐 + 포커스는 그 입력칸 그대로(터미널로 안 되돌림)`, !off.cam && !off.sel && onInput && !isTerm(f), { off, f, onInput })
+      await page.evaluate(() => document.getElementById('f6k-input')?.remove())
+    }
+    // 모드 안에서 터미널에 직접 포커스(프로그램으로) = textarea라 Esc는 터미널로 가고 모드 그대로(옛 G8과 같은 규칙)
+    await goBoard()
+    await camOn()
+    await focusTerm()
+    await page.keyboard.press('Escape')
+    await sleep(400)
+    const t1 = await modeOf(), tf = await focusInfo()
+    await check('(추가) K6 카메라 모드 안에서 터미널에 포커스를 주면 Esc는 터미널로 가고 모드 그대로', t1.cam && isTerm(tf), { t1, tf })
+    await page.keyboard.press('Control+c') // 셸의 Esc 대기 상태를 풂
+    await endBtn('cam')
+    await sleep(300)
+  })
+}
+
 // ---- 실행 ----
-const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF, G: gG, H: gH, I: gI, J: gJ }
+const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF, G: gG, H: gH, I: gI, J: gJ, K: gK }
 try {
   await setup()
   for (const [name, fn] of Object.entries(GROUPS)) {

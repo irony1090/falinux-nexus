@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { CAM_PAD, CAM_PAD_TOP, focusCam, reachEdge, viewBox } from './zoneCam'
+import { CAM_PAD_BOTTOM, focusCam, reachEdge, viewBox } from './zoneCam'
 
 const VW = 1280, VH = 800
 
 describe('zoneCam', () => {
-  it('카메라-1: 가로를 채우고 세로는 가운데', () => {
+  it('카메라-1: 가로를 옆 여백 없이 채우고 세로는 아래 여백 뺀 곳의 가운데', () => {
     const k = focusCam({ x: 1000, y: 500, w: 616, h: 200 }, VW, VH, 2.5)
-    expect(k.s).toBeCloseTo((VW - 2 * CAM_PAD) / 616)
-    expect(1000 * k.s + k.tx).toBeCloseTo(CAM_PAD)
-    expect((1000 + 616) * k.s + k.tx).toBeCloseTo(VW - CAM_PAD)
+    expect(k.s).toBeCloseTo(VW / 616)
+    expect(1000 * k.s + k.tx).toBeCloseTo(0)
+    expect((1000 + 616) * k.s + k.tx).toBeCloseTo(VW)
+    const top = 500 * k.s + k.ty, bottom = 700 * k.s + k.ty
+    expect(top).toBeCloseTo(VH - CAM_PAD_BOTTOM - bottom)
   })
 
-  it('카메라-1: 세로가 넘치면 이름표가 화면 위', () => {
+  it('카메라-1: 세로가 넘치면 구역 위 변이 화면 맨 위(이름표는 화면 밖)', () => {
     const k = focusCam({ x: 0, y: 300, w: 1232, h: 3000 }, VW, VH, 2.5)
-    expect(300 * k.s + k.ty).toBeCloseTo(CAM_PAD_TOP)
+    expect(300 * k.s + k.ty).toBeCloseTo(0)
+  })
+
+  it('카메라-1: 배율 상한에 걸리면 가로 가운데', () => {
+    const k = focusCam({ x: 100, y: 0, w: 200, h: 200 }, VW, VH, 2.5)
+    expect(100 * k.s + k.tx).toBeCloseTo((VW - 200 * 2.5) / 2)
   })
 
   it('카메라-1: 배율 상한', () => {
@@ -27,6 +34,11 @@ describe('zoneCam', () => {
     expect(k.s).toBeCloseTo(cam.s, 2)
     expect(k.tx).toBeCloseTo(cam.tx, 0)
     expect(Math.abs(k.ty - cam.ty)).toBeLessThan(2)
+  })
+
+  it('카메라-2: 화면 상자 = 옆·위 여백 0, 아래만 여백', () => {
+    const b = viewBox({ x: 10, y: 20, w: 1000, h: 500 }, 2)
+    expect(b).toEqual({ x: 10, y: 20, w: 1000, h: 500 - CAM_PAD_BOTTOM / 2 })
   })
 
   it('카메라-2: 막히면 막힌 곳 바로 앞까지(1px)', () => {

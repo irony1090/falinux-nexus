@@ -78,7 +78,8 @@ export async function gFloat() {
     await page.locator(btn(t1)).tap()
     await sleep(300)
     check('누르면 float', (await modeOf(page, t1)) === 'float', await modeOf(page, t1))
-    check('눌러도 터미널 포커스 유지', (await focusedUid(page)) === t1.uid, await focusedUid(page))
+    // 작업F(bfb3e7b): 키보드가 닫힌 채 터치하면 터미널 포커스를 풂(뒤로 버튼으로 내린 키보드가 다시 안 뜨게). 이 단추는 그 뒤에도 방식만 바꿈
+    check('키보드가 닫힌 채 눌러도 방식만 바뀌고 터미널 포커스는 풀림(작업F)', (await focusedUid(page)) === null, await focusedUid(page))
     check('모든 터미널에 하나(다른 카드 버튼도 float)', (await modeOf(page, t2)) === 'float', await modeOf(page, t2))
     check('이 브라우저에 저장(localStorage)', (await stored(page)) === '"float"', await stored(page))
     check('키보드가 닫힌 채 방식을 바꿔도 카드·카메라 그대로', sameRect(await rectOf(page, item(t1.id)), r) && sameCam(await camOf(page), k))

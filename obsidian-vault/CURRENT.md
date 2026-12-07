@@ -1,15 +1,21 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-07 — 작업I 마감, 다음 = 작업J·K)
-1. 집 서버 배포 = **12-07 끝**(공개 `index-CgY7anWq.js` 확인, `REF-home-deploy-updater.md` 맨 위) — 할 일 없음
-2. **작업J(키보드 카메라 카드별 기억) 시작** — 사용자 "세션 재시작 후 다음 작업 진행". 첫 응답 = 코드 조사(`board/view/Board.tsx` `watchKeyboard`·`fitInput`·`boardInput`·`saved`, `feature/process/store/kb.store.ts`, `pages/Table.tsx` 키보드 부분, 머리 띠 두 번 누르기 맞춤) -> 이해 되짚기(표) + 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 작업K(모드 들어가면 포커스 해제)도 같이 계획 표에(묶을지 따로 할지는 조사 뒤 추천)
-3. 대화 모델 = **Opus**. 작업J가 "최상"(새 설계·과거 버그 몰린 곳 = 키보드 맞춤)이라 판단되면 시작 전 Fable 전환 요청
+## 세션 시작 시 먼저 할 것 (12-07 낮 — 작업K·L·M·N 확인 끝, 다음 = 작업J)
+1. **작업J(키보드 카메라 카드별 기억) 시작 전 Fable 전환 요청**(`/model`, 이유 = 새 설계 + 키보드 맞춤은 과거 버그가 몰린 곳). 사용자가 거절하면 Opus로
+2. 첫 응답 = 작업J 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 조사는 12-07에 끝남(아래 "작업J 조사 메모")
+3. 작업K·L·M·N = **사용자 확인 끝·커밋 전**(→ `REF-desk-1207.md`). 커밋은 파트 마감 때 사용자에게 물음(작업J까지 묶을지 포함)
 
-## 다음 작업 — 정한 것 (12-07 사용자 조율 끝)
+## 다음 작업 — 작업J (12-07 조율 끝)
 | 작업 | 사용자 요청 | 조율 답 |
 |---|---|---|
 | 작업J(키보드 카메라 카드별 기억) | "모바일에서 가상 키보드를 띄운 채 화면 이동/배율 조정해 맞춰 둔 상태를 카드별로 기억해서, 그 카드로 다시 키보드를 띄우면 그 위치로" | 지금 = 키보드 열림 시 카드 전체 자동 맞춤(최대 200%), 닫히면 열기 전 카메라로(`REF-react-rework-f6.md` 맞춤 줄). JQ1(기억하는 곳) = **이 브라우저만** · JQ2(카드가 움직이면) = **카드 기준 상대 위치로 따라감, 카드 크기가 바뀌면 기억 지우고 자동 맞춤** · JQ3(기억 지우기) = **키보드 열린 채 머리 띠 두 번 누르기(맞춤)가 기억도 지움** · JQ4(대상 카드) = **키보드가 뜨는 모든 카드 입력칸(경로 입력 등)으로 통일** · 닫힐 때 열기 전 카메라로 돌아가는 것은 그대로 |
-| 작업K(모드 들어가면 포커스 해제) | "터미널에 포커스를 둔 채로 카메라 모드에서 ESC로 빠져나올 수가 없어 … 선택/카메라 모드로 바뀌면 포커스를 전부 해제할 수 있을까?" | 원인 = `Table.tsx` Esc가 입력칸·textarea 포커스면 일부러 안 끔(`REF-camera-mode.md`). KQ1(누르는 동안 모드) = **유지되는 모드(메뉴·단추·길게 누르기·두 번 탭 옆 끌기)로 바뀔 때만 해제, Alt·Shift 잠깐 누르는 건 그대로** · KQ2(나올 때 되돌리기) = **모드에서 나오면 원래 포커스로 되돌림** · KQ2b(폰) = **키보드 열린 채 들어갔을 때만 되돌림**(닫힌 채 들어갔으면 안 엶) · KQ3b(키보드 닫힘) = 폰에서 길게 누르기 메뉴·두 번 탭 끌기로 들어가면 포커스 해제 = 키보드 닫힘 OK. 참고: 카메라 단추(`data-desk-tools`)는 키보드+터미널 포커스 동안 숨김(`Table.tsx:449`) |
+
+- 12-07 추가 조율(사용자 "추천대로"): 조율 2(화면 폭) = 기억에 화면 폭도 저장, **폭 다르면 기억 안 쓰고 자동 맞춤**(지우지 않음) · 조율 3(키보드 열린 채 머리 띠 두 번) = **기억 지움 + 키보드 자동 맞춤**, 닫힐 때 열기 전 카메라로 돌아가는 것 유지(지금은 `restoreCam`이 `kb.saved`를 지움) · 큰 화면(폭 600 이상)·띄우기 방식 = 기억 적용 안 함(지금도 카메라 안 움직임)
+- **작업J 조사 메모**: 맞춤 = `board/view/Board.tsx` N7(`watchKeyboard` 507줄 근처·`fitInput`·`boardInput`, `kb` ref의 `saved`·`fit`, 사용자가 움직이면 `kb.fit` 지움 = `pan` 942줄 근처) · 사용처가 카메라를 정함 = `keyboardFit` 속성(`Table.tsx` -> `kbFit.ts` `containCam`, 터미널만·`null` = 안 움직임) · 머리 띠 두 번 = `Table.tsx` `onDoubleTap` -> `CameraTools.tsx` `fitWidthOn` -> `restoreCam` · 작업K가 더한 `keepKeyboardCam`(모드 들어갈 때). 설계 안(12-07 계획 때): 보드는 공용이라 "닫힐 때 이번에 사용자가 움직였으면 그 카메라를 알림" 콜백만 더하고, 기억(카드 id -> 배율·카드 기준 위치·카드 크기·화면 폭, userPrefs)은 Table, 적용은 `keyboardFit`이 돌려줌
+
+## 12-07 끝낸 것 (커밋 전, 사용자 확인 끝) → `REF-desk-1207.md` · `history/desk-1207.md`
+- 작업K(모드 들어가면 포커스 해제) · 작업L(구역 포커스 버튼 여백) · 작업M(구역 크기 라벨) · 작업N(구역 칸 맞춘 카드끼리 자리 바꾸기, 서버 `POST /cards/:id/swap` 포함)
+- 바뀐 파일(커밋 대상): `apps/core/cmd/desk/router/{card,board}.go` · `apps/frontend-react/src/{board/core/sizeTag.ts(+test),board/view/Board.tsx,board/index.ts,feature/desk/deskMode.ts,feature/desk/component/CameraTools.tsx,feature/desk/api/desk.api.ts,feature/desk/zone/{zone.store.ts,ZoneLayer.tsx,zoneCam.ts,zoneCam.test.ts},pages/Table.tsx}` · 시험 `scripts/check/desk/zones.py` · `apps/frontend-react/scripts/check/{f2-desk,f5-zones,f6-cam,f6-gesture,f6-float,f6-etc}.mjs` + 새 `f5-size.mjs`·`f5-swap.mjs` · vault
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
@@ -18,7 +24,7 @@
 
 ## 하던 일 / 다음 한 걸음 (12-07)
 - **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 배포 끝(12-07) → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
-- 개발 desk 8022 = **작업E 서버 코드로 재시작(12-06 20:39)**, desk worker 다시 붙음(로그 scratchpad `dev/desk-worker.log`). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
+- 개발 desk 8022 = **12-07 11:5x 작업N 서버 코드로 재시작**(11:10엔 꺼져 있어 test1 로그인 안 됨 -> 띄움), desk worker는 안 붙어 있음(터미널 확인 때 필요, 시험 칸이 쓸 땐 직접 띄우고 끔). 8022 재시작 = PID로 desk와 부모 `go` 끄고 `cmd/desk`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/desk.log`
 - 12-06 마감한 작업C·D·E·F·G·H 줄(커밋·머지 해시, REF 포인터) → `history/current-archive-12.md` / 파트 색인 `INDEX-desk-1205.md`·`REF-select-mode.md`
 
 ### 그 전 (12-05 낮)
@@ -28,7 +34,7 @@
 - **git**: GitHub master·dev = 12-06 push(`06fa1f5` = 작업A·B 머지 + vault 배포 기록 머지까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
 - **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261207-pinchrel` = master `e3956e5`, 12-07 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261207-pinchrel/worker`(12-07 재시작, `261206-pinch/worker`· `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261207-pinchrel` 묶음(12-07 배포 끝)**(공개 해시 `index-CgY7anWq.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
-- **herdr 칸**: w7:p6 = 시험 칸(12-07 `reldiag`·`startdiag`·`fixtest2` Sonnet xhigh, 끝나서 쉬는 중, 매번 `/exit` 뒤 새로 켬). 옛 w7:p4·p5는 없음. 다시 쓰기 전 free space 확인 또는 새로 켬(지시문 파일 경로를 프롬프트로)
+- **herdr 칸**: w7:p7 = 시험 칸(12-07 작업K·M·N 시험 Sonnet xhigh, 끝나서 쉬는 중) · w7:p8 = 작업N 서버 Opus 칸(`/exit` 함, 빈 셸). 옛 w7:p6 없음. 다시 쓰기 전 free space 확인 또는 `/exit` 뒤 새로 켬(지시문 파일 경로를 프롬프트로)
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜
