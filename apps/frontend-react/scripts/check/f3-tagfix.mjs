@@ -1,5 +1,7 @@
 // 작업I(핀치 깜빡임) 고친 뒤 동작 확인 C1~C5 (src 안 고침). 환경 = f3-env(임시 DB + desk 5051 + vite 5062), worker 없음(폴더 카드·구역만 씀)
 // C1 핀치 도중(위·아래 두 방향) / C2 멈추고 ~450ms 뒤 / C3 한 손가락 끌기 / C4 PC Ctrl+휠 한 번 / C5 구역 이름표 크기 + 미니맵 사각형
+// [2차, 12-07] 앱 동작: world·under·over = 늘 will-change: transform(정적). "움직이는 중" = world의 data-board-moving 속성(시작 때 붙고 마지막 카메라 변화 250ms 뒤 지움).
+//   배경 점 = 배율이 바뀐 움직임이면 인라인 opacity 0(transition none), 250ms 뒤 transition opacity 0.15s + opacity 지움(서서히 나타남). visibility는 안 씀 -> 점은 계산된 opacity로 판정
 // 실행: node scripts/check/f3-tagfix.mjs   결과: scripts/check/out/f3-tagfix/(run.log·result.json·shot-*.png)   환경변수: ONLY=C1,C2,... KEEP=1
 import { chromium } from 'playwright-core'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -101,7 +103,8 @@ function installSampler() {
       e: wm.e,
       f: wm.f,
       wc: [world, under, ov].map((e) => (e ? getComputedStyle(e).willChange : 'none')),
-      inl: world.style.willChange,
+      mv: world.hasAttribute('data-board-moving'), // 앱의 "움직이는 중" 표시(will-change는 늘 걸려 있어 판정에 못 씀)
+      dotOp: dots ? parseFloat(getComputedStyle(dots).opacity) : null, // 배경 점 계산된 opacity(null = 점 층을 못 찾음)
       dots: dots ? getComputedStyle(dots).visibility : 'none',
       bs: parseFloat(ov.style.getPropertyValue('--board-s')),
       tagA: tags.length ? new DOMMatrixReadOnly(getComputedStyle(tags[0]).transform).a : null,
@@ -189,14 +192,17 @@ async function c1c2(board) {
     const { t0, t1 } = await pinch(v, d0, d1, 36, () => v.page.screenshot({ path: join(DIR, `shot-C1-${dir}-mid.png`) }))
     const F = (await frames(v)).filter((f) => f.t >= t0 && f.t <= t1)
     const ev = (await events(v)).filter((e) => e.t >= t0 && e.t <= t1)
-    const mv = F.filter((f) => f.inl === 'transform')
+    const mv = F.filter((f) => f.mv)
     const zoomed = mv.filter((f) => Math.abs(f.s - start.s) > 1e-3)
     const sMin = Math.min(...F.map((f) => f.s)), sMax = Math.max(...F.map((f) => f.s))
     const crossed = sMin < 0.5 && sMax > 0.5
     const G = `C1-${dir}`
+    const firstMv = F.findIndex((f) => f.mv)
     check(G, `핀치가 0.5 경계를 넘음(배율 ${start.s.toFixed(3)} 시작)`, crossed, { sMin, sMax, frames: F.length, moving: mv.length })
+    check(G, '핀치 도중 world에 data-board-moving 있음(첫 움직임부터 놓기 전까지 끊김 없음)', firstMv >= 0 && mv.length > 5 && F.slice(firstMv).every((f) => f.mv), { moving: mv.length, frames: F.length, gapsAfterFirst: firstMv >= 0 ? F.slice(firstMv).filter((f) => !f.mv).length : null })
     check(G, 'under·over·world 셋 다 will-change: transform (움직이는 모든 프레임)', mv.length > 5 && mv.every((f) => allT(f.wc, 'transform')), { moving: mv.length, bad: mv.filter((f) => !allT(f.wc, 'transform')).length, sampleWc: mv[mv.length >> 1]?.wc })
-    check(G, '배율이 바뀐 프레임마다 배경 점 hidden', zoomed.length > 5 && zoomed.every((f) => f.dots === 'hidden'), { zoomedFrames: zoomed.length, visible: zoomed.filter((f) => f.dots !== 'hidden').length, dots: zoomed[0]?.dots })
+    check(G, '배율이 바뀐 프레임마다 배경 점 opacity 0(계산값)', zoomed.length > 5 && zoomed.every((f) => f.dotOp === 0), { zoomedFrames: zoomed.length, notZero: zoomed.filter((f) => f.dotOp !== 0).length, dotOp: zoomed[0]?.dotOp })
+    check(G, '배경 점 visibility는 안 건드림(visible)', zoomed.length > 5 && zoomed.every((f) => f.dots === 'visible'), { hidden: zoomed.filter((f) => f.dots !== 'visible').length, dots: zoomed[0]?.dots })
     check(G, '--board-s = 핀치 시작 배율 그대로', mv.length > 5 && mv.every((f) => near(f.bs, start.s, 0.003)), { start: start.s, min: Math.min(...mv.map((f) => f.bs)), max: Math.max(...mv.map((f) => f.bs)) })
     const withTags = mv.filter((f) => f.tagA !== null)
     if (dir === 'up') check(G, '이름표 scale = 1/시작 배율 그대로(핀치 내내 이름표 있음)', withTags.length === mv.length && withTags.every((f) => near(f.tagA, 1 / start.s, 0.02)), { withTags: withTags.length, moving: mv.length, expect: 1 / start.s, min: Math.min(...withTags.map((f) => f.tagA)), max: Math.max(...withTags.map((f) => f.tagA)) })
@@ -208,11 +214,13 @@ async function c1c2(board) {
     const last = f2[f2.length - 1]
     const cam2 = await camOf(v.page)
     const lastChange = (() => { for (let i = f2.length - 1; i > 0; i--) if (Math.abs(f2[i].s - f2[i - 1].s) > 1e-5) return f2[i].t; return t1 })()
-    const rel = f2.find((f) => f.t > lastChange && f.inl !== 'transform')
+    const rel = f2.find((f) => f.t > lastChange && !f.mv)
     const G2 = `C2-${dir}`
     check(G2, `멈춘 뒤 안정(배율 ${cam2.s.toFixed(3)})`, quiet && Math.abs(cam2.s - start.s) > 0.05, { start: start.s, now: cam2.s, quiet })
-    check(G2, '셋 다 will-change 풀림', allT(last.wc, 'auto') || allT(last.wc, ''), { wc: last.wc, inl: last.inl, releaseMsAfterLastChange: rel ? Math.round(rel.t - lastChange) : null })
-    check(G2, '배경 점 다시 보임', last.dots === 'visible', { dots: last.dots })
+    const relMs = rel ? Math.round(rel.t - lastChange) : null
+    check(G2, 'data-board-moving 없음(마지막 카메라 변화 뒤 약 250ms에 지워짐)', !last.mv && relMs !== null && relMs >= 150 && relMs <= 450, { mvNow: last.mv, releaseMsAfterLastChange: relMs })
+    check(G2, '셋 다 여전히 will-change: transform (풀리지 않음)', allT(last.wc, 'transform'), { wc: last.wc })
+    check(G2, '배경 점 다시 보임(계산된 opacity 1, visibility visible)', last.dotOp !== null && last.dotOp >= 0.999 && last.dots === 'visible', { dotOp: last.dotOp, dots: last.dots })
     check(G2, '--board-s = 지금 배율', near(last.bs, cam2.s, 0.002), { bs: last.bs, s: cam2.s })
     if (cam2.s >= 0.5) check(G2, '0.5 이상이면 이름표 없음', last.tags === 0, { tags: last.tags, s: cam2.s })
     else check(G2, '이름표 scale = 1/지금 배율', last.tags > 0 && near(last.tagA, 1 / cam2.s, 0.02), { tags: last.tags, tagA: last.tagA, expect: 1 / cam2.s })
@@ -238,17 +246,19 @@ async function c3(board) {
   const t1 = await mark(v)
   await v.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   const F = (await frames(v)).filter((f) => f.t >= t0 && f.t <= t1)
-  const mv = F.filter((f) => f.inl === 'transform')
+  const mv = F.filter((f) => f.mv)
   const cam1 = await camOf(v.page)
   const sMin = Math.min(...F.map((f) => f.s)), sMax = Math.max(...F.map((f) => f.s))
   const moved = Math.abs(cam1.tx - start.tx) + Math.abs(cam1.ty - start.ty)
   check('C3', '끌기로 카메라가 움직이고 배율은 그대로', moved > 5 && sMax - sMin < 1e-4, { moved, sMin, sMax, start, cam1 })
+  const firstMv = F.findIndex((f) => f.mv)
+  check('C3', '움직이는 동안 world에 data-board-moving 있음(끊김 없음)', firstMv >= 0 && mv.length > 3 && F.slice(firstMv).every((f) => f.mv), { moving: mv.length, frames: F.length, gapsAfterFirst: firstMv >= 0 ? F.slice(firstMv).filter((f) => !f.mv).length : null })
   check('C3', '움직이는 동안 will-change 셋 다 걸림', mv.length > 3 && mv.every((f) => allT(f.wc, 'transform')), { moving: mv.length, bad: mv.filter((f) => !allT(f.wc, 'transform')).length })
-  check('C3', '배경 점이 안 숨음', mv.length > 3 && mv.every((f) => f.dots === 'visible'), { hidden: mv.filter((f) => f.dots !== 'visible').length, dots: mv[0]?.dots })
+  check('C3', '배경 점이 안 숨음(계산된 opacity 1·visibility visible)', mv.length > 3 && mv.every((f) => f.dotOp !== null && f.dotOp >= 0.999 && f.dots === 'visible'), { notOne: mv.filter((f) => !(f.dotOp >= 0.999)).length, dotOp: mv[0]?.dotOp, dots: mv[0]?.dots })
   await idleAfter(v, 450)
   const f2 = await frames(v)
   const last = f2[f2.length - 1]
-  check('C3', '멈추고 will-change 풀림·점 보임', (allT(last.wc, 'auto') || allT(last.wc, '')) && last.dots === 'visible', { wc: last.wc, dots: last.dots })
+  check('C3', '멈추고 data-board-moving 없음·will-change 셋 다 여전히 transform·점 보임(opacity 1)', !last.mv && allT(last.wc, 'transform') && last.dotOp >= 0.999 && last.dots === 'visible', { mv: last.mv, wc: last.wc, dotOp: last.dotOp, dots: last.dots })
   await v.ctx.close()
 }
 
@@ -266,14 +276,18 @@ async function c4(board) {
   const cam1 = await camOf(v.page)
   let lastChange = t0
   for (let i = F.length - 1; i > 0; i--) if (Math.abs(F[i].s - F[i - 1].s) > 1e-5) { lastChange = F[i].t; break }
-  const firstHidden = F.find((f) => f.dots === 'hidden')
-  const back = F.find((f) => f.t > (firstHidden?.t ?? Infinity) && f.dots === 'visible')
-  const hiddenOk = !!firstHidden
+  const firstHidden = F.find((f) => f.dotOp === 0) // 점 opacity 0이 처음 보인 프레임
+  const fadeStart = F.find((f) => f.t > (firstHidden?.t ?? Infinity) && f.dotOp > 0) // 서서히 나타나기 시작
+  const back = F.find((f) => f.t > (firstHidden?.t ?? Infinity) && f.dotOp >= 0.999) // 완전히 다시 1
+  const mid = F.filter((f) => f.t > (firstHidden?.t ?? Infinity) && f.dotOp > 0 && f.dotOp < 0.999) // 서서히 = 중간 값 프레임
+  const mvOn = F.filter((f) => f.mv)
   check('C4', 'Ctrl+휠 한 번에 배율이 바뀜', Math.abs(cam1.s - start.s) > 0.01, { start: start.s, now: cam1.s })
-  check('C4', '점이 잠깐 숨음', hiddenOk, { firstHiddenAfterMs: firstHidden ? Math.round(firstHidden.t - t0) : null })
-  check('C4', '마지막 배율 변화 뒤 250ms 안팎에 다시 보임(150~450ms)', !!back && back.t - lastChange >= 150 && back.t - lastChange <= 450, { lastChangeAfterMs: Math.round(lastChange - t0), visibleAgainMsAfterLastChange: back ? Math.round(back.t - lastChange) : null, hiddenMs: back && firstHidden ? Math.round(back.t - firstHidden.t) : null })
+  check('C4', '점이 잠깐 opacity 0(계산값)', !!firstHidden, { firstHiddenAfterMs: firstHidden ? Math.round(firstHidden.t - t0) : null })
+  check('C4', '움직이는 동안 data-board-moving 있음', mvOn.length > 0, { mvFrames: mvOn.length, mvFirstAfterMs: mvOn[0] ? Math.round(mvOn[0].t - t0) : null })
+  check('C4', '마지막 배율 변화 뒤 약 250ms에 서서히 나타나기 시작(150~450ms), 중간 opacity 프레임 있음', !!fadeStart && fadeStart.t - lastChange >= 150 && fadeStart.t - lastChange <= 450 && mid.length > 0, { lastChangeAfterMs: Math.round(lastChange - t0), fadeStartMsAfterLastChange: fadeStart ? Math.round(fadeStart.t - lastChange) : null, midFrames: mid.length, midSample: mid.slice(0, 3).map((f) => +f.dotOp.toFixed(2)) })
+  check('C4', '완전히 다시 1이 되는 데 마지막 배율 변화 뒤 250~650ms', !!back && back.t - lastChange >= 250 && back.t - lastChange <= 650, { fullAgainMsAfterLastChange: back ? Math.round(back.t - lastChange) : null, hiddenMs: back && firstHidden ? Math.round(back.t - firstHidden.t) : null })
   const last = F[F.length - 1]
-  check('C4', '끝: 점 보임·will-change 풀림·--board-s = 지금 배율', last.dots === 'visible' && (allT(last.wc, 'auto') || allT(last.wc, '')) && near(last.bs, cam1.s, 0.002), { dots: last.dots, wc: last.wc, bs: last.bs, s: cam1.s })
+  check('C4', '끝: data-board-moving 없음·점 opacity 1·will-change 셋 다 여전히 transform·--board-s = 지금 배율', !last.mv && last.dotOp >= 0.999 && allT(last.wc, 'transform') && near(last.bs, cam1.s, 0.002), { mv: last.mv, dotOp: last.dotOp, wc: last.wc, bs: last.bs, s: cam1.s })
   await v.ctx.close()
 }
 

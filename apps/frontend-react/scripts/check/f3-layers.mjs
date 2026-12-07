@@ -37,9 +37,9 @@ const VARIANTS = {
   V4: '[data-board-world] { will-change: auto !important }', // 움직일 때도 world의 will-change 끔
   // 아래는 지시 밖 추가 대조(원인 가르기용, 그대로 쓸 고칠 안이 아님)
   X2: '[data-term-uid] { will-change: transform !important }', // 터미널 상자를 늘 자기 레이어로
-  X3: '[data-board-world][style*="will-change"] > [data-board-resize] { display: none !important }', // 카메라가 움직이는 동안만 크기 조절 띠를 없앰
-  X4: '[data-board-world][style*="will-change"] [data-term-uid] { will-change: transform !important }', // 움직이는 동안만 터미널 상자를 자기 레이어로
-  X5: '[data-board-world][style*="will-change"] > [data-board-resize] { display: none !important }\n[data-board-world][style*="will-change"] [data-board-item] > div[style*="pointer-events: none"] { border-width: 2px !important; inset: -2px !important; border-radius: 10px !important }', // X3 + 움직이는 동안 고름 테두리 모양도 고정
+  X3: '[data-board-world][data-board-moving] > [data-board-resize] { display: none !important }', // 카메라가 움직이는 동안만 크기 조절 띠를 없앰
+  X4: '[data-board-world][data-board-moving] [data-term-uid] { will-change: transform !important }', // 움직이는 동안만 터미널 상자를 자기 레이어로
+  X5: '[data-board-world][data-board-moving] > [data-board-resize] { display: none !important }\n[data-board-world][data-board-moving] [data-board-item] > div[style*="pointer-events: none"] { border-width: 2px !important; inset: -2px !important; border-radius: 10px !important }', // X3 + 움직이는 동안 고름 테두리 모양도 고정
 }
 const DEVICES = {
   phone: { ctx: { viewport: { width: 360, height: 740 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, cam: '0,200,0.45' },
@@ -328,7 +328,7 @@ const watchStart = (v) =>
       const cs = getComputedStyle(w)
       const s = new DOMMatrixReadOnly(cs.transform).a
       m.n++
-      if (w.style.willChange === 'transform') m.inline++
+      if (w.hasAttribute('data-board-moving')) m.inline++ // 필드 이름은 옛 것(inline) 그대로 = data-board-moving 프레임 수(12-07 2차: will-change는 늘 걸려 있어 판정에 못 씀)
       if (cs.willChange === 'transform') m.computed++
       m.smin = Math.min(m.smin, s)
       m.smax = Math.max(m.smax, s)
@@ -486,7 +486,7 @@ async function measure(v, role, variant) {
   const r = row.rest, m = row.move
   log(
     `[${v.dev}/${role}/${variant}] (고름 ${row.ring ? 'O' : 'X'} · 막대 ${row.bar} · 포커스 ${row.focus ? 'O' : 'X'}) 가만: 터미널 안 ${r.term}(그리는 것 ${r.termDraws})·틀 ${r.card}·전체 ${r.total} | 움직임: 터미널 안 ${m.term}(그리는 것 ${m.termDraws})·틀 ${m.card}·전체 ${m.total}·본 것 ${row.moveSeen.term}` +
-      ` | world will-change 프레임 inline ${row.watch.inline}/${row.watch.n} computed ${row.watch.computed}/${row.watch.n}, 배율 ${row.watch.smin.toFixed(2)}~${row.watch.smax.toFixed(2)}` +
+      ` | world data-board-moving 프레임 ${row.watch.inline}/${row.watch.n} · will-change 계산값 transform ${row.watch.computed}/${row.watch.n}, 배율 ${row.watch.smin.toFixed(2)}~${row.watch.smax.toFixed(2)}` +
       (row.trace ? ` | 래스터 프레임당 ${per(row.trace.tasks, row.trace.frames)}개(터미널 안 ${per(row.trace.byWhere.term?.n ?? 0, row.trace.frames)}) 프레임 ${row.trace.frames}` : ''),
   )
   log(`    터미널 화면을 그리는 레이어(움직임): ${row.move.holders.join(' ; ') || '못 찾음'}` + (row.trace ? ` | 그 레이어(L${row.trace.holder.layers}) 래스터 프레임당 ${per(row.trace.holder.n, row.trace.frames)}개` : ''))
@@ -660,7 +660,7 @@ async function settleCheck(v, role) {
       const ring = [...document.querySelector(`[data-board-item="${id}"]`).children].find((c) => c.style.pointerEvents === 'none' && c.style.borderStyle === 'solid')
       const zone = document.querySelector(`[data-board-resize="${id}"][data-board-zone][data-board-corner="nw"]`)
       const w = parseFloat(ring.style.borderWidth)
-      return { s: +s.toFixed(4), ringCss: +w.toFixed(3), ringScreen: +(w * s).toFixed(2), zoneCss: zone ? +parseFloat(zone.style.width).toFixed(2) : null, zoneScreen: zone ? +zone.getBoundingClientRect().width.toFixed(2) : null, willChange: document.querySelector('[data-board-world]').style.willChange }
+      return { s: +s.toFixed(4), ringCss: +w.toFixed(3), ringScreen: +(w * s).toFixed(2), zoneCss: zone ? +parseFloat(zone.style.width).toFixed(2) : null, zoneScreen: zone ? +zone.getBoundingClientRect().width.toFixed(2) : null, moving: document.querySelector('[data-board-world]').hasAttribute('data-board-moving'), willChange: getComputedStyle(document.querySelector('[data-board-world]')).willChange }
     }, v.run.id)
   const before = await read()
   const drv = await driver(v)
@@ -675,8 +675,8 @@ async function settleCheck(v, role) {
   const after = await read()
   const near = (a, b) => a !== null && Math.abs(a - b) <= 0.5
   const scaled = Math.abs(after.s / before.s - 1) > 0.5
-  const held = scaled && moving.willChange === 'transform' && near(moving.ringCss, before.ringCss) && near(moving.zoneCss, before.zoneCss)
-  const fit = scaled && after.willChange === '' && near(after.ringScreen, 2) && near(after.zoneScreen, 32)
+  const held = scaled && moving.moving && moving.willChange === 'transform' && near(moving.ringCss, before.ringCss) && near(moving.zoneCss, before.zoneCss) // 12-07: 움직이는 중 = data-board-moving, will-change는 늘 transform
+  const fit = scaled && !after.moving && after.willChange === 'transform' && near(after.ringScreen, 2) && near(after.zoneScreen, 32) // 멈춘 뒤: data-board-moving 없음 + will-change는 여전히 transform
   ;(result.settle ??= []).push({ dev: v.dev, role, held, fit, before, moving, after })
   log(`(추가) [${v.dev}/${role}] 움직이는 동안 묶임 ${held ? 'PASS' : 'FAIL'} · 멈춘 뒤 맞춤 ${fit ? 'PASS' : 'FAIL'} | 전 ${JSON.stringify(before)} | 움직임 ${JSON.stringify(moving)} | 뒤 ${JSON.stringify(after)}`)
 }
