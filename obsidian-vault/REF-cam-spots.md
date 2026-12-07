@@ -2,6 +2,8 @@
 
 > 이력 → `history/cam-spots.md` / 현재 진행 → `CURRENT.md` / 키 길게 누르기 바탕 = `REF-select-mode.md` "키 토글" · 카드 단축키(Ctrl+Alt+화살표·숫자) = `REF-react-rework-f3.md` 단축키-1
 
+> 12-07 마감(`INDEX-desk-1207.md`) · 커밋 `9c8025b`·머지 `161141a`(브랜치 `feat/cam-spots`, push 안 함)
+
 ## 무엇
 PC 탁자에서 지금 화면(가운데 지점 + 배율)을 글자(A~Z)에 등록해 두고 **Ctrl+Alt+글자**로 바로 그 화면으로 간다. 등록 = **Ctrl 0.8초 누르고 뗌 -> 화면 등록 모드 -> 글자**.
 
