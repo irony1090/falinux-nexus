@@ -1,9 +1,11 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-07 낮 — 작업K·L·M·N 확인 끝, 다음 = 작업J)
-1. **작업J(키보드 카메라 카드별 기억) 시작 전 Fable 전환 요청**(`/model`, 이유 = 새 설계 + 키보드 맞춤은 과거 버그가 몰린 곳). 사용자가 거절하면 Opus로
-2. 첫 응답 = 작업J 계획 표(난이도·모델·herdr·직접/에이전트 + 빠른 진행안) -> "진행" 기다림. 조사는 12-07에 끝남(아래 "작업J 조사 메모")
-3. 작업K·L·M·N = **마감·커밋 끝**(`36e1588`·머지 `a39042b`, 브랜치 `feat/desk-1207`, push 안 함 → `REF-desk-1207.md`). 작업J는 새 브랜치에서
+## 세션 시작 시 먼저 할 것 (12-07 오후 — 작업J 사용자 폰 확인 끝, 커밋 물음 중)
+1. **작업J(키보드 카메라 카드별 기억) = 구현·시험·사용자 폰 확인 끝, 커밋 전**(브랜치 `feat/kb-cam-memory`, 세션 모델 Fable) → `REF-kb-cam-memo.md`. 사용자에게 커밋(파트 브랜치 + `--no-ff` 머지, push 안 함)할지 물어 둠 -> 답 받으면 커밋·해시 기록 -> **Opus로 돌아가자고 말할 것**
+2. 사용자 폰 확인(12-07 test1): 기억 유지 "잘돼" · 머리 띠 한 번 눌러도 키보드 유지 + 두 번 누르기 됨(JQ5 안 A) · 지운 뒤 닫았다 열어도 자동 맞춤
+3. 바뀐 파일(커밋 전): `apps/frontend-react/src/{feature/desk/kbCamMemo.ts(+test),board/view/Board.tsx,pages/Table.tsx,feature/desk/component/CardFrame.tsx}` · 시험 새 `scripts/check/f6-memo.mjs` + `f6-keyboard.mjs`(묶음 등록)·`f6-float.mjs`(머리 띠 두 번 기대) · vault(`REF-kb-cam-memo.md`·`history/kb-cam-memo.md`)
+4. 마감 때 할 것: MEMORY가 10k자를 조금 넘음 -> 12-07 마감 파트(작업I·작업K·L·M·N·작업J)를 `INDEX-desk-1207.md`로 접기(파트 구분은 사용자 확인)
+5. 개발 worker(8022용) = 12-07 14:19에 띄웠다가 폰 확인 뒤 끔(PID로). 작업K·L·M·N = 마감(`a39042b` → `REF-desk-1207.md`)
 
 ## 다음 작업 — 작업J (12-07 조율 끝)
 | 작업 | 사용자 요청 | 조율 답 |
@@ -34,7 +36,7 @@
 - **git**: GitHub master·dev = 12-06 push(`06fa1f5` = 작업A·B 머지 + vault 배포 기록 머지까지), 태그 `desk-261204`(= `3e7df26`). 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만, 할 때는 master·dev 둘 다
 - **지금 떠 있는 것**: test3 8013 = `nexus-desk` 서비스(DB `nexus_build_desk`, 빌드 **`build/261207-pinchrel` = master `e3956e5`, 12-07 교체**, goose v8) · 옛 `nexus-supervisor` = disabled·꺼짐(DB `nexus_build` 보관) · `nexus-worker`(이 PC) = `261207-pinchrel/worker`(12-07 재시작, `261206-pinch/worker`· `261206-userenv/worker`도 그 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 옛 `261124-pin/worker`는 보관 터미널 4개가 아직 씀(지우지 말 것, `261204-desk`도 22:09 뒤 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인) · 집 서버 = desk **`261207-pinchrel` 묶음(12-07 배포 끝)**(공개 해시 `index-CgY7anWq.js` 확인) · `261206-rootdev/worker`도 16:25 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · `261205-camfont/worker`도 12-06 전에 연 터미널이 쓸 수 있으니 지우기 전 `/proc/<pid>/exe` 확인 · 개발 desk 8022 · test1 vite 8011(22:40경 꺼져 있어 다시 띄움, 로그 scratchpad `dev/vite-8011.log`). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/desk/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음
-- **herdr 칸**: w7:p7 = 시험 칸(12-07 작업K·M·N 시험 Sonnet xhigh, 끝나서 쉬는 중) · w7:p8(작업N 서버 Opus 칸)은 닫힘. 옛 w7:p6 없음. 다시 쓰기 전 free space 확인 또는 `/exit` 뒤 새로 켬(지시문 파일 경로를 프롬프트로)
+- **herdr 칸**: w7:p7 = 시험 칸(12-07 오후 작업J 시험으로 새로 켬 Sonnet xhigh, 끝나서 쉬는 중) · w7:p8(작업N 서버 Opus 칸)은 닫힘. 옛 w7:p6 없음. 다시 쓰기 전 free space 확인 또는 `/exit` 뒤 새로 켬(지시문 파일 경로를 프롬프트로)
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 
 ## 현재 날짜

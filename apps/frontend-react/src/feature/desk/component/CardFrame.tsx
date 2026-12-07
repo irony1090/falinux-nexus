@@ -1,6 +1,6 @@
 import { Box, ButtonBase, InputBase, Typography, type Theme } from '@mui/material'
 import { mdiClose } from '@mdi/js'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { MdiIcon } from '@/components/MdiIcon'
 import type { Card } from '../api/desk.api'
 import { folderless, KINDS, LEVEL, withName, type CardTitle } from '../kinds'
@@ -8,6 +8,7 @@ import { useAutoTitle } from '../useCardTitle'
 import { useStore } from '@/common/util/useStore'
 import { nameCard, namingStore, startNaming } from '../store/desk.store'
 import { ZoneNote } from './ZoneNote'
+import { kbStore } from '@/feature/process/store/kb.store'
 
 // 카드 틀(시안 가 v3): 바탕 + 1px 테두리 + 6px 모서리, 머리 띠 32px(종류 아이콘·제목 | 오른쪽 벽 창 버튼 묶음), 몸통 = children.
 // 머리 띠 = 이동 손잡이(Table의 canGrab이 data-card-head를 봄). 창 버튼 묶음은 data-board-ui라 보드가 누름을 가져가지 않음
@@ -104,6 +105,11 @@ export function FrameShell({ kind, icon, color, title, pill, actions, closeTitle
     el.addEventListener('wheel', own)
     return () => el.removeEventListener('wheel', own)
   }, [])
+  // 작업J JQ5(머리 띠 포커스): 폰 키보드가 열린 채 이 카드 몸통에 포커스가 있으면 머리 띠를 눌러도 포커스(키보드)를 지킴 -> 두 번 누르기가 "키보드 열린 채"로 처리됨
+  const keepKbFocus = (e: MouseEvent<HTMLElement>) => {
+    const a = document.activeElement
+    if (kbStore.get().open && a && root.current?.contains(a) && !e.currentTarget.contains(a) && !(e.target as Element).closest('input, textarea, select, [contenteditable]')) e.preventDefault()
+  }
   return (
     <Box
       ref={root}
@@ -124,6 +130,7 @@ export function FrameShell({ kind, icon, color, title, pill, actions, closeTitle
     >
       <Box
         {...{ [HEAD_ATTR]: '' }}
+        onMouseDown={keepKbFocus}
         sx={(t) => ({ flex: 'none', height: t.card.head, display: 'flex', alignItems: 'stretch', minWidth: 0, borderBottom: 1, borderColor: t.card.border, cursor: 'grab', userSelect: 'none' })}
       >
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, pl: 1.25 }}>

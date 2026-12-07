@@ -323,7 +323,7 @@ export async function gFloat() {
     await blur(page)
   })
 
-  await step('(약속 밖) 띄운 상태의 두 번 누르기·두 손가락', async () => {
+  await step('띄운 상태의 머리 띠 두 번(작업J 3단계) · (약속 밖) 두 손가락', async () => {
     await goBoard(page, hash, CAM, [t1])
     await takeOwner(page, t1)
     await setMode(page, t1, 'float')
@@ -331,6 +331,7 @@ export async function gFloat() {
     await settle(page)
     const k0 = await camOf(page)
     await kbOpen(page)
+    const kOpen = await camOf(page)
     const head = await page.evaluate((id) => {
       const h = document.querySelector(`[data-board-item="${id}"] [data-card-head]`).getBoundingClientRect()
       const t = document.querySelector(`[data-board-item="${id}"] [data-card-title]`).getBoundingClientRect()
@@ -340,10 +341,13 @@ export async function gFloat() {
     await sleep(80)
     await page.touchscreen.tap(head.x, head.y)
     await settle(page, 700)
-    info(`띄운 머리 띠 빈 자리 두 번 누름 -> 카드 ${JSON.stringify(round(await rectOf(page, item(t1.id))))}, 배율 ${(await camOf(page)).s.toFixed(3)}, 포커스 ${(await focusedUid(page)) ? '터미널' : '없음'}, 키 줄 ${(await barOf(page)) ? '있음' : '없음'}`)
+    // 작업J 3단계(JQ5 안 A): 띄운 카드의 머리 띠 두 번(키보드 열린 채) = 기억만 지우고 카메라는 안 움직임(띄운 채 그대로), 포커스·키 줄 유지
+    await checkFloat('띄운 머리 띠 빈 자리 두 번(키보드 열린 채): 띄운 카드 그대로', page, t1)
+    check('띄운 머리 띠 두 번: 카메라 안 움직임', sameCam(await camOf(page), kOpen), { kOpen: round(kOpen), now: round(await camOf(page)) })
+    check('띄운 머리 띠 두 번: 포커스(터미널)·키 줄 유지', (await focusedUid(page)) === t1.uid && !!(await barOf(page)), { focus: await focusedUid(page), bar: await barOf(page) })
     await look(page, 'float-extra-dbltap')
     await kbClose(page)
-    info(`그 뒤 닫힘: 처음 카메라 ${sameCam(await camOf(page), k0) ? '복귀' : '복귀 안 함 ' + JSON.stringify([round(k0), round(await camOf(page))])}`)
+    check('그 뒤 닫힘: 처음 카메라 복귀', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
     await blur(page)
     await goBoard(page, hash, CAM, [t1])
     await takeOwner(page, t1)

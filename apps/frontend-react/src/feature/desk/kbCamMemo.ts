@@ -1,0 +1,67 @@
+import type { Cam } from '@/board/core/types'
+import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
+
+// 작업J(키보드 카메라 카드별 기억, vault REF-kb-cam-memo.md): 키보드가 열린 동안 손으로 맞춘 카메라를 카드 기준 상대 위치로 기억(이 브라우저만)
+export interface KbCamMemo { s: number; ox: number; oy: number; w: number; h: number; vw: number; t: number } // ox·oy = 카드 왼쪽 위 끝의 화면 px(oy = 보이는 영역 위 끝 기준), w·h = 저장 때 카드 크기, vw = 화면 폭
+export interface KbArea { w: number; top: number; bottom: number } // 보드 화면 px: 가로 w, 세로 top ~ bottom(키보드·키 줄 위)
+interface CardRect { x: number; y: number; w: number; h: number }
+type Memos = Record<string, KbCamMemo>
+
+export const KB_MEMO_MAX = 100 // 최근 이만큼의 카드만
+export const KB_MEMO_SEE = 48 // 카드가 보이는 영역과 이만큼(카드가 더 작으면 카드 크기)은 겹쳐야 저장·적용
+const KEY = 'desk.kbCam'
+
+// 그 카메라에서 카드가 보이는 영역 안에 보이는지
+export function seen(r: CardRect, k: Cam, a: KbArea): boolean {
+  const x = r.x * k.s + k.tx, y = r.y * k.s + k.ty, w = r.w * k.s, h = r.h * k.s
+  return Math.min(x + w, a.w) - Math.max(x, 0) >= Math.min(KB_MEMO_SEE, w) && Math.min(y + h, a.bottom) - Math.max(y, a.top) >= Math.min(KB_MEMO_SEE, h)
+}
+
+export function toMemo(r: CardRect, k: Cam, a: KbArea, now: number): KbCamMemo | undefined {
+  if (!seen(r, k, a)) return
+  return { s: k.s, ox: r.x * k.s + k.tx, oy: r.y * k.s + k.ty - a.top, w: r.w, h: r.h, vw: a.w, t: now }
+}
+
+// 기억을 지금 카드 자리에 적용한 카메라. 'drop' = 카드 크기가 바뀜(기억 지움), undefined = 이번엔 안 씀(화면 폭 다름·보이는 영역 밖, 기억은 남김)
+export function memoCam(m: KbCamMemo, r: CardRect, a: KbArea): Cam | 'drop' | undefined {
+  if (Math.abs(m.w - r.w) > 0.5 || Math.abs(m.h - r.h) > 0.5) return 'drop'
+  if (Math.abs(m.vw - a.w) > 1) return
+  const k = { s: m.s, tx: m.ox - r.x * m.s, ty: a.top + m.oy - r.y * m.s }
+  return seen(r, k, a) ? k : undefined
+}
+
+// 한 장 더하고 상한을 넘으면 오래된 것부터 지움
+export function putMemo(all: Memos, id: string, m: KbCamMemo, max = KB_MEMO_MAX): Memos {
+  const next = { ...all, [id]: m }
+  const ids = Object.keys(next)
+  if (ids.length <= max) return next
+  ids.sort((a, b) => next[a].t - next[b].t)
+  for (const old of ids.slice(0, ids.length - max)) delete next[old]
+  return next
+}
+
+const valid = (m: unknown): m is KbCamMemo => !!m && typeof m === 'object' && (['s', 'ox', 'oy', 'w', 'h', 'vw', 't'] as const).every((k) => Number.isFinite((m as KbCamMemo)[k])) && (m as KbCamMemo).s > 0
+const load = (): Memos => {
+  const v = readUserPref<unknown>(KEY, null)
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Memos) : {}
+}
+
+export function saveKbCam(card: CardRect & { id: string }, k: Cam, a: KbArea) {
+  const m = toMemo(card, k, a, Date.now())
+  if (m) writeUserPref(KEY, putMemo(load(), card.id, m))
+}
+
+export function dropKbCam(id: string) {
+  const all = load()
+  if (!(id in all)) return
+  delete all[id]
+  writeUserPref(KEY, all)
+}
+
+export function kbCamOf(card: CardRect & { id: string }, a: KbArea): Cam | undefined {
+  const m = load()[card.id]
+  if (m === undefined) return
+  const k = valid(m) ? memoCam(m, card, a) : 'drop'
+  if (k === 'drop') return void dropKbCam(card.id)
+  return k
+}
