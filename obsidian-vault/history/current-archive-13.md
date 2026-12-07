@@ -27,3 +27,13 @@
 - 작업K(모드 들어가면 포커스 해제) · 작업L(구역 포커스 버튼 여백) · 작업M(구역 크기 라벨) · 작업N(구역 칸 맞춘 카드끼리 자리 바꾸기, 서버 `POST /cards/:id/swap` 포함)
 - 바뀐 파일(커밋됨): `apps/core/cmd/desk/router/{card,board}.go` · `apps/frontend-react/src/{board/core/sizeTag.ts(+test),board/view/Board.tsx,board/index.ts,feature/desk/deskMode.ts,feature/desk/component/CameraTools.tsx,feature/desk/api/desk.api.ts,feature/desk/zone/{zone.store.ts,ZoneLayer.tsx,zoneCam.ts,zoneCam.test.ts},pages/Table.tsx}` · 시험 `scripts/check/desk/zones.py` · `apps/frontend-react/scripts/check/{f2-desk,f5-zones,f6-cam,f6-gesture,f6-float,f6-etc}.mjs` + 새 `f5-size.mjs`·`f5-swap.mjs` · vault
 
+## 12-07 밤 내려보냄 (/vault — 웹 푸시로 넘어가기 전 맨 위 블록)
+## 세션 시작 시 먼저 할 것 (12-07 저녁 — 탁자 손질 12-06~07 마감, test3·집 서버 배포 끝)
+1. **마감(12-07 저녁)**: 작업I·작업K·L·M·N·작업J·작업O → `INDEX-desk-1207.md`. master = 작업O 머지 `161141a` + vault 마감 머지(push 안 함)
+2. **test3 교체 끝(12-07 17:04) · 집 서버 배포 끝(12-07 저녁, 공개 해시 `index-BYroRkL3.js` 확인)**: 태그 `DESK-SPOTS-261207`(이름 바꾸기 전 빌드)·`WORKER-SPOTS-261207` · test3용 `build/261207-spots`(web `index-BYroRkL3.js`) · `build/261207-spots-win` · 집 서버 묶음 `build/home-update/261207-spots/`(169개 50M, `261207-pinchrel` 단계 그대로) → `REF-home-deploy-updater.md` "12-07 저녁 화면 글자 등록 묶음". test3 = 사용자 요청으로 교체 끝(8013 `index-BYroRkL3.js`·swap 401·worker 다시 붙음) · 집 서버 = **묶음 다시 안 만들어도 됨**(집 서버는 이미 `supervisor.exe` 이름, 이름 바꾸기와 무관) 업로드·배포 = 사용자, 끝나면 Claude가 공개 해시 curl 확인
+3. **작업P(desk -> supervisor 이름 바꾸기) = 12-07 저녁 끝**(머지 `1f83e17`): `cmd/supervisor`·빌드 대상 `supervisor`·태그 `SUPERVISOR-`. test3 서비스 `nexus-desk`·`desk.env`·`CURR/desk` 이름은 그대로(옛 supervisor 되돌리기 보존) -> **다음 test3 교체 = `ln -sfn ../<새 폴더>/supervisor desk`** → `REF-build-scripts.md` "작업P". 다음 파트 후보 = `BACKLOG.md`
+4. 12-07 진행 줄 원문(작업J·O 조율·시험 경과, 작업K·L·M·N 끝낸 것) → `history/current-archive-13.md`
+- (같이 내려보냄, "하던 일" 옛 줄)
+- **작업I(폰 핀치·카메라 깜빡임) 마감(12-07)**: 1차(12-06, `fa94101`, 집 서버 배포 끝) + 2차(12-07, 커밋 `79b5de4`·머지 `e3956e5` = 세 층 늘 레이어 + 점 서서히, 사용자 폰 "안 깜빡여"·"글자 선명해") · 빌드 `261207-pinchrel` · test3 교체 끝 · 집 서버 배포 끝(12-07) → `REF-pinch-flicker.md`·`history/pinch-flicker.md`. 2차 진행 줄 원문 → `history/current-archive-12.md` "12-07 내려보냄"
+- 12-06 마감한 작업C·D·E·F·G·H 줄(커밋·머지 해시, REF 포인터) → `history/current-archive-12.md` / 파트 색인 `INDEX-desk-1205.md`·`REF-select-mode.md`
+- **마감(12-05)**: 카메라 모드(`d3ce868`·머지 `c75627f`) · 터미널 글꼴 고정(`fix/term-font` 머지 — 14px + Cousine 내장, 사용자 test1 PC·폰 확인) → `INDEX-desk-1205.md`. 다음 파트는 사용자가 정함(후보 = `BACKLOG.md`)
