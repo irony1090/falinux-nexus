@@ -10,7 +10,7 @@
 | 작업J(키보드 카메라 카드별 기억) | 12-07 (Fable, 사용자 폰 확인) | 폰 키보드 연 채 손으로 맞춘 카메라를 카드 기준으로 기억, 머리 띠 두 번 = 지움, 머리 띠 눌러도 키보드 유지 | `9c88b38`·머지 `a7b4acc` |
 | 작업O(화면 글자 등록) | 12-07 (사용자 PC 확인) | Ctrl 길게 -> 글자 = 화면 등록, Ctrl+Alt+글자 = 이동, 입력 중 Shift·Ctrl은 떼야 전환 + 한글 조합 취소 | `9c8025b`·머지 `161141a` |
 
-- 빌드 = 12-07 저녁 `261207-spots`(test3용)·`261207-spots-win`·집 서버 묶음 `home-update/261207-spots` (작업K·L·M·N·J·O 전부, 마이그레이션 없음) → `REF-home-deploy-updater.md`
+- 빌드 = 12-07 저녁 `261207-spots`(test3용)·`261207-spots-win`·집 서버 묶음 `home-update/261207-spots` (작업K·L·M·N·J·O 전부, 마이그레이션 없음) — test3 12-07 17:04 교체 · 집 서버 12-07 저녁 배포 끝 → `REF-home-deploy-updater.md`
 
 ## REF / history
 - `REF-pinch-flicker.md` / `history/pinch-flicker.md`
