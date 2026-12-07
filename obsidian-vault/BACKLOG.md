@@ -12,7 +12,6 @@
 - **F7 공용 부품 합치기·작은 것** · 12-03 · 관리 화면을 더 손볼 때 · 이름 입력 창·검색칸·쪽 넘김·`parts` 두 벌 · 다른 곳에서 회원을 지우면 회원 카드가 바로 안 닫힐 수 있음(실측 안 함) · 폰 새 카드 오른쪽 4px(서버 탁자도 같은 규칙) → `REF-react-rework-f7.md` "F7-5(시험) 결과"
 - **폰 전송 알약 겹침** · 12-04 · 탁자 알림 조율 때 같이(위 줄) · 폰 390폭에서 전송 알약("실패 1")이 확대·축소 묶음 오른쪽을 가림, F7-7 시험 칸이 곁다리로 봄 → `REF-react-rework-f7-7.md` "참고(안 셈)"
 - **다른 장비 worker 새로 바꾸기(뿌리 밖 거절)** · 12-04 · 손님(초대 링크)을 받기 전 · 이 PC(`nexus-worker`, 12-04 22:09)·집 서버 Windows(배포 15)는 새 worker. 나머지 장비(보드 등, 집 서버 장비 5개 중 linux 4)는 각 장비에서 바꿔야 함 → `REF-react-rework-m.md` "worker 호환"
-- **`cmd/desk` 이름 바꾸기(-> `cmd/supervisor`)** · 12-04 · 사용자가 꺼낼 때(M5-Q2 = 지금은 안 바꿈: import 경로·test3 서비스 이름·빌드 스크립트·vault 참조 수백 곳, 얻는 것은 이름뿐) · `REF-react-rework.md` "옛 것 지우기"
 - **갈아탄 뒤 정리(test3·집 서버)** · 12-04 · M-5(옛 코드 지우기) 끝남(12-04 밤), 이건 사용자가 "지워도 된다"고 할 때 · 집 서버 `C:\Nexus`의 `supervisor.env.bak-desk-d15`(되돌리기가 씀)·`deskmove.exe` · 옛 DB(`nexus_build`·집 `nexus`)·옛 빌드 `build/261124-pin`·옛 서비스 `nexus-supervisor` 지우기 · 집 서버 `irony` 권한 도로 빼기(`ALTER ROLE irony NOCREATEDB`, 선택) · `build/261204-desk/web`의 옛 해시 파일 → `REF-react-rework-m.md` "M-4a" · `-m-home`
 - **테마 남은 것** · 12-04 · 거슬리면 · JS 실행 전 빈 화면은 시스템 밝기 · 탁자를 줄였을 때 카드 이름표가 갈색 도는 주황 · 폰 설정 탭 테마 설명 두 줄 · 어둡게에서 로고 네모 테두리가 흐림 → `REF-react-rework-theme.md`
 - **로고 뒤 안 돌린 시험** · 12-04 · 다음에 프론트 시험을 돌릴 때 · 손님 알약(로고만 남으면 화면 읽기 이름 없음)·`f2-desk`·`f5` 묶음 → `REF-react-rework-theme.md` "고침 + 로고"

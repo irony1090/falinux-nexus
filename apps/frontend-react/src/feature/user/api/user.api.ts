@@ -1,6 +1,6 @@
 import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 
-// 백엔드: apps/core/cmd/desk/router/user.go (group "/users")
+// 백엔드: apps/core/cmd/supervisor/router/user.go (group "/users")
 // userResponse{identification, nickname, createdAt(unix sec), updatedAt(*unix sec), perms, email, emailVerified, signupPending, guest}
 
 export type UserResponse = {

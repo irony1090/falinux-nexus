@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/desk/updstore"
 	"nexus/internal/web"

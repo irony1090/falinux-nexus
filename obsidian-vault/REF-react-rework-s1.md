@@ -1,7 +1,7 @@
 # REF — React 탁자 프론트: S1(탁자 저장) 약속 — 표·카드 JSON·API 경로
 
 > → `REF-react-rework-server.md`(서버-1(저장 단위)·서버-2(카드 종류 표)) · `REF-react-rework-server-rules.md`(서버-3(카드를 넣는 주체) ~ 서버-6(실시간 알림 범위)) · `REF-react-rework-plan.md`(단계) · `REF-react-rework-wants.md`(구역·자리 규칙) / → `history/react-rework.md` · `CURRENT.md`
-> 2026-12-01 Claude 초안 -> **같은 날 사용자 확인 끝**(약속-Q1(루트 카드 없앰)·약속-Q2(앞뒤 순서도 함께)·약속-Q3(이동 기록도 함께)). 서버(`cmd/desk`)와 프론트(`apps/frontend-react`)가 같이 지키는 약속. 구현하며 바뀌면 여기를 먼저 고친다
+> 2026-12-01 Claude 초안 -> **같은 날 사용자 확인 끝**(약속-Q1(루트 카드 없앰)·약속-Q2(앞뒤 순서도 함께)·약속-Q3(이동 기록도 함께)). 서버(`cmd/supervisor`)와 프론트(`apps/frontend-react`)가 같이 지키는 약속. 구현하며 바뀌면 여기를 먼저 고친다
 
 ## 범위 (S1에서 하는 것 / 안 하는 것)
 | S1(탁자 저장)에서 함 | 뒤 단계로 |
@@ -87,7 +87,7 @@
   - 노드 삭제는 노드 행 -> 카드 행(FK로 지움), 카드 안 이동은 카드 행 -> 노드 행(FK 확인) 순서라 그대로 두면 서로 기다리다 멈춤 -> 둘 다 탁자 행 먼저. 노드 삭제는 **노드 주인의 탁자 행을 전부**(id 순서) 잠금 = 카드는 주인의 탁자에만 놓이므로. 잠근 뒤에 지워질 카드를 모으므로 신호에서 빠지는 카드가 없음
   - 열기의 노드 확인도 탁자 행을 잠근 뒤에 함(확인한 노드가 카드를 넣기 전에 지워지지 않게)
   - S2(프로세스 카드)에서 process가 지워져 카드가 사라지는 길도 같은 순서를 지킬 것
-- 구현 위치: `cmd/desk/router/board.go`·`card.go` · 순수 규칙 `internal/desk/board`(종류 표 `Kinds`·`Place`·`History`) · 표 `00002_boards.sql` · 쿼리 `boards.sql`·`cards.sql`
+- 구현 위치: `cmd/supervisor/router/board.go`·`card.go` · 순수 규칙 `internal/desk/board`(종류 표 `Kinds`·`Place`·`History`) · 표 `00002_boards.sql` · 쿼리 `boards.sql`·`cards.sql`
 - 인가(S1) = 탁자 주인만. S3에서 카드 판정으로 바꿈
 - 오류는 지금처럼 `panic(web.Err(...))`
 

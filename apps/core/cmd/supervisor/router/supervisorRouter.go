@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 	"sync"
 	"sync/atomic"
 
-	"nexus/cmd/desk/process"
+	"nexus/cmd/supervisor/process"
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/desk/mail"
 	"nexus/internal/desk/store"

@@ -17,7 +17,7 @@
 - `MemberPage`(`feature/member`, 페이지 셋 공용) = 왼쪽 목록(`MemberList`: 탭 users·devices·commons, 필터·검색·쪽) + 상세 타일 판. 페이지별 탭 `PAGE_TABS`: admin = users·devices / mine = devices / updater = devices·commons
 - 타일 키(`memberGrid.util.ts`): `m<id>` = 회원, `<메인키>` = 장비, `new` = 새 장비. 주소 = `encodeTiles` `key*WxH^parent`(쉼표로 이음). updater는 같은 틀에 다른 키(`UpdTileView`: 빌드·공용·장비·파일·실행·단계·글·시험)
 - 줄 수: `feature/member` 약 2,000 · `feature/updater` 약 1,900 (합 약 4,100, 스토어 포함)
-- desk 서버에는 관리·updater API가 이미 있음(`cmd/desk/router` `admin.go`·`device*.go`·`update*.go`·`updater*.go`·`account.go`, S0에서 복사). React에는 `feature/user/api/account.api.ts`(닉네임·비밀번호·로그인 기기)만 있고 관리·updater API 파일은 없음
+- desk 서버에는 관리·updater API가 이미 있음(`cmd/supervisor/router` `admin.go`·`device*.go`·`update*.go`·`updater*.go`·`account.go`, S0에서 복사). React에는 `feature/user/api/account.api.ts`(닉네임·비밀번호·로그인 기기)만 있고 관리·updater API 파일은 없음
 
 ## 계획 (12-03 밤 사용자 확인 = "질문에는 모두 추천대로. 빠른안으로 진행해줘")
 | 단계 | 내용 | 난이도(근거) | 추천 모델 | 직접/에이전트 |

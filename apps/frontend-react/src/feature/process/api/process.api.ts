@@ -2,7 +2,7 @@ import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 import type { Card } from '@/feature/desk/api/desk.api'
 
-// 백엔드: apps/core/cmd/desk/router/processApi.go(group "/processes")·processDto.go·procCard.go — 약속 = vault REF-react-rework-s2.md·-f3.md
+// 백엔드: apps/core/cmd/supervisor/router/processApi.go(group "/processes")·processDto.go·procCard.go — 약속 = vault REF-react-rework-s2.md·-f3.md
 // 시각 값은 unix 초(서버 그대로)
 
 export type ProcessType = 'EXEC' | 'EDIT'

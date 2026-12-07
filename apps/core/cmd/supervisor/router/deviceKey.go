@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 )
 
 // 장비 API 키 = "nxk_" + base64url(32바이트). 붙여넣기(회원-Q14)도 이 형식만 받는다 → REF-member.md

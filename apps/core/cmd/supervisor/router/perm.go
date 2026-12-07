@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"nexus/cmd/desk/process"
+	"nexus/cmd/supervisor/process"
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/desk/store"
 	"nexus/internal/web"

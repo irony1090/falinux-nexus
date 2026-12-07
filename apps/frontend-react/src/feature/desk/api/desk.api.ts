@@ -1,7 +1,7 @@
 import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 
-// 백엔드: apps/core/cmd/desk/router/board.go·card.go·zone.go — 약속 = vault REF-react-rework-s1.md·-s2.md·-s3.md
+// 백엔드: apps/core/cmd/supervisor/router/board.go·card.go·zone.go — 약속 = vault REF-react-rework-s1.md·-s2.md·-s3.md
 
 export type CardKind = 'root' | 'folder' | 'device' | 'image' | 'video' | 'terminal' | 'devinfo' | 'devnew'
 

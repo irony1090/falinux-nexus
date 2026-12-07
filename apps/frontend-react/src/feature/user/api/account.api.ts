@@ -1,6 +1,6 @@
 import { BaseAxios, throwCatch, throwThen } from '@/common/api/api.util'
 
-// 백엔드: apps/core/cmd/desk/router/account.go — 중복 확인·비밀번호·닉네임·로그인한 기기 -> REF-account.md
+// 백엔드: apps/core/cmd/supervisor/router/account.go — 중복 확인·비밀번호·닉네임·로그인한 기기 -> REF-account.md
 type Empty = Record<string, never>
 
 export type AvailableResponse = { available: boolean; message: string }

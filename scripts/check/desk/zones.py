@@ -233,7 +233,7 @@ class Env:
     def prepare(self):
         psql(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)", "workspace")
         psql(f"CREATE DATABASE {DB} OWNER irony", "workspace")
-        dev = (CORE / "cmd/desk/dev.env").read_text().splitlines()
+        dev = (CORE / "cmd/supervisor/dev.env").read_text().splitlines()
         keep = [l for l in dev if l.startswith(("DB_USER=", "DB_PASS=", "DB_HOST=", "DB_PORT=", "SESSION_KEY=", "KEY_SECRET=", "WORKER_PATH="))]
         # BREVO_API_KEY 비움 = 메일은 로그로만(실제 메일을 보내지 않음)
         keep += [f"PORT={PORT}", "IP=127.0.0.1", f"DB_NAME={DB}", f'VIEW_CACHE_DIR="{self.work}/view-cache"', f'UPDATE_STORE_DIR="{self.work}/update-store"', "BREVO_API_KEY=", f"PUBLIC_URL={BASE}"]

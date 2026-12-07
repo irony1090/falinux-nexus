@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 	"nexus/internal/desk/board"
 	"nexus/internal/desk/store"
 	"nexus/internal/util"

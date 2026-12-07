@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 	"nexus/internal/desk/mail"
 	"nexus/internal/web"
 )

@@ -1,7 +1,7 @@
 import type { AxiosResponse } from 'axios'
 import { BaseAxios, throwCatch } from '@/common/api/api.util'
 
-// 백엔드: apps/core/cmd/desk/router/workerApi.go(group "/workers")·workerDir.go·workerFile.go·workerMove.go·adopt.go·videoPos.go. Vue feature/worker/api/worker.api.ts를 옮김
+// 백엔드: apps/core/cmd/supervisor/router/workerApi.go(group "/workers")·workerDir.go·workerFile.go·workerMove.go·adopt.go·videoPos.go. Vue feature/worker/api/worker.api.ts를 옮김
 // 인가는 서버가 폴더 id + 카드로 판정(S3, requireDeviceAccess) — 프론트는 옛 모양(인스턴스 키·folderId·path) 그대로 보냄
 
 export interface WorkerResponse {

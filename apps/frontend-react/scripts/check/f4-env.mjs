@@ -77,7 +77,7 @@ export async function startEnv(log = console.log) {
     // 임시 DB + desk 환경 파일(개발 설정에서 DB·키만 가져오고 메일은 끔)
     psql(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`, 'workspace')
     psql(`CREATE DATABASE ${DB} OWNER irony`, 'workspace')
-    const dev = readFileSync(join(CORE, 'cmd/desk/dev.env'), 'utf8').split('\n')
+    const dev = readFileSync(join(CORE, 'cmd/supervisor/dev.env'), 'utf8').split('\n')
     const keep = dev.filter((l) => /^(DB_USER|DB_PASS|DB_HOST|DB_PORT|SESSION_KEY|KEY_SECRET|WORKER_PATH)=/.test(l))
     keep.push(`PORT=${DESK_PORT}`, 'IP=127.0.0.1', `DB_NAME=${DB}`, `VIEW_CACHE_DIR="${work}/view-cache"`, `UPDATE_STORE_DIR="${work}/update-store"`, 'BREVO_API_KEY=', `PUBLIC_URL=${DESK_URL}`)
     const envFile = join(work, 'desk.env')

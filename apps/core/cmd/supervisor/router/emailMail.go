@@ -5,7 +5,7 @@ import (
 	"html"
 	"strings"
 
-	"nexus/cmd/desk/constants"
+	"nexus/cmd/supervisor/constants"
 	"nexus/internal/desk/mail"
 )
 

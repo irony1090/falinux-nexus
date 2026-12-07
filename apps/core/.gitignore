@@ -17,9 +17,9 @@
 /cmd/*/env
 
 # desk(탁자·카드 supervisor) — 이미지 사본(VIEW_CACHE_DIR 기본값, 개발 실행 = 소스 폴더 기준)·업데이트 보관소·로그, desk용 worker env·sqlite
-/cmd/desk/view-cache/
-/cmd/desk/update-store/
-/cmd/desk/log/
+/cmd/supervisor/view-cache/
+/cmd/supervisor/update-store/
+/cmd/supervisor/log/
 /cmd/worker/desk.env
 /cmd/worker/worker-desk.db*
 # updater 로컬 실행 흔적(updater.json = API 키) — 실행은 저장소 밖 설정으로 `-c ~/upd-test/updater.json`

@@ -17,8 +17,8 @@ import (
 	"runtime"
 	"strings"
 
-	"nexus/cmd/desk/constants"
-	"nexus/cmd/desk/router"
+	"nexus/cmd/supervisor/constants"
+	"nexus/cmd/supervisor/router"
 	"nexus/internal/desk/db/migrations"
 	"nexus/internal/desk/store"
 
@@ -85,7 +85,7 @@ func initEnv() {
 	if constants.IsDev() {
 		// 개발은 -env 필수: 빼먹으면 embed(배포 값)로 떠서 개발 마이그레이션이 배포 DB(nexus_build)에 적용된다
 		if envPath == "" {
-			panic("개발 실행은 -env 필수 (예: go run ./cmd/desk -env dev.env)")
+			panic("개발 실행은 -env 필수 (예: go run ./cmd/supervisor -env dev.env)")
 		}
 	} else if envPath == "" {
 		envPath = "env"

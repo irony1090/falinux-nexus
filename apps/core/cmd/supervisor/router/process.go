@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"nexus/cmd/desk/process"
+	"nexus/cmd/supervisor/process"
 	"nexus/internal/desk/bind"
 	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/desk/store"
