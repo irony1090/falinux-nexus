@@ -130,7 +130,7 @@ export interface BoardProps {
 
 const AREA_MIN = 16 // 영역 그리기: 가로·세로 중 큰 쪽이 이만큼(화면 px) 안 되면 취소(Q4(작은 끌기))
 const LANDED_MS = 600 // 놓기·크기 조절이 끝난 항목은 이 동안 미끄러짐·사라짐 없이 바로(사용처가 늦게 반영해도 튀지 않게)
-const MOVING_IDLE_MS = 250 // PF6: 카메라가 이만큼 멈추면 카드 층 레이어 고정을 풂(다시 선명하게)
+const MOVING_IDLE_MS = 250 // 카메라가 이만큼 멈추면 묶은 장식 배율을 풀고 배경 점을 다시 보임
 const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·패널 위에서도 보이게, 고리 층(PRESS_Z)보다는 아래
 const FIT_MAX = 1 // 전체 맞춤 때 배율 상한
 const FIT_PAD = 24, FOCUS_PAD = 12, REVEAL_MARGIN = 24 // 입력칸 포커스: 화면 가장자리에서 띄울 거리(px, 2026-11-14 사용자)
@@ -255,29 +255,37 @@ export function Board(p: BoardProps) {
   const land = (ids: string[]) => ids.forEach((id) => landed.current.set(id, performance.now() + LANDED_MS))
 
   // notify = false: 사용처에 알리지 않음(처음 맞춘 카메라가 주소에 붙지 않게)
-  // PF6: 카메라가 움직이는 동안만 카드 층을 레이어로 고정(transform만 바뀌어 다시 칠하지 않음). 늘 걸면 확대 뒤 글자가 흐릿하게 남아 멈추면 푼다
+  // 작업I 2차(12-07): 카드·아래·위 층은 늘 레이어(정적 will-change). 움직일 때만 올리고 풀면 시작·멈춤 순간 레이어가 생기고 합쳐지며
+  // 터미널 등을 통째로 다시 래스터해 폰에서 깜빡였음(옛 PF6 = 움직이는 동안만 고정, 늘 걸면 확대 뒤 흐림 걱정 — 폰 확인 대상, vault REF-pinch-flicker.md)
   const moving = useRef(0)
   // 움직이는 동안 화면 px 고정 장식(고름 테두리·크기 조절 띠·손잡이 = 값/배율)은 시작 때 배율로 묶고 멈추면 한 번 맞춤.
   // 배율 걸음마다 바꾸면 그 카드 내용(터미널)까지 다시 래스터해 폰에서 흰 칸이 보였음(12-05, vault REF-term-zoom-flicker.md)
-  // 작업I(12-06): under·over 층도 같이 레이어로 올리고(--board-s·over(s)도 묶은 배율), 배율이 바뀌면 배경 점은 숨김.
-  // 묶기만 하거나 층만 올리면 오히려 래스터가 늘었음 — 둘을 같이 해야 줄어듦(vault REF-pinch-flicker.md)
+  // 작업I(12-06): --board-s·over(s)도 묶은 배율, 배율이 바뀌면 배경 점은 숨김(층 레이어와 같이 해야 래스터가 줄어듦, vault REF-pinch-flicker.md)
   const uiS = useRef<number | null>(null)
   const [, setUiTick] = useState(0)
-  const layers = () => [world.current, underEl.current, overEl.current]
   const dots = () => backdrop.current?.children[0] as HTMLElement | undefined
   const markMoving = (zoom: boolean) => {
     const w = world.current
     if (!w) return
     if (!moving.current) {
-      for (const l of layers()) if (l) l.style.willChange = 'transform'
+      w.dataset.boardMoving = '' // 칠하기와 무관한 표시(시험이 움직이는 중을 읽음)
       uiS.current = S.current.cam?.s ?? null
     }
-    if (zoom) dots()?.style.setProperty('visibility', 'hidden') // React style에 없는 속성이라 다시 그려도 안 덮임
+    // 점 숨김 = opacity(visibility는 레이어가 사라져 돌아올 때 새로 생김). React style에 없는 속성이라 다시 그려도 안 덮임
+    const d = zoom ? dots() : undefined
+    if (d) {
+      d.style.setProperty('transition', 'none')
+      d.style.setProperty('opacity', '0')
+    }
     clearTimeout(moving.current)
     moving.current = window.setTimeout(() => {
       moving.current = 0
-      for (const l of layers()) if (l) l.style.willChange = ''
-      dots()?.style.removeProperty('visibility')
+      delete w.dataset.boardMoving
+      const d = dots()
+      if (d?.style.opacity === '0') {
+        d.style.setProperty('transition', 'opacity 0.15s')
+        d.style.removeProperty('opacity')
+      }
       if (uiS.current !== null) {
         uiS.current = null
         setUiTick((n) => n + 1)
@@ -1262,10 +1270,10 @@ export function Board(p: BoardProps) {
       {/* 카메라·선택 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
       {(p.camMode || grabSel) && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
       <style>{`@keyframes board-appear{from{opacity:0;transform:scale(${look.appear.scale})}to{opacity:1;transform:none}}@keyframes board-leave{to{opacity:0;transform:scale(${look.appear.scale})}}`}</style>
-      {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(us)}</div>}
+      {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: 'transform', transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(us)}</div>}
       {vp && cam && p.backdrop !== false && <Backdrop ref={backdrop} cam={cam} look={look.backdrop} />}
       {vp && cam && (
-        <div ref={world} data-board-world="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam) }}>
+        <div ref={world} data-board-world="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: 'transform', transform: worldTransform(cam) }}>
           {landings.map((landing, i) => (
             <div
               key={i} data-board-landing=""
@@ -1357,7 +1365,7 @@ export function Board(p: BoardProps) {
           ))]}
         </div>
       )}
-      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
+      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: 'transform', transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
       {drag && cam && <Ghost drag={drag} cam={cam} item={p.items.find((x) => x.id === drag.id)} followers={p.items.filter((x) => carriedBy(drag, x)).sort((a, b) => a.z - b.z)} shadow={look.lifted.shadow} render={(it) => <ItemBody render={p.renderItem} it={it} selected={p.selected === it.id && !grabSel} mode={p.mode} dragging copy />} picked={p.selecting && ((it) => p.selecting!.has(it.id) && (p.selectGrab
         ? <div style={{ position: 'absolute', inset: -look.ring.width / cam.s, pointerEvents: 'none', border: `${look.ring.width / cam.s}px solid ${look.select.color}`, borderRadius: radiusCss(shapeFor(it), look.ring.width / cam.s) }} />
         : <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={cam.s} />))} />}
