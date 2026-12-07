@@ -42,7 +42,7 @@
 - **updater 되돌리기**: = 그 배포 취소(직전 상태로), 인스턴스마다 최신만·역순, 이미 되돌린 건 거절. 특정 버전 = 재배포. updater 대상 파일은 손으로 안 바꿈
 - **배포 전 필수**: 회원이 있는 DB에 배포하기 전에 관리자로 지정할 회원을 사용자에게 묻는다
 - **설정 두 겹**: 계정 = 서버·기기 공통 / 이 브라우저에서만 = userPrefs(있으면 우선). 새 설정 항목 = `settings.store` `SPECS` (2026-11-08 Q2 개정, → `REF-decisions-ui.md` "푸터 오른쪽·설정")
-- **git 머지**: 파트 브랜치 -> master = `--no-ff`(브랜치 기록을 남김, 2026-11-07 사용자)
+- **git 브랜치**: 파트 브랜치 -> **dev** = `--no-ff`(브랜치 기록, 11-07), 평소 커밋·push = dev만. **master = 배포할 최종 빌드가 완성됐을 때만** dev 머지 + 태그(12-07 밤 사용자)
 
 ## 기술 스택 (확정)
 - **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend-react`(React + MUI, 12-04부터 유일한 프론트). **옛 `apps/frontend`(Vue)·`cmd/supervisor`·`internal/supervisor`는 M-5(옛 것 지우기, 12-04 밤)에서 지움**
