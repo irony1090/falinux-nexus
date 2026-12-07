@@ -1,9 +1,9 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-07 오후 — 작업J 사용자 폰 확인 끝, 커밋 물음 중)
-1. **작업J(키보드 카메라 카드별 기억) = 구현·시험·사용자 폰 확인 끝, 커밋 전**(브랜치 `feat/kb-cam-memory`, 세션 모델 Fable) → `REF-kb-cam-memo.md`. 사용자에게 커밋(파트 브랜치 + `--no-ff` 머지, push 안 함)할지 물어 둠 -> 답 받으면 커밋·해시 기록 -> **Opus로 돌아가자고 말할 것**
+## 세션 시작 시 먼저 할 것 (12-07 오후 — 작업J 커밋 끝, 마감 전 기능 하나 더 받는 중)
+1. **작업J(키보드 카메라 카드별 기억) = 커밋 `9c88b38`·머지 `a7b4acc`(push 안 함)** → `REF-kb-cam-memo.md`. 세션 모델 Opus로 돌아옴. 사용자가 "마감하기 전에 기능 한 가지 더" -> 설명 받으면 조율·계획 표부터
 2. 사용자 폰 확인(12-07 test1): 기억 유지 "잘돼" · 머리 띠 한 번 눌러도 키보드 유지 + 두 번 누르기 됨(JQ5 안 A) · 지운 뒤 닫았다 열어도 자동 맞춤
-3. 바뀐 파일(커밋 전): `apps/frontend-react/src/{feature/desk/kbCamMemo.ts(+test),board/view/Board.tsx,pages/Table.tsx,feature/desk/component/CardFrame.tsx}` · 시험 새 `scripts/check/f6-memo.mjs` + `f6-keyboard.mjs`(묶음 등록)·`f6-float.mjs`(머리 띠 두 번 기대) · vault(`REF-kb-cam-memo.md`·`history/kb-cam-memo.md`)
+3. 바뀐 파일(커밋됨): `apps/frontend-react/src/{feature/desk/kbCamMemo.ts(+test),board/view/Board.tsx,pages/Table.tsx,feature/desk/component/CardFrame.tsx}` · 시험 새 `scripts/check/f6-memo.mjs` + `f6-keyboard.mjs`(묶음 등록)·`f6-float.mjs`(머리 띠 두 번 기대) · vault(`REF-kb-cam-memo.md`·`history/kb-cam-memo.md`)
 4. 마감 때 할 것: MEMORY가 10k자를 조금 넘음 -> 12-07 마감 파트(작업I·작업K·L·M·N·작업J)를 `INDEX-desk-1207.md`로 접기(파트 구분은 사용자 확인)
 5. 개발 worker(8022용) = 12-07 14:19에 띄웠다가 폰 확인 뒤 끔(PID로). 작업K·L·M·N = 마감(`a39042b` → `REF-desk-1207.md`)
 
