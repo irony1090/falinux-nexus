@@ -11,7 +11,7 @@
 ## 12-07 저녁 화면 글자 등록 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261207-spots/`(파일 169개, 50M): `build/261207-spots-win`의 `desk.exe` -> **`supervisor.exe`**(태그 `DESK-SPOTS-261207`) · `worker.exe`(`WORKER-SPOTS-261207`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BYroRkL3.js` = test3용 `build/261207-spots`와 같음) + `261207-pinchrel`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master `161141a`: 집 서버 지금(`261207-pinchrel` = `e3956e5`) 이후 전부 — 작업K·L·M·N(서버 `POST /cards/:id/swap` 라우트 추가, **마이그레이션·env 추가 없음**) · 작업J 키보드 카메라 카드별 기억 · 작업O 화면 글자 등록 → `INDEX-desk-1207.md`
-- test3 = **아직 안 바꿈**(사용자 요청 때 `build/CURR/{desk,worker}` -> `261207-spots`, `nexus-desk`·`nexus-worker` 재시작 → `REF-test3-service.md`)
+- test3 = 12-07 17:04 `build/CURR/{desk,worker}` -> `261207-spots`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-BYroRkL3.js` · `POST /api/cards/1/swap` 401 · worker 다시 붙음(로그 오류 0)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BYroRkL3.js`(nexus·direct), 직전 `index-CgY7anWq.js` = `text/html`, `/api/cards/1/swap` POST가 404 아닌 401(새 라우트)
 
 ## 12-07 핀치 깜빡임 2차 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
