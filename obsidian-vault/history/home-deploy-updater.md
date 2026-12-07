@@ -21,3 +21,4 @@
 
 ## 2026-12-07 저녁 화면 글자 등록 묶음
 - 사용자 "마감해도 될 것 같아. vault 정리 커밋 머지(main까지). test3/집서버 모두 빌드 준비" -> 작업O 머지 `161141a` · 태그 `SPOTS-261207` · test3용 `build/261207-spots` · `build/261207-spots-win` · 묶음 `build/home-update/261207-spots`(단계는 `261207-pinchrel` 그대로). test3 교체·집 서버 배포는 아직(사용자)
+- 12-07 저녁: 사용자 집 서버 배포 끝 -> Claude curl 확인: nexus·direct 공개 `index.html` = `index-BYroRkL3.js`, 직전 `index-CgY7anWq.js` = `text/html`, swap 401
