@@ -12,7 +12,8 @@ import { InstancePick } from '../feature/desk/component/InstancePick'
 import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camActive, CamFrame, camModeStore, camStore, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, fitAllOn, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { SpotPanel } from '../feature/desk/component/SpotPanel'
 import { addPicks, bindModeFocus, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
@@ -31,7 +32,7 @@ import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
 import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
 import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
-import { bindSpotDesk, goSpot, hasSpot, spotLetter } from '../feature/desk/camSpots'
+import { bindSpotDesk } from '../feature/desk/camSpots'
 import { ensure, prune, termStore } from '../feature/process/store/term.store'
 import { deskKeysOffAt } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
@@ -227,10 +228,10 @@ function Desk() {
     pick(reveal.id)
   }, [reveal, desk.cards, pick])
 
-  // 작업O(화면 글자 등록): 이 탁자의 등록 글자·등록 모드(Ctrl 길게 = CameraTools watchModeKeys)
+  // 작업O·작업Q(화면 위치 등록): 이 탁자의 등록 글자·위치 판
   useEffect(() => bindSpotDesk(desk.hash, { board: () => board.current, notify }), [desk.hash])
 
-  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E), Ctrl+Alt+글자 = 등록한 화면(작업O). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판)
+  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판). Ctrl+Alt+글자는 안 받음(작업Q AQ1: 등록 화면 이동은 위치 판에서만)
   const navRef = useRef({ sel, shown, all })
   navRef.current = { sel, shown, all }
   useEffect(() => {
@@ -239,14 +240,6 @@ function Desk() {
       const { sel: s, shown: list, all: every } = navRef.current
       const dir = ARROW[e.code]
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
-      const letter = spotLetter(e.code)
-      if (letter) {
-        // 등록 안 된 글자 + 터미널 안 = 터미널 프로그램 몫(OQ9) -> 그대로 둠
-        if (!hasSpot(letter) && e.target instanceof Element && e.target.closest('[data-term-uid]')) return
-        e.preventDefault()
-        if (!goSpot(letter, board.current)) notify(`${letter}에 등록된 화면 없음`)
-        return
-      }
       let to: number | undefined
       if (dir) {
         const from = (s && list.find((c) => c.id === Number(s))) ?? viewCenter(board.current)
@@ -271,21 +264,23 @@ function Desk() {
   const barOn = useStoreSel(termStore, () => keyBarOn(kb.termUid)) // 실행이 끝나 키 줄이 사라지면 상자를 다시 잡음
   const floatH = kb.bottom - kb.top - (barOn ? KEY_BAR_H : 0)
   const floatBox: BoardExpand | undefined = kbCard && kbMode === 'float' && kb.w > 0 && floatH > 80 ? { id: String(kbCard.id), w: kb.w, h: floatH, top: kb.top } : undefined
-  // 카메라 방식: 작은 화면만 카드 전체가 키보드 위에 보이게. 큰 화면·띄우기 = 카메라 그대로(null). 터미널이 아닌 입력칸 = 보드 기본(undefined)
+  // 카메라 방식(기억 없을 때): 작은 화면 터미널만 카드 전체가 키보드 위에 보이게. 큰 화면·띄우기 = 카메라 그대로(null). 터미널이 아닌 입력칸 = 보드 기본(undefined)
   const itemsRef = useRef(items)
   itemsRef.current = items
-  // 작업J(키보드 카메라 카드별 기억): 작은 화면이면 손으로 맞춰 둔 카메라가 자동 맞춤보다 먼저(터미널 아닌 입력칸도). 띄우기 터미널은 기억 없음
+  // 작업J(키보드 카메라 카드별 기억): 키보드가 뜬 기기면 화면 크기와 상관없이 손으로 맞춘 카메라가 먼저(KQ0, 카드 x 화면 폭마다 따로 KQ2). 띄우기 터미널은 기억 없음
   const kbTarget = (el: Element, v: KeyboardView) => {
     const uid = el.closest('[data-term-uid]')?.getAttribute('data-term-uid') ?? undefined
     const id = el.closest('[data-board-item]')?.getAttribute('data-board-item')
     const it = itemsRef.current.find((x) => x.id === id)
-    const memo = !!it && v.w < SMALL_W && !(uid && kbModeStore.get() === 'float')
+    const memo = !!it && !(uid && kbModeStore.get() === 'float')
     return { uid, it, memo, area: { w: v.w, top: v.top, bottom: v.h - (uid && keyBarOn(uid) ? KEY_BAR_H : 0) } }
   }
   const keyboardFit = useCallback((el: Element, v: KeyboardView) => {
     const t = kbTarget(el, v)
-    if (!t.it || !t.memo) return t.uid ? null : undefined
-    return kbCamOf(t.it, t.area) ?? (t.uid ? containCam(t.it, t.area, ZOOM_MIN) : undefined)
+    const memo = t.it && t.memo ? kbCamOf(t.it, t.area) : undefined
+    if (memo) return memo
+    if (!t.uid) return undefined
+    return t.it && t.memo && v.w < SMALL_W ? containCam(t.it, t.area, ZOOM_MIN) : null // KQ1(기억 없는 큰 화면) = 카메라 그대로
   }, [])
   const onKeyboardCam = useCallback((el: Element, k: Cam, v: KeyboardView) => {
     const t = kbTarget(el, v)
@@ -342,7 +337,7 @@ function Desk() {
     const it = items.find((x) => x.id === t.id) // 끄는 중·맞춤에서 뺀 크기 반영
     // 작업J: 키보드가 열린 채 포커스 카드의 머리 띠 = 기억을 지우고 키보드 자동 맞춤으로(닫히면 열기 전 카메라로 돌아가는 것은 그대로)
     if (kbStore.get().open && document.activeElement?.closest('[data-board-item]')?.getAttribute('data-board-item') === t.id) {
-      dropKbCam(String(c.id))
+      dropKbCam(String(c.id), kbStore.get().w)
       if (board.current?.refitKeyboard() || floatBox?.id === t.id) return // 띄운 카드는 이미 화면을 채움(가로 맞춤 카메라로 옮기면 띄운 자리가 어긋남)
     }
     fitWidthOn(board.current, it ?? c)
@@ -483,7 +478,8 @@ function Desk() {
       <ZoneDraw board={board} />
       <CamFrame />
       <Box data-desk-tools="" sx={{ display: kb.open && kb.termUid ? 'none' : 'contents' }}>
-        <MiniMap board={board} cards={shown} />
+        <MiniMap board={board} cards={shown} peek />
+        <SpotPanel board={board} cards={shown} onFitAll={() => fitAllOn(board.current, shown)} />
         <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
           <ZoomPill board={board} cards={shown} camera />
         </Box>
