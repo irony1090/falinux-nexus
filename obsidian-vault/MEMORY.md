@@ -28,11 +28,9 @@
 - **에러 처리**: `panic(web.Err(...))` -> `PanicMiddleware`
 - **process 동기화 범위**: 계정(탭·기기 무관). 인가 = DB / 출력 라우팅·PTY 크기 우선권 = 메모리
 - **공유 판정**: DB 함수 한 곳(`node_permission`/`process_permission`), 쿼리·Go는 호출만. 공유 단위 = 폴더 + process 단독
-- **실시간 push**: 인가(DB, 구독 때 1회) / 라우팅(메모리 Hub) 분리. 토픽 `PROCESS:<uid>`·`USER:<userId>`·`TRANSFER:*`. 장비 상태 = `DEVICE:CHANGE` 신호 -> 재조회, 소켓 connect = `App.vue`(로그인 중 모든 페이지)
+- **실시간 push**: 인가(DB, 구독 때 1회) / 라우팅(메모리 Hub) 분리. 토픽 `PROCESS:<uid>`·`USER:<userId>`·`TRANSFER:*`. 장비 상태 = `DEVICE:CHANGE` 신호 -> 재조회
 - **모바일 키보드**: `resizes-content` + 열린 동안 배치 영역 높이 고정(타일 재배치 금지), 포커스 터미널만 키보드 위에 맞춤 (→ 반복 주제 `REF-mobile-viewport.md`)
-- **타일 이동**: 타일로 가는 경로는 전부 `reveal`(화면 밖일 때만)
-- **앱 단축키**: `appShortcutsOff` 검사를 맨 앞에 — **새 단축키도 반드시**
-- **타일 종류**: `type` 비교 말고 능력으로 묻는다. 서버 `tileKinds`·프론트 `TILE_KINDS` 두 표를 같게
+- **옛 타일 화면(Vue) 결정**: 타일 이동·앱 단축키·타일 종류·젤리·닫은 뒤 active·패널 창 버튼·경로 줄 도구·입력칸·타일 추가 주체·타일 배치·타일 순서·터치 제스처·끌기·타일 틀·판 계약(`PagerBoard`) = 옛 `apps/frontend`(M-5, 12-04 밤 지움) 규칙. React 탁자엔 그대로 적용 안 됨, 같은 일을 다시 할 때만 참고 → `REF-decisions.md`·`REF-decisions-ui.md` 같은 이름 절(12-07 밤 MEMORY에서 내림)
 - **process 범위**: worker에서 실제로 실행한 것(PTY)만. 보기 타일처럼 실행 없는 것은 타일만, 목록엔 트리 조회로 붙임
 - **종료 유예**: 강제 종료(SIGKILL) = 종료 요청 10초 뒤 서버 판정(주기 검사, 조작 계정 타일 없을 때). 브라우저는 기다리지 않음
 - **전송**: supervisor 전송 목록 + `TRANSFER:*` push. 브라우저 본문 = 조각 512KB
@@ -42,20 +40,9 @@
 - **이메일**: 가입 = 이메일 필수(첫 회원 면제)·미인증 로그인 = HTTP 428·24시간 미인증 가입 삭제 / 1이메일 = 1계정, 로그인은 아이디 / **인증·재설정 = 메일로 6자리 번호(링크 없음)**, 30분·1회용·번호당 5번·계정당 24시간 20번(인증+재설정 합침), DB엔 HMAC만, 메일 제목에 번호 금지 / 찾기·재설정 실패 응답은 계정 유무와 같게 / env `BREVO_API_KEY`(비면 로그 모드)·`MAIL_FROM`·`PUBLIC_URL`, 키는 대화·로그에 내지 않음 (→ `REF-email.md`·`REF-email-pin.md`, 2026-11-24)
 - **updater 인가**: 장비 루트별 키 `nxu_`(worker 키와 별개, 관리자가 장비 루트를 만들 때 발급). updater 경로 `/updater/*`는 `/api` 밖, 화면은 관리자만
 - **updater 되돌리기**: = 그 배포 취소(직전 상태로), 인스턴스마다 최신만·역순, 이미 되돌린 건 거절. 특정 버전 = 재배포. updater 대상 파일은 손으로 안 바꿈
-- **젤리 효과**: 누를 수 있는 것·컨트롤 패널 = `styles/jelly.scss` 한 곳. 새 버튼 클래스는 `$box` 목록에, 가운데 팝업은 `translate` 속성 + `jelly-pop`
-- **닫은 뒤 active**: active 타일이 닫히면 위치 번호 이웃(다음, 마지막이면 앞)이 active(보드·관리 둘 다), 최소화·보드 바꾸기는 해제만
-- **패널 창 버튼**: 컨트롤 패널 왼쪽 = active 타일 머리 줄 `[숨기기 | 크기 | 닫기]`(있는 것만). 머리 줄 창 버튼을 바꾸면 `TileFrame`의 `tileHeadActs` 등록도 같이
-- **경로 줄 도구**: 폴더·장비 타일 경로 줄 버튼 = `.ct-grp` 묶음(`chaltteok.scss`) + 넘치면 `HScroll`, 이동 묶음은 경로 왼쪽. 몸통의 버튼 초기화 제외 목록에 새 버튼 클래스 넣기
-- **입력칸**: input·select·textarea·체크 = `Ct*` 컴포넌트(`feature/widget/component`, 모양 = `styles/ct-field.scss` 한 곳). 기본 `<select>`·직접 그린 입력칸 금지
-- **타일 추가 주체**: 하나만 있어야 하는 타일(터미널·영상 보기) = 서버가 넣음(PUT은 추가 거절), 나머지 타일·배치 = 프론트 PUT
-- **타일 배치**: 칼럼이 이어진 판 하나(Grid 경계 없음, 걸침 허용, 보드 2행·관리 페이지 1~2행), 위→아래·다음 칼럼·앞으로만. 점 = 페이지(화면 폭). URL = active `?focus`(새로고침도 그 타일로, `?view` 폐지)
-- **타일 순서**: 화면 순서 = 문서 `order`(연 곳 `parent`와 분리). 새 타일 = 연 곳 바로 뒤, 연 곳 없음 = 루트 바로 뒤. **parent null = 루트뿐**(터미널 탭)
-- **터치 제스처**: 두 손가락 펼치기 = 컨트롤 패널, 빈 곳 길게 = 타일 끌기, 목록 칸 길게 = 들림(떼면 체크·움직이면 칸 끌기)
-- **끌기**: 같은 보드 = 그 타일 하나, 다른 보드 = 연 타일 묶음째. 칸 순서 = `POST /nodes/order`. 화면 끝 띠·`DragSession` = 칸·타일 공용. strip 위에 끼어드는 막대는 칸 수 판정에서 뺌(`barH`)
 - **배포 전 필수**: 회원이 있는 DB에 배포하기 전에 관리자로 지정할 회원을 사용자에게 묻는다
-- **타일 틀**: 타일 바탕 = `TileShell`, 본문 스크롤·메뉴 줄 = `TileScroll`(`#bar`, 위치 = 설정 `tileBarAt`)
-- **푸터 오른쪽·설정**: 오른쪽 메뉴 = `FootAccount` 공용(보드 전용 버튼 = slot, 관리 페이지엔 알림 없음). 새 설정 항목 = `settings.store` `SPECS`. 설정 = 두 겹(계정 = 서버·기기 공통 / 이 브라우저에서만 = userPrefs, 있으면 우선, 2026-11-08 Q2 개정)
-- **git 머지**: 파트 브랜치 -> master = `--no-ff`(브랜치 기록을 남김, 2026-11-07 사용자)
+- **설정 두 겹**: 계정 = 서버·기기 공통 / 이 브라우저에서만 = userPrefs(있으면 우선). 새 설정 항목 = `settings.store` `SPECS` (2026-11-08 Q2 개정, → `REF-decisions-ui.md` "푸터 오른쪽·설정")
+- **git 브랜치**: 파트 브랜치 -> **dev** = `--no-ff`(브랜치 기록, 11-07), 평소 커밋·push = dev만. **master = 배포할 최종 빌드가 완성됐을 때만** dev 머지 + 태그(12-07 밤 사용자)
 
 ## 기술 스택 (확정)
 - **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend-react`(React + MUI, 12-04부터 유일한 프론트). **옛 `apps/frontend`(Vue)·`cmd/supervisor`·`internal/supervisor`는 M-5(옛 것 지우기, 12-04 밤)에서 지움**
@@ -64,23 +51,23 @@
 - **DB**: worker → SQLite(`modernc.org/sqlite`, CGO 없음) / supervisor → PostgreSQL(`pgx/v5`)
 - **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`deskdb` 분리 생성(옛 `superdb`는 M-5에서 지움)
 - **마이그레이션**: goose (스키마 단일 진실 = goose 파일, sqlc가 schema로 읽음)
-- **터미널 출력**: xterm.js (프론트 착수 시)
+- **터미널 출력**: xterm.js
 
 ## 로컬 개발 환경 (DB)
 - supervisor PostgreSQL = docker 컨테이너 **`postgres15`**(`docker start postgres15` — `postgres`는 이미지명). user `irony` / pass `!Fa1289` / `5432`. 기본 DB `workspace`(구 PortBridge), `nexus` DB는 수동 생성(2026-06-26)
 - supervisor 띄우면 `init()`의 mountStore가 goose 마이그레이션 자동 적용(멱등)
-- **포트**: supervisor 8012(0.0.0.0) · 프론트 8011 · worker -> localhost:8012(외부 접속 설정, 되돌리는 법 → `REF-external-access.md`)
-- **빌드본 = 사용용**: 8013(test3) = **12-04부터 desk**(서비스 `nexus-desk`, DB `nexus_build_desk`, 빌드 `build/261204-desk`; 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 보관, 되돌리기 → `REF-react-rework-m.md` "M-4a") · **집 서버(`nexus.irony1090.app`)도 12-04 21:23부터 desk**(DB `nexus_desk`, 옛 DB `nexus` 보관, 같은 묶음 `261204-desk` 다시 배포 금지 → `REF-react-rework-m-apply.md`). 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 개발 실행 = `go run ./cmd/supervisor -env dev.env` 필수(옛 `cmd/supervisor`는 M-5에서 지움). 빌드·배포 방법 → `INDEX-deploy.md`
+- **포트**: 개발 supervisor 127.0.0.1:8022(`cmd/supervisor/dev.env`) · 프론트 vite 8011 · test3 8013 (외부 접속 → `REF-external-access.md`)
+- **빌드본 = 사용용**: 8013(test3) = 서비스 `nexus-desk`(DB `nexus_build_desk`, 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 되돌리기용 보관) · 집 서버(`nexus.irony1090.app`) = DB `nexus_desk`. 지금 빌드 = `CURRENT.md` "운영 상태". 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 빌드·배포 방법 → `INDEX-deploy.md`
 - **Windows VM `nexus-win` = 시험할 때만 켠다**(코드 작성 중엔 `docker stop`) (→ `REF-windows-vm.md`) / 포트 점유 함정(`bind: address already in use`) → `REF-test-env.md`
 
 ## apps/core 디렉토리
 ```
-cmd/{supervisor,worker}/{main.go, router/, constants/}
+cmd/{supervisor,worker,updater,deskmove}/   (irony = user scratch)
 internal/
-  protocol/ transport/ call/ execute/{,pty}  공유
-  subscribe/ manager/ transfer/ util/ web/   재사용 코어
-  worker/{store, db/{migrations,query,gen=workerdb}}
-  supervisor/{bind, store, db/{...,gen=superdb}}
+  protocol/ transport/ call/ execute/ syncProcess/ ring/  shared
+  subscribe/ manager/ transfer/ util/ web/ patch/ scriptfmt/ updproto/
+  worker/{store, db/(gen=workerdb)}
+  desk/{bind, board, store, mail, updstore, db/(gen=deskdb)}
 sqlc.yaml  README.md  .gitignore
 ```
 
@@ -88,8 +75,7 @@ sqlc.yaml  README.md  .gitignore
 | 모듈 | 상태 | 문서 |
 |------|------|------|
 | 통신·전송·process·DB·Node·실시간·프론트(타일 UI·회원 관리) | 마감 | 목록 = `HISTORY.md` "마감 파트" -> 각 INDEX. 주제 REF = `REF-process.md`·`REF-db.md`·`REF-node-label.md`·`REF-frontend.md`·`REF-realtime.md` / 옛 표 = `REF-decisions.md` 끝 |
-| 타일 판 공용 `PagerBoard` | 새 타일 판 = 계약만 채움(알약 끌기·미니맵·컨트롤 패널·Ctrl+Alt+숫자). 푸터 액션 = `FootActions` | `REF-member-ui-impl.md` "판 계약" |
-| 위젯 · PATCH 래퍼 `internal/patch` | 위젯 = 구현만·미배선 / `patch.Field[T]` 3-state | `REF-widget.md` · `REF-node-label.md` |
+| PATCH 래퍼 `internal/patch` | `patch.Field[T]` 3-state(옛 Vue 위젯 = `REF-widget.md`) | `REF-node-label.md` |
 | 범용 유틸(반복 주제) | 4종 + 공유 리사이즈 관측 그룹 + 끌기 `DragSession`(10-29) | `REF-util.md` · `REF-util-drag.md` |
 
 
@@ -100,13 +86,11 @@ sqlc.yaml  README.md  .gitignore
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A 깜빡임·작업B 내 장비 탭·작업C 환경 변수 프리셋·작업D 새 카드 자리·작업F 키보드 다시 뜸·작업G 터치 끌기·작업E 선택 모드·작업H 맞춤 여백)** → `INDEX-desk-1205.md`
+- **탁자 손질(마감)**: 12-04~06(제스처·카메라 모드·작업A~H) → `INDEX-desk-1205.md` / 12-06~07(작업I·J·K·L·M·N·O) → `INDEX-desk-1207.md`
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
-- **탁자 손질 12-06~07(마감: 작업I 핀치 깜빡임·작업K·L·M·N·작업J 키보드 카메라 기억·작업O 화면 글자 등록)** → `INDEX-desk-1207.md`(불변: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup))
-- **진행 중 파트**: 없음(12-04 밤 React 탁자 프론트 마감) / 마감 파트 목록·최근 순서 = `HISTORY.md` "마감 파트"
-- **공용으로 뗀 것(10-30)**: `PageEdgeBands` = `edge` prop, 띠 판정 = `widget/util/edgeBand.util.ts` `makeEdgeBands`, `TileDragChip` = prop(보드·관리 페이지 공용)
+- **불변(탁자 12-06~07)**: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup) → `INDEX-desk-1207.md`
+- **진행 중 파트**: 없음(다음 = 웹 푸시 조율, `CURRENT.md`) / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
-- **마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터)**: 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - 통신/PTY 상세 PLAN: `PLAN-agent-comm.md` / 구독 모델: `PLAN-subscription.md`
 - 현재 진행: `CURRENT.md` / 나중에 할 것: `BACKLOG.md`(세션 시작 시 안 읽음)

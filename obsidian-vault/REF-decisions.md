@@ -41,12 +41,15 @@
 - **모바일 키보드 = `resizes-content` + 열린 동안 배치 영역은 키보드 전 높이(px) 고정**(2026-10-14): 타일 재배치 금지. `dvh`로 배치하는 새 영역도 지킬 것 (→ `REF-mobile-viewport.md` 4). **2026-10-20 개정**: 포커스 터미널 타일만 키보드 위 영역에 맞춤(그 PTY rows만 바뀜) (→ `REF-board-keyboard.md` "맞춤 계획")
 
 ## 타일 이동
+> 옛 Vue 타일 화면 규칙(12-07 밤 MEMORY에서 내림, React 탁자엔 그대로 적용 안 됨)
 - **타일 이동 = 페이지 표시의 "타일 위치 규칙"**(2026-10-21): 타일로 가는 경로는 전부 `reveal`(= `revealCol`, 화면 밖일 때만 막 다 보이는 만큼). Grid 단위 이동은 "Grid로 가기"가 목적일 때만 (→ `REF-tile-move.md`)
 
 ## 앱 단축키
+> 옛 Vue 타일 화면 규칙(12-07 밤 MEMORY에서 내림, React 탁자엔 그대로 적용 안 됨)
 - **앱 단축키 = 검사 한 곳 `appShortcutsOff`(`tileGrids.store`)를 맨 앞에서 거친다**(2026-10-21): 터미널 타일마다 "단축키 끄기"(타일 트리 `shortcutsOff`) — 그 타일이 active면 앱 단축키 전부 꺼짐. **새 단축키도 반드시 이 검사를 넣는다**. 터미널 자체 동작(Ctrl+C 복사·Ctrl+V 붙여넣기)은 대상 아님 (→ `REF-tile-move.md` 이동-3)
 
 ## 타일 종류
+> 옛 Vue 타일 화면 규칙(12-07 밤 MEMORY에서 내림, React 탁자엔 그대로 적용 안 됨)
 - **타일 종류 = 능력으로 묻는다**(2026-10-22, 파트(타일 종류 정리)): 여러 종류가 같이 쓰는 로직은 `type` 비교 대신 능력-1(루트 가능)·2(자식 가능)·3(process 담음) — 서버 `router/tileKind.go` `tileKinds` / 프론트 `widget/util/tileKind.util.ts` `TILE_KINDS`(두 표를 같게). 화면 = 공통 틀 `TileFrame` + 종류 컴포넌트(`tileComponents.ts`). 새 종류 추가 절차 → `REF-tile-kinds.md` "새 종류를 더할 때"
 
 ## process 범위
@@ -90,3 +93,4 @@
 
 ## git 머지
 - 2026-11-07 사용자: 파트 브랜치 -> master = `--no-ff` 유지. 이유 = 브랜치 기록을 남김(파트 커밋이 하나여도 머지 커밋에 브랜치 이름·요약). 그 전엔 이유 없이 관행으로 쓰고 있었음
+- **2026-12-07 밤 사용자: 머지 대상 = dev.** "master에는 배포할 수 있는 최종 빌드들이 완성되었을 때 태그를 붙여 커밋", "그전까진 dev까지만 커밋 및 푸시". 12-04~07엔 master로 머지하고 dev를 같은 커밋으로 맞춰 push했음(잘못 이해) -> GitHub master `60022b0`까지 섞인 기록은 그대로 둠(강제 push 안 함). 12-07 밤 로컬 `dev` 브랜치를 만들고 로컬 master를 origin/master로 되돌림. 다음 배포 = dev -> master `--no-ff` + 주석 태그

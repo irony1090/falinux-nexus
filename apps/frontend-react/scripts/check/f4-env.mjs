@@ -69,7 +69,7 @@ export async function startEnv(log = console.log) {
         continue
       }
       bins[name] = join(work, 'bin', name)
-      const b = spawnSync('go', ['build', '-o', bins[name], `./cmd/${name}`], { cwd: CORE, encoding: 'utf8', env: cleanEnv() })
+      const b = spawnSync('go', ['build', '-o', bins[name], name === 'desk' ? './cmd/supervisor' : `./cmd/${name}`], { cwd: CORE, encoding: 'utf8', env: cleanEnv() }) // desk 소스 = cmd/supervisor(작업P)
       if (b.status !== 0) throw new Error(`${name} 빌드 실패: ` + (b.stderr || '').slice(0, 400))
     }
     env.workerBin = bins.worker

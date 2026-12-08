@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { memoCam, putMemo, seen, toMemo, type KbCamMemo } from './kbCamMemo'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { dropKbCam, kbCamOf, memoCam, putMemo, saveKbCam, seen, toMemo, type KbCamMemo } from './kbCamMemo'
 
 const AREA = { w: 390, top: 0, bottom: 464 } // 폰 390x844, 키보드 340 + 키 줄 40
 const CARD = { x: 100, y: 200, w: 720, h: 448 }
@@ -57,5 +57,47 @@ describe('kbCamMemo', () => {
     expect(Object.keys(all).sort()).toEqual(['2', '3', '9'])
     all = putMemo(all, '2', m(11), 3) // 있는 카드 갱신 = 개수 그대로
     expect(Object.keys(all).sort()).toEqual(['2', '3', '9'])
+  })
+})
+
+describe('kbCamMemo 화면 폭마다 따로(KQ2)', () => {
+  const mem = new Map<string, string>()
+  beforeEach(() => {
+    mem.clear()
+    globalThis.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } as Storage
+  })
+  const card = { ...CARD, id: '7' }
+  const BIG = { w: 884, top: 0, bottom: 1200 } // 펼친 화면
+  it('접음·펼침 기억이 서로 덮지 않음', () => {
+    saveKbCam(card, { s: 0.8, tx: -90, ty: -150 }, AREA)
+    saveKbCam(card, { s: 1, tx: -60, ty: -100 }, BIG)
+    expect(kbCamOf(card, AREA)).toMatchObject({ s: 0.8 })
+    expect(kbCamOf(card, BIG)).toMatchObject({ s: 1 })
+    expect(kbCamOf(card, { ...AREA, w: 391 })).toMatchObject({ s: 0.8 }) // 1px 차이는 같은 폭
+  })
+  it('예전 모양(카드 id 키)도 읽고, 저장하면 새 키로 바뀜', () => {
+    const old = toMemo(CARD, { s: 0.8, tx: -90, ty: -150 }, AREA, 1)!
+    mem.set('nexus.user.desk.kbCam', JSON.stringify({ 7: old }))
+    expect(kbCamOf(card, AREA)).toMatchObject({ s: 0.8 })
+    expect(kbCamOf(card, BIG)).toBeUndefined()
+    saveKbCam(card, { s: 0.9, tx: -90, ty: -150 }, AREA)
+    expect(Object.keys(JSON.parse(mem.get('nexus.user.desk.kbCam')!))).toEqual(['7@390'])
+  })
+  it('다른 폭에서 저장·지워도 예전 모양 기억(다른 폭)은 남음', () => {
+    const old = toMemo(CARD, { s: 0.8, tx: -90, ty: -150 }, AREA, 1)!
+    mem.set('nexus.user.desk.kbCam', JSON.stringify({ 7: old }))
+    saveKbCam(card, { s: 1, tx: -60, ty: -100 }, BIG)
+    dropKbCam('7', 884)
+    expect(Object.keys(JSON.parse(mem.get('nexus.user.desk.kbCam')!))).toEqual(['7'])
+    expect(kbCamOf(card, AREA)).toMatchObject({ s: 0.8 })
+  })
+  it('폭을 주면 그 폭만 지우고, 카드 크기가 바뀌면 모든 폭을 지움', () => {
+    saveKbCam(card, { s: 0.8, tx: -90, ty: -150 }, AREA)
+    saveKbCam(card, { s: 1, tx: -60, ty: -100 }, BIG)
+    dropKbCam('7', 390)
+    expect(kbCamOf(card, AREA)).toBeUndefined()
+    expect(kbCamOf(card, BIG)).toMatchObject({ s: 1 })
+    expect(kbCamOf({ ...card, w: 800 }, BIG)).toBeUndefined()
+    expect(mem.get('nexus.user.desk.kbCam')).toBe('{}')
   })
 })

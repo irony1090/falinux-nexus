@@ -1,5 +1,6 @@
 // F6 시험 묶음 memo: 작업J(2026-12-07) 키보드 카메라 카드별 기억 — 키보드가 열린 동안 손으로 맞춘 카메라를 카드별로 기억하고, 그 카드로 다시 열면 기억대로
-// 기준 = 지시문(scratchpad agentJ-test.md)의 약속표. 판정은 앱 상수가 아니라 화면 rect·카메라·localStorage(nexus.user.desk.kbCam)로만 한다
+// 2026-12-08: KQ0(화면 크기 조건 없앰) · KQ2(접음·펼침 따로, 저장 키 = 카드id@화면폭) — K 단계. KQ1(기억 없는 큰 화면) = 카메라 그대로
+// 기준 = 지시문의 약속표 + vault REF-kb-cam-memo.md. 판정은 앱 상수가 아니라 화면 rect·카메라·localStorage(nexus.user.desk.kbCam)로만 한다
 // 손으로 움직이는 방법: 바탕 한 손가락 끌기(J1) + 바탕 두 손가락 오므리기(J1b). 카드가 화면을 채워도 가로·세로 한쪽엔 바탕이 남고(f6-cam checkFit 여백), 시작점은 그 바탕 중 카드에서 가장 먼 곳을 화면에서 찾음
 // 헤드리스로 못 보는 것: 실제 가상 키보드가 뜰 때 브라우저가 포커스·visualViewport를 다루는 순서, 손가락 굵기·관성의 실제 느낌
 import {
@@ -7,7 +8,7 @@ import {
   openPage, patchCard, rectOf, round, runShell, sameCam, sameRect, serverCard, settle, skip, sleep, step as stepRaw, takeOwner, tapTerm, waitFor,
 } from './f6-lib.mjs'
 
-// MEMO_STEPS=J3,J12 = 이름이 그 이름으로 시작하는 단계만 실행(실패한 단계만 다시 볼 때)
+// MEMO_STEPS=J3,K4b = 이름이 그 번호로 시작하는 단계만 실행(실패한 단계만 다시 볼 때)
 const WANT = (process.env.MEMO_STEPS ?? '').split(',').filter(Boolean)
 const step = (name, fn, limit) => (WANT.length && !WANT.some((k) => name.startsWith(`${k}(`)) ? undefined : stepRaw(name, fn, limit))
 
@@ -29,16 +30,23 @@ const readMemo = (p) =>
       return { __parseError: v.slice(0, 80) }
     }
   }, KEY)
-const entryOf = async (p, id) => {
+// 약속: 저장 키 = 카드id@화면폭. vw를 안 주면 그 창의 지금 폭
+const keyAt = (id, vw) => `${id}@${vw}`
+const entryOf = async (p, id, vw = p.dev.w) => {
   const m = await readMemo(p)
-  return m && typeof m === 'object' ? (m[String(id)] ?? null) : null
+  return m && typeof m === 'object' ? (m[keyAt(id, vw)] ?? null) : null
 }
-// 쓰기가 늦을 수 있어 잠깐 기다린 뒤 "없음"을 읽음
+// 그 카드의 모든 키(폭별 + 예전 모양)
+const keysFor = async (p, id) => Object.keys((await readMemo(p)) ?? {}).filter((k) => k === String(id) || k.startsWith(`${id}@`)).sort()
+// 쓰기가 늦을 수 있어 잠깐 기다린 뒤 "없음"을 읽음(어느 폭에도)
 const absent = async (p, id) => {
   await sleep(500)
-  return (await entryOf(p, id)) === null
+  return (await keysFor(p, id)).length === 0
 }
 const seed = (p, obj) => p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(obj)])
+// 써 넣을 기억 하나와 그 기억이 적용됐을 때 카드의 화면 rect(host = 보드 영역 왼쪽 위)
+const mkMemo = (card, vw, over = {}) => ({ s: 0.5, ox: 20, oy: 80, w: card.w, h: card.h, vw, t: Date.now(), ...over })
+const rectFrom = (m, host) => ({ x: host.x + m.ox, y: host.y + m.oy, w: m.w * m.s, h: m.h * m.s })
 // 키 순서와 상관없이 같은 내용인지 비교하는 글자
 const norm = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
 const shapeOk = (e, card, vw) =>
@@ -134,7 +142,7 @@ export async function gMemo() {
   const hash = await newBoard('f6-memo')
   const t = await runShell(hash, { x: 48, y: 48, w: 720, h: 240 })
   const t2 = await runShell(hash, { x: 3000, y: 3000, w: 720, h: 240 }) // 둘째 터미널: 필요한 항목에서만 가까이 가져옴
-  let hashF = null
+  const extraHashes = [] // 입력칸 단계가 만든 탁자(끝에 같이 지움)
   const t2At = (near_) => patchCard(t2.id, near_ ? { x: 48, y: 304, w: 720, h: 240 } : { x: 3000, y: 3000, w: 720, h: 240 })
 
   const open = async (dev, who) => {
@@ -179,7 +187,8 @@ export async function gMemo() {
   async function memorize(p, label, { how = 'drag', run = t, dy = 40 } = {}) {
     const k0 = await openKb(p, run, label)
     const fit = await rectOf(p, item(run.id))
-    const at = how === 'pinch' ? await handPinch(p, VISH) : await handDrag(p, VISH, { dy })
+    const visH = p.dev.h - KB
+    const at = how === 'pinch' ? await handPinch(p, visH) : await handDrag(p, visH, { dy })
     check(`${label}: (준비) 바탕에서 손으로 움직임(${how})`, !!at, at)
     await keepFocus(p, run, label)
     const r1 = await rectOf(p, item(run.id)), k1 = await camOf(p)
@@ -220,7 +229,7 @@ export async function gMemo() {
     const e = (await waitFor(() => entryOf(page, t.id), 3000)) || null
     check('J1(기억): storage에 그 카드 항목 생김(s·ox·oy·w·h·vw·t 숫자, w·h = 카드 크기, vw = 390, t = 방금)', shapeOk(e, b.card, PHONE.w), e)
     check('J1(기억): 항목 값 = 닫기 직전 화면(s = 카메라 배율, ox·oy = 카드 왼쪽 위 화면 자리 - 보드 영역 왼쪽 위)', !!e && near(e.s, k1.s, 0.01) && near(e.ox, r1.x - host.x, 2) && near(e.oy, r1.y - host.y, 2), { e, k1: round(k1), r1: round(r1), host: round(host) })
-    check('J1(기억): 항목은 이 카드 하나뿐', Object.keys((await readMemo(page)) ?? {}).join() === String(t.id), await readMemo(page))
+    check('J1(기억): 항목은 이 카드·이 폭 하나뿐(키 = 카드id@390)', Object.keys((await readMemo(page)) ?? {}).join() === keyAt(t.id, PHONE.w), await readMemo(page))
     const k0b = await openKb(page, t, 'J1(기억) 다시')
     await checkRect('J1(기억): 다시 열면 카드 화면 자리·크기 = 닫기 직전(r1)', page, t, r1)
     check('J1(기억): (확인) 자동 맞춤이 아님(기억이 적용됨)', !sameRect(await rectOf(page, item(t.id)), fitExpect(b.card, PHONE.w, VISH).rect, 3))
@@ -277,6 +286,8 @@ export async function gMemo() {
   await step('J4(크기 바뀜): 기억이 있는 카드 크기를 API로 바꿈', async () => {
     await prep(page)
     const m = await memorize(page, 'J4(크기 바뀜)')
+    // 다른 폭의 기억도 하나 더 둠 -> 크기가 바뀌면 모든 폭이 지워져야 함
+    await seed(page, { ...(await readMemo(page)), [keyAt(t.id, 820)]: mkMemo(m.entry, 820) })
     const rc0 = await rectOf(page, item(t.id))
     const live = await changeCard(page, t, { x: 48, y: 48, w: 640, h: 304 }, (r) => Math.abs(r.w - rc0.w) > 2 || Math.abs(r.h - rc0.h) > 2)
     info(`J4(크기 바뀜): 열린 화면에 ${live ? '실시간으로 반영됨' : '반영 안 돼 새로 읽음'}`)
@@ -285,7 +296,7 @@ export async function gMemo() {
     check('J4(크기 바뀜): (준비) 기억 항목은 아직 있음(바뀐 크기를 아직 모름)', !!(await entryOf(page, t.id)) && norm(await entryOf(page, t.id)) === norm(m.entry), await readMemo(page))
     const k0 = await openKb(page, t, 'J4(크기 바뀜) 다시')
     await checkFit('J4(크기 바뀜): 다시 열면 기억 대신 자동 맞춤(새 크기 기준)', page, t, c, VISH)
-    check('J4(크기 바뀜): 다시 열면 storage 항목이 지워짐', !!(await waitFor(async () => (await entryOf(page, t.id)) === null, 3000)), await readMemo(page))
+    check('J4(크기 바뀜): 다시 열면 그 카드의 모든 폭 항목이 지워짐', !!(await waitFor(async () => (await keysFor(page, t.id)).length === 0, 3000)), await readMemo(page))
     await kbClose(page)
     check('J4(크기 바뀜): 닫힘 = 열기 전 카메라', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
     check('J4(크기 바뀜): 닫은 뒤에도 항목 없음(손대지 않았으니 다시 생기지 않음)', await absent(page, t.id), await readMemo(page))
@@ -340,10 +351,10 @@ export async function gMemo() {
     const r2 = await rectOf(page, item(t2.id))
     check('J5c(다른 카드 머리 띠): 둘째 카드 가로 맞춤(가로 = 화면 - 24, 왼쪽 12)', near(r2.x, 12, 2) && near(r2.w, PHONE.w - 24, 3), round(r2))
     check('J5c(다른 카드 머리 띠): 첫째 카드 항목 그대로(t까지)', norm(await entryOf(page, t.id)) === before, { before: m.entry, now: await entryOf(page, t.id) })
-    check('J5c(다른 카드 머리 띠): 둘째 카드 항목은 안 생김', (await entryOf(page, t2.id)) === null, await readMemo(page))
+    check('J5c(다른 카드 머리 띠): 둘째 카드 항목은 안 생김', (await keysFor(page, t2.id)).length === 0, await readMemo(page))
     info(`J5c(다른 카드 머리 띠): 포커스 = ${(await focusedUid(page)) === t.uid ? '첫째 터미널 그대로' : (await focusedUid(page)) === t2.uid ? '둘째 터미널로 옮겨감' : '없음'}, 키 줄 ${(await barOf(page)) ? '있음' : '없음'}`)
     await kbClose(page)
-    check('J5c(다른 카드 머리 띠): 닫은 뒤에도 첫째 항목 그대로 · 둘째 항목 없음', norm(await entryOf(page, t.id)) === before && (await entryOf(page, t2.id)) === null, await readMemo(page))
+    check('J5c(다른 카드 머리 띠): 닫은 뒤에도 첫째 항목 그대로 · 둘째 항목 없음', norm(await entryOf(page, t.id)) === before && (await keysFor(page, t2.id)).length === 0, await readMemo(page))
     await t2At(false)
   })
 
@@ -394,7 +405,7 @@ export async function gMemo() {
     await openKb(page, t, 'J6(화면 폭) 폭 430')
     await checkFit('J6(화면 폭): 폭 430 = 기억을 안 쓰고 자동 맞춤', page, t, b.card, VISH)
     await kbClose(page)
-    check('J6(화면 폭): 폭 430에서 열고 닫아도 항목 그대로(지우지 않음)', norm(await entryOf(page, t.id)) === before, { before: m.entry, now: await entryOf(page, t.id) })
+    check('J6(화면 폭): 폭 430에서 열고 닫아도 390 항목 그대로(지우지 않음), 430 항목 없음', norm(await entryOf(page, t.id, PHONE.w)) === before && (await entryOf(page, t.id, 430)) === null, { before: m.entry, now: await readMemo(page) })
     page.dev = PHONE
     await page.setViewportSize({ width: PHONE.w, height: PHONE.h })
     await load(page)
@@ -414,9 +425,11 @@ export async function gMemo() {
     await kbClose(page)
   })
 
-  // ===== J8(터미널 아닌 입력칸) =====
-  await step('J8(입력칸): 폴더 카드 경로 입력 — 열고 움직이고 닫음 -> 다시 열면 카드 화면 자리 같음', async () => {
-    hashF = await newBoard('f6-memo-input')
+  // ===== J8(터미널 아닌 입력칸) · K6(태블릿 입력칸) =====
+  async function inputFlow(page, L) {
+    const vw = page.base.w, visH = page.base.h - KB
+    const hashF = await newBoard('f6-memo-input')
+    extraHashes.push(hashF)
     const folder = await must('POST', `/boards/${hashF}/cards`, { kind: 'folder', nodeId: await mkFolder(), at: { x: 48, y: 48 } })
     await patchCard(folder.id, { x: 48, y: 48, w: 320, h: 304 })
     const FCAM = '0,200,0.75'
@@ -443,53 +456,44 @@ export async function gMemo() {
       await page.evaluate((k) => localStorage.removeItem(k), KEY)
       await toBoard()
     }
-    check('J8(입력칸): (준비) 경로 입력 포커스', await tapPathBar())
+    check(`${L}: (준비) 경로 입력 포커스`, await tapPathBar())
     await settle(page, 200)
     const k0 = await camOf(page)
     await kbOpen(page)
-    check('J8(입력칸): (준비) 열림 = 보드 기본 맞춤으로 카메라가 움직임', !sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
+    check(`${L}: (준비) 열림 = 보드 기본 맞춤으로 카메라가 움직임`, !sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
     const fit = await rectOf(page, item(folder.id))
-    const at = await handDrag(page, VISH, { dy: -40, bar: 0 })
-    check('J8(입력칸): (준비) 바탕 점을 찾아 끌기', !!at, at)
+    const at = await handDrag(page, visH, { dy: -40, bar: 0 })
+    check(`${L}: (준비) 바탕 점을 찾아 끌기`, !!at, at)
     if (!(await isFocused(PATH_INPUT))) {
-      info('J8(입력칸): 손으로 움직인 뒤 입력칸 포커스가 풀렸음 -> 프로그램으로 다시 줌')
+      info(`${L}: 손으로 움직인 뒤 입력칸 포커스가 풀렸음 -> 프로그램으로 다시 줌`)
       await page.locator(PATH_INPUT).focus()
     }
     const r1 = await rectOf(page, item(folder.id))
-    check('J8(입력칸): (준비) 손으로 카드가 움직임', !sameRect(r1, fit, 4), { fit: round(fit), r1: round(r1) })
-    await look(page, 'memo-j8-moved')
+    check(`${L}: (준비) 손으로 카드가 움직임`, !sameRect(r1, fit, 4), { fit: round(fit), r1: round(r1) })
+    await look(page, `memo-input-${vw}`)
     await kbClose(page)
-    check('J8(입력칸): 닫힘 = 열기 전 카메라', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
+    check(`${L}: 닫힘 = 열기 전 카메라`, sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
     await page.keyboard.press('Escape')
     await blur(page)
     await sleep(300)
     const e = (await waitFor(() => entryOf(page, folder.id), 3000)) || null
-    check('J8(입력칸): storage에 폴더 카드 항목 생김', shapeOk(e, { w: 320, h: 304 }, PHONE.w), e)
-    check('J8(입력칸): 경로 입력 포커스 다시', await tapPathBar())
+    check(`${L}: storage에 폴더 카드 항목 생김(키 = 카드id@${vw})`, shapeOk(e, { w: 320, h: 304 }, vw), await readMemo(page))
+    check(`${L}: 경로 입력 포커스 다시`, await tapPathBar())
     await settle(page, 200)
     await kbOpen(page)
-    await checkRect('J8(입력칸): 다시 열면 카드 화면 자리·크기 = 닫기 직전(r1)', page, { id: folder.id }, r1)
+    await checkRect(`${L}: 다시 열면 카드 화면 자리·크기 = 닫기 직전(r1)`, page, { id: folder.id }, r1)
     await kbClose(page)
     await page.keyboard.press('Escape')
     await blur(page)
-  })
-
-  // ===== J9a(태블릿) · J9b(띄우기) =====
-  await step('J9a(태블릿): 820에서는 움직여도 저장 안 됨', async () => {
-    const tp = await open(TABLET, 'memo-tablet')
-    await prep(tp, { size: { w: 720, h: 448 }, cam: '0,300,1' })
-    const vis = TABLET.h - KB
-    await openKb(tp, t, 'J9a(태블릿)')
-    const fit = await rectOf(tp, item(t.id))
-    const at = await handDrag(tp, vis)
-    check('J9a(태블릿): (준비) 바탕 점을 찾아 끌기', !!at, at)
-    await keepFocus(tp, t, 'J9a(태블릿)')
-    check('J9a(태블릿): (준비) 손으로 카드가 움직임', !sameRect(await rectOf(tp, item(t.id)), fit, 4), { fit: round(fit), now: round(await rectOf(tp, item(t.id))) })
-    await kbClose(tp)
-    check('J9a(태블릿): 닫아도 storage 항목 없음', await absent(tp, t.id), await readMemo(tp))
+  }
+  await step('J8(입력칸): 폴더 카드 경로 입력 — 열고 움직이고 닫음 -> 다시 열면 카드 화면 자리 같음', () => inputFlow(page, 'J8(입력칸)'))
+  await step('K6(태블릿 입력칸): 820의 폴더 카드 경로 입력도 기억', async () => {
+    const tp = await open(TABLET, 'memo-tablet-input')
+    await inputFlow(tp, 'K6(태블릿 입력칸)')
     await tp.context().close()
   })
 
+  // ===== J9b(띄우기). J9a(태블릿 저장 안 됨)는 KQ0로 뒤집혀 K1이 대신 =====
   await step('J9b(띄우기): 띄우기 방식은 저장도 적용도 안 함', async () => {
     const fp = await open(PHONE, 'memo-float')
     await prep(fp)
@@ -516,7 +520,7 @@ export async function gMemo() {
     await kbClose(fp)
     check('J9b(띄우기): 움직여 봐도 닫은 뒤 storage 항목 없음', await absent(fp, t.id), await readMemo(fp))
     await blur(fp)
-    const planted = { [t.id]: { s: 0.5, ox: 20, oy: 120, w: 720, h: 240, vw: PHONE.w, t: Date.now() } }
+    const planted = { [keyAt(t.id, PHONE.w)]: { s: 0.5, ox: 20, oy: 120, w: 720, h: 240, vw: PHONE.w, t: Date.now() } }
     await seed(fp, planted)
     await load(fp)
     await openKb(fp, t, 'J9b(띄우기) 기억이 있어도')
@@ -543,7 +547,7 @@ export async function gMemo() {
     await settle(page)
     check('J10(포커스 이동): A 기억이 저장됨(포커스가 B로 옮겨간 순간)', !!(await waitFor(() => entryOf(page, t.id), 3000)), await readMemo(page))
     await checkFit('J10(포커스 이동): B = 자동 맞춤', page, t2, cB, VISH)
-    check('J10(포커스 이동): B 항목은 아직 없음', (await entryOf(page, t2.id)) === null, await readMemo(page))
+    check('J10(포커스 이동): B 항목은 아직 없음', (await keysFor(page, t2.id)).length === 0, await readMemo(page))
     await kbClose(page)
     check('J10(포커스 이동): 닫힘 = 처음 열기 전 카메라(옮겨 다닌 자리 아님)', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
     check('J10(포커스 이동): 닫은 뒤에도 B 항목 없음(B는 손으로 안 움직임)', await absent(page, t2.id), await readMemo(page))
@@ -556,7 +560,7 @@ export async function gMemo() {
   // ===== J11a(영역 밖 기억) · J11b(영역 밖 닫기) =====
   await step('J11a(영역 밖 기억): storage에 oy 3000을 써 넣으면 자동 맞춤, 항목 그대로', async () => {
     const b = await prep(page)
-    const planted = { [t.id]: { s: 0.5, ox: 20, oy: 3000, w: b.card.w, h: b.card.h, vw: PHONE.w, t: Date.now() } }
+    const planted = { [keyAt(t.id, PHONE.w)]: { s: 0.5, ox: 20, oy: 3000, w: b.card.w, h: b.card.h, vw: PHONE.w, t: Date.now() } }
     await seed(page, planted)
     await load(page)
     check('J11a(영역 밖 기억): (준비) 새로 읽은 뒤에도 써 넣은 항목 그대로', norm(await readMemo(page)) === norm(planted), await readMemo(page))
@@ -582,8 +586,119 @@ export async function gMemo() {
     check('J11b(영역 밖 닫기): 저장 안 함(항목 없음)', await absent(page, t.id), await readMemo(page))
   })
 
+  // ===== K: 큰 화면 · 접음·펼침(KQ0~KQ2) =====
+  // 창 폭만 바꿈(Fold를 펴고 접는 것처럼 새로 읽지 않음)
+  const toWidth = async (p, w) => {
+    p.dev = { ...p.base, w }
+    await p.setViewportSize({ width: w, height: p.base.h })
+    await settle(p, 300)
+  }
+  const hostRect = (p) => rectOf(p, '[data-board-host]')
+
+  await step('K1(태블릿 기억): 820에서 끌고 닫고 다시 열면 기억대로', async () => {
+    const tp = await open(TABLET, 'memo-tablet')
+    const b = await prep(tp, { size: { w: 720, h: 448 }, cam: '0,300,1' })
+    const m = await memorize(tp, 'K1(태블릿 기억)')
+    check('K1(태블릿 기억): 닫힘 = 열기 전 카메라', sameCam(await camOf(tp), m.k0), { k0: round(m.k0), now: round(await camOf(tp)) })
+    check('K1(태블릿 기억): 키 = 카드id@820 하나, 값 모양(vw = 820)', Object.keys((await readMemo(tp)) ?? {}).join() === keyAt(t.id, TABLET.w) && shapeOk(m.entry, b.card, TABLET.w), await readMemo(tp))
+    const k0 = await openKb(tp, t, 'K1(태블릿 기억) 다시')
+    await checkRect('K1(태블릿 기억): 다시 열면 카드 화면 자리·크기 = 닫기 직전(r1)', tp, t, m.r1)
+    await look(tp, 'memo-k1-reopen')
+    await kbClose(tp)
+    check('K1(태블릿 기억): 다시 닫힘 = 열기 전 카메라', sameCam(await camOf(tp), k0), { k0: round(k0), now: round(await camOf(tp)) })
+    await tp.context().close()
+  })
+
+  await step('K2(태블릿 기억 없음): 820 + 기억 없음 = 카메라 그대로', async () => {
+    const tp = await open(TABLET, 'memo-tablet-none')
+    await prep(tp, { size: { w: 720, h: 448 }, cam: '0,300,1' })
+    const k0 = await openKb(tp, t, 'K2(태블릿 기억 없음)')
+    check('K2(태블릿 기억 없음): 열려도 카메라 그대로(자동 맞춤 없음)', sameCam(await camOf(tp), k0), { k0: round(k0), now: round(await camOf(tp)) })
+    await kbClose(tp)
+    check('K2(태블릿 기억 없음): 닫혀도 그대로', sameCam(await camOf(tp), k0), { k0: round(k0), now: round(await camOf(tp)) })
+    check('K2(태블릿 기억 없음): 손대지 않았으니 항목 없음', await absent(tp, t.id), await readMemo(tp))
+    await tp.context().close()
+  })
+
+  await step('K3(접음·펼침): 390 기억 A, 820 기억 B가 따로', async () => {
+    const fp = await open(PHONE, 'memo-fold')
+    await prep(fp)
+    const a = await memorize(fp, 'K3(접음·펼침) 접은 390')
+    await toWidth(fp, 820)
+    const k0 = await openKb(fp, t, 'K3(접음·펼침) 펼친 820 처음')
+    check('K3(접음·펼침): 펼친 화면 처음 = 390 기억을 안 쓰고 카메라 그대로', sameCam(await camOf(fp), k0), { k0: round(k0), now: round(await camOf(fp)) })
+    await kbClose(fp)
+    const w = await memorize(fp, 'K3(접음·펼침) 펼친 820', { dy: -60 })
+    check('K3(접음·펼침): 키 둘(카드id@390 · @820), 390 것은 그대로', (await keysFor(fp, t.id)).join() === [keyAt(t.id, 390), keyAt(t.id, 820)].join() && norm(await entryOf(fp, t.id, 390)) === norm(a.entry), await readMemo(fp))
+    await toWidth(fp, 390)
+    await openKb(fp, t, 'K3(접음·펼침) 다시 390')
+    await checkRect('K3(접음·펼침): 다시 접으면 A', fp, t, a.r1)
+    await kbClose(fp)
+    await toWidth(fp, 820)
+    await openKb(fp, t, 'K3(접음·펼침) 다시 820')
+    await checkRect('K3(접음·펼침): 다시 펴면 B', fp, t, w.r1)
+    await kbClose(fp)
+    await fp.context().close()
+  }, 180_000)
+
+  await step('K4(예전 키): 카드 id만 쓴 예전 기억을 읽고, 다시 저장하면 새 키로', async () => {
+    const b = await prep(page)
+    const old = mkMemo(b.card, PHONE.w)
+    await seed(page, { [t.id]: old })
+    await load(page)
+    const want = rectFrom(old, await hostRect(page))
+    await openKb(page, t, 'K4(예전 키)')
+    await checkRect('K4(예전 키): 예전 모양 키(vw 390)가 390에서 적용됨', page, t, want)
+    await kbClose(page)
+    check('K4(예전 키): 손대지 않고 닫으면 storage 그대로', norm(await readMemo(page)) === norm({ [t.id]: old }), await readMemo(page))
+    const m = await memorize(page, 'K4(예전 키) 다시')
+    check('K4(예전 키): 움직이고 닫으면 키가 카드id@390으로 바뀌고 예전 키는 지워짐', (await keysFor(page, t.id)).join() === keyAt(t.id, PHONE.w), await readMemo(page))
+    await openKb(page, t, 'K4(예전 키) 새 키')
+    await checkRect('K4(예전 키): 새 키의 기억이 적용됨(r1)', page, t, m.r1)
+    await kbClose(page)
+  })
+
+  await step('K4b(예전 키·다른 폭): 820에서 저장·지우기를 해도 vw 390인 예전 기억은 남음', async () => {
+    const b = await prep(page)
+    const old = mkMemo(b.card, PHONE.w)
+    await seed(page, { [t.id]: old })
+    await load(page)
+    await toWidth(page, 820)
+    const m = await memorize(page, 'K4b(예전 키·다른 폭) 820')
+    check('K4b(예전 키·다른 폭): 820에서 저장해도 예전 키(vw 390)는 남음 + 카드id@820 생김', norm((await readMemo(page))?.[t.id] ?? null) === norm(old) && !!(await entryOf(page, t.id, 820)), await readMemo(page))
+    // 지우기: 상태를 다시 써 넣고 820에서 머리 띠 두 번
+    await seed(page, { [t.id]: old, [keyAt(t.id, 820)]: m.entry })
+    await openKb(page, t, 'K4b(예전 키·다른 폭) 지우기')
+    await dblTapHead(page, t.id, 'K4b(예전 키·다른 폭)')
+    await sleep(300)
+    check('K4b(예전 키·다른 폭): 820에서 머리 띠 두 번 = @820만 지워지고 예전 키(vw 390)는 남음', (await entryOf(page, t.id, 820)) === null && norm((await readMemo(page))?.[t.id] ?? null) === norm(old), await readMemo(page))
+    await kbClose(page)
+    await toWidth(page, PHONE.w)
+  })
+
+  await step('K5(폭별 지우기): 390에서 머리 띠 두 번 = 390만 지워짐', async () => {
+    const b = await prep(page)
+    const a = mkMemo(b.card, 390), w = mkMemo(b.card, 820, { s: 0.6, ox: 200, oy: 60 })
+    await seed(page, { [keyAt(t.id, 390)]: a, [keyAt(t.id, 820)]: w })
+    await load(page)
+    const wantA = rectFrom(a, await hostRect(page))
+    await openKb(page, t, 'K5(폭별 지우기)')
+    await checkRect('K5(폭별 지우기): (준비) 390 기억이 적용됨', page, t, wantA)
+    await dblTapHead(page, t.id, 'K5(폭별 지우기)')
+    check('K5(폭별 지우기): 390 항목이 지워짐', !!(await waitFor(async () => (await entryOf(page, t.id, 390)) === null, 3000)), await readMemo(page))
+    check('K5(폭별 지우기): 820 항목은 그대로(t까지)', norm(await entryOf(page, t.id, 820)) === norm(w), await readMemo(page))
+    await checkFit('K5(폭별 지우기): 390은 자동 맞춤으로', page, t, b.card, VISH)
+    await kbClose(page)
+    await toWidth(page, 820)
+    const wantB = rectFrom(w, await hostRect(page))
+    await openKb(page, t, 'K5(폭별 지우기) 820')
+    await checkRect('K5(폭별 지우기): 820 기억은 여전히 적용됨', page, t, wantB)
+    await kbClose(page)
+    await toWidth(page, PHONE.w)
+  })
+
   skip('기억은 최근 100장까지', '단위 시험(kbCamMemo.test.ts)으로 확인하는 약속(지시문) — 화면 시험에선 생략')
 
   await closeAll()
-  await cleanup([hash, hashF].filter(Boolean), [])
+  await cleanup([hash, ...extraHashes], [])
 }

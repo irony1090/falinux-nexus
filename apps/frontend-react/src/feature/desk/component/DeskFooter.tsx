@@ -1,6 +1,6 @@
-import { Box, ButtonBase, Divider, ListSubheader, Menu, MenuItem, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Divider, ListSubheader, Menu, MenuItem, TextField, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import { mdiAccountOutline, mdiChevronDown, mdiPlus } from '@mdi/js'
+import { mdiAccountOutline, mdiChevronDown, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import logoUrl from '@/assets/logo.svg'
@@ -102,12 +102,20 @@ function MemberBoardPill() {
     }
   }
   const owner = shared.find((s) => s.hash === desk.hash)
+  // 탁자 이름 바꾸기·지우기(12-08): 지금 보는 내 탁자만, 기본 탁자는 둘 다 없음(RQ1·DQ1)
+  const cur = mine.find((b) => b.hash === desk.hash && !b.isDefault)
+  const named = mine.find((b) => b.hash === desk.hash) ?? owner ?? desk.board // 이름은 목록 것(바꾸면 목록만 다시 읽음)
+  const [dlg, setDlg] = useState<'rename' | 'delete' | null>(null)
+  const open = (d: 'rename' | 'delete') => {
+    setEl(null)
+    setDlg(d)
+  }
   return (
     <>
       <CornerPill side="l" label="탁자 고르기" onClick={setEl}>
         <PillLogo />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-          {desk.board ? boardName(desk.board) : '탁자'}
+          {named ? boardName(named) : '탁자'}
           {owner && ` (${owner.ownerNickname})`}
         </Box>
         <MdiIcon path={mdiChevronDown} />
@@ -132,8 +140,95 @@ function MemberBoardPill() {
             </Typography>
           </MenuItem>
         ))}
+        {cur && <Divider />}
+        {cur && (
+          <MenuItem data-board-rename="" onClick={() => open('rename')} sx={{ fontSize: 13, gap: 1 }}>
+            <MdiIcon path={mdiPencilOutline} /> 이 탁자 이름 바꾸기
+          </MenuItem>
+        )}
+        {cur && (
+          <MenuItem data-board-delete="" onClick={() => open('delete')} sx={{ fontSize: 13, gap: 1, color: 'error.main' }}>
+            <MdiIcon path={mdiTrashCanOutline} /> 이 탁자 지우기
+          </MenuItem>
+        )}
       </Menu>
+      {cur && dlg === 'rename' && <RenameBoard board={cur} onClose={() => setDlg(null)} />}
+      {cur && dlg === 'delete' && <DeleteBoard board={cur} cards={[...desk.cards.values()]} zones={desk.zones.length} onClose={() => setDlg(null)} />}
     </>
+  )
+}
+
+const stopKeys = (e: { stopPropagation(): void }) => e.stopPropagation() // 창 안 키가 탁자 단축키로 새지 않게
+
+// RQ2(빈 이름): 비워도 저장 = "이름 없는 탁자"로 보임. 상한 64자 = 서버 boardNameRequest
+function RenameBoard({ board, onClose }: { board: api.Board; onClose(): void }) {
+  const [name, setName] = useState(board.name)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (busy) return
+    if (name.trim() === board.name) return onClose()
+    setBusy(true)
+    try {
+      await api.renameBoard(board.hash, name.trim())
+      await loadBoards()
+      onClose()
+    } catch (e) {
+      notify((e as { message?: string })?.message ?? '이름을 바꾸지 못했습니다')
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onClose={onClose} maxWidth="xs" fullWidth data-board-rename-dialog="" onKeyDown={stopKeys}>
+      <DialogTitle sx={{ fontSize: 16 }}>탁자 이름 바꾸기</DialogTitle>
+      <DialogContent>
+        <TextField
+          autoFocus fullWidth size="small" value={name} placeholder="이름 없는 탁자" slotProps={{ htmlInput: { maxLength: 64 } }}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault() // 창이 닫혀 포커스가 알약 단추로 돌아간 뒤 같은 Enter가 메뉴를 열지 않게(BT2)
+            void save()
+          }}
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>취소</Button>
+        <Button data-board-rename-ok="" variant="contained" disabled={busy} onClick={() => void save()}>저장</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+// DQ2(확인 방법): 확인 창. 서버가 카드·구역을 같이 지우고 실행 중인 터미널 카드는 기본 탁자로 옮김 -> 지운 뒤 기본 탁자로
+function DeleteBoard({ board, cards, zones, onClose }: { board: api.Board; cards: readonly api.Card[]; zones: number; onClose(): void }) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const del = async () => {
+    setBusy(true)
+    try {
+      await api.deleteBoard(board.hash)
+      onClose()
+      navigate('/', { replace: true })
+      await loadBoards()
+    } catch (e) {
+      notify((e as { message?: string })?.message ?? '탁자를 지우지 못했습니다')
+      setBusy(false)
+    }
+  }
+  // BT3·D1: 모아 보기(root)는 늘 있어 빼고, 터미널은 실행 중이면 옮겨지므로 따로 셈(같은 카드를 지움·옮김으로 두 번 말하지 않게)
+  const terms = cards.filter((c) => c.kind === 'terminal').length, n = cards.filter((c) => c.kind !== 'root' && c.kind !== 'terminal').length
+  const lost = [n && `카드 ${n}장`, zones && `구역 ${zones}개`].filter(Boolean).join(', ')
+  return (
+    <Dialog open onClose={onClose} maxWidth="xs" fullWidth data-board-delete-dialog="" onKeyDown={stopKeys}>
+      <DialogTitle sx={{ fontSize: 16 }}>{boardName(board)} 지우기</DialogTitle>
+      <DialogContent sx={{ fontSize: 14, wordBreak: 'keep-all' }}>
+        {lost ? `${lost}${zones ? '가' : '이'} 같이 지워집니다. ` : terms ? '' : '빈 탁자입니다. '}
+        {terms > 0 && `터미널 카드 ${terms}장은 실행 중이면 기본 탁자로 옮기고, 끝났으면 지웁니다. `}되돌릴 수 없습니다.
+      </DialogContent>
+      <DialogActions>
+        <Button autoFocus onClick={onClose}>취소</Button>
+        <Button data-board-delete-ok="" variant="contained" color="error" disabled={busy} onClick={() => void del()}>지우기</Button>
+      </DialogActions>
+    </Dialog>
   )
 }
 
