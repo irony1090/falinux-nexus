@@ -29,4 +29,4 @@
 - 고침(Opus, 12-05 밤): 문제1(구역 띠) = `CardFrame.tsx`가 폴더 없는 카드(`kinds.ts` `folderless`)를 구역 위에서 주인에게 띠로 알림 · 문제2(카드 또 생김) = `openOwnDeviceDir`가 같은 모아 보기 카드에서 같은 instance로 연 폴더 없는 카드가 있으면 그 카드로. 문제3(다시 마운트) = 작업A 아님, F5(`7beb64c`)부터 있던 사라짐 연출 사본 -> BACKLOG
 
 ## 2026-12-06 새벽 — 마감
-- 사용자 test1 직접 확인 -> "vault 정리 커밋 머지" -> 작업B 커밋 `fd67476`, master 머지 `78800b8`(작업A 머지 `f1038c9` 뒤). 배포 = `REF-home-deploy-updater.md` "12-06 내 장비 탭 묶음"
+- 사용자 test1 직접 확인 -> "vault 정리 커밋 머지" -> 작업B 커밋 `fd67476`, master 머지 `78800b8`(작업A 머지 `f1038c9` 뒤). 배포 = `REF-home-deploy-updater-1204.md` "12-06 내 장비 탭 묶음"

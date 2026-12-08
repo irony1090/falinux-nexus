@@ -18,4 +18,4 @@
 - 다시 시험(Sonnet high, `ONLY=tab,check`): tab 58/58 · check 56/56 · 오류·정리 5/5, typecheck·vitest 292. T1(아래로 끌기) 두 칸·맨 아래·맨 위 모두 저장·새로고침 유지 · T2(회색 원) = 누르고 1.5초 뒤 ripple 0개, 원 없음(`out/f9/ripple-after.png`) → 앞 스크린샷이 누른 직후 물결 효과 도중이었을 뿐, 버그 아님 · T3 대소문자만 다른 이름 만들기·변경 409, 자기 이름 대소문자만 바꾸기 200. **작업C 시험 끝 → 사용자 test1 확인·커밋 물음**
 
 ## 2026-12-06 저녁 — 마감
-- 사용자 test1 확인 뒤 "커밋 머지 배포까지" -> 커밋 `68ca40e`, master 머지 `e35d7d8` · test3 16:25 `261206-userenv`로 교체 · 집 서버 묶음 `build/home-update/261206-userenv`(배포 = 사용자) → `REF-home-deploy-updater.md` "12-06 저녁 환경 변수 프리셋 묶음"
+- 사용자 test1 확인 뒤 "커밋 머지 배포까지" -> 커밋 `68ca40e`, master 머지 `e35d7d8` · test3 16:25 `261206-userenv`로 교체 · 집 서버 묶음 `build/home-update/261206-userenv`(배포 = 사용자) → `REF-home-deploy-updater-1204.md` "12-06 저녁 환경 변수 프리셋 묶음"

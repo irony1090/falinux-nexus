@@ -8,9 +8,10 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- 없음(12-07 저녁 탁자 손질 12-06~07 마감)
+- 없음(다음 = 웹 푸시 조율, 보류 중 → `CURRENT.md`)
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- 탁자 손질 12-08(마감: 작업Q 위치 판·큰 화면 키보드 기억·작업 7 탁자 이름·지우기·작업 9 휠 가속·작업 10 DECIDE_PX 16) → `INDEX-desk-1208.md` (desk-1208·cam-spots·kb-cam-memo)
 - 탁자 손질 12-06~07(마감: 작업I·작업K·L·M·N·작업J·작업O) → `INDEX-desk-1207.md` (pinch-flicker·desk-1207·kb-cam-memo·cam-spots)
 - 탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A·작업B·C·D·F·G) → `INDEX-desk-1205.md` (board-gesture-fix·camera-mode·term-font·term-zoom-flicker·root-devices)
 - **React 탁자 프론트(마감 12-04 밤, 지금 코드의 설계 문서)** → `INDEX-react-rework.md` (react-rework·-build·-cards·-admin·-m)

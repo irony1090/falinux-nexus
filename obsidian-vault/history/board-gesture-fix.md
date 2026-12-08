@@ -16,4 +16,4 @@
 - 사용자 "두 손가락 이동 땐 확대를 막아야, 핀치인지 이동인지 확실히 구분" -> Q8(판정 고정)·Q9(확대 중 이동)·Q10(적용 범위) 추천대로 -> 구현. 단위 시험 고침·추가(253). f6 전체 41/1: 나란히 끌기 관성 FAIL(시간 대체를 핀치 시작부터 재서 늦게 온 첫 반쪽 상태로 zoom 판정) -> 차례 첫 움직임부터 재도록 고침 -> F 다시 13/0 · 콘솔 오류 0
 - 사용자 폰 확인 "매우 맘에 든다"(12-04 밤) -> 커밋은 요청 때(브랜치 `fix/board-gesture`, `f6-gesture.mjs`는 아직 git 밖 새 파일 = 같이 넣음)
 - 사용자 "커밋하고 머지해줘" -> `fix/board-gesture` 커밋 + master `--no-ff` 머지(push는 안 함)
-- 12-04 23:49 사용자 요청: master·dev push(`c264966`) · test3 새 빌드 `261204-gesture`로 `build/CURR/desk`·`worker` 링크 바꾸고 `nexus-desk`·`nexus-worker` 재시작(8013 200, worker 집 서버 재접속·보관 터미널 다시 붙음) · Windows 묶음 `build/home-update/261204-gesture` 만듦(업로드·배포 = 사용자) → `REF-home-deploy-updater.md` "12-04 제스처 묶음"
+- 12-04 23:49 사용자 요청: master·dev push(`c264966`) · test3 새 빌드 `261204-gesture`로 `build/CURR/desk`·`worker` 링크 바꾸고 `nexus-desk`·`nexus-worker` 재시작(8013 200, worker 집 서버 재접속·보관 터미널 다시 붙음) · Windows 묶음 `build/home-update/261204-gesture` 만듦(업로드·배포 = 사용자) → `REF-home-deploy-updater-1204.md` "12-04 제스처 묶음"
