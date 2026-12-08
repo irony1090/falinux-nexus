@@ -36,4 +36,4 @@
 - f3-term 묶음 `font` 38/38: Cousine 14px로 그림 · 글꼴 파일은 앱 주소에서만(외부 0) · html 20px에서도 14px · PC(1440, dpr 1)와 폰 흉내(360, dpr 3) 둘 다 82x25, `.xterm-screen` 689x400, 칸 8.402x16(차이 0%) · 글꼴 1.5초 늦춰도 받은 뒤 칸 수 다시 맞춤(대조 63x19 -> 82x25)
 - 함정: headless는 같은 PC 글꼴이라 원래 증상(Windows·안드로이드 글꼴 차이)을 재현 못 함 -> **사용자가 test1에서 PC·폰 실기기 확인 = 잘 맞음**
 - 기존 `owner`(크기 주인) 묶음은 둘째 탭 html 22px로 칸 수 차이를 만들던 전제 -> 둘째 탭 `term.options.fontSize = 18`로 바꿈(`f3-term.mjs` 490행대). owner 16/0(1 SKIP = 원래 건너뜀): 비주인 18px 탭이 주인 82x25로 고정·스크롤, 크기 가져오기 -> 64x20
-- 빌드 = `261205-camfont`(카메라 모드와 같이, `REF-home-deploy-updater.md` "12-05 카메라·글꼴 묶음")
+- 빌드 = `261205-camfont`(카메라 모드와 같이, `REF-home-deploy-updater-1204.md` "12-05 카메라·글꼴 묶음")

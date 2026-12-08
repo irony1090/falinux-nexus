@@ -86,11 +86,12 @@ sqlc.yaml  README.md  .gitignore
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **탁자 손질(마감)**: 12-04~06(제스처·카메라 모드·작업A~H) → `INDEX-desk-1205.md` / 12-06~07(작업I·J·K·L·M·N·O) → `INDEX-desk-1207.md`
+- **탁자 손질(마감)**: 12-04~06(제스처·카메라 모드·작업A~H) → `INDEX-desk-1205.md` / 12-06~07(작업I·J·K·L·M·N·O) → `INDEX-desk-1207.md` / 12-08(위치 판·탁자 이름·지우기·휠 가속·DECIDE_PX 16) → `INDEX-desk-1208.md`
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
 - **불변(탁자 12-06~07)**: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup) → `INDEX-desk-1207.md`
-- **진행 중 파트**: 없음(다음 = 웹 푸시 조율, `CURRENT.md`) / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
+- **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 → `INDEX-desk-1208.md`
+- **진행 중 파트**: 없음 — 다음 = 웹 푸시 조율(보류 중, `CURRENT.md`) / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - 통신/PTY 상세 PLAN: `PLAN-agent-comm.md` / 구독 모델: `PLAN-subscription.md`
 - 현재 진행: `CURRENT.md` / 나중에 할 것: `BACKLOG.md`(세션 시작 시 안 읽음)
