@@ -1,6 +1,7 @@
 import type { BoardHandle, Cam } from '@/board'
 import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
+import { dropDeskFocus } from './deskFocus'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
 export interface CamSpot { x: number; y: number; s: number; t: number } // x·y = 화면 가운데의 탁자 좌표
@@ -84,26 +85,23 @@ export function spotInDir(spots: Readonly<Spots>, from: { x: number; y: number }
 // ---- 위치 판(작업Q, vault REF-cam-spots.md "작업Q") ----
 type Hooks = { board(): BoardHandle | null; notify(m: string): void }
 let hooks: Hooks = { board: () => null, notify: () => {} }
-let parked: HTMLElement | null = null // 판을 키로 연 동안 풀어 둔 포커스(Esc·×로 닫으면 되돌림)
 let unwatch = () => {}
 
 export function bindSpotDesk(hash: string | null, h: Hooks) {
   hooks = h
   spotStore.set({ hash, spots: hash ? spotsOf(hash) : {}, ...CLOSED })
   return () => {
-    closeSpotPanel(false)
+    closeSpotPanel()
     hooks = { board: () => null, notify: () => {} }
     spotStore.set({ hash: null, spots: {}, ...CLOSED })
   }
 }
 
-export const toggleSpotPanel = () => (spotStore.get().open ? closeSpotPanel(true) : openSpotPanel())
+export const toggleSpotPanel = () => (spotStore.get().open ? closeSpotPanel() : openSpotPanel())
 
 export function openSpotPanel() {
   if (!spotStore.get().hash || spotStore.get().open) return
-  const a = document.activeElement
-  parked = a instanceof HTMLElement && a !== document.body ? a : null
-  parked?.blur() // 판이 열린 동안 누른 키가 터미널·입력칸에 들어가지 않게(한글 조합도 안 시작되게)
+  dropDeskFocus() // 포커스·고른 카드 해제(MF2) — 판이 열린 동안 누른 키가 터미널·입력칸에 들어가지 않게(한글 조합도 안 시작되게), 닫을 때 안 되돌림
   patch({ open: true, pick: false, shift: false })
   // 판 밖 탭(움직임 없이 누르고 뗌) = 닫힘, 끌기(화면 이동)·두 손가락 = 유지(MQ4)
   const downs = new Map<number, { x: number; y: number; out: boolean }>()
@@ -121,7 +119,7 @@ export function openSpotPanel() {
   const up = (e: PointerEvent) => {
     const d = downs.get(e.pointerId)
     downs.delete(e.pointerId)
-    if (d?.out && !moved && !downs.size) closeSpotPanel(false) // 포커스는 누른 곳으로
+    if (d?.out && !moved && !downs.size) closeSpotPanel() // 포커스는 누른 곳으로
   }
   const cancel = (e: PointerEvent) => void (downs.delete(e.pointerId), (moved = true))
   // 순서 의존: 창 capture + stopImmediatePropagation — 터미널(xterm)·탁자 keydown(Esc = 카메라 모드 끄기, Ctrl+Alt 카드 이동)보다 먼저 받아 판이 열린 동안 키가 새지 않게.
@@ -131,12 +129,12 @@ export function openSpotPanel() {
     if (MOD_KEYS.includes(e.key)) return void (e.key === 'Alt' && e.preventDefault()) // 수식키만 = 그대로(Ctrl+Alt 길게 = 판 닫기 게이지). Alt는 브라우저 메뉴 포커스만 막음
     const plain = !e.ctrlKey && !e.altKey && !e.metaKey
     // 탁자 단축키(Ctrl+Alt+화살표·숫자) = 판을 닫고 그대로 처리(탁자 keydown이 이어서 받음)
-    if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && DESK_KEY.test(e.code)) return closeSpotPanel(true)
+    if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && DESK_KEY.test(e.code)) return closeSpotPanel()
     // 그 밖의 키 = 판이 받고 탁자·터미널로는 안 넘김. 브라우저 단축키(Ctrl·Meta 조합, F1~F12)의 기본 동작은 그대로 둠
     e.stopImmediatePropagation()
     if (!(e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key))) e.preventDefault()
     if (e.repeat || !plain) return
-    if (e.key === 'Escape') return spotStore.get().pick ? patch({ pick: false }) : closeSpotPanel(true)
+    if (e.key === 'Escape') return spotStore.get().pick ? patch({ pick: false }) : closeSpotPanel()
     const l = spotLetter(e.code), dir = ARROWS[e.code]
     if (l) {
       if (spotStore.get().pick) pickSpot(l)
@@ -147,7 +145,7 @@ export function openSpotPanel() {
   const keyUp = (e: KeyboardEvent) => void (spotStore.get().shift !== e.shiftKey && patch({ shift: e.shiftKey }))
   const blur = () => patch({ shift: false })
   // 판이 열린 채 포커스가 입력칸·터미널로 감(터미널 글자 끌어 고르기 등) = 거기 입력하려는 것 -> 판을 닫음(한글 조합은 keydown 없이 들어가 막을 수 없음, 찾음-O1)
-  const focusIn = (e: FocusEvent) => void (e.target instanceof Element && e.target.matches(TYPING) && !e.target.closest('[data-spot-panel]') && closeSpotPanel(false))
+  const focusIn = (e: FocusEvent) => void (e.target instanceof Element && e.target.matches(TYPING) && !e.target.closest('[data-spot-panel]') && closeSpotPanel())
   window.addEventListener('pointerdown', down, true)
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up, true)
@@ -173,16 +171,12 @@ const DESK_KEY = /^(Arrow(Left|Right|Up|Down)|Digit[1-9])$/ // keysOff.ts isDesk
 const ARROWS: Record<string, SpotDir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]' // xterm도 숨은 textarea가 포커스를 받음
 
-// refocus = 판을 열기 전 포커스로 되돌림(Esc·×·[위치]), 판 밖 탭은 누른 곳으로
-export function closeSpotPanel(refocus: boolean) {
+// 닫아도 포커스를 안 되돌림(MF2): Esc·×·[위치] = 포커스 없음, 판 밖 탭 = 누른 곳으로
+export function closeSpotPanel() {
   if (!spotStore.get().open) return
   unwatch()
   unwatch = () => {}
   patch(CLOSED)
-  const p = parked
-  parked = null
-  const a = document.activeElement
-  if (refocus && p?.isConnected && (!a || a === document.body)) p.focus({ preventScroll: true })
 }
 
 export const setSpotPick = (pick: boolean) => patch({ pick })

@@ -1,5 +1,5 @@
 // F6 시험 묶음 cam: 카메라 방식(F6-3a) — 카드 전체가 [보이는 영역 - 키 줄] 안 · 배율 한도 · 높이 바뀜 · 다른 터미널 · 닫힘 복귀 · 가로 600 경계 · 56 줄임
-// + 작업K 폰(12-07): 모드(카메라·선택)에 들어가면 포커스 해제, 키보드 열린 채 들어갔을 때만 끝에 되돌림 (PC는 f6-gesture.mjs 묶음 K)
+// + 작업K 폰(12-07) · MF2(탁자 포커스 규칙, 12-08): 모드(카메라·선택)에 들어가면 포커스·고른 카드 해제, 끝에 안 되돌림 (PC는 f6-gesture.mjs 묶음 K)
 import {
   BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, newBoard, openPage, patchCard,
   rectOf, round, runShell, same, sameCam, sameRect, serverCard, serverSize, settle, skip, sleep, step, takeOwner, tapTerm, termSize,
@@ -170,8 +170,8 @@ export async function gCam() {
     check('태블릿: 닫혀도 그대로', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
   })
 
-  // ===== 작업K(2026-12-07, vault REF-camera-mode.md): 모드(카메라·선택)에 들어가면 포커스를 풀고, 나오면 되돌림 =====
-  // 폰은 키보드가 열린 채 들어갔을 때만 되돌림(KQ2b). headless는 진짜 키보드가 없어서 "포커스 해제 뒤 키보드 닫힘"은 kbClose로 흉내(포커스가 있어도 창 높이는 그대로라 알아서 안 닫힘)
+  // ===== 작업K(2026-12-07) · MF1(모드 포커스)·MF2(위치 판 포커스, 12-08), vault REF-desk-1208.md: 모드(카메라·선택)에 들어가면 포커스와 고른 카드(푸른 테두리)를 같이 풂 =====
+  // 나올 때는 폰도 아무것도 안 되돌림(KQ2b(키보드 다시 열기) 없어짐). headless는 진짜 키보드가 없어서 "포커스 해제 뒤 키보드 닫힘"은 kbClose로 흉내(포커스가 있어도 창 높이는 그대로라 알아서 안 닫힘)
   const BG = { x: 195, y: 60 } // 카드(가로 맞춤, 화면 가운데) 밖 바탕
   const activeTag = (p) => p.evaluate(() => document.activeElement?.tagName ?? null)
   const modeUi = (p) => p.evaluate(() => ({ cam: !!document.querySelector('[data-cam-pill]'), sel: !!document.querySelector('[data-sel-pill]') }))
@@ -192,6 +192,14 @@ export async function gCam() {
     return shown
   }
   const endTap = (p, mode) => p.locator(`[data-${mode}-pill] [data-${mode}-toggle]`).tap()
+  // 고른 카드 = 항목 바로 아래 선택 고리의 테두리 색이 투명이 아님(f6-gesture selectedItems와 같음). 선택 모드 안에서는 선택 모드에서 고른 것만 보임
+  const selected = (p) =>
+    p.evaluate(() =>
+      [...document.querySelectorAll('[data-board-item]')]
+        .filter((el) => [...el.children].some((c) => c.style.borderStyle === 'solid' && c.style.pointerEvents === 'none' && !c.hasAttribute('data-board-mark') && c.style.borderColor !== 'transparent'))
+        .map((el) => el.getAttribute('data-board-item')),
+    )
+  const onlyT = (s) => s.length === 1 && s[0] === String(t.id)
 
   await step('작업K 폰: 키보드 열린 채 길게 누르기 메뉴로 카메라 모드', async () => {
     page = await openPage(PHONE, { who: 'cam-k-phone' })
@@ -205,11 +213,12 @@ export async function gCam() {
     const k1 = await camOf(page)
     check('(준비) 카메라가 실제로 움직임(k0 != k1)', !sameCam(k1, k0), { k0: round(k0), k1: round(k1) })
     check('(준비) 키보드+터미널 포커스 동안 알약 숨김', (await around(page, t)).tools === 'none', await around(page, t))
+    check('(준비) 누른 터미널 카드가 고른 카드', onlyT(await selected(page)), await selected(page))
 
     check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
     await sleep(400)
-    const m = await modeUi(page), tag = await activeTag(page), foc = await focusedUid(page)
-    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림(터미널 아님, body)', m.cam && foc === null && tag === 'BODY', { m, tag, foc })
+    const m = await modeUi(page), tag = await activeTag(page), foc = await focusedUid(page), s1 = await selected(page)
+    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림(터미널 아님, body) + 고른 카드 없음', m.cam && foc === null && tag === 'BODY' && !s1.length, { m, tag, foc, selected: s1 })
     check('포커스가 풀려 키 줄이 사라지고 알약이 보임', (await barOf(page)) === null && (await around(page, t)).tools !== 'none', { bar: await barOf(page), around: await around(page, t) })
     // 키보드가 닫힘을 흉내: 열기 전 카메라(k0)로 돌아가지 않고 그 자리(k1, 창이 커지면 보드가 화면 가운데를 지키는 원래 규칙으로 아래로 KB/2)
     await kbClose(page)
@@ -219,10 +228,18 @@ export async function gCam() {
     check('키보드 닫힘 흉내 = 카메라가 그 자리(k1, 또는 창이 커지는 화면 가운데 규칙 +KB/2)', inPlace || shifted, { k1: round(k1), k2: round(k2), inPlace, shifted })
     info(`작업K 폰: 닫힘 뒤 카메라 = ${inPlace ? 'k1 그대로' : shifted ? 'k1에서 ty +KB/2(화면 가운데 규칙)' : '둘 다 아님'}`)
 
+    // 모드 안에서 화면을 옮겨 터미널을 화면 밖으로(옮긴 뒤 안 튐)
+    await (await finger(page)).swipe({ x: 195, y: 600 }, 0, -550)
+    await settle(page, 600)
+    const k3 = await camOf(page), r3 = await rectOf(page, item(t.id))
+    check('(준비) 카메라 모드에서 한 손가락 끌기 = 터미널 카드가 화면 밖(위)', !sameCam(k3, k2) && !!r3 && r3.y + r3.h <= 0, { k2: round(k2), k3: round(k3), r3: round(r3) })
+
     await endTap(page, 'cam')
-    await sleep(500)
-    const e = await modeUi(page), foc2 = await focusedUid(page)
-    check('끝내기 단추 = 모드 꺼짐 + 포커스가 그 터미널로 돌아옴(실제 폰에선 키보드도 다시 열림)', !e.cam && !e.sel && foc2 === t.uid, { e, foc2 })
+    await sleep(800)
+    const e = await modeUi(page), foc2 = await focusedUid(page), s2 = await selected(page), k4 = await camOf(page)
+    check('끝내기 단추 = 모드 꺼짐 + 포커스 안 돌아옴(body, 키보드 안 다시 열림)', !e.cam && !e.sel && foc2 === null && (await activeTag(page)) === 'BODY' && (await barOf(page)) === null, { e, foc2, tag: await activeTag(page), bar: await barOf(page) })
+    check('끝내기 단추 = 고른 카드도 안 돌아옴', !s2.length, { selected: s2, card: t.id })
+    check('끝내기 단추 0.8초 뒤 = 카메라는 모드에서 옮긴 자리 그대로', sameCam(k4, k3), { k3: round(k3), now: round(k4) })
     await blur(page)
   })
 
@@ -231,29 +248,35 @@ export async function gCam() {
     check('(준비) 터미널 포커스', await tapTerm(page, t), await focusedUid(page))
     await sleep(300)
     await kbOpen(page)
+    check('(준비) 누른 터미널 카드가 고른 카드', onlyT(await selected(page)), await selected(page))
     check('길게 누르기 메뉴에 "선택 모드"가 뜸', await longMenu(page, '선택 모드'))
     await sleep(400)
-    const m = await modeUi(page), foc = await focusedUid(page)
-    check('메뉴로 선택 모드 켜짐 + 포커스 풀림', m.sel && !m.cam && foc === null && (await activeTag(page)) === 'BODY', { m, foc })
+    const m = await modeUi(page), foc = await focusedUid(page), s1 = await selected(page)
+    check('메뉴로 선택 모드 켜짐 + 포커스 풀림 + 테두리 없음', m.sel && !m.cam && foc === null && (await activeTag(page)) === 'BODY' && !s1.length, { m, foc, selected: s1 })
     await kbClose(page)
+    const k2 = await camOf(page)
     await endTap(page, 'sel')
-    await sleep(500)
-    check('끝내기 단추 = 선택 모드 꺼짐 + 포커스가 그 터미널로 돌아옴', !(await modeUi(page)).sel && (await focusedUid(page)) === t.uid, { m: await modeUi(page), foc: await focusedUid(page) })
+    await sleep(800)
+    check('끝내기 단추 = 선택 모드 꺼짐 + 포커스 안 돌아옴(body, 키보드 안 다시 열림)', !(await modeUi(page)).sel && (await focusedUid(page)) === null && (await activeTag(page)) === 'BODY' && (await barOf(page)) === null, { m: await modeUi(page), foc: await focusedUid(page), tag: await activeTag(page) })
+    check('끝내기 단추 = 고른 카드도 안 돌아옴', !(await selected(page)).length, { selected: await selected(page), card: t.id })
+    check('끝내기 단추 0.8초 뒤 = 카메라 그대로', sameCam(await camOf(page), k2), { k2: round(k2), now: round(await camOf(page)) })
     await blur(page)
   })
 
-  await step('작업K 폰: 키보드 닫힌 채 터미널 포커스 -> 모드 -> 끝 = 포커스 안 돌아옴(키보드를 안 열려고)', async () => {
+  await step('작업K 폰: 키보드 닫힌 채 터미널 포커스 -> 모드 -> 끝 = 포커스 안 돌아옴', async () => {
     await prepare({ w: 720, h: 240 })
     check('(준비) 터미널 포커스(키보드 안 열음)', await tapTerm(page, t), await focusedUid(page))
     await sleep(300)
+    check('(준비) 누른 터미널 카드가 고른 카드', onlyT(await selected(page)), await selected(page))
     check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
     await sleep(400)
-    const m = await modeUi(page), foc = await focusedUid(page)
-    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림', m.cam && foc === null && (await activeTag(page)) === 'BODY', { m, foc, tag: await activeTag(page) })
+    const m = await modeUi(page), foc = await focusedUid(page), s1 = await selected(page)
+    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림 + 고른 카드 없음', m.cam && foc === null && (await activeTag(page)) === 'BODY' && !s1.length, { m, foc, tag: await activeTag(page), selected: s1 })
     await endTap(page, 'cam')
     await sleep(500)
-    const e = await modeUi(page), foc2 = await focusedUid(page)
-    check('끝내기 단추 = 모드 꺼짐 + 포커스는 안 돌아옴(들어갈 때 키보드가 닫혀 있었음)', !e.cam && foc2 === null && (await activeTag(page)) === 'BODY', { e, foc2, tag: await activeTag(page) })
+    const e = await modeUi(page), foc2 = await focusedUid(page), s2 = await selected(page)
+    check('끝내기 단추 = 모드 꺼짐 + 포커스는 안 돌아옴', !e.cam && foc2 === null && (await activeTag(page)) === 'BODY', { e, foc2, tag: await activeTag(page) })
+    check('끝내기 단추 = 고른 카드도 안 돌아옴', !s2.length, { selected: s2 })
   })
 
   await closeAll()
