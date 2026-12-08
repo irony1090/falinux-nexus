@@ -58,5 +58,6 @@
 - `Board.tsx`: world·under·over = **정적 `will-change: transform`**(React style). `markMoving`은 올리고 풀지 않고 world `data-board-moving` 속성만 붙였다 뗌(시험이 움직이는 중을 읽는 표시). 배경 점 숨김 = 인라인 `opacity: 0`(+`transition: none`), 250ms 뒤 `transition: opacity 0.15s`로 서서히. 장식 배율 묶음(`us`)은 그대로
 - 옛 PF6("늘 걸면 확대 뒤 글자 흐림")은 지금 폰에서 안 생김 — 사용자 "글자 선명해"
 - 확인(`fixtest2`): C1~C5 43/43(기대값 새로), 시작 몰림 V1 수준(phone 1~4개), 한 손가락 놓기 0, 배율 바뀐 놓기는 카드 새 배율 다시 그림(17개)·점 복귀가 남음(폰에선 안 깜빡), 레이어 사라짐 phone 0·PC 2~14, 핀치 중 기준선 같음, 회귀 통과
+- (12-08 덧붙임: 터치 기기는 배율 0.75 미만에서 세 층을 올리지 않음 — 늘 올리면 낮은 배율에서 정지 깜빡임 → `REF-rest-flicker.md`)
 - 규칙(재발 방지): **보드 층의 will-change를 움직임에 맞춰 켜고 끄지 않는다**(시작·멈춤마다 레이어가 생기고 합쳐져 터미널까지 다시 래스터). 움직이는 중 판정이 필요하면 `data-board-moving`
 - 커밋 `79b5de4`·머지 `e3956e5`, 빌드 `261207-pinchrel`

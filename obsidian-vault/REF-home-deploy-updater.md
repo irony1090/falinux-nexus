@@ -8,6 +8,19 @@
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
+
+## 12-08 밤 위치 판 포커스·각도 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261208-focus/`(파일 169개, 50M): `build/261208-focus-win`의 `supervisor.exe`(태그 `SUPERVISOR-FOCUS-261208`) · `worker.exe`(`WORKER-FOCUS-261208`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B_YxQ6VV.js` = test3용 `build/261208-focus`와 같음) + `261208-layer`의 `steps.json`·`nexus-steps/` 그대로. updater·deskmove 제외
+- 내용 = **커밋 전 작업 트리**(dev `3c0c0f8` + 미커밋, 뒤에 그대로 커밋 `fix/desk-focus` -> master 태그 `supervisor-261208-focus`): MF2(위치 판 포커스) + 포커스 리팩토링 `deskFocus.ts` · 두 번 탭 끌기 각도 35° (`REF-desk-1208.md` "MF2" "구현"). **프론트만, 마이그레이션·env 없음**. 사용자 "우선 build 파일부터" -> 커밋보다 먼저 만듦(커밋·master 머지·태그는 뒤에)
+- **결과(12-08 밤)**: 사용자 집 서버 배포 끝. 공개 `index.html` = `index-B_YxQ6VV.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-B85pXMbu.js` = `text/html`(갈아치우기) — Claude가 curl로 확인. test3 = 12-08 밤 사용자 "test3 교체" -> `build/CURR/{desk,worker}` -> `261208-focus`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-B_YxQ6VV.js` · worker 다시 붙음(집 서버) · 로그 오류 0
+## 12-08 저녁 모드 포커스·정지 깜빡임 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261208-layer/`(파일 169개, 50M): `build/261208-layer-win`의 `supervisor.exe`(태그 `SUPERVISOR-LAYER-261208`) · `worker.exe`(`WORKER-LAYER-261208`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B85pXMbu.js`) + `261208-panel`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master `4f6031a`(태그 `supervisor-261208-layer`): MF1(모드 포커스, `REF-desk-1208.md`) · 폰 정지 깜빡임 고침(터치 기기 75% 미만 레이어 없음, `REF-rest-flicker.md`). **프론트만, 마이그레이션·env 없음**
+- 사용자 "지금 작업된 곳까지 집서버에 바로 배포해보고 직접 사용" -> 깜빡임 회귀 시험(칸)이 끝나기 전에 만듦
+- test3 = 12-08 저녁 사용자 "test3도 업데이트해줘" -> `build/261208-layer` 빌드, `build/CURR/{desk,worker}` -> `261208-layer`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-B85pXMbu.js` · worker 다시 붙음 · 로그 오류 0
+- **결과(12-08 저녁)**: 사용자 배포 끝. 공개 `index.html` = `index-B85pXMbu.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-CDmAZ9xS.js` = `text/html`(갈아치우기) — Claude가 curl로 확인
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-B85pXMbu.js`(nexus·direct), 직전 `index-CDmAZ9xS.js` = `text/html`
+
 ## 12-08 오후 탁자 손질 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261208-panel/`(파일 169개, 50M): `build/261208-panel-win`의 `supervisor.exe`(태그 `SUPERVISOR-PANEL-261208`, 작업P 뒤라 이름 바꾸기 없음) · `worker.exe`(`WORKER-PANEL-261208`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-CDmAZ9xS.js` = test3용 `build/261208-panel`와 같음) + `261207-spots`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master `f4a6325`(태그 `supervisor-261208-panel`): 집 서버 지금(`261207-spots` = `161141a`) 이후 = 탁자 손질 12-08(위치 판·PC 키 흐름·키보드 기억 폭별·탁자 이름 바꾸기/지우기·휠 가속·DECIDE_PX 16) → `INDEX-desk-1208.md`. **프론트만, 서버 코드·마이그레이션·env 추가 없음**

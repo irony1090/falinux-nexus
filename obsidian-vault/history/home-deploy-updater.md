@@ -9,3 +9,9 @@
 ## 2026-12-08 오후 탁자 손질 묶음
 - 사용자 "마감 vault 정리. 커밋 머지(master에 태그까지). 그리고 test3와 집서버 빌드까지" -> 커밋 `e0c1b71` -> dev `50c04c1` -> master `f4a6325` + 태그 `supervisor-261208-panel` -> 빌드 `261208-panel`·`-win` -> test3 교체(8013 `index-CDmAZ9xS.js`, worker 다시 붙음·오류 0) -> 묶음 `home-update/261208-panel`(steps 승계, diff 같음). 업로드·배포 = 사용자 대기
 - 12-08 오후: 사용자 "집서버 업데이트했어" -> Claude curl 확인: nexus·direct 공개 `index.html` = `index-CDmAZ9xS.js`, 새 js 200 `text/javascript`, 직전 `index-BYroRkL3.js` = `text/html`
+
+## 2026-12-08 저녁 모드 포커스·정지 깜빡임 묶음
+- 커밋 `3c3116a`(MF1)·`278a36a`(레이어 배율 기준) -> dev `3c0c0f8` -> master `4f6031a` + 태그 `supervisor-261208-layer`(시험 칸이 도는 중이라 별도 작업 트리에서 머지, 메인 작업 트리는 `fix/mode-focus-layer`에 둠) -> 빌드 `261208-layer-win` -> 묶음 `home-update/261208-layer`. 업로드·배포 = 사용자 대기
+- 12-08 저녁: 사용자 "집서버 업데이트했고 test3도 업데이트해줘" -> curl 확인(nexus·direct `index-B85pXMbu.js`, 직전 = `text/html`) · test3 `261208-layer` 빌드·교체(8013 200, worker 다시 붙음, 오류 0)
+
+- 12-08 밤: 사용자 "집서버 배포했어"(`261208-focus`, 커밋 전 작업 트리) -> curl 확인(nexus·direct `index-B_YxQ6VV.js`, 직전 `index-B85pXMbu.js` = `text/html`). test3 교체(8013 `index-B_YxQ6VV.js`, worker 다시 붙음, 오류 0)
