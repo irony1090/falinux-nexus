@@ -2,6 +2,7 @@
 
 > 이력 → `history/kb-cam-memo.md` / 현재 진행 → `CURRENT.md` / 키보드 맞춤 바탕(N7·`keyboardFit`) = `REF-react-rework-f6.md` · 모드 포커스(작업K `keepKeyboardCam`) = `REF-desk-1207.md` · 반복 주제 = `REF-mobile-viewport.md`
 
+> **12-08 KQ0~KQ2(큰 화면에서도 기억) 결정, 구현 전 — 작업Q(위치 판)와 한 브랜치** → `REF-cam-spots.md` "구현 계획"
 > 12-07 마감(`INDEX-desk-1207.md`) · 커밋 `9c88b38`·머지 `a7b4acc`(브랜치 `feat/kb-cam-memory`, push 안 함)
 
 ## 무엇
@@ -21,6 +22,9 @@
 | 확인 3(화면 밖 기억) | 기억한 자리에서 카드가 보이는 영역(키보드·키 줄 위)과 48px(카드가 더 작으면 카드 크기) 미만으로 겹치면 그때만 자동 맞춤, 기억은 남김. 저장도 같은 조건 |
 | 확인 4(터미널 아닌 입력칸) | 작은 화면(폭 600 미만)만. 띄우기 방식 터미널은 저장·적용 안 함 |
 | 확인 5(기억 개수) | 최근 100장, 오래된 것부터 지움 |
+| KQ0(화면 폭 조건, 12-08) | 폭 600 미만 조건을 뺌 — 키보드가 뜨는 기기 구분은 보드 N7 열림 판정(`pointer: coarse` + 높이 120 넘게 줄어듦)이 이미 함. Fold 8 펼친 화면 신고. 확인 4(터미널 아닌 입력칸)도 같이 모든 화면으로 |
+| KQ1(기억 없을 때 큰 화면, 12-08) | 그대로 = 터미널은 카메라 안 움직임(자동 맞춤 없음) |
+| KQ2(접은·펼친 화면 기억, 12-08) | 따로 저장 = 카드 × 화면 폭(조율 2를 대신함) |
 
 ## 저장 모양
 `{ "<카드 id>": { s, ox, oy, w, h, vw, t } }` — s = 배율 · ox·oy = 카드 왼쪽 위 끝의 화면 px(보드 영역 기준, **oy는 보이는 영역 위 끝 기준** = iOS에서 화면이 밀려도 따라감) · w·h = 저장 때 카드 크기(보드 단위) · vw = 화면 폭 · t = 저장 시각
@@ -46,3 +50,8 @@
 ## 시험
 - 12-07 결과: typecheck·vitest 324 · `ONLY=memo` 전체 한 번 140/143(실패 2 = J3 환경 `ERR_NETWORK_CHANGED`·J12 포커스 항목, 건너뜀 1 = 100장 상한은 단위 시험) -> J3만 다시 통과, J12는 포커스 항목을 기록으로 바꿔 통과 · 회귀 f6-keyboard cam 100/101(기존 건너뜀 1)·float 143/143·나머지 묶음 통과 · f6-gesture G,K 148/148 · f7 phone 38/38
 - 단위 `kbCamMemo.test.ts` 7 · 화면 `scripts/check/f6-memo.mjs`(묶음 `memo`, `f6-keyboard.mjs`에 등록: J1 기억 ~ J11 보이는 영역 밖 · J12 머리 띠 끌기, `MEMO_STEPS=J3,J12` = 그 단계만). 실행 = `ONLY=memo node scripts/check/f6-keyboard.mjs`
+
+## 구현(12-08, `feat/spot-panel`)
+- `Table.tsx` `kbTarget`: `memo` 조건에서 `v.w < SMALL_W` 뺌(KQ0). `keyboardFit`: 기억 있으면 그것, 없으면 터미널 + 폭 600 미만만 `containCam`, 큰 화면 터미널 = `null`(KQ1), 터미널 아닌 입력칸 = `undefined`
+- `kbCamMemo.ts`: 저장 키 `memoKey(id, vw)` = `id@반올림폭`(KQ2). `keysOf` = 그 폭의 키들(±1px 이웃 + 예전 키 `id`는 **안의 vw가 그 폭일 때만**). 저장하면 그 폭의 옛 키를 새 키로 대신. `dropKbCam(id, vw?)` = 폭을 주면 그 폭만(머리 띠 두 번), 안 주면 모든 폭(카드 크기 바뀜)
+- 찾음(시험 칸이 코드 읽기로): 처음엔 `keysOf`가 예전 키를 폭과 상관없이 넣어, 편 화면에서 저장·지우면 접은 화면의 예전 기억이 지워졌음 -> vw 확인 추가 + 단위 시험
