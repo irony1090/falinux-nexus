@@ -13,6 +13,7 @@
 - 내용 = master `f4a6325`(태그 `supervisor-261208-panel`): 집 서버 지금(`261207-spots` = `161141a`) 이후 = 탁자 손질 12-08(위치 판·PC 키 흐름·키보드 기억 폭별·탁자 이름 바꾸기/지우기·휠 가속·DECIDE_PX 16) → `INDEX-desk-1208.md`. **프론트만, 서버 코드·마이그레이션·env 추가 없음**
 - test3 = 12-08 오후 `build/CURR/{desk,worker}` -> `261208-panel`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-CDmAZ9xS.js` · worker 다시 붙음(집 서버로, rank 0 의도) · 로그 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CDmAZ9xS.js`(nexus·direct), 직전 `index-BYroRkL3.js` = `text/html`(갈아치우기). 배포 전 공개 = `index-BYroRkL3.js`(12-08 오후 확인)
+- **결과(12-08 오후)**: 사용자 배포 끝. 공개 `index.html` = `index-CDmAZ9xS.js`(nexus·direct) · 새 js = 200 `text/javascript` · 직전 `index-BYroRkL3.js` = `text/html`(갈아치우기) — Claude가 curl로 확인
 
 ## 12-07 저녁 화면 글자 등록 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261207-spots/`(파일 169개, 50M): `build/261207-spots-win`의 `desk.exe` -> **`supervisor.exe`**(태그 `DESK-SPOTS-261207`) · `worker.exe`(`WORKER-SPOTS-261207`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BYroRkL3.js` = test3용 `build/261207-spots`와 같음) + `261207-pinchrel`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외

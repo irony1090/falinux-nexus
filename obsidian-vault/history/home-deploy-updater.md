@@ -8,3 +8,4 @@
 
 ## 2026-12-08 오후 탁자 손질 묶음
 - 사용자 "마감 vault 정리. 커밋 머지(master에 태그까지). 그리고 test3와 집서버 빌드까지" -> 커밋 `e0c1b71` -> dev `50c04c1` -> master `f4a6325` + 태그 `supervisor-261208-panel` -> 빌드 `261208-panel`·`-win` -> test3 교체(8013 `index-CDmAZ9xS.js`, worker 다시 붙음·오류 0) -> 묶음 `home-update/261208-panel`(steps 승계, diff 같음). 업로드·배포 = 사용자 대기
+- 12-08 오후: 사용자 "집서버 업데이트했어" -> Claude curl 확인: nexus·direct 공개 `index.html` = `index-CDmAZ9xS.js`, 새 js 200 `text/javascript`, 직전 `index-BYroRkL3.js` = `text/html`
