@@ -138,7 +138,10 @@ function Desk() {
   const hold = useStore(keyHoldStore)
   const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
-  useEffect(() => bindModeFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam() }), []) // 작업K: 모드 들어가면 포커스 해제
+  const selNow = useRef(sel)
+  selNow.current = sel
+  // 작업K·MF1: 모드 들어가면 포커스·고른 카드 해제, 폰 키보드가 열려 있었을 때만 나올 때 둘 다 되돌림
+  useEffect(() => bindModeFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), pick: () => selNow.current, setPick: setSel }), [])
   useEffect(watchModeKeys, [])
   useEffect(() => {
     if (!camMode.on && !selMode.on) return
