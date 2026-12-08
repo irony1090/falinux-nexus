@@ -12,6 +12,7 @@ import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHo
 import { camModeStore, clearPicks, deskMode, keyHoldStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore, toggleSpotPanel } from '../camSpots'
+import { keepFocus } from '../deskFocus'
 import { useCardTitle } from '../useCardTitle'
 
 // 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 위치(관리 탁자 = 전체) | 카메라] · 축소 지도 · 50% 아래 이름표.
@@ -47,40 +48,13 @@ export function zoomTo(h: BoardHandle | null, s: number, instant = false) {
 export { camModeStore, type CamMode }
 const BACK_MAX = 10
 const patchMode = (p: Partial<CamMode>) => camModeStore.set({ ...camModeStore.get(), ...p })
-// refocus = 탁자 메뉴로 켬: 메뉴를 연 오른쪽 클릭이 뺏은 포커스를 원래 포커스로 넘김(모드에서 나올 때 되돌림, 작업K)
-// 켜면 다른 모드는 꺼짐(K3(서로 바꾸기)), 끄면 그 모드일 때만 기본으로
-const setModeOf = (m: Exclude<DeskMode, 'normal'>) => (on: boolean, refocus = false) => {
-  if (on) setDeskMode(m, refocus ? takeLost() : null)
+// 켜면 다른 모드는 꺼짐(K3(서로 바꾸기)), 끄면 그 모드일 때만 기본으로. 포커스 규칙은 deskFocus.ts
+const setModeOf = (m: Exclude<DeskMode, 'normal'>) => (on: boolean) => {
+  if (on) setDeskMode(m)
   else if (deskMode() === m) setDeskMode('normal')
 }
 export const setCamMode = setModeOf('cam')
 export const setSelMode = setModeOf('sel')
-// 바탕 오른쪽 클릭(메뉴)이 카드 안 포커스를 body로 뺏음 -> 마우스로 방금(LOST_MS 안) 빠진 카드 안 포커스 = 모드에서 나올 때 되돌릴 곳
-const LOST_MS = 5000
-let lost: { el: HTMLElement; t: number } | null = null
-let mouseDown = false
-function takeLost() {
-  const l = lost
-  lost = null
-  return l && l.el.isConnected && performance.now() - l.t < LOST_MS ? l.el : null
-}
-function watchLost(): () => void {
-  const down = (e: PointerEvent) => void (mouseDown = e.pointerType === 'mouse')
-  const out = (e: FocusEvent) => {
-    const t = e.target
-    if (t instanceof HTMLElement && !e.relatedTarget && t.closest('[data-board-item]')) lost = mouseDown ? { el: t, t: performance.now() } : null
-  }
-  const inn = () => void (lost = null)
-  window.addEventListener('pointerdown', down, true)
-  document.addEventListener('focusout', out, true)
-  document.addEventListener('focusin', inn, true)
-  return () => {
-    window.removeEventListener('pointerdown', down, true)
-    document.removeEventListener('focusout', out, true)
-    document.removeEventListener('focusin', inn, true)
-  }
-}
-const keepFocus = (e: { preventDefault(): void }) => e.preventDefault() // 단추가 포커스를 가져가지 않음(켤 때 원래 포커스를 기억, 끌 때 되돌릴 자리를 비워 둠)
 export const armArea = (arm: boolean) => patchMode({ arm })
 // Alt 누르는 동안의 일시 카메라 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
 const altHeld = (k: KeyHold) => k.key === 'alt' && k.held
@@ -349,7 +323,6 @@ export function CamFrame() {
   const hold = useStore(keyHoldStore)
   const alt = hold.key === 'alt' && hold.used
   const [hint, setHint] = useState(false)
-  useEffect(watchLost, [])
   useEffect(() => {
     if (!on && !sel) return
     setHint(true)

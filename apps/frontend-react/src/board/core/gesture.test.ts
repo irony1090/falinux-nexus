@@ -590,7 +590,7 @@ describe('gesture 카메라 모드', () => {
     expect(g.log.some((x) => x.startsWith('dblTap'))).toBe(false)
   })
 
-  it('두 번 탭 후 세로(20° 안)로 끌기 = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
+  it('두 번 탭 후 세로(35° 안)로 끌기 = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
     const g = setup(cam())
     dbl(g, g.card)
     g.move(53, 67)
@@ -777,7 +777,7 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     expect(g.log.some((x) => x.startsWith('dblTap'))).toBe(false)
   })
 
-  it('위아래(20° 안) = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
+  it('위아래(35° 안) = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
     const g = setup({ dblRect: () => true })
     dbl(g, g.bg)
     g.move(52, 70, g.bg)
@@ -785,6 +785,20 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     g.up(120, 90, g.bg)
     expect(g.zooms.length).toBe(2)
     expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
+  })
+
+  it('경계 35°: 세로에서 30° 비스듬히 = 확대, 40° = 사각형(12-08 20° -> 35°)', () => {
+    const at = (deg: number) => [50 + 20 * Math.sin((deg * Math.PI) / 180), 50 + 20 * Math.cos((deg * Math.PI) / 180)] as const
+    const z = setup({ dblRect: () => true })
+    dbl(z, z.bg)
+    z.move(...at(30), z.bg)
+    expect(z.zooms.length).toBe(1)
+    expect(z.log.some((x) => x.startsWith('pick'))).toBe(false)
+    const r = setup({ dblRect: () => true, canHold: () => true })
+    dbl(r, r.bg)
+    r.move(...at(40), r.bg)
+    expect(r.zooms).toEqual([])
+    expect(r.log.some((x) => x.startsWith('pick:'))).toBe(true)
   })
 
   it('16px 전에는 정하지 않음, 끌지 않고 떼면 dblTap', () => {

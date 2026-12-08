@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { bindSpotDesk, closeSpotPanel, openSpotPanel } from './camSpots'
+import { bindDeskFocus } from './deskFocus'
+import { setDeskMode } from './deskMode'
+
+// node 환경: 포커스만 흉내(activeElement·focus·blur), 창 이벤트는 등록만 받음
+class FakeEl {
+  focus() {
+    doc.activeElement = this
+  }
+  blur() {
+    log.push('blur')
+    if (doc.activeElement === this) doc.activeElement = doc.body
+  }
+}
+const noop = () => {}
+const doc = { body: {}, activeElement: null as object | null, addEventListener: noop, removeEventListener: noop }
+let log: string[] = []
+
+describe('MF2(탁자 포커스 규칙): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림', () => {
+  let pick: string | undefined, kb: boolean, unbind: () => void, unspot: () => void
+  beforeEach(() => {
+    Object.assign(globalThis, { HTMLElement: FakeEl, document: doc, window: { addEventListener: noop, removeEventListener: noop } })
+    doc.activeElement = doc.body
+    log = []
+    pick = undefined
+    kb = false
+    unbind = bindDeskFocus({ kbOpen: () => kb, keepCam: () => void log.push('keepCam'), dropPick: () => void (pick = undefined) })
+    unspot = bindSpotDesk('h1', { board: () => null, notify: noop })
+  })
+  afterEach(() => {
+    setDeskMode('normal')
+    unspot()
+    unbind()
+  })
+
+  it('카메라 모드: 들어가면 둘 다 풀리고, 나와도 안 되돌림(카메라가 터미널로 안 감)', () => {
+    new FakeEl().focus()
+    pick = '7'
+    setDeskMode('cam')
+    expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+    setDeskMode('normal')
+    expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+  })
+
+  it('위치 판: 열면 둘 다 풀리고, 닫아도 안 되돌림', () => {
+    new FakeEl().focus()
+    pick = '7'
+    openSpotPanel()
+    expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+    closeSpotPanel()
+    expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+  })
+
+  it('폰 키보드 열린 채: keepCam이 blur보다 먼저(순서 의존), 나와도 키보드 안 다시 열림', () => {
+    new FakeEl().focus()
+    kb = true
+    setDeskMode('sel')
+    expect(log).toEqual(['keepCam', 'blur'])
+    setDeskMode('normal')
+    expect(doc.activeElement).toBe(doc.body)
+  })
+
+  it('포커스 없이 고른 카드만: 해제만, keepCam·blur 없음', () => {
+    pick = '3'
+    kb = true
+    openSpotPanel()
+    expect(pick).toBeUndefined()
+    expect(log).toEqual([])
+  })
+
+  it('카메라 -> 선택으로 바로 바꾸면 해제는 기본에서 들어갈 때 한 번만', () => {
+    new FakeEl().focus()
+    setDeskMode('cam')
+    pick = '5' // 모드 안에서 고른 것
+    setDeskMode('sel')
+    expect(pick).toBe('5')
+    expect(log).toEqual(['blur'])
+  })
+})

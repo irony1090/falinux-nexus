@@ -62,7 +62,7 @@ const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이�
 // 두 손가락 판정(Q8(판정 고정)): 처음 DECIDE_PX 움직이는 동안 화면은 그대로, 넘으면 거리 변화 > 가운데 점 이동 = 확대·축소만(Q9(확대 중 이동) = 이동 없음), 아니면 이동만. 다 뗄 때까지 고정
 const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 16
 const MOVE_TOL = 8
-const AREA_AXIS = Math.tan((20 * Math.PI) / 180) // 두 번 탭 끌기(카메라 모드·dblRect): 처음 DECIDE_PX 움직임이 세로에서 20° 안 = 확대, 그 밖 = 사각형(뗄 때까지 고정)
+const AREA_AXIS = Math.tan((35 * Math.PI) / 180) // 두 번 탭 끌기(카메라 모드·dblRect): 처음 DECIDE_PX 움직임이 세로에서 35° 안 = 확대(12-08 20° -> 35°, 비스듬히 끌면 사각형이 됐음), 그 밖 = 사각형(뗄 때까지 고정)
 export const WHEEL_GAIN = 0.0022
 const TRACKPAD_GAIN = 0.01, LINE_PX = 16
 const NOTCH_LOG = WHEEL_GAIN * 100 // 마우스 휠 한 칸(100px)의 확대량(log)

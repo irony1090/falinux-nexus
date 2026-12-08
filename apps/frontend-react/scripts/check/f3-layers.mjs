@@ -1,6 +1,7 @@
 // 진단: 배율을 바꾸는 동안 터미널 카드 안에 합성 레이어가 몇 개, 왜 생기는지(CDP LayerTree) + 변형 CSS 비교(src는 안 고침, 페이지에 주입).
 // 환경 = f3-env(임시 DB + desk 5051 + 시험용 worker + vite 5062). 실행: node scripts/check/f3-layers.mjs   결과: scripts/check/out/f3-layers/(run.log·result.json)
 // 환경변수: DEV=phone,pc ROLE=owner,viewer,over VAR=V0,V1,V2,V2b,V3,V4,X2,X3,X4,X5 (골라 실행) TRACE=0 SCROLL=0 CAUSE=0 SETTLE=1(추가: 멈춘 뒤 장식 크기 확인) FLAGS="크롬 인자" TAG=결과 파일 꼬리표 DESK_BIN·WORKER_BIN KEEP=1
+// [12-08] 터치 기기(phone)는 배율 0.75 미만에서 앱이 세 층 will-change를 안 걸음(REF-rest-flicker). phone(cam 0.45, ×2.2)은 한 왕복에 0.75를 두 번 넘음 -> 12-07 결과와 래스터 수가 다름. V4는 0.75 이상에서만 V0과 다름
 // 주의: headless(소프트웨어 래스터)는 흰 칸(타일 지연) 자체를 재현하지 않는다. 여기서 재는 것은 레이어 구성과 래스터 작업량
 // "원인 가르기" = 앱 줌 / world의 transform만 직접 바꿈 / 거기에 앱이 배율마다 바꾸는 것(크기 조절 띠·고름 테두리)을 하나씩 흉내
 import { chromium } from 'playwright-core'
@@ -499,6 +500,7 @@ const pureMove = (v, { wc, pan, zones, ring, origin }) =>
       new Promise((done) => {
         const w = document.querySelector('[data-board-world]')
         const base = w.style.transform
+        const wc0 = w.style.willChange // 앱이 배율에 따라 정한 값(''로 지우면 React가 다시 안 써 줌)
         const m = new DOMMatrixReadOnly(getComputedStyle(w).transform)
         w.style.willChange = wc ? 'transform' : 'auto'
         // 앱이 배율마다 바꾸는 것을 흉내: 크기 조절 띠의 크기(origin이면 왼쪽·위 자리도) / 고름 테두리의 두께(모두 1/배율)
@@ -518,7 +520,7 @@ const pureMove = (v, { wc, pan, zones, ring, origin }) =>
           if (i < steps) requestAnimationFrame(f)
           else {
             w.style.transform = base
-            w.style.willChange = ''
+            w.style.willChange = wc0
             for (const [el, css] of [...zs, ...rs]) el.style.cssText = css
             done()
           }
@@ -534,12 +536,13 @@ async function causeProbe(v, variant) {
   const out = []
   try {
     for (const [name, opt] of [['앱 줌', null], ['transform만 줌(will-change 켬)', { wc: true }], ['transform만 줌(will-change 끔)', { wc: false }], ['transform만 이동(will-change 켬)', { wc: true, pan: true }], ['transform 줌 + 크기 조절 띠 크기 바꿈', { wc: true, zones: true }], ['transform 줌 + 고름 테두리 두께 바꿈', { wc: true, ring: true }], ['transform 줌 + 크기 조절 띠 왼쪽·위 자리 바꿈', { wc: true, origin: true }]]) {
-      // 움직이는 상태의 레이어 id를 먼저 알아냄(will-change를 건 채)
-      if (opt?.wc !== false) await v.page.evaluate(() => (document.querySelector('[data-board-world]').style.willChange = 'transform'))
+      // 움직이는 상태의 레이어 id를 먼저 알아냄(흉내 줌은 will-change를 건 채, 앱 줌은 앱이 정한 값 그대로)
+      const wc0 = await v.page.evaluate(() => document.querySelector('[data-board-world]').style.willChange)
+      if (opt?.wc) await v.page.evaluate(() => (document.querySelector('[data-board-world]').style.willChange = 'transform'))
       await sleep(400)
       const ids = new Set(await holderNow(v))
       const t = await traceZoom(v, ids, opt ? () => pureMove(v, opt) : () => zoomCycles(v, TRACE_CYCLES), ['disabled-by-default-devtools.timeline.invalidationTracking'])
-      await v.page.evaluate(() => (document.querySelector('[data-board-world]').style.willChange = ''))
+      if (opt) await v.page.evaluate((x) => (document.querySelector('[data-board-world]').style.willChange = x), wc0)
       await sleep(700)
       out.push({ name, holder: t.holder, tasks: t.tasks, ms: t.ms, frames: t.frames, byEl: t.byEl, inval: t.inval.slice(0, 25), changed: t.changed })
       log(`    [${v.dev}/${variant}] ${name}: 터미널 화면 레이어 L${t.holder.layers} 래스터 ${t.holder.n}개 ${t.holder.ms}ms / 전체 ${t.tasks}개 ${t.ms}ms, 프레임 ${t.frames}`)
@@ -675,8 +678,9 @@ async function settleCheck(v, role) {
   const after = await read()
   const near = (a, b) => a !== null && Math.abs(a - b) <= 0.5
   const scaled = Math.abs(after.s / before.s - 1) > 0.5
-  const held = scaled && moving.moving && moving.willChange === 'transform' && near(moving.ringCss, before.ringCss) && near(moving.zoneCss, before.zoneCss) // 12-07: 움직이는 중 = data-board-moving, will-change는 늘 transform
-  const fit = scaled && !after.moving && after.willChange === 'transform' && near(after.ringScreen, 2) && near(after.zoneScreen, 32) // 멈춘 뒤: data-board-moving 없음 + will-change는 여전히 transform
+  const wcOk = (x) => x.willChange === (v.dev === 'phone' && x.s < 0.75 ? 'auto' : 'transform') // 12-08: will-change는 배율로만(Board.tsx LAYER_MIN_S)
+  const held = scaled && moving.moving && wcOk(before) && wcOk(moving) && near(moving.ringCss, before.ringCss) && near(moving.zoneCss, before.zoneCss) // 12-07: 움직이는 중 = data-board-moving
+  const fit = scaled && !after.moving && wcOk(after) && near(after.ringScreen, 2) && near(after.zoneScreen, 32) // 멈춘 뒤: data-board-moving 없음
   ;(result.settle ??= []).push({ dev: v.dev, role, held, fit, before, moving, after })
   log(`(추가) [${v.dev}/${role}] 움직이는 동안 묶임 ${held ? 'PASS' : 'FAIL'} · 멈춘 뒤 맞춤 ${fit ? 'PASS' : 'FAIL'} | 전 ${JSON.stringify(before)} | 움직임 ${JSON.stringify(moving)} | 뒤 ${JSON.stringify(after)}`)
 }
