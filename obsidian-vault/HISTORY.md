@@ -8,7 +8,8 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- 없음(다음 = 웹 푸시 조율, 보류 중 → `CURRENT.md`)
+- 폰 정지 깜빡임(12-08 고침·배포 `261208-layer`, 실사용 확인 대기) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
+- 탁자 12-08 마감 뒤 고침: MF1(모드 포커스, 배포됨) · MF2(위치 판 포커스) + 포커스 리팩토링·각도 35°(배포 `261208-focus`) → `history/desk-1208.md` "12-08 저녁" ↔ `REF-desk-1208.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
 - 탁자 손질 12-08(마감: 작업Q 위치 판·큰 화면 키보드 기억·작업 7 탁자 이름·지우기·작업 9 휠 가속·작업 10 DECIDE_PX 16) → `INDEX-desk-1208.md` (desk-1208·cam-spots·kb-cam-memo)

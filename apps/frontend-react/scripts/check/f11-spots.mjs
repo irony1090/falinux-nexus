@@ -717,13 +717,15 @@ async function gQ() {
     await goTo(page, fx, '30,10,1')
     await clickTerm(page, fx, 'Q5')
     check('Q5 (준비) raw 모드', await startRaw(page, uid))
+    const picked0 = await selectedIds(page)
+    check('Q5 (준비) 누른 터미널 카드가 고른 카드(푸른 테두리)', picked0.join() === String(fx.term.id), picked0)
 
     const gOpen = await bytes(page, uid, async () => {
       await holdCA(page)
       await waitUi(page, (v) => v.panel, 2500)
     }, 0)
     check('Q5 터미널 포커스에서 Ctrl+Alt 길게 = 판 열림, 터미널에 간 것 없음', (await ui(page)).panel && gOpen === '', { bytes: gOpen, ...brief(await ui(page)) })
-    check('Q5 판을 열면 터미널 포커스를 풂', (await focusedUid(page)) === null, brief(await ui(page)))
+    check('Q5 판을 열면 터미널 포커스를 풂 + 고른 카드(푸른 테두리)도 풂', (await focusedUid(page)) === null && !(await selectedIds(page)).length, { sel: await selectedIds(page), ...brief(await ui(page)) })
 
     const want = await centerNow(page)
     await noticeGone(page)
@@ -789,26 +791,30 @@ async function gQ() {
     check('Q5 한글 입력 상태 흉내로 B 이동', rb.ok, rb)
     check('Q5 글자는 A·B·C', (await lettersOf(page, fx.hash)).join() === 'A,B,C', await readSpots(page))
 
-    // 닫기와 포커스 되돌리기
-    const ge = await bytes(page, uid, () => page.keyboard.press('Escape'), 0)
+    // 닫아도 포커스·고른 카드를 안 되돌림(MF2(위치 판 포커스))
+    const kEsc = await settleCam(page)
+    const ge = await bytes(page, uid, () => page.keyboard.press('Escape'), 0) // 안에서 0.8초 기다림
     check('Q5 Esc = 판 닫힘 + Esc는 터미널에 안 감(1b 없음)', !(await ui(page)).panel && ge === '', { bytes: ge, ...brief(await ui(page)) })
-    check('Q5 Esc로 닫으면 터미널 포커스 되돌림', (await focusedUid(page)) === uid, { focused: await focusedUid(page) })
-    const gz = await bytes(page, uid, () => page.keyboard.press('KeyZ'), 1)
-    check('Q5 (대조) 돌아온 뒤 친 z는 터미널에 들어감(7a) + Z 등록 안 됨', gz === '7a' && (await spotOf(page, fx.hash, 'Z')) === null, { gz })
+    check('Q5 Esc로 닫으면 포커스를 안 되돌림(body) + 고른 카드 없음 + 카메라 그대로', (await ui(page)).active === 'body' && !(await selectedIds(page)).length && sameCam(kEsc, await settleCam(page)), { sel: await selectedIds(page), before: kEsc, now: await camOf(page), ...brief(await ui(page)) })
+    const gz = await bytes(page, uid, () => page.keyboard.press('KeyZ'), 0)
+    check('Q5 닫은 뒤 친 z는 터미널에 안 들어감(포커스 없음) + Z 등록 안 됨', gz === '' && (await spotOf(page, fx.hash, 'Z')) === null, { gz })
 
     await goTo(page, fx, '30,10,1')
     await clickTerm(page, fx, 'Q5 단추')
+    const gz2 = await bytes(page, uid, () => page.keyboard.press('KeyZ'), 1)
+    check('Q5 (대조) 터미널을 다시 누른 뒤 친 z는 들어감(7a, raw가 살아 있음)', gz2 === '7a', { gz2 })
     await press(page, '[data-spot-btn]')
     await waitUi(page, (v) => v.panel, 2500)
     await sleep(300)
-    check('Q5 [위치] 단추로 열어도 터미널 포커스를 풂', (await ui(page)).panel && (await focusedUid(page)) === null, { focused: await focusedUid(page), ...brief(await ui(page)) })
+    check('Q5 [위치] 단추로 열어도 터미널 포커스·고른 카드를 풂', (await ui(page)).panel && (await focusedUid(page)) === null && !(await selectedIds(page)).length, { focused: await focusedUid(page), sel: await selectedIds(page), ...brief(await ui(page)) })
     const gk = await bytes(page, uid, () => page.keyboard.press('KeyD'), 0)
     check('Q5 단추로 연 판의 글자도 터미널에 안 감 + D 등록', gk === '' && !!(await spotOf(page, fx.hash, 'D')), { bytes: gk, spots: await readSpots(page) })
     await press(page, '[data-spot-close]')
     await waitUi(page, (v) => !v.panel, 2500)
-    await sleep(300)
-    check('Q5 ×로 닫으면 터미널 포커스 되돌림', (await focusedUid(page)) === uid, { focused: await focusedUid(page), ...brief(await ui(page)) })
+    await sleep(800)
+    check('Q5 ×로 닫으면 포커스를 안 되돌림(body) + 고른 카드 없음', !(await ui(page)).panel && (await ui(page)).active === 'body' && !(await selectedIds(page)).length, { focused: await focusedUid(page), sel: await selectedIds(page), ...brief(await ui(page)) })
 
+    await clickTerm(page, fx, 'Q5 바탕 탭') // 아래 검사가 뜻을 가지게 포커스를 다시 만듦
     await holdCA(page)
     await waitUi(page, (v) => v.panel, 2500)
     const bg = await bgPoint(page)
@@ -830,6 +836,48 @@ async function gQ() {
     } else info('Q5: 터미널 가운데가 판에 가려져 "터미널 탭으로 닫기"는 생략')
     await clickTerm(page, fx, 'Q5 정리')
     await stopRaw(page, uid)
+  }, 180_000)
+
+  // 사용자 신고 그대로(12-08): 판에서 옮긴 뒤 닫으면 포커스가 터미널로 돌아가 카메라가 따라갔음
+  await step('Q5b(판에서 옮긴 뒤 안 튐): 터미널 포커스 -> Ctrl+Alt 길게 -> 등록 글자로 이동 -> 닫아도 그 자리', async () => {
+    const fx = await mkFix('f11-nobounce', { term: true })
+    const { uid, id } = fx.term
+    const page = await open()
+    const spots = { A: at(3000, 1600) } // 터미널 카드(64,432 560x320)가 화면 밖이 되는 자리
+    await openSeeded(page, fx, spots, '30,10,1')
+    const offScreen = () =>
+      page.evaluate((sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect()
+        return !!r && (r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight)
+      }, item(id))
+    for (const [how, close] of [
+      ['Esc', () => page.keyboard.press('Escape')],
+      ['×', () => press(page, '[data-spot-close]')],
+      ['[위치] 단추', () => press(page, '[data-spot-btn]')],
+      ['Ctrl+Alt 길게', () => holdCA(page)],
+    ]) {
+      await goTo(page, fx, '30,10,1')
+      await clickTerm(page, fx, `Q5b ${how}`)
+      const f0 = await focusedUid(page), s0 = await selectedIds(page)
+      await holdCA(page)
+      await waitUi(page, (v) => v.panel, 2500)
+      const f1 = await focusedUid(page), s1 = await selectedIds(page)
+      await page.keyboard.press('KeyA')
+      const r = await arrives(page, spots.A)
+      const off = await offScreen() // 카드가 DOM에 있고 화면 밖 = 고른 카드 판정이 비지 않음
+      check(`Q5b ${how} (준비) 터미널 클릭(포커스·푸른 테두리) -> 판(둘 다 풀림) -> A로 이동, 터미널은 화면 밖`, f0 === uid && s0.join() === String(id) && f1 === null && !s1.length && r.ok && off && (await ui(page)).panel, { f0, s0, f1, s1, arrive: r.ok, off })
+      const before = await settleCam(page)
+      await close()
+      await waitUi(page, (v) => !v.panel, 2500)
+      await sleep(800)
+      const after = await camOf(page), s = await selectedIds(page), v = await ui(page)
+      check(`Q5b ${how}로 닫고 0.8초 뒤: 카메라 = 닫기 직전 그대로(터미널로 안 감) + 포커스 body + 고른 카드 없음`, !v.panel && sameCam(before, after) && v.active === 'body' && !s.length, { before, after, sel: s, ...brief(v) })
+    }
+    const k = await settleCam(page)
+    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), uid)
+    await sleep(800)
+    const k2 = await settleCam(page)
+    check('(대조) Q5b 이 자리에서 터미널에 포커스를 주면 카메라가 터미널로 감(위 검사가 옛 동작을 잡는 자리)', !sameCam(k, k2), { before: k, after: k2 })
   }, 180_000)
 
   await step('Q6(Shift 표시): 누르는 동안 켜지고 안내가 바뀜', async () => {
@@ -955,12 +1003,18 @@ async function gQ() {
     check('Q8 (준비) 다른 카드 선택', await selectCard(page, other), await selectedIds(page))
     await holdCA(page)
     await waitUi(page, (v) => v.panel, 2500)
+    check('Q8 판을 열면 고른 카드(푸른 테두리)를 풂', !(await selectedIds(page)).length, await selectedIds(page))
     await chord(page, 'Digit2')
     await sleep(600)
     const d = await ui(page)
     check('Q8 판에서 Ctrl+Alt+2 = 판 닫힘 + 같은 카드로 이동', !d.panel && !d.gauge && (await selectedIds(page)).join() === byDigit.join(), { ...brief(d), sel: await selectedIds(page), want: byDigit })
 
-    // 카드 이동(화살표) + 터미널에서 연 판
+    // 카드 이동(화살표): 판을 열면 고른 카드가 풀리므로 출발점 = 화면 가운데(610,390). 첫 카드를 골라 뒀어도 오른쪽 = 셋째 카드(고른 카드 기준이면 둘째)
+    await goTo(page, fx, '30,10,1')
+    await chord(page, 'ArrowRight')
+    await sleep(600)
+    const byCenter = await selectedIds(page)
+    check('Q8 (대조) 고른 카드 없이 판 없이 Ctrl+Alt+→ = 화면 가운데 기준(셋째 카드)', byCenter.join() === String(fx.folders[2]), { sel: byCenter, want: fx.folders[2] })
     await goTo(page, fx, '30,10,1')
     check('Q8 (준비) 첫 카드 선택', await selectCard(page, fx.folders[0]), await selectedIds(page))
     await holdCA(page)
@@ -968,7 +1022,7 @@ async function gQ() {
     await chord(page, 'ArrowRight')
     await sleep(600)
     const a = await ui(page)
-    check('Q8 판에서 Ctrl+Alt+→ = 판 닫힘 + 오른쪽 카드 선택', !a.panel && (await selectedIds(page)).join() === String(fx.folders[1]), { ...brief(a), sel: await selectedIds(page), want: fx.folders[1] })
+    check('Q8 판에서 Ctrl+Alt+→ = 판 닫힘 + 화면 가운데 기준 오른쪽 카드(셋째)', !a.panel && (await selectedIds(page)).join() === byCenter.join(), { ...brief(a), sel: await selectedIds(page), want: byCenter })
 
     await goTo(page, fx, '30,10,1')
     await clickTerm(page, fx, 'Q8 터미널 이동')
@@ -979,7 +1033,8 @@ async function gQ() {
     const gm = await bytes(page, uid, () => chord(page, 'ArrowUp'), 0)
     const m = await ui(page)
     check('Q8 터미널에서 연 판의 Ctrl+Alt+↑ = 판 닫힘 + 터미널에 안 감', !m.panel && gm === '', { bytes: gm, ...brief(m) })
-    check('Q8 그때 카드 이동 동작(선택이 바뀜)', (await selectedIds(page)).join() !== sel0.join(), { before: sel0, now: await selectedIds(page) })
+    // 화면 가운데에서 위 = 둘째 카드(터미널 카드가 남아 있었다면 첫 카드)
+    check('Q8 그때 카드 이동 = 화면 가운데 기준 위쪽 카드(둘째)', !sel0.length && (await selectedIds(page)).join() === String(fx.folders[1]), { before: sel0, now: await selectedIds(page), want: fx.folders[1] })
     await goTo(page, fx, '30,10,1')
     await clickTerm(page, fx, 'Q8 정리')
     await stopRaw(page, uid)
@@ -1009,7 +1064,7 @@ async function gQ() {
     await page.keyboard.press('Escape')
     await waitUi(page, (v) => !v.panel, 2500)
     await sleep(300)
-    check('Q8 Esc로 닫으면 포커스가 입력칸으로', (await ui(page)).active === 'f11-input' && (await inputValue(page)) === '', { value: await inputValue(page), ...brief(await ui(page)) })
+    check('Q8 Esc로 닫아도 포커스를 입력칸으로 안 되돌림(body)', (await ui(page)).active === 'body' && (await inputValue(page)) === '', { value: await inputValue(page), ...brief(await ui(page)) })
     // 판이 열린 채 입력칸에 focus가 들어가면 판 닫힘(의도한 동작)
     await page.evaluate(() => document.activeElement?.blur())
     check('Q8 (준비) 판 열림', await openPanel(page))
@@ -1346,7 +1401,10 @@ async function gQ() {
     check('Q14 떼면 선택 모드 [data-sel-pill]', m.sel && !m.gauge, brief(m))
     check('Q14 터미널에 간 것 없음', g === '', g)
     const ge = await bytes(page, uid, () => page.keyboard.press('Escape'), 0)
-    check('Q14 Esc = 선택 모드 끝, 포커스가 터미널로', ge === '' && !(await ui(page)).sel && (await focusedUid(page)) === uid, { bytes: ge, focused: await focusedUid(page), ...brief(await ui(page)) })
+    // MF1(모드 포커스)·MF2(위치 판 포커스): 모드에서 나와도 포커스·고른 카드(푸른 테두리)를 안 되돌림 -> 뒤 검사는 터미널을 다시 누름
+    const ringed = await page.evaluate(() => [...document.querySelectorAll('[data-board-item]')].filter((el) => [...el.children].some((c) => c.style.borderStyle === 'solid' && c.style.pointerEvents === 'none' && !c.hasAttribute('data-board-mark') && c.style.borderColor !== 'transparent')).length)
+    check('Q14 Esc = 선택 모드 끝, 포커스 안 돌아옴(body)·고른 카드 없음', ge === '' && !(await ui(page)).sel && (await ui(page)).active === 'body' && ringed === 0, { bytes: ge, ringed, ...brief(await ui(page)) })
+    await clickTerm(page, fx, 'Q14 다시')
 
     // 다 찬 뒤 글자 = 취소 + 대문자 입력
     let full, mid
@@ -1379,6 +1437,7 @@ async function gQ() {
     check('Q14 터미널 Alt = 지금처럼 떼기 전(1.05초)에 카메라 모드', a10.cam && !a10.gauge, brief(a10))
     await page.keyboard.press('Escape')
     await waitUi(page, (v) => !v.cam, 2000)
+    await clickTerm(page, fx, 'Q14 raw 끝내기')
     await stopRaw(page, uid)
 
     // 입력칸
@@ -1397,7 +1456,7 @@ async function gQ() {
     check('Q14 입력칸 Shift 1초: ready·아직 아님 -> 떼면 선택 모드', i10.gauge === 'shift' && i10.ready && !i10.sel && !!on, { held: brief(i10), after: brief(await ui(page)) })
     await page.keyboard.press('Escape')
     await waitUi(page, (v) => !v.sel, 2000)
-    check('Q14 선택 모드를 끄면 포커스가 입력칸으로', (await ui(page)).active === 'f11-input', brief(await ui(page)))
+    check('Q14 선택 모드를 꺼도 포커스는 입력칸으로 안 돌아옴(body)', (await ui(page)).active === 'body', brief(await ui(page)))
     await clearInput(page)
 
     // 입력 중이 아니면 다 차는 순간

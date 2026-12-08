@@ -14,7 +14,8 @@ import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
 import { camActive, CamFrame, camModeStore, camStore, fitAllOn, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
 import { SpotPanel } from '../feature/desk/component/SpotPanel'
-import { addPicks, bindModeFocus, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
+import { bindDeskFocus } from '../feature/desk/deskFocus'
+import { addPicks, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
 import { TransferPill } from '../feature/device/TransferPill'
@@ -138,10 +139,8 @@ function Desk() {
   const hold = useStore(keyHoldStore)
   const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
-  const selNow = useRef(sel)
-  selNow.current = sel
-  // 작업K·MF1: 모드 들어가면 포커스·고른 카드 해제, 폰 키보드가 열려 있었을 때만 나올 때 둘 다 되돌림
-  useEffect(() => bindModeFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), pick: () => selNow.current, setPick: setSel }), [])
+  // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
+  useEffect(() => bindDeskFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
   useEffect(watchModeKeys, [])
   useEffect(() => {
     if (!camMode.on && !selMode.on) return
@@ -404,8 +403,8 @@ function Desk() {
     else if (item === 'zone-settings') {
       const z = zoneAt(at)
       if (z) openZoneSettings(z.id)
-    } else if (item === 'camera') setCamMode(!camModeStore.get().on, true)
-    else if (item === 'select') setSelMode(!selModeStore.get().on, true)
+    } else if (item === 'camera') setCamMode(!camModeStore.get().on)
+    else if (item === 'select') setSelMode(!selModeStore.get().on)
     else if (item === 'fit') {
       const b = bounds([...shown, ...desk.zones])
       if (b) board.current?.show(b, 1)
