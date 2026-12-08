@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { attachGestures, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
+import { attachGestures, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
 
 // GP1(판정 엔진) 상태 기계 검사. DOM 없이 가짜 요소로: closest는 쉼표 목록 중 `[속성]`·태그 이름 꼴만 본다
 class FakeEl {
@@ -388,7 +388,7 @@ describe('gesture GT1(탁자 위 창 안 보드)', () => {
 
   // 휠-C(카드 위 Ctrl+휠): capture 단계에서 먼저 받아 탁자 확대(카드 안 요소가 휠을 멈춰도)
   const wheel = (target: unknown, ctrlKey: boolean, altKey = false) => {
-    const e = { target, ctrlKey, altKey, deltaMode: 0, deltaY: 100, deltaX: 0, clientX: 10, clientY: 10, stopped: false, preventDefault: () => {}, stopPropagation: () => void (e.stopped = true) }
+    const e = { target, ctrlKey, altKey, deltaMode: 0, deltaY: 100, deltaX: 0, timeStamp: 0, clientX: 10, clientY: 10, stopped: false, preventDefault: () => {}, stopPropagation: () => void (e.stopped = true) }
     return e
   }
   it('Ctrl+휠: 카드 안에서는 capture에서 확대하고 멈춤 / 창 안·Ctrl 없음은 capture가 안 받음', () => {
@@ -412,7 +412,33 @@ describe('gesture GT1(탁자 위 창 안 보드)', () => {
     const e = wheel(inner, false, true)
     g.fire('wheel:c', e as unknown as Ev)
     expect(e.stopped).toBe(true)
-    expect(g.zooms[0]).toBeCloseTo(Math.exp(-100 * wheelGain({ ctrlKey: false, deltaMode: 0, deltaY: 100 })))
+    expect(g.zooms[0]).toBeCloseTo(1 / 1.08) // 한 칸만 = 약 8%(WA1)
+  })
+  // 작업 9 휠 가속(WA1~WA3)
+  it('휠 가속: 한 칸 = 8%, 빠르게 연달아 = 점점 커져 최대 30%, 방향 바뀜·쉼 = 처음부터', () => {
+    const a = wheelAccel()
+    expect(Math.exp(a(100, 0))).toBeCloseTo(1.08)
+    expect(Math.exp(a(100, 1000))).toBeCloseTo(1.08) // 1초에 한 칸 = 그대로
+    const fast = wheelAccel(), steps = [0, 30, 60, 90, 120, 150].map((t) => fast(100, t))
+    steps.slice(1).forEach((v, i) => expect(v).toBeGreaterThanOrEqual(steps[i]))
+    expect(Math.exp(steps[5])).toBeCloseTo(1.3)
+    expect(Math.exp(fast(-100, 170))).toBeCloseTo(1 / 1.08) // 방향 바뀜
+    const rest = wheelAccel()
+    ;[0, 30, 60, 90].forEach((t) => rest(100, t))
+    expect(Math.exp(rest(100, 400))).toBeCloseTo(1.08) // 0.25초 넘게 쉼
+  })
+  it('WT2: Ctrl+마우스 휠 한 칸이 53으로 와도 가속 규칙(핀치 아님)', () => {
+    const g = setup()
+    const inner = new FakeEl({}, new FakeEl({ 'data-board-ui': '' }, g.card))
+    g.fire('wheel:c', { ...wheel(inner, true), deltaY: 53 } as unknown as Ev)
+    expect(g.zooms[0]).toBeCloseTo(Math.exp(-53 * Math.log(1.08) / 100))
+  })
+  it('터치패드 핀치(작은 Ctrl+휠)는 가속 없이 그대로', () => {
+    const g = setup()
+    const inner = new FakeEl({}, new FakeEl({ 'data-board-ui': '' }, g.card))
+    const e = { ...wheel(inner, true), deltaY: 4 }
+    g.fire('wheel:c', e as unknown as Ev)
+    expect(g.zooms[0]).toBeCloseTo(Math.exp(-4 * wheelGain({ ctrlKey: true, deltaMode: 0, deltaY: 4 })))
   })
   // Q6(두 손가락 끌기 관성): 두 손가락으로 끌다 거의 같이 뗌 = 가운데 점 속도로 관성 / Q7(확대 중 관성): 배율이 바뀌던 중이면 0
   it('두 손가락으로 끌다 같이 뗌 = 관성 있음', () => {
@@ -463,7 +489,7 @@ describe('gesture GT1(탁자 위 창 안 보드)', () => {
     expect(g.log).toContain('pan')
     expect(g.zooms).toEqual([])
   })
-  it('판정 전(10px 안) 움직임은 화면을 안 움직이고, 정해지는 순간 시작부터의 움직임을 한 번에', () => {
+  it('판정 전(DECIDE_PX 16 안) 움직임은 화면을 안 움직이고, 정해지는 순간 시작부터의 움직임을 한 번에', () => {
     const g = setup()
     g.down(10, 10, g.bg)
     g.down(50, 10, g.bg, 2)
@@ -472,8 +498,8 @@ describe('gesture GT1(탁자 위 창 안 보드)', () => {
     g.move(54, 10, g.bg, 2)
     expect(g.log).toEqual(['down', 'pressStart:-', 'pressEnd'])
     vi.advanceTimersByTime(16)
-    g.move(22, 10, g.bg)
-    g.move(62, 10, g.bg, 2)
+    g.move(28, 10, g.bg)
+    g.move(68, 10, g.bg, 2)
     expect(g.log).toEqual(['down', 'pressStart:-', 'pressEnd', 'pan'])
   })
   it('핀치 시작 뒤 첫 움직임이 늦게 와도 반쪽 상태(한 손가락만 움직임)로 판정하지 않음', () => {
@@ -555,11 +581,11 @@ describe('gesture 카메라 모드', () => {
   it('두 번 탭 후 옆으로 끌기 = 영역 그리기(확대 없음), 뗄 때 rectEnd', () => {
     const g = setup(cam())
     dbl(g, g.card)
-    g.move(65, 55)
+    g.move(68, 55)
     g.move(150, 120)
     g.up(150, 120)
     expect(g.zooms).toEqual([])
-    expect(g.log).toContain('rect:15,5')
+    expect(g.log).toContain('rect:18,5')
     expect(g.log).toContain('rectEnd:100,70')
     expect(g.log.some((x) => x.startsWith('dblTap'))).toBe(false)
   })
@@ -567,14 +593,14 @@ describe('gesture 카메라 모드', () => {
   it('두 번 탭 후 세로(20° 안)로 끌기 = 확대, 그 뒤 옆으로 가도 확대 고정', () => {
     const g = setup(cam())
     dbl(g, g.card)
-    g.move(52, 62)
+    g.move(53, 67)
     g.move(120, 70)
     g.up(120, 70)
     expect(g.zooms.length).toBe(2)
     expect(g.log.some((x) => x.startsWith('rect'))).toBe(false)
   })
 
-  it('판정 전(10px 안)은 아무것도 안 함', () => {
+  it('판정 전(DECIDE_PX 16 안)은 아무것도 안 함', () => {
     const g = setup(cam())
     dbl(g, g.card)
     g.move(57, 55)
@@ -742,11 +768,11 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
   it('옆으로 = 고르기 사각형(확대·두 번 탭 없음)', () => {
     const g = setup({ dblRect: () => true, canHold: () => true })
     dbl(g, g.bg)
-    g.move(65, 55, g.bg)
+    g.move(68, 55, g.bg)
     g.move(150, 120, g.bg)
     g.up(150, 120, g.bg)
     expect(g.zooms).toEqual([])
-    expect(g.log).toContain('pick:15,5')
+    expect(g.log).toContain('pick:18,5')
     expect(g.log).toContain('pickEnd:100,70')
     expect(g.log.some((x) => x.startsWith('dblTap'))).toBe(false)
   })
@@ -761,7 +787,7 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
   })
 
-  it('10px 전에는 정하지 않음, 끌지 않고 떼면 dblTap', () => {
+  it('16px 전에는 정하지 않음, 끌지 않고 떼면 dblTap', () => {
     const g = setup({ dblRect: () => true })
     dbl(g, g.bg)
     g.move(59, 50, g.bg)

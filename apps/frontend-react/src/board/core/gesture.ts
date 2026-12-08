@@ -60,7 +60,7 @@ const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이�
 // 두 손가락 동작에서 한 손가락이 남은 끌기는 AFTER_PINCH_MS 넘게 끌어야 그 손가락 속도로 관성(남은 손가락의 핀치 움직임이 관성으로 가지 않게).
 // 그 전에 다 떼면 = 두 손가락 동작을 뗀 것 -> 이동으로 정해졌으면 첫 손가락을 떼기 직전의 가운데 점 속도로 관성, 확대·축소면 0(Q6·Q7)
 // 두 손가락 판정(Q8(판정 고정)): 처음 DECIDE_PX 움직이는 동안 화면은 그대로, 넘으면 거리 변화 > 가운데 점 이동 = 확대·축소만(Q9(확대 중 이동) = 이동 없음), 아니면 이동만. 다 뗄 때까지 고정
-const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 10
+const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 16
 const MOVE_TOL = 8
 const AREA_AXIS = Math.tan((20 * Math.PI) / 180) // 두 번 탭 끌기(카메라 모드·dblRect): 처음 DECIDE_PX 움직임이 세로에서 20° 안 = 확대, 그 밖 = 사각형(뗄 때까지 고정)
 export const WHEEL_GAIN = 0.0022
@@ -73,6 +73,29 @@ export const wheelGain = (e: Pick<WheelEvent, 'ctrlKey' | 'deltaMode' | 'deltaY'
   const d = Math.abs(e.deltaY)
   if (!e.ctrlKey || e.deltaMode !== 0 || !d) return WHEEL_GAIN
   return Math.min(TRACKPAD_GAIN * d, Math.max(NOTCH_LOG, WHEEL_GAIN * d)) / d
+}
+/** 터치패드 핀치(브라우저가 작은 Ctrl+휠로 보냄) = 가속 없이 wheelGain 그대로(WA4).
+ *  WT2: 경계 = wheelGain이 "마우스 한 칸" 양으로 바뀌는 값(약 22). 100이면 한 칸이 53·80으로 오는 마우스의 Ctrl+휠이 옛 큰 배율로 감 */
+const PINCH_MAX_D = NOTCH_LOG / TRACKPAD_GAIN
+const isPinchWheel = (e: Pick<WheelEvent, 'ctrlKey' | 'deltaMode' | 'deltaY'>) =>
+  e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) > 0 && Math.abs(e.deltaY) < PINCH_MAX_D
+// 작업 9 휠 가속(WA1~WA3, REF-desk-1208): 한 칸(100px)만 = 약 8%, 최근 ACCEL_MS 휠 속도가 빠를수록 칸당 최대 약 30%.
+// 방향이 바뀌거나 ACCEL_REST 쉬면 처음부터. 속도 = 최근 ACCEL_MS 안 휠 양 합(지금 것 포함) / ACCEL_MS
+const ACCEL_MS = 200, ACCEL_REST = 250
+const SLOW_LOG = Math.log(1.08) / 100, FAST_LOG = Math.log(1.3) / 100 // 1px당 log 배율: 한 칸만 / 최대
+const V_SLOW = 0.5, V_FAST = 2 // px/ms: 한 칸(100/200) 이하 = 가속 없음, 0.2초에 네 칸(초당 약 20칸) 이상 = 최대
+/** 휠 이벤트마다 확대량(log, 부호 = 휠 방향)을 돌려준다. t = 이벤트 시각(ms) */
+export const wheelAccel = () => {
+  let hist: { t: number; d: number }[] = []
+  return (dy: number, t: number) => {
+    const prev = hist[hist.length - 1]
+    if (!prev || t - prev.t > ACCEL_REST || Math.sign(prev.d) !== Math.sign(dy)) hist = []
+    hist = hist.filter((h) => t - h.t < ACCEL_MS)
+    hist.push({ t, d: dy })
+    const v = hist.reduce((a, h) => a + Math.abs(h.d), 0) / ACCEL_MS
+    const r = Math.min(1, Math.max(0, (v - V_SLOW) / (V_FAST - V_SLOW)))
+    return dy * (SLOW_LOG + (FAST_LOG - SLOW_LOG) * r)
+  }
 }
 // 입력칸·버튼 등은 브라우저 기본 동작에 맡긴다(가입 폼 카드, H5)
 // 늘 브라우저에 맡김(글 편집·스크롤 칸) / 컨트롤 = panFromControls면 끌기만 보드가 가져감
@@ -498,6 +521,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const onCancel = (e: PointerEvent) => end(e, true)
   const dropSpare = (e: PointerEvent) => void spare.delete(e.pointerId) // 보드 밖(창 등)에서 뗀 손가락도 지움
 
+  const accel = wheelAccel()
   const onWheel = (e: WheelEvent) => {
     if (foreign(el, e.target)) return
     stopCoast()
@@ -509,7 +533,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     e.preventDefault()
     const k = e.deltaMode === 1 ? LINE_PX : 1
     if (h.wheel?.({ x: e.deltaX * k, y: e.deltaY * k }, zk, local(e))) return
-    h.zoom(Math.exp(-e.deltaY * k * wheelGain(e)), local(e))
+    h.zoom(Math.exp(isPinchWheel(e) ? -e.deltaY * k * wheelGain(e) : -accel(e.deltaY * k, e.timeStamp)), local(e))
   }
   // 휠-C(카드 위 Ctrl+휠·Alt+휠): 카드 안 요소보다 먼저 받는다(xterm 스크롤 칸 등이 휠을 멈춰도 탁자 확대).
   // 창(data-board-window) 안은 그 창이 받는다(IC2 창 크기) -> 거기선 지금처럼 거품 단계

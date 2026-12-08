@@ -792,8 +792,8 @@ async function gD() {
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = BG.top
     await dblPress(page, from)
-    await moveSteps(page, from, { x: from.x + 12, y: from.y }, 3, 15)
-    await moveSteps(page, { x: from.x + 12, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
+    await moveSteps(page, from, { x: from.x + 20, y: from.y }, 3, 15) // 옆 20px = 판정(16px) 넘김
+    await moveSteps(page, { x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
     await sleep(140)
     const mid = await ui(page)
     await page.mouse.up()
@@ -820,16 +820,17 @@ async function gD() {
     check('D2 모드 없음·사각형 한 번도 안 그려짐', !end.sel && !end.selFrame && end.areaSeen === 0 && mid.area === null, { ...brief(end), areaSeen: end.areaSeen })
   })
 
-  await step('D3 두 번 누르고 옆으로 12px만', async () => {
+  await step('D3 두 번 누르고 작은 사각형(14 x 9px)만', async () => {
     await resetMode(page)
     const pos = await posOf([c1, c2, c3])
     await dblPress(page, BG.right)
-    await moveSteps(page, BG.right, { x: BG.right.x + 12, y: BG.right.y }, 4, 15)
+    await moveSteps(page, BG.right, { x: BG.right.x + 14, y: BG.right.y + 9 }, 4, 15) // 16.6px(판정됨) · 가로·세로는 16px 미만
     await sleep(140)
+    const mid = await ui(page)
     await page.mouse.up()
     await sleep(400)
     const end = await ui(page)
-    check('D3 12px 옆 끌기 = 모드 없음', !end.sel && !end.selFrame && !end.picked.length, brief(end))
+    check('D3 작은 사각형은 그려지지만(pick) 떼면 모드 없음', mid.area === 'pick' && !end.sel && !end.selFrame && !end.picked.length, { during: brief(mid), end: brief(end) })
     check('D3 카드 안 움직임', same(await posOf([c1, c2, c3]), pos))
   })
 
@@ -840,8 +841,8 @@ async function gD() {
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = BG.top
     await dblPress(page, from)
-    await moveSteps(page, from, { x: from.x + 12, y: from.y }, 3, 15)
-    await moveSteps(page, { x: from.x + 12, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
+    await moveSteps(page, from, { x: from.x + 20, y: from.y }, 3, 15) // 옆 20px = 판정(16px) 넘김
+    await moveSteps(page, { x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
     await sleep(140)
     const mid = await ui(page)
     await page.mouse.up()
@@ -873,8 +874,8 @@ async function gT() {
     await sleep(40)
     await tc.start(from)
     await sleep(40)
-    await tc.line(from, { x: from.x + 12, y: from.y }, { steps: 3 })
-    await tc.line({ x: from.x + 12, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, { steps: 10 })
+    await tc.line(from, { x: from.x + 20, y: from.y }, { steps: 3 }) // 옆 20px = 판정(16px) 넘김
+    await tc.line({ x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, { steps: 10 })
     await sleep(140)
     const mid = await ui(page)
     await tc.end()

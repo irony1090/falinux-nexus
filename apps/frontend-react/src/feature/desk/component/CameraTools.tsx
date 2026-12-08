@@ -1,6 +1,6 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 import { alpha, keyframes, type Theme } from '@mui/material/styles'
-import { mdiCameraOutline, mdiCheck, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
+import { mdiCameraOutline, mdiCheck, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMapMarkerMultipleOutline, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
@@ -11,10 +11,10 @@ import { deskKeysOffAt } from '@/feature/process/util/keysOff'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { KINDS } from '../kinds'
-import { dropSpotBy, endSpotReg, spotStore, toggleSpotReg } from '../camSpots'
+import { spotRect, spotStore, toggleSpotPanel } from '../camSpots'
 import { useCardTitle } from '../useCardTitle'
 
-// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 전체 | 카메라] · 축소 지도 · 50% 아래 이름표.
+// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 위치(관리 탁자 = 전체) | 카메라] · 축소 지도 · 50% 아래 이름표.
 // 카메라는 매 프레임 바뀌므로 Table 상태가 아니라 이 저장소로 받아, 이 도구들만 다시 그린다
 export const camStore = createStore<Cam | undefined>(undefined)
 
@@ -95,11 +95,12 @@ export const watchModeKeys = () =>
       if (!altHeld(k) && !m.on && (m.arm || m.back.length)) patchMode({ arm: false, back: [] }) // 일시 모드의 [영역]·[이전] 기록은 떼면 버림
     },
     {
-      // 단축키를 끈 터미널 = Ctrl+Alt 카드 이동과 같은 규칙
-      skip: (e) => deskKeysOffAt(e.target),
-      // 뗄 때 전환 = Ctrl은 늘(등록 모드는 Ctrl을 뗀 뒤 글자를 받음), Shift는 글자 입력 중(OQ8(입력 중 길게 누르기), 찾음-E1(입력칸 Shift)을 대신함: 다 찬 뒤 대문자를 쳐도 안 켜짐)
-      onRelease: (key, e) => key === 'ctrl' || (key === 'shift' && e.target instanceof Element && !!e.target.closest(TYPING)),
-      fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : key === 'shift' ? setSelMode(deskMode() !== 'sel') : toggleSpotReg()),
+      // 단축키를 끈 터미널 = Ctrl+Alt 카드 이동과 같은 규칙. 위치 판이 열린 동안은 Ctrl+Alt(판 닫기)만 — Shift는 판의 덮어쓰기 키라 선택 모드 게이지가 뜨면 안 됨
+      // 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1: 이름 창에서 Ctrl+Alt 길게 -> 뒤에서 위치 판·글자 등록)
+      skip: (e) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]')) || (spotStore.get().open && !(e.ctrlKey && e.altKey)),
+      // 뗄 때 전환 = Ctrl+Alt는 늘(작업Q PQ1: 다 찬 뒤 떼면 판, 그 전 다른 키는 취소), Shift는 글자 입력 중(OQ8(입력 중 길게 누르기), 찾음-E1(입력칸 Shift)을 대신함: 다 찬 뒤 대문자를 쳐도 안 켜짐)
+      onRelease: (key, e) => key === 'ctrlalt' || (key === 'shift' && e.target instanceof Element && !!e.target.closest(TYPING)),
+      fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : key === 'shift' ? setSelMode(deskMode() !== 'sel') : toggleSpotPanel()),
       bindCancel: (c) => (cancelHold = c),
     },
   )
@@ -142,30 +143,39 @@ export function fitWidthOn(h: BoardHandle | null, r: { x: number; y: number; w: 
 
 const segSx = { minWidth: { xs: 30, sm: 34 }, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
 
-// camera = 카메라 모드 단추를 둠(탁자 화면만, 관리 탁자는 없음)
+// 모든 카드가 보이게(알약 [전체]·위치 판 [전체])
+export function fitAllOn(h: BoardHandle | null, cards: readonly MapCard[]) {
+  const b = bounds(cardRects(cards))
+  if (b) h?.show(b, 1)
+}
+
+// camera = 사용자 탁자(카메라 모드 단추 + [전체] 자리에 [위치](작업Q MQ1(버튼 자리)), 관리 탁자는 없음)
 export function ZoomPill({ board, cards, camera = false }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[]; camera?: boolean }) {
   const mode = useStore(camModeStore)
   const sel = useStore(selModeStore)
   const hold = useStore(keyHoldStore)
   const spot = useStore(spotStore)
-  const fitAll = () => {
-    const b = bounds(cardRects(cards))
-    if (b) board.current?.show(b, 1)
-  }
-  if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} reg={spot.reg} />
-  if (camera && spot.reg) return <SpotPill letters={Object.keys(spot.spots).sort()} />
+  if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} open={spot.open} />
   if (camera && (mode.on || (hold.key === 'alt' && hold.used))) return <CamPill board={board} mode={mode} />
   if (camera && sel.on) return <SelPill n={sel.picked.size} />
   return (
     <Box data-board-ui="" sx={pillSx}>
       {FS_OK && <FullscreenSeg />}
       <ZoomSeg board={board} first={!FS_OK} />
-      <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: camera ? 1 : 1.5, fontSize: 12 }} onClick={fitAll}>
-        <MdiIcon path={mdiFitToScreenOutline} />
-        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-          전체
-        </Box>
-      </ButtonBase>
+      {camera ? (
+        <ButtonBase
+          data-spot-btn="" aria-pressed={spot.open} aria-label="위치" title="위치 판(Ctrl+Alt 길게)" onMouseDown={keepFocus} onClick={toggleSpotPanel}
+          sx={(t) => ({ ...segSx, gap: 0.5, ...(spot.open && { bgcolor: alpha(t.palette.secondary.main, 0.2), color: t.palette.secondary.dark, '&:hover': { bgcolor: alpha(t.palette.secondary.main, 0.28) } }) })}
+        >
+          <MdiIcon path={mdiMapMarkerMultipleOutline} size={18} />
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>위치</Box>
+        </ButtonBase>
+      ) : (
+        <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: 1.5, fontSize: 12 }} onClick={() => fitAllOn(board.current, cards)}>
+          <MdiIcon path={mdiFitToScreenOutline} />
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>전체</Box>
+        </ButtonBase>
+      )}
       {camera && (
         <ButtonBase data-cam-toggle="" aria-label="카메라 모드" title="카메라 모드" sx={{ ...segSx, pr: 1.5 }} onMouseDown={keepFocus} onClick={() => setCamMode(true)}>
           <MdiIcon path={mdiCameraOutline} />
@@ -226,47 +236,20 @@ function SelPill({ n }: { n: number }) {
   )
 }
 
-// 화면 등록 모드 알약(작업O): 청록 [글자를 누르세요 | 등록된 글자 칩(× = 지움) | X]. 알약 밖을 누르면 모드 끝(camSpots)
-function SpotPill({ letters }: { letters: readonly string[] }) {
-  const ink = (t: Theme) => t.palette.secondary.contrastText
-  return (
-    <Box data-board-ui="" data-spot-pill="" sx={(t) => ({ ...pillSx(t), bgcolor: 'secondary.main', color: ink(t), maxWidth: 'calc(100vw - 16px)', '& > * + *': { boxShadow: `inset 1px 0 0 ${alpha(ink(t), 0.3)}` } })}>
-      <Box sx={{ display: 'inline-flex', alignItems: 'center', px: 1.25, fontWeight: 600, whiteSpace: 'nowrap' }}>
-        글자를 누르세요<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontWeight: 400, opacity: 0.8 }}>&nbsp;· Esc 취소</Box>
-      </Box>
-      {letters.length > 0 && (
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 0.75, overflowX: 'auto' }}>
-          {letters.map((l) => (
-            <Box key={l} data-spot-chip={l} sx={(t) => ({ display: 'inline-flex', alignItems: 'center', height: 22, pl: 0.75, borderRadius: 999, bgcolor: alpha(ink(t), 0.16), fontFamily: t.mono, fontWeight: 600 })}>
-              {l}
-              <ButtonBase data-spot-del={l} aria-label={`${l} 등록 지우기`} title={`${l} 등록 지우기`} sx={(t) => ({ width: 22, height: 22, borderRadius: 999, color: ink(t), '&:hover': { bgcolor: alpha(ink(t), 0.2) } })} onMouseDown={keepFocus} onClick={() => dropSpotBy(l)}>
-                <MdiIcon path={mdiClose} size={14} />
-              </ButtonBase>
-            </Box>
-          ))}
-        </Box>
-      )}
-      <ButtonBase data-spot-toggle="" aria-label="화면 등록 끝내기" title="화면 등록 끝내기(Esc)" sx={(t) => ({ ...segSx, color: ink(t), px: 1, '&:hover': { bgcolor: alpha(ink(t), 0.14) } })} onMouseDown={keepFocus} onClick={() => endSpotReg(true)}>
-        <MdiIcon path={mdiClose} />
-      </ButtonBase>
-    </Box>
-  )
-}
-
 // 게이지 알약(G3(게이지 모양), 12-06): 키를 HOLD_SHOW_MS 넘게 누르면 알약이 이것으로 바뀌고 남은 시간 동안 모드 색이 왼쪽부터 참.
-// 끄기(G4) = 지금 모드 색이 오른쪽부터 줄어듦. 다 차는 순간 keyHold가 전환함(같은 시간이라 따로 맞추지 않음). 뗄 때 전환하는 누름(Ctrl·입력 중 Shift)은 다 차면 "떼면 …"
+// 끄기(G4) = 지금 모드 색이 오른쪽부터 줄어듦. 다 차는 순간 keyHold가 전환함(같은 시간이라 따로 맞추지 않음). 뗄 때 전환하는 누름(Ctrl+Alt·입력 중 Shift)은 다 차면 "떼면 …"
 const fillUp = keyframes`from { width: 0% } to { width: 100% }`
 const fillDown = keyframes`from { width: 100% } to { width: 0% }`
 const MODE_NAME = { cam: '카메라 모드', sel: '선택 모드' } as const
 type GaugeTone = DeskMode | 'spot'
-function GaugePill({ hold, from, reg }: { hold: KeyHold; from: DeskMode; reg: boolean }) {
+function GaugePill({ hold, from, open }: { hold: KeyHold; from: DeskMode; open: boolean }) {
   const color = (t: Theme, m: GaugeTone) => (m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : m === 'spot' ? t.palette.secondary.main : t.palette.background.paper)
   const ink = (t: Theme, m: GaugeTone) => (m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : m === 'spot' ? t.palette.secondary.contrastText : t.palette.text.primary)
   let label: string, to: string, base: GaugeTone, fill: GaugeTone
-  if (hold.key === 'ctrl') {
-    // 화면 등록 모드(작업O)는 다른 모드와 따로: 지금 모드 색 위에 청록이 참
-    label = reg ? '화면 등록 끄기' : '화면 등록'
-    to = reg ? 'spot-off' : 'spot'
+  if (hold.key === 'ctrlalt') {
+    // 위치 판(작업Q)은 다른 모드와 따로: 지금 모드 색 위에 청록이 참
+    label = open ? '위치 판 닫기' : '위치 판 열기'
+    to = open ? 'spot-off' : 'spot'
     base = from
     fill = 'spot'
   } else {
@@ -410,14 +393,33 @@ function FullscreenSeg() {
 }
 
 const MW = 172, MH = 108, MPAD = 40
+const PEEK_MS = 1200 // 작업Q(PC 미니맵): 카메라가 멈춘 뒤 이만큼 지나면 숨김
 
-// 축소 지도: 카드 + 지금 보이는 영역. 누르거나 끌면 그곳이 화면 가운데로
-export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[] }) {
+// 축소 지도: 카드 + 지금 보이는 영역(+ 등록 위치). 누르거나 끌면 그곳이 화면 가운데로
+// peek = 카메라가 움직일 때만 보임(마우스를 올리면 유지, 위치 판이 열린 동안 숨김) — 사용자 탁자
+export function MiniMap({ board, cards, peek = false }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[]; peek?: boolean }) {
   const cam = useStore(camStore)
+  const spot = useStore(spotStore)
   const box = useRef<HTMLDivElement>(null)
+  const [moving, setMoving] = useState(false)
+  const st = useRef({ last: cam, hover: false, timer: 0 })
+  const hideLater = () => {
+    clearTimeout(st.current.timer)
+    st.current.timer = window.setTimeout(() => !st.current.hover && setMoving(false), PEEK_MS)
+  }
+  useEffect(() => {
+    const prev = st.current.last
+    st.current.last = cam
+    if (!peek || !prev || !cam || (prev.s === cam.s && prev.tx === cam.tx && prev.ty === cam.ty)) return
+    setMoving(true)
+    hideLater()
+  }, [cam, peek])
+  useEffect(() => () => clearTimeout(st.current.timer), [])
   const view = cam ? board.current?.view() : undefined
-  if (!cards.length || !view) return null
-  const b = bounds([...cardRects(cards), view])!
+  if (!cards.length || !view || (peek && (!moving || spot.open))) return null
+  const sw = view.w * cam!.s, sh = view.h * cam!.s
+  const spots = peek ? Object.entries(spot.spots).map(([l, p]) => ({ l, r: spotRect(p, sw, sh) })) : []
+  const b = bounds([...cardRects(cards), view, ...spots.map((x) => x.r)])!
   const x1 = b.x - MPAD, y1 = b.y - MPAD, w = b.w + MPAD * 2, h = b.h + MPAD * 2
   const k = Math.min(MW / w, MH / h), ox = (MW - w * k) / 2, oy = (MH - h * k) / 2
   const go = (e: ReactPointerEvent) => {
@@ -429,12 +431,18 @@ export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>
     <Box
       ref={box}
       data-board-ui=""
+      data-minimap=""
       title="탁자 전체 — 눌러서 이동"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         go(e)
       }}
       onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && go(e)} // 지도에서 누른 끌기만(다른 데서 시작한 끌기가 지나가면 카메라가 뜀, 12-05 시험)
+      onMouseEnter={() => void (st.current.hover = true)}
+      onMouseLeave={() => {
+        st.current.hover = false
+        if (peek) hideLater()
+      }}
       sx={(t) => ({
         position: 'absolute', right: 8, bottom: 50, width: MW, height: MH, borderRadius: 2, overflow: 'hidden', cursor: 'pointer', touchAction: 'none',
         border: 1, borderColor: t.palette.divider, bgcolor: alpha(t.palette.background.paper, 0.86), display: { xs: 'none', sm: 'block' },
@@ -445,6 +453,14 @@ export function MiniMap({ board, cards }: { board: RefObject<BoardHandle | null>
           key={c.id}
           style={{ left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k }}
           sx={(t) => ({ position: 'absolute', borderRadius: '1.5px', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
+        />
+      ))}
+      {spots.map(({ l, r }) => (
+        <Box
+          key={l}
+          data-minimap-spot={l}
+          style={{ left: ox + (r.x - x1) * k, top: oy + (r.y - y1) * k, width: Math.max(6, r.w * k), height: Math.max(6, r.h * k) }}
+          sx={(t) => ({ position: 'absolute', border: `1px dashed ${t.palette.secondary.dark}`, borderRadius: '1.5px', pointerEvents: 'none' })}
         />
       ))}
       <Box

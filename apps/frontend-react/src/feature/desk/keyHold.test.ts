@@ -62,11 +62,15 @@ describe('watchKeyHold (Alt·Shift 길게 눌러 모드 토글)', () => {
     expect(a.fired).toEqual([])
   })
 
-  it('수식키 조합(Ctrl+Alt·Shift+Alt·Ctrl+Shift) = 안 받음', () => {
+  it('수식키 조합(Shift+Alt·Ctrl+Shift·Ctrl 단독·오른쪽 Alt+Ctrl) = 안 받음', () => {
     const a = setup()
-    a.key('keydown', 'Alt', { ctrlKey: true })
     a.key('keydown', 'Shift', { ctrlKey: true })
     a.key('keydown', 'Alt', { shiftKey: true })
+    a.key('keyup', 'Alt', { altKey: false })
+    a.key('keydown', 'Control', { ctrlKey: true }) // Ctrl 단독 길게(옛 등록 모드)는 없앰
+    vi.advanceTimersByTime(HOLD_FIRE_MS)
+    a.key('keydown', 'Alt', { code: 'AltRight', ctrlKey: true }) // 오른쪽 Alt(한/영·AltGr)는 조합이 아님
+    a.key('keydown', 'Control', { ctrlKey: true, altKey: true })
     vi.advanceTimersByTime(HOLD_FIRE_MS)
     expect(a.log).toEqual([])
     expect(a.fired).toEqual([])
@@ -132,30 +136,56 @@ describe('watchKeyHold (Alt·Shift 길게 눌러 모드 토글)', () => {
     expect(a.fired).toEqual([])
   })
 
-  it('onRelease(Ctrl·입력 중 Shift) = 다 차면 ready, 떼는 순간 전환', () => {
-    const a = setup()
-    a.opt.late = (k) => k === 'ctrl'
-    a.key('keydown', 'Control', { ctrlKey: true })
-    vi.advanceTimersByTime(HOLD_FIRE_MS)
-    expect(a.last()).toEqual({ key: 'ctrl', held: true, gauge: true, used: false, ready: true })
-    vi.advanceTimersByTime(HOLD_FIRE_MS * 3) // 오래 누르고 있어도 떼기 전엔 전환 없음
-    expect(a.fired).toEqual([])
-    a.key('keyup', 'Control')
-    expect(a.fired).toEqual(['ctrl'])
-    expect(a.last()).toEqual(HOLD_IDLE)
+  it('Ctrl+Alt 함께(작업Q PQ1) = 다 차면 ready, 먼저 떼는 키에 전환. 누르는 순서 무관', () => {
+    for (const first of ['Control', 'Alt'] as const) {
+      const a = setup()
+      a.opt.late = (k) => k === 'ctrlalt'
+      if (first === 'Control') {
+        a.key('keydown', 'Control', { ctrlKey: true })
+        a.key('keydown', 'Alt', { ctrlKey: true })
+      } else {
+        a.key('keydown', 'Alt')
+        vi.advanceTimersByTime(HOLD_FIRE_MS - 100) // Alt 게이지가 거의 찼어도 Ctrl이 더해지면 처음부터
+        a.key('keydown', 'Control', { ctrlKey: true, altKey: true })
+        vi.advanceTimersByTime(150)
+        expect(a.fired).toEqual([]) // 카메라 모드(Alt)는 안 켜짐
+      }
+      expect(a.last()).toMatchObject({ key: 'ctrlalt', held: true, ready: false })
+      vi.advanceTimersByTime(HOLD_FIRE_MS)
+      expect(a.last()).toEqual({ key: 'ctrlalt', held: true, gauge: true, used: false, ready: true })
+      a.key('keydown', 'Control', { ctrlKey: true, altKey: true, repeat: true }) // 자동 반복은 그대로
+      vi.advanceTimersByTime(HOLD_FIRE_MS * 3) // 오래 누르고 있어도 떼기 전엔 전환 없음
+      expect(a.fired).toEqual([])
+      a.key('keyup', first === 'Control' ? 'Alt' : 'Control', first === 'Control' ? { ctrlKey: true, altKey: false } : { altKey: true })
+      expect(a.fired).toEqual(['ctrlalt'])
+      expect(a.last()).toEqual(HOLD_IDLE)
+      a.key('keyup', first, { altKey: false }) // 남은 키를 떼도 아무 일 없음
+      expect(a.fired).toEqual(['ctrlalt'])
+    }
   })
 
-  it('onRelease: 다 차기 전에 떼면 전환 없음, 다 찬 뒤 다른 키(Ctrl+C·대문자) = 취소', () => {
+  it('Ctrl+Alt: 다 차기 전에 떼면 전환 없음, 차는 중·다 찬 뒤 다른 키(Ctrl+Alt+B) = 취소(그 키는 안 막음)', () => {
     const a = setup()
     a.opt.late = () => true
-    a.key('keydown', 'Control', { ctrlKey: true })
+    const combo = () => (a.key('keydown', 'Control', { ctrlKey: true }), a.key('keydown', 'Alt', { ctrlKey: true }))
+    const release = () => (a.key('keyup', 'Alt', { ctrlKey: true, altKey: false }), a.key('keyup', 'Control'))
+    combo()
     vi.advanceTimersByTime(500)
-    a.key('keyup', 'Control')
-    a.key('keydown', 'Control', { ctrlKey: true })
-    vi.advanceTimersByTime(HOLD_FIRE_MS)
-    a.key('keydown', 'c', { ctrlKey: true })
+    release()
+    combo()
+    vi.advanceTimersByTime(400)
+    const before = a.prevented()
+    a.key('keydown', 'b', { code: 'KeyB', ctrlKey: true, altKey: true })
+    expect(a.prevented()).toBe(before) // 터미널이 받을 키
     expect(a.last()).toEqual(HOLD_IDLE)
-    a.key('keyup', 'Control')
+    a.key('keydown', 'Alt', { ctrlKey: true, repeat: true }) // 수식키 자동 반복으로 다시 안 켜짐
+    vi.advanceTimersByTime(HOLD_FIRE_MS)
+    release()
+    combo()
+    vi.advanceTimersByTime(HOLD_FIRE_MS)
+    expect(a.last().ready).toBe(true)
+    a.key('keydown', 'ArrowRight', { code: 'ArrowRight', ctrlKey: true, altKey: true })
+    release()
     a.key('keydown', 'Shift')
     vi.advanceTimersByTime(HOLD_FIRE_MS)
     a.key('keydown', 'A', { shiftKey: true })
@@ -163,18 +193,19 @@ describe('watchKeyHold (Alt·Shift 길게 눌러 모드 토글)', () => {
     expect(a.fired).toEqual([])
   })
 
-  it('Ctrl 누른 채 휠·클릭 = 취소, Ctrl+Alt·Ctrl+Shift = 안 받음', () => {
-    const a = setup()
-    a.opt.late = () => true
-    a.key('keydown', 'Control', { ctrlKey: true })
-    vi.advanceTimersByTime(HOLD_FIRE_MS)
-    a.on.get('wheel')!()
-    a.key('keyup', 'Control')
-    a.key('keydown', 'Control', { ctrlKey: true, altKey: true })
-    a.key('keydown', 'Control', { ctrlKey: true, shiftKey: true })
-    vi.advanceTimersByTime(HOLD_FIRE_MS)
-    expect(a.last()).toEqual(HOLD_IDLE)
-    expect(a.fired).toEqual([])
+  it('Ctrl+Alt 누른 채 휠·클릭·Shift 더함 = 취소', () => {
+    for (const cancel of ['wheel', 'pointerdown', 'shift'] as const) {
+      const a = setup()
+      a.opt.late = () => true
+      a.key('keydown', 'Control', { ctrlKey: true })
+      a.key('keydown', 'Alt', { ctrlKey: true })
+      vi.advanceTimersByTime(HOLD_FIRE_MS)
+      if (cancel === 'shift') a.key('keydown', 'Shift', { ctrlKey: true, altKey: true })
+      else a.on.get(cancel)!()
+      expect(a.last()).toEqual(HOLD_IDLE)
+      a.key('keyup', 'Alt', { ctrlKey: true, altKey: false })
+      expect(a.fired).toEqual([])
+    }
   })
 
   it('한글 조합(찾음-O1): 글자 keydown 없이 compositionstart·input·keyup만 와도 취소', () => {
@@ -188,6 +219,16 @@ describe('watchKeyHold (Alt·Shift 길게 눌러 모드 토글)', () => {
       else a.on.get(ev)!()
       expect(a.last()).toEqual(HOLD_IDLE)
       a.key('keyup', 'Shift')
+      expect(a.fired).toEqual([])
+      // Ctrl+Alt 조합도 같음(작업Q)
+      a.key('keydown', 'Control', { ctrlKey: true })
+      a.key('keydown', 'Alt', { ctrlKey: true })
+      vi.advanceTimersByTime(HOLD_FIRE_MS)
+      expect(a.last().ready).toBe(true)
+      if (ev === 'keyup') a.key('keyup', 'Q', { ctrlKey: true, altKey: true })
+      else a.on.get(ev)!()
+      expect(a.last()).toEqual(HOLD_IDLE)
+      a.key('keyup', 'Alt', { ctrlKey: true, altKey: false })
       expect(a.fired).toEqual([])
     }
   })

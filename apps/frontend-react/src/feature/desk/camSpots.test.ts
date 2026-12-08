@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSpotKey, spotCam, spotLetter, spotStore, toSpot } from './camSpots'
-
-const key = (code: string, m: Partial<KeyboardEvent> = {}) => ({ code, ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, ...m }) as KeyboardEvent
+import { spotCam, spotInDir, spotLetter, toSpot } from './camSpots'
 
 describe('camSpots(화면 글자 등록)', () => {
   it('글자 = e.code KeyA~KeyZ만', () => {
@@ -32,13 +30,13 @@ describe('camSpots(화면 글자 등록)', () => {
     expect(spotCam({ x: 0, y: 0, s: 0.01, t: 1 }, 100, 100).s).toBe(0.2)
   })
 
-  it('터미널이 넘기는 키 = 등록된 글자의 Ctrl+Alt+글자만', () => {
-    spotStore.set({ hash: 'h', spots: { A: { x: 0, y: 0, s: 1, t: 1 } }, reg: false })
-    expect(isSpotKey(key('KeyA'))).toBe(true)
-    expect(isSpotKey(key('KeyB'))).toBe(false)
-    expect(isSpotKey(key('KeyA', { shiftKey: true }))).toBe(false)
-    expect(isSpotKey(key('KeyA', { altKey: false }))).toBe(false)
-    spotStore.set({ hash: null, spots: {}, reg: false })
-    expect(isSpotKey(key('KeyA'))).toBe(false)
+  it('화살표 방향 이동(AQ2): ±45도 안에서 along + cross x 2 가 가장 작은 곳', () => {
+    const p = (x: number, y: number) => ({ x, y, s: 1, t: 1 })
+    const spots = { A: p(1000, 0), B: p(0, -500), C: p(300, 400), D: p(400, 100), E: p(10, 0) }
+    const o = { x: 0, y: 0 }
+    expect(spotInDir(spots, o, 'right')).toBe('D') // 400 + 200 < A 1000, C는 45도 밖, E는 20 미만
+    expect(spotInDir(spots, o, 'up')).toBe('B')
+    expect(spotInDir(spots, o, 'down')).toBe('C') // 400 + 600
+    expect(spotInDir(spots, o, 'left')).toBeUndefined()
   })
 })
