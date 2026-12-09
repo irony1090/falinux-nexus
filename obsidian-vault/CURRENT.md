@@ -1,51 +1,31 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-09 밤 — 웹 푸시 WP5 진행 중)
-1. **WP5(프론트 화면) 결과 확인**: herdr 칸 `w7:pC`(이름 `push-ui`, Sonnet xhigh, 지시문 scratchpad `push/wp5-ui.md` — 재부팅이면 사라짐)가 시안대로 화면을 만드는 중. `herdr agent list`로 상태 + `pgrep -f "[v]itest|[t]sc -b"` 없음 확인 → 보고는 `~/.claude/projects/-home-jh-bae-irony-nexus/` 의 가장 최근 다른 jsonl 마지막 assistant text(칸 cwd = 저장소 루트). 칸이 아직 일하면 기다린다고 말함
-2. 보고를 받으면: ① 코드 검토(찰떡 규칙 `REF-design-chaltteok.md`, 시안 `REF-web-push.md` "화면 시안") ② headless로 화면 찍어 시안과 비교(메모리 `reference_mockup_render_check`) ③ 문제는 모아 보고 + 고칠 모델 물음(바로 고치지 않음)
-3. 그다음 WP7(실기기 확인) 준비: 개발 supervisor 8022를 새 코드로 다시 띄움(dev DB에 마이그레이션 00009 적용 — **기존 회원 `push_key`가 채워졌는지 SQL로 확인**, 시험에서 못 본 항목) + VAPID 키(`go run ./cmd/supervisor -vapid`)를 git에 안 올라가는 곳에 두고 `VAPID_SUBJECT`와 함께 넘김 → test1(8011)이 새 코드를 내주는지 curl → 사용자에게 PC·폰 확인 부탁
-4. 웹 푸시 작업은 **전부 커밋 전**(브랜치 `feat/web-push`, 코드 = 서버·프론트·시험 스크립트). 커밋은 파트 마감 때 사용자에게 물음
-2. 개발 worker(test1용, `cmd/worker` `go run . -env desk.env`)가 12-09 15:44부터 떠 있음 — 끄지 않음(재부팅 뒤엔 없을 수 있음)
+## 세션 시작 시 먼저 할 것 (12-09 밤 마감 — 웹 푸시 + 간이 이동 단추 빌드)
+1. 아래 "하던 일"의 빌드 단계가 어디까지 됐는지 보고, 남은 단계를 이어서 한다(사용자 지시 = "마감 vault 정리 머지 커밋 후 test3와 집서버 빌드까지").
+2. 빌드 뒤 사용자에게 물을 것: **test3 교체·집 서버 배포는 사용자 요청 때만**. 이번 빌드는 **마이그레이션 00009 + supervisor env(VAPID 3줄)**가 들어가는 첫 묶음 — VAPID 키 없이 배포하면 웹 푸시만 "쓸 수 없음"(나머지 정상). 키 만들기·`VAPID_SUBJECT` 연락처 = WP8(Fable, 전환 요청 먼저)
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
-## 웹 푸시 계획 (12-09 승인: 추천대로 + 빠른 진행안)
-| 번호(이름) | 내용 | 모델 | 상태 |
-|---|---|---|---|
-| WP1(화면 시안) | https://claude.ai/artifact/4JkRs62SR6aCDE23f7X9SQ (요약 `REF-web-push.md` "화면 시안") | Opus 직접 | 끝(사용자 "맘에 들어") |
-| WP2(약속 확정) | `REF-web-push-api.md` | Fable 직접 | 끝 |
-| WP3(서버) | 마이그레이션 00009·API·VAPID·7일 삭제·횟수 제한 | Fable 직접 | 끝(메인 확인 통과) |
-| WP4(프론트 뼈대) | `sw.js`·manifest·`src/feature/push/` | Opus 칸 w7:pB | 끝 |
-| WP5(프론트 화면) | 시안대로 화면(지시문 scratchpad `push/wp5-ui.md`) | Sonnet xhigh 칸 w7:pC `push-ui` | **진행 중** |
-| WP6(시험) | `scripts/check/desk/push.py` 429/431(`to` 빈 항목 400으로 고침, SKIP 2, 49초) + 메인 smoke scratchpad `push/smoke.py` 52/52 · 그 뒤 headless 화면 시험(WP5 뒤, 새로 작성) | 칸(앞 칸은 /exit) | API 시험 끝 |
-| WP7(실기기 확인) | 사용자: PC·폰 test1 — **그 전에 개발 supervisor 8022를 새 코드로 다시 띄우고(dev DB에 00009 적용됨) VAPID 키를 넣어야 함**(키는 git에 안 올라가는 파일에 두고 프로세스 환경으로 넘김) | - | WP5 뒤 |
-| WP8(문서·배포) | curl·Stop 훅 예시(화면 ③에 들어감), test3·집 서버 VAPID 키(한 번 만들면 안 바꿈, 백업)·`VAPID_SUBJECT` 연락처(사이트 주소 추천 — 개인 메일 안 넣어도 됨)는 그때 사용자에게 물음 | Fable 직접 | 마지막 |
-- 정한 것: PL1(라이브러리) = `webpush-go` · PL2(주소 자동 주입) = `NEXUS_PUSH_URL` · 결정 전부(N1·N2·N4·N5·W1~W5·P1~P3, 알림 내역 = 받는 사람마다 1행·7일 삭제) = `REF-web-push.md` "사용자 결정" — 다시 묻지 않음
-- 어기면 안 되는 것(웹 푸시): 구독 endpoint 호스트 목록(SSRF 막기)을 풀지 않음 · 구독 행의 `session_id` CASCADE(N5) 유지 · 송신 키는 해시만 저장 · 푸시 로그엔 endpoint 호스트만 · 서비스 워커에 fetch 핸들러(캐시) 넣지 않음
-- 배포 영향: 마이그레이션 00009 · supervisor env 3줄 · worker 코드 변경 없음(묶음엔 규칙대로 같이)
-
-## 하던 일 / 다음 한 걸음 (12-09)
+## 하던 일 / 다음 한 걸음 (12-09 밤)
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
-| 이동 모드 파트 + 뒤 고침(12-09, 끝) | ZL1a·ZL1b·ZL2·CM4b·FD1a, 배포·push 끝 | 끝 | `REF-move-mode.md` · `history/move-mode.md` |
-| 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만. 사용자가 꺼내면 H1(터미널 갱신 묶기) 조율 | `REF-rest-flicker.md` "발열 조사" |
+| 웹 푸시 WP1~WP7 | 서버·프론트·시험·실기기 확인·W1(차단 안내) | 끝, 커밋 `ecff556`(feat/web-push) | `REF-web-push.md` · `REF-web-push-api.md` · `history/web-push.md` |
+| 간이 이동 단추 QM | [이동] 길게 누름 + 십자키, QF1·QF2 고침, f14 P 121·T 35, 사용자 test1 "맘에 든다" | 끝, 커밋 `45d501a`(feat/quick-move, web-push에서 갈라짐) | `REF-quick-move.md` · `history/quick-move.md` |
+| 마감·빌드(진행 중) | ① vault 정리·커밋 ② dev 머지(`--no-ff`, web-push -> quick-move) ③ master 머지 + 태그 `supervisor-261209-push` ④ env 태그 `SUPERVISOR-PUSH-261209`·`WORKER-PUSH-261209` ⑤ `build/261209-push`(linux) + `-win` + `home-update/261209-push`(`261209-label`의 steps.json·nexus-steps 승계, worker 포함) ⑥ build 3벌 정리(`261208-focus`는 보관 터미널 `worker -hold`가 씀 — `/proc/*/exe` 확인) | 진행 중 | `INDEX-deploy.md` → `REF-build-scripts.md` · `REF-home-deploy-updater.md` |
+| WP8(문서·배포) | test3·집 서버 VAPID 키(한 번 만들면 안 바꿈, 백업) · `VAPID_SUBJECT`(사이트 주소 추천) · 배포 env 넣는 단계(11-23 `mailenv` 방식 참고) | 빌드 뒤, Fable | `REF-web-push.md` |
+| 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
-  - **용어(12-09 바뀜)**: "이동 모드" = 카메라 모드 + 위치 판을 합친 유지 모드(Alt 길게·두 번) · "간이 이동 모드" = Alt 누른 채(판 없음) · "카드 고르기 키" = 옛 Ctrl+Alt+화살표·숫자(없앰) · "포커스" = 고른 카드 푸른 테두리(`Table` `sel`). 해석 확인 질문에 답을 못 받았으면 진행하지 않고 다시 묻는다(메모리 `feedback_confirm_before_proceed`)
-  - 코드 수정은 사용자의 명시 승인("진행"·"고쳐줘") 뒤에만. 시험에서 나온 문제는 모아 보고 + 고칠 모델 물은 뒤 고침
-  - **시험 칸이 headless를 돌리는 동안 `src`·시험 스크립트를 고치지 않는다** — 시험이 작업 트리를 띄운 vite(5062)를 씀
-  - `keyHold.ts` 순서 의존(창 capture: `blockAltBack` -> keyHold -> 위치 판, `watchModeKeys` effect 의존을 늘리지 말 것) → `REF-move-mode.md` "순서 의존"
-  - 보드 세 층 will-change = **기기로만**(터치 기기 늘 안 올림 · PC 늘 올림), 움직임·배율로 켜고 끄지 않음(`REF-rest-flicker.md` 규칙)
-  - 이동 모드 뒤 정함: 이름표 = 늘 구역 바깥(ZL2, 안쪽 자리 금지 · 자리 없으면 숨김), 위아래는 자리가 있는지로만(ZL1a, 가운데 기준 금지) · Alt+화살표 입력 옮김은 PC만(CM4b, 터치 기기는 가상 키보드 때문에 제외)
-  - 폰 확인 부탁 전 test1(8011)이 고친 파일을 새 코드로 내주는지 curl 확인(메모리 `test1_dev_server`)
-  - 시험 칸 대기 = `herdr agent list` 상태 + 시험 프로세스 없음(칸이 백그라운드를 걸고 턴을 끝내면 done이 일찍 옴 — 12-09에도 한 번)
-- git: 12-08 밤 push 끝(GitHub master `ad8f046`·dev `7c485c8`·태그 panel·layer·focus). 12-09 이동 모드 = `feat/move-mode` -> dev -> master + 태그 `supervisor-261209-move`, push 끝(GitHub dev `80a6720`·master `882dfb0`). `apps/core/cmd/worker/log/`는 커밋하지 않음 · **12-09 저녁 = `fix/move-mode-after` -> dev(`8497e05`) -> master(`3f34666`) + 태그 `supervisor-261209-label`, push 끝**
-- 빌드: 집 서버 = `261209-label`(12-09 16:57 배포) · test3 = `261209-label`(12-09 17:01 교체). `261209-move`는 되돌리기용, `261208-focus`는 보관 터미널 4개(`worker -hold`)가 아직 실행 중이라 지우면 안 됨. **`build/`는 최신 3벌만 남김(12-09 사용자): `261209-label`·`261209-move`·`261208-focus`(각 linux·`-win`·`home-update/`)** — 지움 = 261208-layer·panel·261207-spots·pinchrel·261206-pinch·261124-pin(+_win, 옛 `nexus-supervisor` 되돌리기용 → 그 서비스·`CURR/supervisor` 링크는 가리킬 파일 없음, disabled라 무해). 새 빌드 뒤에도 3벌 유지(쓰는 것은 `/proc/*/exe`로 확인 뒤)
-- **타입 검사는 `npm run typecheck`(`tsc -b`)** — `tsc --noEmit -p .`는 앱 코드를 안 봄(12-09 빌드 때 오류 1건 늦게 발견)
-- 감각 숫자(사용자가 바꾸자고 하면): 휠 `gesture.ts` `SLOW_LOG`·`FAST_LOG`·`V_SLOW`·`V_FAST` · `DECIDE_PX`(16) · `AREA_AXIS` 35° · 두 번 누름 `keyHold.ts` `TAP_GAP_MS` 350·탭 = 0.2초 안 · 길게 0.8초
-- **웹 푸시 알림(조율 중, 12-09 재개)**: 정한 것 = `REF-web-push.md`(송신 키 + 수신 공개키, 사람 단위, N1·N2·W1~W4). P1·P2·P3·N4·W5(7일 삭제)도 정함 → 다음 = 계획(Fable 전환 요청 먼저)
+  - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈
+  - 간이 이동: `setDeskMode`의 포커스 해제는 (기본·간이) -> (이동·선택)일 때만(QM-A) · `stepDir`는 `watchModeKeys` effect 의존 — 바뀌지 않게(순서 의존)
+  - 용어: "이동 모드" = 카메라 모드 + 위치 판(Alt 길게·두 번) · "간이 이동 모드" = Alt 누른 채 또는 [이동] 길게 누름(판 없음) · "포커스" = 고른 카드 푸른 테두리. 해석 확인 질문에 답이 없으면 다시 묻는다
+  - 코드 수정은 명시 승인 뒤에만 · 시험 문제는 모아 보고 + 고칠 모델 물음 · 시험 칸이 headless를 돌리는 동안 `src`·시험 스크립트를 고치지 않음
+  - `keyHold.ts` 순서 의존 → `REF-move-mode.md` "순서 의존" · 보드 세 층 will-change = 기기로만 → `REF-rest-flicker.md`
+  - 폰 확인 부탁 전 test1(8011)이 새 코드를 내주는지 curl 확인 · 타입 검사는 `npm run typecheck`(`tsc -b`)
+- 감각 숫자(사용자가 바꾸자고 하면): 휠 `gesture.ts` `SLOW_LOG`·`FAST_LOG`·`V_SLOW`·`V_FAST` · `DECIDE_PX`(16) · `AREA_AXIS` 35° · 두 번 누름 `keyHold.ts` `TAP_GAP_MS` 350 · 길게 0.8초 · 간이 이동 `quickPad.ts` `QUICK_HOLD_MS` 400·`QUICK_DRAG_PX` 16
+- 개발 환경(12-09 밤): 8022(VAPID 개발 키로 띄움, 다시 띄울 땐 `( . ~/.config/nexus/vapid-dev.env; ... go run . -env dev.env )`) · 8021 vite(`NEXUS_PUSH_URL`용, 로그 scratchpad `push/vite8021.log`) · 8011 test1 · 개발 worker(12-09 15:44~)
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-09 확인)

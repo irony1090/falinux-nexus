@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { bindSpotDesk, closeSpotPanel, spotStore } from './camSpots'
 import { bindDeskFocus } from './deskFocus'
-import { deskMode, setDeskMode } from './deskMode'
+import { deskMode, quickModeStore, setDeskMode } from './deskMode'
 
 // node 환경: 포커스만 흉내(activeElement·focus·blur), 창 이벤트는 등록만 받음
 class FakeEl {
@@ -42,6 +42,34 @@ describe('MF2(탁자 포커스 규칙): 모드·위치 판에 들어가면 포�
     expect(pick).toBeUndefined()
     setDeskMode('normal')
     expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+  })
+
+  it('간이 이동 모드(QM-A): 들어가도 포커스·고른 카드 유지, 판 안 열림 · 간이 -> 이동 모드 = 그때 풂', () => {
+    new FakeEl().focus()
+    const el = doc.activeElement
+    pick = '7'
+    setDeskMode('quick')
+    expect(deskMode()).toBe('quick')
+    expect(doc.activeElement).toBe(el)
+    expect(pick).toBe('7')
+    expect(spotStore.get().open).toBe(false)
+    setDeskMode('cam')
+    expect(deskMode()).toBe('cam')
+    expect(quickModeStore.get().on).toBe(false)
+    expect(doc.activeElement).toBe(doc.body)
+    expect(pick).toBeUndefined()
+  })
+
+  it('간이 이동 모드: 선택 모드로 바꾸면 간이 끝 + 풂, 기본으로 끄면 그대로', () => {
+    pick = '3'
+    setDeskMode('quick')
+    setDeskMode('normal')
+    expect(quickModeStore.get().on).toBe(false)
+    expect(pick).toBe('3')
+    setDeskMode('quick')
+    setDeskMode('sel')
+    expect(quickModeStore.get().on).toBe(false)
     expect(pick).toBeUndefined()
   })
 
