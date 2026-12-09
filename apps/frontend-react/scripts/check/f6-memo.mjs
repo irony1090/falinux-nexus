@@ -7,6 +7,7 @@ import {
   BAR, KB, PHONE, TABLET, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, fitExpect, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, mkFolder, must, near, newBoard,
   openPage, patchCard, rectOf, round, runShell, sameCam, sameRect, serverCard, settle, skip, sleep, step as stepRaw, takeOwner, tapTerm, waitFor,
 } from './f6-lib.mjs'
+import { fitCenter } from './lib.mjs'
 
 // MEMO_STEPS=J3,K4b = 이름이 그 번호로 시작하는 단계만 실행(실패한 단계만 다시 볼 때)
 const WANT = (process.env.MEMO_STEPS ?? '').split(',').filter(Boolean)
@@ -326,21 +327,22 @@ export async function gMemo() {
     check('J5(머리 띠 두 번): 닫은 뒤에도 항목 없음(맞춤은 손으로 움직인 게 아님)', await absent(page, t.id), await readMemo(page))
   })
 
-  await step('J5b(닫힌 채 머리 띠): 키보드 닫힌 채 머리 띠 두 번 = 가로 맞춤, 기억 그대로', async () => {
+  await step('J5b(닫힌 채 머리 띠): 키보드 닫힌 채 머리 띠 두 번 = 카드 맞춤(HD1), 기억 그대로', async () => {
     await prep(page)
     const m = await memorize(page, 'J5b(닫힌 채 머리 띠)')
     await blur(page)
     const before = norm(await entryOf(page, t.id)), r0 = await rectOf(page, item(t.id))
     await dblTapHead(page, t.id, 'J5b(닫힌 채 머리 띠)')
     const r = await rectOf(page, item(t.id))
-    check('J5b(닫힌 채 머리 띠): 가로 맞춤(카드 가로 = 화면 - 24, 왼쪽 12)', near(r.x, 12, 2) && near(r.w, PHONE.w - 24, 3), { got: round(r), before: round(r0) })
+    const f = fitCenter(await rectOf(page, '[data-board-host]'), r, (await camOf(page)).s)
+    check('J5b(닫힌 채 머리 띠): 720폭 카드가 줄어 가로 꽉(옆 0), 아래 32px 뺀 화면 가운데(HD1)', f.ok && near(r.x, 0, 2) && near(r.w, PHONE.w, 3), { got: round(r), before: round(r0), want: f.want, off: f.off && round(f.off) })
     check('J5b(닫힌 채 머리 띠): storage 항목 그대로(t까지)', norm(await entryOf(page, t.id)) === before, { before: m.entry, now: await entryOf(page, t.id) })
     await openKb(page, t, 'J5b(닫힌 채 머리 띠) 이어서')
     await checkRect('J5b(닫힌 채 머리 띠): (확인) 이어서 열면 여전히 기억 적용(r1)', page, t, m.r1)
     await kbClose(page)
   })
 
-  await step('J5c(다른 카드 머리 띠): 키보드 열린 채 다른 카드 머리 띠 두 번 = 그 카드 가로 맞춤, 기억 그대로', async () => {
+  await step('J5c(다른 카드 머리 띠): 키보드 열린 채 다른 카드 머리 띠 두 번 = 그 카드 맞춤(HD1), 기억 그대로', async () => {
     await t2At(true)
     await prep(page, { runs: [t, t2] })
     const m = await memorize(page, 'J5c(다른 카드 머리 띠)')
@@ -349,7 +351,8 @@ export async function gMemo() {
     await checkRect('J5c(다른 카드 머리 띠): (준비) 기억이 적용됨(r1)', page, t, m.r1)
     await dblTapHead(page, t2.id, 'J5c(다른 카드 머리 띠)')
     const r2 = await rectOf(page, item(t2.id))
-    check('J5c(다른 카드 머리 띠): 둘째 카드 가로 맞춤(가로 = 화면 - 24, 왼쪽 12)', near(r2.x, 12, 2) && near(r2.w, PHONE.w - 24, 3), round(r2))
+    // 세로 자리는 키보드·키 줄 때문에 안 봄(720x240이라 어느 높이든 가로에 맞음)
+    check('J5c(다른 카드 머리 띠): 둘째 카드 맞춤(720폭이 줄어 가로 꽉, 옆 0)', near(r2.x, 0, 2) && near(r2.w, PHONE.w, 3), round(r2))
     check('J5c(다른 카드 머리 띠): 첫째 카드 항목 그대로(t까지)', norm(await entryOf(page, t.id)) === before, { before: m.entry, now: await entryOf(page, t.id) })
     check('J5c(다른 카드 머리 띠): 둘째 카드 항목은 안 생김', (await keysFor(page, t2.id)).length === 0, await readMemo(page))
     info(`J5c(다른 카드 머리 띠): 포커스 = ${(await focusedUid(page)) === t.uid ? '첫째 터미널 그대로' : (await focusedUid(page)) === t2.uid ? '둘째 터미널로 옮겨감' : '없음'}, 키 줄 ${(await barOf(page)) ? '있음' : '없음'}`)

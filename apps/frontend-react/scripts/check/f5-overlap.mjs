@@ -1,4 +1,4 @@
-// F5 시험 묶음 overlap: 겹침·제스처(F5-7) — 가려진 부분 표시 · 머리 띠 두 번 누르기 = 가로 맞춤 · 폰 두 손가락 = 어디서든 탁자 · 50% 터치 끌기
+// F5 시험 묶음 overlap: 겹침·제스처(F5-7) — 가려진 부분 표시 · 머리 띠 두 번 누르기 = 100% 가운데(HD1) · 폰 두 손가락 = 어디서든 탁자 · 50% 터치 끌기
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { allow } from './f4-lib.mjs'
@@ -7,6 +7,7 @@ import {
   T, account, camOf, camSet, cardRect, cardsOfBoard, check, count, delBoard, deviceNode, drag, getCard, goBoard, headBlank, headPoint, item, look, mkCard, mkZone,
   killPage, moveSteps, newBoard, open, pick, png, press, rectOf, same, setFocus, settleCam, sleep, step, stuckAt, text, touchOf, until, waitFor, watchJs, within, zoneOf, zoneRect,
 } from './f5-lib.mjs'
+import { fitCenter } from './lib.mjs'
 
 export async function gOverlap() {
   allow(GONE_404)
@@ -55,7 +56,7 @@ export async function gOverlap() {
     check('아래 카드를 눌러 앞으로 = 가려진 것이 뒤바뀜', await waitFor(async () => JSON.stringify(await covered()) === JSON.stringify([c2.id]), 4000), await covered())
   })
 
-  await step('머리 띠 두 번 누르기 = 가로 맞춤', async () => {
+  await step('머리 띠 두 번 누르기 = 100% 가운데(HD1)', async () => {
     await watchJs(page) // 여기서 화면이 멈춘 적이 있음 -> 위치를 읽을 연결을 미리
     const dbl = async (at) => {
       await page.mouse.click(at.x, at.y)
@@ -64,15 +65,16 @@ export async function gOverlap() {
       await sleep(900)
       await settleCam(page)
     }
+    const fit = async (id) => fitCenter(await rectOf(page.locator('[data-board-host]')), await cardRect(page, id), (await camOf(page)).s)
     await camSet(page, hash, '0,0,1')
     await dbl(await headBlank(page, c1.id))
-    let k = await camOf(page), r = await cardRect(page, c1.id)
-    check('작은 카드: 최대 200%, 가로 가운데, 카드 위 = 화면 맨 위 0(작업H, 세로로 다 들어가도)', Math.abs(k.s - 2) < 0.01 && Math.abs(r.x + r.w / 2 - 640) < 3 && Math.abs(r.y) < 3, { s: k.s, r })
+    let f = await fit(c1.id)
+    check('작은 카드: 확대하지 않고 100% + 아래 32px 뺀 화면 가운데', f.ok && Math.abs(f.s - 1) < 0.005, f)
     await camSet(page, hash, '-600,0,0.5')
     await dbl(await headBlank(page, c3.id))
-    k = await camOf(page)
-    r = await cardRect(page, c3.id)
-    check('큰 카드: 화면 가로를 채움(좌우 12), 세로가 넘치면 머리 띠가 화면 맨 위(0, 작업H)', Math.abs(r.w - 1256) < 3 && Math.abs(r.x - 12) < 3 && Math.abs(r.y) < 3 && r.h > 800, { s: k.s, r })
+    f = await fit(c3.id)
+    const r = await cardRect(page, c3.id)
+    check('큰 카드(1200x900): 세로가 안 들어가 줄임 — 카드 전체가 아래 32px 뺀 화면에 꽉, 가운데', f.ok && Math.abs(f.s - (800 - 32) / 900) < 0.005 && Math.abs(r.y) < 3 && Math.abs(r.y + r.h - 768) < 3, { ...f, r })
     await look(page, 'overlap-fit-big')
     await camSet(page, hash, '0,0,1')
     const t = await rectOf(page.locator(`${item(c1.id)} [data-card-title]`))

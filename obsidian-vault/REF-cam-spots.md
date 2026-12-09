@@ -1,5 +1,7 @@
 # REF — 작업O(화면 글자 등록)
 
+> **12-09 이동 모드로 합쳐짐**(카메라 모드 + 위치 판, 여는 키 = Alt 길게·두 번, 선택 모드 키 = Ctrl, Ctrl+Alt 키 없앰) → `REF-move-mode.md`가 이 문서의 키·나가기·판 결정을 대신함
+
 > 이력 → `history/cam-spots.md` / 현재 진행 → `CURRENT.md` / 키 길게 누르기 바탕 = `REF-select-mode.md` "키 토글" · 카드 단축키(Ctrl+Alt+화살표·숫자) = `REF-react-rework-f3.md` 단축키-1
 
 > **12-08 개편 진행 중 = 작업Q(위치 판)** → 아래 "작업Q" 절이 위 결정 일부(OQ1·OQ7·OQ9·OQ10)를 대신함

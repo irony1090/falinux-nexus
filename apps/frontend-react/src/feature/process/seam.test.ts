@@ -72,15 +72,16 @@ describe('fromStart — 보관분이 처음부터 있는가', () => {
 })
 
 describe('isDeskKey — 탁자 단축키(카드 사이 이동)', () => {
-  const key = (code: string, mod: Partial<KeyboardEvent> = {}) => ({ ctrlKey: true, altKey: true, shiftKey: false, metaKey: false, code, ...mod }) as KeyboardEvent
-  it('Ctrl+Alt+화살표·숫자 1~9', () => {
+  const key = (code: string, mod: Partial<KeyboardEvent> = {}) => ({ ctrlKey: false, altKey: true, shiftKey: false, metaKey: false, code, ...mod }) as KeyboardEvent
+  it('Alt+화살표', () => {
     expect(isDeskKey(key('ArrowLeft'))).toBe(true)
-    expect(isDeskKey(key('Digit9'))).toBe(true)
+    expect(isDeskKey(key('ArrowDown'))).toBe(true)
   })
-  it('다른 키·다른 조합은 아님', () => {
-    expect(isDeskKey(key('Digit0'))).toBe(false)
+  it('다른 키·다른 조합은 아님(옛 Ctrl+Alt+화살표·숫자 포함, CM6)', () => {
+    expect(isDeskKey(key('Digit9'))).toBe(false)
     expect(isDeskKey(key('KeyA'))).toBe(false)
     expect(isDeskKey(key('ArrowUp', { shiftKey: true }))).toBe(false)
+    expect(isDeskKey(key('ArrowUp', { ctrlKey: true }))).toBe(false)
     expect(isDeskKey(key('ArrowUp', { altKey: false }))).toBe(false)
   })
 })

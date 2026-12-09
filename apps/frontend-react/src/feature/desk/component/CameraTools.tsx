@@ -1,21 +1,22 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 import { alpha, keyframes, type Theme } from '@mui/material/styles'
-import { mdiCameraOutline, mdiCheck, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMapMarkerMultipleOutline, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
+import { mdiCameraOutline, mdiCheck, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
 import { useStore } from '@/common/util/useStore'
 import type { Card, CardKind } from '../api/desk.api'
-import { deskKeysOffAt } from '@/feature/process/util/keysOff'
+import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { KINDS } from '../kinds'
-import { spotRect, spotStore, toggleSpotPanel } from '../camSpots'
+import { spotRect, spotStore } from '../camSpots'
 import { keepFocus } from '../deskFocus'
 import { useCardTitle } from '../useCardTitle'
+import { fitCam } from '../zone/zoneCam'
 
-// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 위치(관리 탁자 = 전체) | 카메라] · 축소 지도 · 50% 아래 이름표.
+// 탁자 카메라 도구(12-01 사용자가 넣기로 함): 배율 알약 [전체 화면 | - % + | 이동 모드(관리 탁자 = 전체)] · 축소 지도 · 50% 아래 이름표.
 // 카메라는 매 프레임 바뀌므로 Table 상태가 아니라 이 저장소로 받아, 이 도구들만 다시 그린다
 export const camStore = createStore<Cam | undefined>(undefined)
 
@@ -56,28 +57,45 @@ const setModeOf = (m: Exclude<DeskMode, 'normal'>) => (on: boolean) => {
 export const setCamMode = setModeOf('cam')
 export const setSelMode = setModeOf('sel')
 export const armArea = (arm: boolean) => patchMode({ arm })
-// Alt 누르는 동안의 일시 카메라 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
+// Alt 누르는 동안의 간이 이동 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
 const altHeld = (k: KeyHold) => k.key === 'alt' && k.held
 export const camActive = () => camModeStore.get().on || altHeld(keyHoldStore.get())
 let cancelHold = () => {}
-const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]' // xterm도 숨은 textarea가 포커스를 받음
-export const watchModeKeys = () =>
-  watchKeyHold(
+// 단축키를 끈 터미널 = 탁자 키를 안 받음. 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1(창 안 길게 누르기))
+const skipKey = (e: KeyboardEvent) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]'))
+// 간이 이동 모드의 키(CM4)를 탁자가 받을 곳: 터미널이 아닌 입력칸(카드 이름 고치기 등) 안은 안 받음 — 화살표 = 글자 커서(⑥ 시험)
+const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
+const chordAt = (e: KeyboardEvent) => !(e.target instanceof Element && e.target.closest(TYPING) && !e.target.closest('[data-term-uid]'))
+// 빠른 Alt+←/→(탁자가 안 받은 것)가 브라우저 뒤로·앞으로 가기가 되지 않게 기본 동작만 막음(CM4a). 터미널은 그대로 받음(xterm은 defaultPrevented를 안 봄)
+function blockAltBack() {
+  const f = (e: KeyboardEvent) => void (isDeskKey(e) && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.preventDefault())
+  window.addEventListener('keydown', f, true)
+  return () => window.removeEventListener('keydown', f, true)
+}
+// 사용자 탁자: Alt 길게·두 번 = 이동 모드, Ctrl 길게·두 번 = 선택 모드(CM2·CM8), chord = 간이 이동 모드의 Alt+화살표(CM4)
+export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
+  const unblock = blockAltBack()
+  const unwatch = watchKeyHold(
     (k) => {
       keyHoldStore.set(k)
       const m = camModeStore.get()
-      if (!altHeld(k) && !m.on && (m.arm || m.back.length)) patchMode({ arm: false, back: [] }) // 일시 모드의 [영역]·[이전] 기록은 떼면 버림
+      if (!altHeld(k) && !m.on && (m.arm || m.back.length)) patchMode({ arm: false, back: [] }) // 간이 이동 모드의 [영역]·[이전] 기록은 떼면 버림
     },
     {
-      // 단축키를 끈 터미널 = Ctrl+Alt 카드 이동과 같은 규칙. 위치 판이 열린 동안은 Ctrl+Alt(판 닫기)만 — Shift는 판의 덮어쓰기 키라 선택 모드 게이지가 뜨면 안 됨
-      // 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1: 이름 창에서 Ctrl+Alt 길게 -> 뒤에서 위치 판·글자 등록)
-      skip: (e) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]')) || (spotStore.get().open && !(e.ctrlKey && e.altKey)),
-      // 뗄 때 전환 = Ctrl+Alt는 늘(작업Q PQ1: 다 찬 뒤 떼면 판, 그 전 다른 키는 취소), Shift는 글자 입력 중(OQ8(입력 중 길게 누르기), 찾음-E1(입력칸 Shift)을 대신함: 다 찬 뒤 대문자를 쳐도 안 켜짐)
-      onRelease: (key, e) => key === 'ctrlalt' || (key === 'shift' && e.target instanceof Element && !!e.target.closest(TYPING)),
-      fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : key === 'shift' ? setSelMode(deskMode() !== 'sel') : toggleSpotPanel()),
+      skip: skipKey,
+      fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
+      chord: (e) => deskMode() === 'normal' && chordAt(e) && chord(e), // 이동·선택 모드 안에서는 카드를 안 고름
       bindCancel: (c) => (cancelHold = c),
     },
   )
+  return () => (unwatch(), unblock())
+}
+// 관리 탁자: 모드 없이 Alt+화살표(카드 고르기)만. 누름 상태는 화면에 안 씀
+export function watchAltChord(chord: (e: KeyboardEvent) => boolean) {
+  const unblock = blockAltBack()
+  const unwatch = watchKeyHold(() => {}, { skip: skipKey, chord: (e) => chordAt(e) && chord(e) })
+  return () => (unwatch(), unblock())
+}
 // 영역을 뗌: 맞추기 전 카메라를 기록하고 그 영역이 화면에 다 보이게(배율 상한 = 탁자 최대)
 export function fitArea(h: BoardHandle | null, r: Rect | null) {
   patchMode({ arm: false })
@@ -106,13 +124,10 @@ export function centerOn(h: BoardHandle | null, x: number, y: number, s?: number
   h.restoreCam({ s: ns, tx: vw / 2 - x * ns, ty: vh / 2 - y * ns })
 }
 
-// 초점-1(머리 띠 두 번 누르기 = 가로 맞춤): 카드가 화면 가로를 채우게(최대 200%). 머리 띠는 늘 화면 맨 위(작업H: 위 여백 0)
-export function fitWidthOn(h: BoardHandle | null, r: { x: number; y: number; w: number; h: number }) {
+// HD1(머리 띠 두 번 = 100% 가운데, vault REF-move-mode.md): 100%로 다 들어가면 100%, 아니면 카드 전체가 들어가게. 옛 초점-1(가로 맞춤) 대신
+export function fitCardOn(h: BoardHandle | null, r: { x: number; y: number; w: number; h: number }) {
   const k = h?.cam(), v = h?.view()
-  if (!h || !k || !v) return
-  const vw = v.w * k.s
-  const s = Math.min(2, (vw - 2 * FIT_SIDE) / r.w)
-  h.restoreCam({ s, tx: vw / 2 - (r.x + r.w / 2) * s, ty: -r.y * s })
+  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s))
 }
 
 const segSx = { minWidth: { xs: 30, sm: 34 }, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
@@ -123,13 +138,12 @@ export function fitAllOn(h: BoardHandle | null, cards: readonly MapCard[]) {
   if (b) h?.show(b, 1)
 }
 
-// camera = 사용자 탁자(카메라 모드 단추 + [전체] 자리에 [위치](작업Q MQ1(버튼 자리)), 관리 탁자는 없음)
+// camera = 사용자 탁자: [이동 모드] 단추, [전체]는 위치 판 안에만(CM7(알약 단추)). 관리 탁자 = [전체], 이동 모드 단추 없음
 export function ZoomPill({ board, cards, camera = false }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[]; camera?: boolean }) {
   const mode = useStore(camModeStore)
   const sel = useStore(selModeStore)
   const hold = useStore(keyHoldStore)
-  const spot = useStore(spotStore)
-  if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} open={spot.open} />
+  if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} />
   if (camera && (mode.on || (hold.key === 'alt' && hold.used))) return <CamPill board={board} mode={mode} />
   if (camera && sel.on) return <SelPill n={sel.picked.size} />
   return (
@@ -137,22 +151,14 @@ export function ZoomPill({ board, cards, camera = false }: { board: RefObject<Bo
       {FS_OK && <FullscreenSeg />}
       <ZoomSeg board={board} first={!FS_OK} />
       {camera ? (
-        <ButtonBase
-          data-spot-btn="" aria-pressed={spot.open} aria-label="위치" title="위치 판(Ctrl+Alt 길게)" onMouseDown={keepFocus} onClick={toggleSpotPanel}
-          sx={(t) => ({ ...segSx, gap: 0.5, ...(spot.open && { bgcolor: alpha(t.palette.secondary.main, 0.2), color: t.palette.secondary.dark, '&:hover': { bgcolor: alpha(t.palette.secondary.main, 0.28) } }) })}
-        >
-          <MdiIcon path={mdiMapMarkerMultipleOutline} size={18} />
-          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>위치</Box>
+        <ButtonBase data-cam-toggle="" aria-label="이동 모드" title="이동 모드(Alt 길게 · Alt 두 번)" sx={{ ...segSx, gap: 0.5, pr: 1.5 }} onMouseDown={keepFocus} onClick={() => setCamMode(true)}>
+          <MdiIcon path={mdiCameraOutline} />
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이동</Box>
         </ButtonBase>
       ) : (
         <ButtonBase title="모든 카드가 보이게" sx={{ ...segSx, gap: 0.5, pr: 1.5, fontSize: 12 }} onClick={() => fitAllOn(board.current, cards)}>
           <MdiIcon path={mdiFitToScreenOutline} />
           <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>전체</Box>
-        </ButtonBase>
-      )}
-      {camera && (
-        <ButtonBase data-cam-toggle="" aria-label="카메라 모드" title="카메라 모드" sx={{ ...segSx, pr: 1.5 }} onMouseDown={keepFocus} onClick={() => setCamMode(true)}>
-          <MdiIcon path={mdiCameraOutline} />
         </ButtonBase>
       )}
     </Box>
@@ -164,7 +170,7 @@ const pillSx = (t: Theme) => ({
   bgcolor: 'background.paper', boxShadow: t.card.shadow, '& > * + *': { boxShadow: `inset 1px 0 0 ${t.palette.divider}` },
 })
 
-// 카메라 모드가 켜진 동안의 알약(C안, 12-05 사용자): 파란 바탕 [- % + | 이전 | 영역 | 카메라 모드 X]
+// 이동 모드가 켜진 동안의 알약(C안, 12-05 사용자): 파란 바탕 [- % + | 이전 | 영역 | 이동 모드 X]
 function CamPill({ board, mode }: { board: RefObject<BoardHandle | null>; mode: CamMode }) {
   const ink = { color: 'primary.contrastText', '&:hover': { bgcolor: 'rgba(255,255,255,.14)' } } as const
   const btn = { ...segSx, ...ink, px: { xs: 0.75, sm: 1 } } // 360px 폭에서 왼쪽 알약과 1px밖에 안 남아 단추 여백을 줄임(시험 ⑥)
@@ -179,9 +185,9 @@ function CamPill({ board, mode }: { board: RefObject<BoardHandle | null>; mode: 
         <MdiIcon path={mdiSelectionDrag} />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>영역</Box>
       </ButtonBase>
-      <ButtonBase data-cam-toggle="" aria-label="카메라 모드 끝내기" title="카메라 모드 끝내기(Esc)" sx={{ ...btn, gap: 0.5, pr: { xs: 1, sm: 1.25 }, fontWeight: 600 }} onMouseDown={keepFocus} onClick={() => (setCamMode(false), cancelHold())}>
+      <ButtonBase data-cam-toggle="" aria-label="이동 모드 끝내기" title="이동 모드 끝내기(Esc)" sx={{ ...btn, gap: 0.5, pr: { xs: 1, sm: 1.25 }, fontWeight: 600 }} onMouseDown={keepFocus} onClick={() => (setCamMode(false), cancelHold())}>
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}><MdiIcon path={mdiCameraOutline} /></Box>
-        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>카메라 모드</Box>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이동 모드</Box>
         <MdiIcon path={mdiClose} />
       </ButtonBase>
     </Box>
@@ -211,36 +217,25 @@ function SelPill({ n }: { n: number }) {
 }
 
 // 게이지 알약(G3(게이지 모양), 12-06): 키를 HOLD_SHOW_MS 넘게 누르면 알약이 이것으로 바뀌고 남은 시간 동안 모드 색이 왼쪽부터 참.
-// 끄기(G4) = 지금 모드 색이 오른쪽부터 줄어듦. 다 차는 순간 keyHold가 전환함(같은 시간이라 따로 맞추지 않음). 뗄 때 전환하는 누름(Ctrl+Alt·입력 중 Shift)은 다 차면 "떼면 …"
+// 끄기(G4) = 지금 모드 색이 오른쪽부터 줄어듦. Alt는 다 차는 순간 keyHold가 전환함(같은 시간이라 따로 맞추지 않음), Ctrl은 다 차면 "떼면 …"(CM8)
 const fillUp = keyframes`from { width: 0% } to { width: 100% }`
 const fillDown = keyframes`from { width: 100% } to { width: 0% }`
-const MODE_NAME = { cam: '카메라 모드', sel: '선택 모드' } as const
-type GaugeTone = DeskMode | 'spot'
-function GaugePill({ hold, from, open }: { hold: KeyHold; from: DeskMode; open: boolean }) {
-  const color = (t: Theme, m: GaugeTone) => (m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : m === 'spot' ? t.palette.secondary.main : t.palette.background.paper)
-  const ink = (t: Theme, m: GaugeTone) => (m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : m === 'spot' ? t.palette.secondary.contrastText : t.palette.text.primary)
-  let label: string, to: string, base: GaugeTone, fill: GaugeTone
-  if (hold.key === 'ctrlalt') {
-    // 위치 판(작업Q)은 다른 모드와 따로: 지금 모드 색 위에 청록이 참
-    label = open ? '위치 판 닫기' : '위치 판 열기'
-    to = open ? 'spot-off' : 'spot'
-    base = from
-    fill = 'spot'
-  } else {
-    const mine = hold.key === 'alt' ? 'cam' : 'sel'
-    const t: DeskMode = from === mine ? 'normal' : mine
-    label = t === 'normal' ? `${MODE_NAME[mine]} 끄기` : from === 'normal' ? `${MODE_NAME[mine]} 켜기` : `${MODE_NAME[mine]}로 바꾸기`
-    to = t
-    base = t === 'normal' ? 'normal' : from
-    fill = t === 'normal' ? from : t
-  }
+const MODE_NAME = { cam: '이동 모드', sel: '선택 모드' } as const
+function GaugePill({ hold, from }: { hold: KeyHold; from: DeskMode }) {
+  const color = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : t.palette.background.paper)
+  const ink = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : t.palette.text.primary)
+  const mine = hold.key === 'alt' ? 'cam' : 'sel'
+  const to: DeskMode = from === mine ? 'normal' : mine
+  let label = to === 'normal' ? `${MODE_NAME[mine]} 끄기` : from === 'normal' ? `${MODE_NAME[mine]} 켜기` : `${MODE_NAME[mine]}로 바꾸기`
+  const base: DeskMode = to === 'normal' ? 'normal' : from
+  const fill: DeskMode = to === 'normal' ? from : to
   label = hold.ready ? `떼면 ${label}` : `${label}…`
   const W = { xs: 180, sm: 200 }
   const text = { width: W, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap' } as const
   return (
     <Box data-board-ui="" data-hold-gauge={hold.key} data-hold-to={to} data-hold-ready={hold.ready ? '' : undefined} role="status" sx={(t) => ({ ...pillSx(t), position: 'relative', width: W, bgcolor: color(t, base) })}>
       <Box sx={(t) => ({ ...text, color: ink(t, base) })}>{label}</Box>
-      <Box sx={(t) => ({ position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden', bgcolor: color(t, fill), animation: `${to === 'normal' || to === 'spot-off' ? fillDown : fillUp} ${HOLD_FIRE_MS - HOLD_SHOW_MS}ms linear forwards` })}>
+      <Box sx={(t) => ({ position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden', bgcolor: color(t, fill), animation: `${to === 'normal' ? fillDown : fillUp} ${HOLD_FIRE_MS - HOLD_SHOW_MS}ms linear forwards` })}>
         <Box sx={(t) => ({ ...text, color: ink(t, fill) })}>{label}</Box>
       </Box>
     </Box>
@@ -340,7 +335,7 @@ export function CamFrame() {
           data-sel-hint={on ? undefined : ''}
           sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, whiteSpace: 'nowrap', pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
         >
-          {on ? '카메라 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
+          {on ? '이동 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
         </Typography>
       )}
     </>

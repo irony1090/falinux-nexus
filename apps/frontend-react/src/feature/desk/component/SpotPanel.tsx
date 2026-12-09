@@ -10,7 +10,7 @@ import { closeSpotPanel, dropSpotBy, goSpotBy, pickSpot, setSpotPick, spotRect, 
 import { keepFocus } from '../deskFocus'
 import { camStore, centerOn, type MapCard } from './CameraTools'
 
-// 작업Q(위치 판, vault REF-cam-spots.md "작업Q"): 알약 [위치] 위에 뜨는 판 = 머리 줄 · 지도(카드·보이는 영역·등록 위치) · 칩 줄 + [전체 | + 등록], 폰 등록은 A~Z 글자 판
+// 작업Q(위치 판, vault REF-cam-spots.md "작업Q"): 이동 모드가 켜지면 알약 위에 뜨는 판(CM1, REF-move-mode.md) = 머리 줄 · 지도(카드·보이는 영역·등록 위치) · 칩 줄 + [전체 | + 등록], 폰 등록은 A~Z 글자 판
 const MAP_H = 196, MAP_PAD = 40, SPOT_MIN = 30 // 지도 높이 / 둘레 여백(탁자 좌표) / 등록 상자 최소 크기(지도 px)
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
@@ -46,7 +46,7 @@ export function SpotPanel({ board, cards, onFitAll }: { board: RefObject<BoardHa
             <Box component="span" sx={(t) => ({ fontFamily: t.mono, fontWeight: 700 })}>Shift</Box>덮어쓰기
           </Box>
         )}
-        <ButtonBase data-spot-close="" aria-label="위치 판 닫기" title="닫기(Esc)" onMouseDown={keepFocus} onClick={closeSpotPanel} sx={(t) => ({ height: 40, width: 52, flex: 'none', borderRadius: '999px 0 0 999px', bgcolor: t.palette.action.hover })}>
+        <ButtonBase data-spot-close="" aria-label="이동 모드 끝내기" title="이동 모드 끝내기(Esc)" onMouseDown={keepFocus} onClick={closeSpotPanel} sx={(t) => ({ height: 40, width: 52, flex: 'none', borderRadius: '999px 0 0 999px', bgcolor: t.palette.action.hover })}>
           <MdiIcon path={mdiClose} size={18} />
         </ButtonBase>
       </Box>

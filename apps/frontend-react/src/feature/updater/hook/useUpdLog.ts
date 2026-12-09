@@ -3,7 +3,6 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStoreSel } from '@/common/util/useStore'
-import { isDeskKey } from '@/feature/process/util/keysOff'
 import { bindScaleMouse } from '@/feature/process/util/scaleMouse'
 import { bindTouchScroll } from '@/feature/process/util/touchScroll'
 import { TERMINAL } from '@/theme/tokens'
@@ -51,7 +50,6 @@ export function useUpdLog({ runs, interactive, copy }: LogOpts) {
     const fit = new FitAddon()
     t.loadAddon(fit)
     t.open(box)
-    t.attachCustomKeyEventHandler((e) => !isDeskKey(e)) // 탁자 단축키(Ctrl+Alt+화살표)는 로그 상자가 삼키지 않음
     // 입력 받는 단계(interactive)가 진행 중일 때만 보낸다 — 정-6(콘솔)
     t.onData((data) => {
       const r = live.current.shown

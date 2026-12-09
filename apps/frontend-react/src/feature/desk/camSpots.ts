@@ -1,7 +1,7 @@
 import type { BoardHandle, Cam } from '@/board'
 import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
-import { dropDeskFocus } from './deskFocus'
+import { camModeStore, deskMode, setDeskMode } from './deskMode'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
 export interface CamSpot { x: number; y: number; s: number; t: number } // x·y = 화면 가운데의 탁자 좌표
@@ -32,7 +32,7 @@ const load = (): All => {
 }
 const spotsOf = (hash: string): Spots => Object.fromEntries(Object.entries(load()[hash] ?? {}).filter(([l, p]) => /^[A-Z]$/.test(l) && valid(p)))
 
-// hash = 지금 보는 탁자 / open = 위치 판(작업Q) / pick = 판의 글자 고르기(폰 등록) / shift = 판이 열린 동안 Shift 누름(PQ2)
+// hash = 지금 보는 탁자 / open = 위치 판(작업Q, 이동 모드가 켜진 동안 = CM1) / pick = 판의 글자 고르기(폰 등록) / shift = 판이 열린 동안 Shift 누름(PQ2)
 export interface SpotState { hash: string | null; spots: Spots; open: boolean; pick: boolean; shift: boolean }
 const CLOSED = { open: false, pick: false, shift: false }
 export const spotStore = createStore<SpotState>({ hash: null, spots: {}, ...CLOSED })
@@ -82,54 +82,39 @@ export function spotInDir(spots: Readonly<Spots>, from: { x: number; y: number }
   return best?.l
 }
 
-// ---- 위치 판(작업Q, vault REF-cam-spots.md "작업Q") ----
-type Hooks = { board(): BoardHandle | null; notify(m: string): void }
+// ---- 위치 판(작업Q, vault REF-cam-spots.md "작업Q") = 이동 모드의 일부(CM1, REF-move-mode.md) ----
+type Hooks = { board(): BoardHandle | null; notify(m: string): void; card?(n: number): void } // card = n번째 카드로 카메라만(CM5)
 let hooks: Hooks = { board: () => null, notify: () => {} }
 let unwatch = () => {}
+
+// 판은 이동 모드(camModeStore.on)를 따라 열리고 닫힘. 포커스 해제는 setDeskMode가 판보다 먼저 함(MF2)
+const syncPanel = () => {
+  const on = camModeStore.get().on
+  if (on && spotStore.get().hash && !spotStore.get().open) showPanel()
+  else if (!on && spotStore.get().open) hidePanel()
+}
 
 export function bindSpotDesk(hash: string | null, h: Hooks) {
   hooks = h
   spotStore.set({ hash, spots: hash ? spotsOf(hash) : {}, ...CLOSED })
+  const unsub = camModeStore.subscribe(syncPanel)
+  syncPanel()
   return () => {
-    closeSpotPanel()
+    unsub()
+    hidePanel()
     hooks = { board: () => null, notify: () => {} }
     spotStore.set({ hash: null, spots: {}, ...CLOSED })
   }
 }
 
-export const toggleSpotPanel = () => (spotStore.get().open ? closeSpotPanel() : openSpotPanel())
-
-export function openSpotPanel() {
-  if (!spotStore.get().hash || spotStore.get().open) return
-  dropDeskFocus() // 포커스·고른 카드 해제(MF2) — 판이 열린 동안 누른 키가 터미널·입력칸에 들어가지 않게(한글 조합도 안 시작되게), 닫을 때 안 되돌림
+function showPanel() {
   patch({ open: true, pick: false, shift: false })
-  // 판 밖 탭(움직임 없이 누르고 뗌) = 닫힘, 끌기(화면 이동)·두 손가락 = 유지(MQ4)
-  const downs = new Map<number, { x: number; y: number; out: boolean }>()
-  let moved = false
-  const inside = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-spot-panel], [data-spot-btn]')
-  const down = (e: PointerEvent) => {
-    if (!downs.size) moved = false
-    downs.set(e.pointerId, { x: e.clientX, y: e.clientY, out: !inside(e.target) })
-    if (downs.size > 1) moved = true
-  }
-  const move = (e: PointerEvent) => {
-    const d = downs.get(e.pointerId)
-    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) moved = true
-  }
-  const up = (e: PointerEvent) => {
-    const d = downs.get(e.pointerId)
-    downs.delete(e.pointerId)
-    if (d?.out && !moved && !downs.size) closeSpotPanel() // 포커스는 누른 곳으로
-  }
-  const cancel = (e: PointerEvent) => void (downs.delete(e.pointerId), (moved = true))
-  // 순서 의존: 창 capture + stopImmediatePropagation — 터미널(xterm)·탁자 keydown(Esc = 카메라 모드 끄기, Ctrl+Alt 카드 이동)보다 먼저 받아 판이 열린 동안 키가 새지 않게.
-  // keyHold(Table이 먼저 등록)는 이 앞에서 돌지만 판이 열린 동안 Ctrl+Alt 조합만 받음(CameraTools watchModeKeys skip)
+  // 순서 의존: 창 capture + stopImmediatePropagation — 터미널(xterm)·탁자 keydown(Esc = 이동 모드 끄기)보다 먼저 받아 판이 열린 동안 키가 새지 않게.
+  // keyHold(Table이 먼저 등록)는 이 앞에서 돌지만 판이 열린 동안 Alt만 받음(CameraTools watchModeKeys skip — Shift는 판의 덮어쓰기 키)
   const key = (e: KeyboardEvent) => {
     if (spotStore.get().shift !== e.shiftKey) patch({ shift: e.shiftKey })
-    if (MOD_KEYS.includes(e.key)) return void (e.key === 'Alt' && e.preventDefault()) // 수식키만 = 그대로(Ctrl+Alt 길게 = 판 닫기 게이지). Alt는 브라우저 메뉴 포커스만 막음
+    if (MOD_KEYS.includes(e.key)) return void (e.key === 'Alt' && e.preventDefault()) // 수식키만 = 그대로(Alt 길게 = 이동 모드 끄기 게이지). Alt는 브라우저 메뉴 포커스만 막음
     const plain = !e.ctrlKey && !e.altKey && !e.metaKey
-    // 탁자 단축키(Ctrl+Alt+화살표·숫자) = 판을 닫고 그대로 처리(탁자 keydown이 이어서 받음)
-    if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && DESK_KEY.test(e.code)) return closeSpotPanel()
     // 그 밖의 키 = 판이 받고 탁자·터미널로는 안 넘김. 브라우저 단축키(Ctrl·Meta 조합, F1~F12)의 기본 동작은 그대로 둠
     e.stopImmediatePropagation()
     if (!(e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key))) e.preventDefault()
@@ -141,43 +126,36 @@ export function openSpotPanel() {
       else if (!e.shiftKey && hasSpot(l)) goSpotBy(l)
       else saveSpotBy(l) // 없는 글자 = 등록, Shift+글자 = 덮어쓰기(PQ2)
     } else if (dir && !e.shiftKey) goSpotDir(dir)
+    else if (!e.shiftKey && !spotStore.get().pick && /^Digit[1-9]$/.test(e.code)) hooks.card?.(Number(e.code.slice(5)))
   }
   const keyUp = (e: KeyboardEvent) => void (spotStore.get().shift !== e.shiftKey && patch({ shift: e.shiftKey }))
   const blur = () => patch({ shift: false })
   // 판이 열린 채 포커스가 입력칸·터미널로 감(터미널 글자 끌어 고르기 등) = 거기 입력하려는 것 -> 판을 닫음(한글 조합은 keydown 없이 들어가 막을 수 없음, 찾음-O1)
   const focusIn = (e: FocusEvent) => void (e.target instanceof Element && e.target.matches(TYPING) && !e.target.closest('[data-spot-panel]') && closeSpotPanel())
-  window.addEventListener('pointerdown', down, true)
-  window.addEventListener('pointermove', move, true)
-  window.addEventListener('pointerup', up, true)
-  window.addEventListener('pointercancel', cancel, true)
   window.addEventListener('keydown', key, true)
   window.addEventListener('keyup', keyUp, true)
   window.addEventListener('blur', blur)
   document.addEventListener('focusin', focusIn, true)
   unwatch = () => {
-    window.removeEventListener('pointerdown', down, true)
-    window.removeEventListener('pointermove', move, true)
-    window.removeEventListener('pointerup', up, true)
-    window.removeEventListener('pointercancel', cancel, true)
     window.removeEventListener('keydown', key, true)
     window.removeEventListener('keyup', keyUp, true)
     window.removeEventListener('blur', blur)
     document.removeEventListener('focusin', focusIn, true)
   }
 }
-const TAP_SLOP = 8
 const MOD_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']
-const DESK_KEY = /^(Arrow(Left|Right|Up|Down)|Digit[1-9])$/ // keysOff.ts isDeskKey와 같은 키
 const ARROWS: Record<string, SpotDir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]' // xterm도 숨은 textarea가 포커스를 받음
 
-// 닫아도 포커스를 안 되돌림(MF2): Esc·×·[위치] = 포커스 없음, 판 밖 탭 = 누른 곳으로
-export function closeSpotPanel() {
+function hidePanel() {
   if (!spotStore.get().open) return
   unwatch()
   unwatch = () => {}
   patch(CLOSED)
 }
+
+// 판 닫기(×·Esc·포커스가 입력칸으로) = 이동 모드 끝(CM3). 포커스는 안 되돌림(MF2)
+export const closeSpotPanel = () => (deskMode() === 'cam' ? setDeskMode('normal') : hidePanel())
 
 export const setSpotPick = (pick: boolean) => patch({ pick })
 

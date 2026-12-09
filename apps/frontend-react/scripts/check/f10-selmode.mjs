@@ -1,4 +1,4 @@
-// F10 시험: 선택 모드 + 키 길게 눌러 모드 토글(작업E 6번, 브랜치 feat/select-mode, vault REF-select-mode.md)
+// F10 시험: 선택 모드 + 키 길게 눌러 모드 토글(작업E 6번, vault REF-select-mode.md · 12-09 선택 모드 키 = Ctrl, REF-move-mode.md CM8)
 // K 키 길게 누르기 · S 고르기 · M 같이 옮기기 · D 기본 모드 두 번 누르기 · T 터치 · R 회귀 · L 모양
 // 임시 DB(nexus_f4cards_tmp) + desk(5051, 작업 트리 서버 코드) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f9 시험과 동시에 돌리지 않음.
 // 실행: node scripts/check/f10-selmode.mjs   환경변수: ONLY=K,S,M,D,T,R,L DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
@@ -9,9 +9,10 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAIN, WEB_URL, dbExists, mkNode, startEnv } from './f4-env.mjs'
-import { ERR, FIVE, T, allow, camOf, setGroup as setF4Group, settleCam, sleep, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
+import { ERR, FIVE, T, allow, camOf, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
 import { GONE_404, A, account, accounts, cardsOfBoard, getCard, headPoint, menuRows, mkCard, mkZone, moveSteps, newBoard, patchCard, press, putMembers, rectOf, rowOf, touchOf, until } from './f5-lib.mjs'
 import { focusedUid, termText } from './f6-lib.mjs'
+import { altTwice, ctrlTwice } from './lib.mjs'
 import { PW } from './f4-env.mjs'
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out/f10')
@@ -68,6 +69,7 @@ async function step(name, fn, limit = 120_000) {
     check(`${name} (예외 없음)`, false, String(e?.stack ?? e).split('\n').slice(0, 5).join(' / '))
     await within(focus?.keyboard.up('Shift').catch(() => {}), 2000)
     await within(focus?.keyboard.up('Alt').catch(() => {}), 2000)
+    await within(focus?.keyboard.up('Control').catch(() => {}), 2000)
     await within(focus?.mouse.up().catch(() => {}), 2000)
   }
 }
@@ -188,12 +190,15 @@ const UI_JS = () => {
   return {
     gauge: g?.getAttribute('data-hold-gauge') ?? null,
     to: g?.getAttribute('data-hold-to') ?? null,
+    ready: !!g?.hasAttribute('data-hold-ready'),
+    gaugeText: g ? g.innerText.replace(/\s+/g, ' ').trim() : '',
     sel: !!q('[data-sel-pill]'),
     selFrame: !!frame,
     selShadow: frame ? getComputedStyle(frame).boxShadow : '',
     hint: !!q('[data-sel-hint]'),
     cam: !!q('[data-cam-pill]'),
     camFrame: !!q('[data-cam-frame]'),
+    panel: !!q('[data-spot-panel]'), // 이동 모드(12-09, vault REF-move-mode.md) = 알약·테두리·위치 판, 간이(Alt 누른 채) = 판 없음
     n: q('[data-sel-pill] [data-sel-count]') ? Number(q('[data-sel-pill] [data-sel-count]').getAttribute('data-sel-count')) : null,
     clearDisabled: q('[data-sel-pill] [data-sel-clear]') ? q('[data-sel-pill] [data-sel-clear]').disabled || q('[data-sel-pill] [data-sel-clear]').classList.contains('Mui-disabled') : null,
     picked: [...document.querySelectorAll('[data-board-picked]')].map((e) => Number(e.getAttribute('data-board-item'))).sort((a, b) => a - b),
@@ -208,7 +213,7 @@ const UI_JS = () => {
 const ui = (page) => page.evaluate(UI_JS)
 const brief = (s) => {
   const o = {}
-  for (const k of ['gauge', 'to', 'sel', 'selFrame', 'cam', 'camFrame', 'n', 'picked', 'area', 'origin']) if (s[k] !== null && s[k] !== false && !(Array.isArray(s[k]) && !s[k].length)) o[k] = s[k]
+  for (const k of ['gauge', 'to', 'ready', 'sel', 'selFrame', 'cam', 'camFrame', 'panel', 'n', 'picked', 'area', 'origin']) if (s[k] !== null && s[k] !== false && !(Array.isArray(s[k]) && !s[k].length)) o[k] = s[k]
   return o
 }
 const waitUi = (page, pred, ms = 3000) => waitFor(async () => pred(await ui(page)), ms, 80)
@@ -274,12 +279,12 @@ async function menuPick(page, at, label) {
   await sleep(300)
   return { rows: rows.map((r) => r.t), row: row.t }
 }
-// 선택 모드로(Shift 길게). 안 되면 메뉴로 — 그 사실을 알림
+// 선택 모드로(Ctrl 길게, 뗄 때 전환). 안 되면 메뉴로 — 그 사실을 알림
 async function enterSel(page) {
   await resetMode(page)
-  await holdKey(page, 'Shift', 950)
+  await holdKey(page, 'Control', 950)
   if (await waitUi(page, (v) => v.sel, 2500)) return true
-  info('Shift 길게로 선택 모드가 안 켜져 메뉴로 켬')
+  info('Ctrl 길게로 선택 모드가 안 켜져 메뉴로 켬')
   await menuPick(page, BG.mid, '선택 모드')
   return waitUi(page, (v) => v.sel, 2500)
 }
@@ -329,77 +334,91 @@ const deltaOf = (a, b) => ({ dx: b.x - a.x, dy: b.y - a.y })
 const near = (a, b, tol = 1.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-// ===== 묶음 K: 키 길게 누르기 =====
+// ===== 묶음 K: 키 길게 누르기·두 번(Ctrl = 선택 모드, 왼쪽 Alt = 이동 모드. CM8, vault REF-move-mode.md) =====
 async function gK() {
   const fx = await mainFix()
   await resetFix(fx)
   const page = await open('a')
   await goTo(page, fx)
 
-  await step('K1 Shift 길게 = 게이지 -> 선택 모드', async () => {
+  await step('K1 Ctrl 길게 = 게이지 -> 다 차면 대기 -> 뗄 때 선택 모드', async () => {
     await resetMode(page)
-    const [s4, s9] = await holdKey(page, 'Shift', 960, [400, 900])
-    check('K1 Shift 0.4초: 게이지 보임, data-hold-to = sel', s4.gauge === 'shift' && s4.to === 'sel' && !s4.sel, brief(s4))
-    check('K1 Shift 0.9초: 선택 알약·초록 테두리, 게이지 없음', s9.sel && s9.selFrame && !s9.gauge && !s9.cam, brief(s9))
-    check('K1 테두리 색 = 초록(box-shadow에 rgb(46, 125, 50))', s9.selShadow.includes(GREEN), s9.selShadow)
-    check('K1 켠 직후 안내(data-sel-hint) 보임', s9.hint, brief(s9))
+    const [s4, s9] = await holdKey(page, 'Control', 1100, [400, 1000])
+    check('K1 Ctrl 0.4초: [data-hold-gauge="ctrl"] data-hold-to = sel, ready 없음', s4.gauge === 'ctrl' && s4.to === 'sel' && !s4.ready && !s4.sel, brief(s4))
+    check('K1 1초(누른 채): data-hold-ready + "떼면 선택 모드 켜기", 아직 안 켜짐', s9.gauge === 'ctrl' && s9.ready && s9.gaugeText.includes('떼면 선택 모드 켜기') && !s9.sel, brief(s9))
+    await waitUi(page, (v) => v.sel, 2500)
+    const on = await ui(page)
+    check('K1 떼면 선택 알약·초록 테두리, 게이지 없음', on.sel && on.selFrame && !on.gauge && !on.cam, brief(on))
+    check('K1 테두리 색 = 초록(box-shadow에 rgb(46, 125, 50))', on.selShadow.includes(GREEN), on.selShadow)
+    check('K1 켠 직후 안내(data-sel-hint) 보임', on.hint, brief(on))
     await sleep(3300)
     check('K1 3초 뒤 안내 사라짐, 모드는 그대로', !(await ui(page)).hint && (await ui(page)).sel, brief(await ui(page)))
   })
 
   await step('K2 0.5초에 떼면 취소', async () => {
     await resetMode(page)
-    const [s4] = await holdKey(page, 'Shift', 500, [400])
+    const [s4] = await holdKey(page, 'Control', 500, [400])
     await sleep(300)
     const a = await ui(page)
     await sleep(900)
     const b = await ui(page)
-    check('K2 0.4초 시점엔 게이지가 보였음', s4.gauge === 'shift', brief(s4))
+    check('K2 0.4초 시점엔 게이지가 보였음', s4.gauge === 'ctrl', brief(s4))
     check('K2 0.5초에 떼면 0.3초 뒤 게이지·모드 없음', !a.gauge && !a.sel && !a.selFrame && !a.cam, brief(a))
     check('K2 그 뒤 1.2초가 지나도 모드 없음(남은 타이머 없음)', !b.gauge && !b.sel && !b.selFrame && !b.cam, brief(b))
   })
 
-  await step('K3 선택 모드에서 Shift 길게 = 꺼짐', async () => {
+  await step('K3 선택 모드에서 Ctrl 길게 = 꺼짐', async () => {
     check('K3 준비: 선택 모드 켬', await enterSel(page))
-    const [s4, s9] = await holdKey(page, 'Shift', 960, [400, 900])
-    check('K3 Shift 0.4초: 게이지 data-hold-to = normal(끄기)', s4.gauge === 'shift' && s4.to === 'normal', brief(s4))
-    check('K3 Shift 0.9초: 선택 알약·테두리 없음, 기본 배율 알약', !s9.sel && !s9.selFrame && !s9.gauge && s9.zoom, brief(s9))
+    const [s4, s9] = await holdKey(page, 'Control', 1100, [400, 1000])
+    check('K3 Ctrl 0.4초: 게이지 data-hold-to = normal(끄기)', s4.gauge === 'ctrl' && s4.to === 'normal', brief(s4))
+    check('K3 1초(누른 채): "떼면 선택 모드 끄기", 아직 선택 모드', s9.ready && s9.gaugeText.includes('떼면 선택 모드 끄기'), brief(s9))
+    await waitUi(page, (v) => !v.sel && !v.gauge, 2500)
+    const off = await ui(page)
+    check('K3 떼면 선택 알약·테두리 없음, 기본 배율 알약', !off.sel && !off.selFrame && !off.gauge && off.zoom, brief(off))
   })
 
-  await step('K4 Alt·Shift 서로 바꾸기', async () => {
+  await step('K4 Alt·Ctrl 서로 바꾸기', async () => {
     await resetMode(page)
     const [a4, a9] = await holdKey(page, 'Alt', 960, [400, 900])
     check('K4 Alt 0.4초: 게이지 alt -> cam', a4.gauge === 'alt' && a4.to === 'cam', brief(a4))
-    check('K4 Alt 0.9초: 카메라 알약(data-cam-pill)·파란 테두리', a9.cam && a9.camFrame && !a9.sel && !a9.gauge, brief(a9))
-    const [h4, h9] = await holdKey(page, 'Shift', 960, [400, 900])
-    check('K4 카메라 중 Shift 0.4초: 게이지 shift -> sel', h4.gauge === 'shift' && h4.to === 'sel', brief(h4))
-    check('K4 Shift 0.9초: 선택 모드(카메라 꺼짐)', h9.sel && h9.selFrame && !h9.cam && !h9.camFrame, brief(h9))
+    check('K4 Alt 0.9초: 이동 모드(알약·파란 테두리·위치 판)', a9.cam && a9.camFrame && a9.panel && !a9.sel && !a9.gauge, brief(a9))
+    await sleep(300)
+    const [h4] = await holdKey(page, 'Control', 1100, [400])
+    check('K4 이동 모드 중 Ctrl 0.4초: 게이지 ctrl -> sel + "선택 모드로 바꾸기"', h4.gauge === 'ctrl' && h4.to === 'sel' && h4.gaugeText.includes('선택 모드로 바꾸기'), brief(h4))
+    await waitUi(page, (v) => v.sel, 2500)
+    const h9 = await ui(page)
+    check('K4 떼면 선택 모드(이동 모드 알약·테두리·판 없음)', h9.sel && h9.selFrame && !h9.cam && !h9.camFrame && !h9.panel, brief(h9))
     await pickClick(page, fx.folders[0].id)
     const picked = await ui(page)
     check('K4 카드 하나 고름(n=1)', picked.n === 1 && picked.picked.length === 1, brief(picked))
     const [b4, b9] = await holdKey(page, 'Alt', 960, [400, 900])
-    check('K4 다시 Alt 0.4초: 게이지 alt -> cam', b4.gauge === 'alt' && b4.to === 'cam', brief(b4))
-    check('K4 Alt 0.9초: 카메라(선택 꺼짐·고름 없음)', b9.cam && !b9.sel && !b9.selFrame && !b9.picked.length, brief(b9))
-    await holdKey(page, 'Shift', 960)
+    check('K4 선택 모드에서 Alt 0.4초: 게이지 alt -> cam', b4.gauge === 'alt' && b4.to === 'cam', brief(b4))
+    check('K4 Alt 0.9초: 이동 모드(위치 판까지, 선택 꺼짐·고름 없음)', b9.cam && b9.panel && !b9.sel && !b9.selFrame && !b9.picked.length, brief(b9))
+    await sleep(300)
+    await holdKey(page, 'Control', 960)
     await waitUi(page, (v) => v.sel, 2500)
     const back = await ui(page)
-    check('K4 선택 모드로 돌아오면 고름이 0장(풀려 있음)', back.sel && back.n === 0 && !back.picked.length, brief(back))
+    check('K4 선택 모드로 돌아오면 고름이 0장(풀려 있음), 위치 판 없음', back.sel && back.n === 0 && !back.picked.length && !back.panel, brief(back))
     await resetMode(page)
   })
 
   await step('K5 다른 키를 같이 누르면 취소', async () => {
     await resetMode(page)
-    const t0 = Date.now()
-    await page.keyboard.down('Shift')
-    await sleep(100)
-    await page.keyboard.press('A')
-    await sleepTo(t0 + 400)
-    const s4 = await ui(page)
-    await sleepTo(t0 + 950)
-    const s9 = await ui(page)
-    await page.keyboard.up('Shift')
-    check('K5 Shift 누른 채 A: 0.4초에 게이지 없음', !s4.gauge, brief(s4))
-    check('K5 0.95초에도 모드 없음', !s9.sel && !s9.selFrame && !s9.cam && !s9.gauge, brief(s9))
+    for (const [label, when] of [['0.1초에', 100], ['다 찬 뒤(1초)', 1000]]) {
+      const t0 = Date.now()
+      await page.keyboard.down('Control')
+      await sleepTo(t0 + when)
+      await page.keyboard.press('KeyA')
+      await sleep(300)
+      const s4 = await ui(page)
+      await sleepTo(t0 + when + 900)
+      const s9 = await ui(page)
+      await page.keyboard.up('Control')
+      await sleep(400)
+      const e = await ui(page)
+      check(`K5 Ctrl 누른 채 ${label} A: 게이지 사라지고 계속 눌러도 안 뜸`, !s4.gauge && !s9.gauge, { after: brief(s4), later: brief(s9) })
+      check(`K5 ${label} A 뒤 떼도 모드 없음`, !e.sel && !e.selFrame && !e.cam && !e.gauge, brief(e))
+    }
     // 입력칸
     await page.evaluate(() => {
       const i = document.createElement('input')
@@ -418,12 +437,12 @@ async function gK() {
     const after = await ui(page)
     check('K5 입력칸에서 Shift+글자 = 대문자 입력 그대로', v === 'AB', { value: v })
     check('K5 그때 모드도 안 켜짐', !after.sel && !after.cam && !after.gauge, brief(after))
-    // 입력칸에서 Shift만 길게: OQ8(입력 중 길게 누르기, 작업O 12-07) = 다 차도 누르는 동안은 안 바뀌고 떼는 순간 전환(옛 찾음-E1(입력칸 Shift) "안 받음"을 바꿈)
+    // 입력칸에서도 Ctrl은 뗄 때 전환
     await page.locator('#f10-input').focus()
-    const [i4, i10] = await holdKey(page, 'Shift', 1100, [400, 1000])
+    const [i4, i10] = await holdKey(page, 'Control', 1100, [400, 1000])
     const onUp = await waitUi(page, (v) => v.sel, 2500)
-    check('K5 입력칸 포커스 + Shift: 0.4초 게이지, 1초에도 누르고 있으면 모드 안 바뀜', i4.gauge === 'shift' && !i4.sel && i10.gauge === 'shift' && !i10.sel, { at400: brief(i4), at1000: brief(i10) })
-    check('K5 입력칸 포커스 + Shift를 떼면 선택 모드', !!onUp, brief(await ui(page)))
+    check('K5 입력칸 포커스 + Ctrl: 0.4초 게이지, 1초에도 누르고 있으면 모드 안 바뀜', i4.gauge === 'ctrl' && !i4.sel && i10.gauge === 'ctrl' && !i10.sel, { at400: brief(i4), at1000: brief(i10) })
+    check('K5 입력칸 포커스 + Ctrl을 떼면 선택 모드', !!onUp, brief(await ui(page)))
     await resetMode(page)
     await page.evaluate(() => document.getElementById('f10-input')?.remove())
     await resetMode(page)
@@ -447,28 +466,171 @@ async function gK() {
     await sleep(250)
     const end = await ui(page)
     const after = await posOf([fx.folders[1].id])
-    check('K6 끄는 동안 카메라 알약(게이지 없음)', mid.cam && !mid.gauge, brief(mid))
+    check('K6 끄는 동안 간이 이동 모드 알약(게이지·위치 판 없음)', mid.cam && !mid.gauge && !mid.panel, brief(mid))
     check('K6 화면이 약 (80,50) 이동, 배율 그대로', near(k1.tx - k0.tx, 80, 3) && near(k1.ty - k0.ty, 50, 3) && near(k1.s, k0.s, 0.001), { dx: k1.tx - k0.tx, dy: k1.ty - k0.ty })
     check('K6 카드는 안 움직임(API)', same(before, after), after)
-    check('K6 뗐을 때 Alt를 누르고 있는 동안은 카메라 알약 유지', during.cam, brief(during))
-    check('K6 Alt 떼면 기본 모드(카메라 알약 없음, 배율 알약 있음)', !end.cam && !end.camFrame && end.zoom && !end.sel, brief(end))
+    check('K6 뗐을 때 Alt를 누르고 있는 동안은 알약 유지(위치 판 없음)', during.cam && !during.panel, brief(during))
+    check('K6 Alt 떼면 기본 모드(알약 없음, 배율 알약 있음)', !end.cam && !end.camFrame && !end.panel && end.zoom && !end.sel, brief(end))
     await sleep(900)
     check('K6 그 뒤에도 모드 없음(0.8초 타이머 없음)', !(await ui(page)).cam && !(await ui(page)).sel, brief(await ui(page)))
   })
 
-  await step('K7 Shift 누른 채 마우스 = 취소', async () => {
+  await step('K7 Ctrl 누른 채 마우스·휠 = 취소(다 찬 뒤에도)', async () => {
     await resetMode(page)
-    const t0 = Date.now()
-    await page.keyboard.down('Shift')
-    await sleep(300)
-    await click(page, BG.right)
-    await sleepTo(t0 + 950)
-    const s = await ui(page)
-    await page.keyboard.up('Shift')
-    await sleep(300)
-    const e = await ui(page)
-    check('K7 Shift 0.3초 뒤 클릭: 0.95초에 모드·게이지 없음', !s.sel && !s.cam && !s.gauge && !s.selFrame, brief(s))
-    check('K7 뗀 뒤에도 모드 없음', !e.sel && !e.cam, brief(e))
+    for (const [label, when, act] of [
+      ['0.3초 뒤 클릭', 300, () => click(page, BG.right)],
+      ['다 찬 뒤(1초) 클릭', 1000, () => click(page, BG.right)],
+      ['다 찬 뒤(1초) 휠', 1000, async () => {
+        await page.mouse.move(BG.right.x, BG.right.y)
+        await page.mouse.wheel(0, 100)
+      }],
+    ]) {
+      const t0 = Date.now()
+      await page.keyboard.down('Control')
+      await sleepTo(t0 + when)
+      await act()
+      await sleepTo(t0 + 1500)
+      const s = await ui(page)
+      await page.keyboard.up('Control')
+      await sleep(400)
+      const e = await ui(page)
+      check(`K7 Ctrl ${label}: 누르는 동안 게이지·모드 없음`, !s.sel && !s.cam && !s.gauge && !s.selFrame, brief(s))
+      check(`K7 Ctrl ${label}: 뗀 뒤에도 모드 없음`, !e.sel && !e.cam, brief(e))
+      await sleep(500)
+    }
+  })
+
+  await step('K8 Shift 길게 = 아무 일 없음', async () => {
+    await resetMode(page)
+    const snaps = await holdKey(page, 'Shift', 1500, [400, 900, 1400])
+    await sleep(500)
+    const a = await ui(page)
+    check('K8 기본 모드에서 Shift 1.5초 = 게이지·모드 없음', [...snaps, a].every((s) => !s.gauge && !s.sel && !s.cam), [...snaps, a].map(brief))
+    check('K8 준비: 선택 모드 켬', await enterSel(page))
+    await sleep(500)
+    const held = await holdKey(page, 'Shift', 1500, [400, 900, 1400])
+    await sleep(500)
+    const b = await ui(page)
+    check('K8 선택 모드에서 Shift 1.5초 = 게이지 없음, 선택 모드 그대로', [...held, b].every((s) => !s.gauge && s.sel), [...held, b].map(brief))
+    await resetMode(page)
+  })
+
+  await step('K9 Ctrl 두 번 = 선택 모드 켜기·끄기', async () => {
+    await resetMode(page)
+    await sleep(500)
+    await ctrlTwice(page)
+    check('K9 Ctrl 두 번 = 선택 모드', !!(await waitUi(page, (v) => v.sel && v.selFrame, 2000)), brief(await ui(page)))
+    await sleep(600)
+    await ctrlTwice(page)
+    check('K9 다시 두 번 = 꺼짐', !!(await waitUi(page, (v) => !v.sel && !v.selFrame, 2000)), brief(await ui(page)))
+    await sleep(600)
+    for (const [label, act] of [
+      ['간격 0.6초', () => ctrlTwice(page, 600)],
+      ['Ctrl 한 번', () => page.keyboard.press('Control')],
+      ['두 번 사이에 다른 키(b)', async () => {
+        await page.keyboard.press('Control')
+        await page.keyboard.press('KeyB')
+        await page.keyboard.press('Control')
+      }],
+      ['두 번 사이에 클릭', async () => {
+        await page.keyboard.press('Control')
+        await click(page, BG.right)
+        await page.keyboard.press('Control')
+      }],
+    ]) {
+      await act()
+      await sleep(700)
+      const s = await ui(page)
+      check(`K9 Ctrl ${label} = 안 켜짐`, !s.sel && !s.cam && !s.gauge, brief(s))
+      await resetMode(page)
+      await sleep(400)
+    }
+  })
+
+  // 마우스·손가락을 누르고 있는 동안의 Alt·Ctrl 길게·두 번은 안 셈(12-09)
+  await step('K10 카드를 끄는 도중의 Alt·Ctrl = 모드 안 켜짐', async () => {
+    for (const [label, isCtrl, act] of [
+      ['Ctrl 1초 눌렀다 뗌', true, () => holdKey(page, 'Control', 1000, [400, 900])],
+      ['Ctrl 두 번', true, () => ctrlTwice(page)],
+      ['Alt 1초(길게)', false, () => holdKey(page, 'Alt', 1000, [400, 900])],
+      ['Alt 두 번', false, () => altTwice(page)],
+    ]) {
+      await resetFix(fx)
+      await goTo(page, fx)
+      const { id, rect } = fx.folders[0]
+      const from = await headPoint(page, id)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await moveSteps(page, from, { x: from.x + 64, y: from.y + 48 }, 6, 20)
+      const snaps = (await act()) ?? []
+      await sleep(200)
+      snaps.push(await ui(page))
+      await page.mouse.up()
+      await sleep(600)
+      const end = await ui(page)
+      check(`K10 끄는 도중 ${label}: 누르는 동안 선택 모드·위치 판 없음`, snaps.every((s) => !s.sel && !s.panel), snaps.map(brief))
+      check(`K10 끄는 도중 ${label}: 놓은 뒤에도 선택·이동 모드 안 켜짐`, !end.sel && !end.selFrame && !end.cam && !end.camFrame && !end.panel && !end.gauge, brief(end))
+      if (isCtrl) {
+        const got = await until(() => getCard(id), (c) => c.x === rect.x + 64 && c.y === rect.y + 48, 4000)
+        check(`K10 끄는 도중 ${label}: 카드 끌기는 그대로 끝남(+64,+48)`, got.ok, got.v && { x: got.v.x, y: got.v.y })
+      } else info(`K10 끄는 도중 ${label} 뒤 카드 자리 = ${fmt((await posOf([id]))[id])}`)
+      await resetMode(page)
+    }
+    await resetFix(fx)
+  })
+
+  await step('K10 손가락으로 끄는 도중의 Ctrl = 선택 모드 안 켜짐', async () => {
+    const tp = await open('a', 'touch')
+    const touch = await touchOf(tp)
+    for (const [label, act] of [
+      ['Ctrl 1초 눌렀다 뗌', () => holdKey(tp, 'Control', 1000)],
+      ['Ctrl 두 번', () => ctrlTwice(tp)],
+    ]) {
+      await resetFix(fx)
+      await goTo(tp, fx)
+      const from = await headPoint(tp, fx.folders[0].id)
+      await touch.start(from)
+      await sleep(40)
+      await touch.line(from, { x: from.x + 64, y: from.y + 48 }, { steps: 8 })
+      await act()
+      await touch.end()
+      await sleep(600)
+      const end = await ui(tp)
+      check(`K10 손가락으로 끄는 도중 ${label}: 선택 모드 안 켜짐`, !end.sel && !end.selFrame && !end.cam && !end.gauge, brief(end))
+      await resetMode(tp)
+    }
+    await tp.context().close()
+    focus = page
+    await resetFix(fx)
+  })
+
+  await step('K10 폴더 칸 항목 끌기 중 Ctrl(= 복사) = 복사는 되고 선택 모드는 안 켜짐', async () => {
+    const top = await mkNode(A(), 'FOLDER', 'f10-k10')
+    const src = await mkNode(A(), 'SCRIPT', 'cc', { parent: top, content: 'echo cc\n' })
+    const tgt = await mkNode(A(), 'FOLDER', 'tgt', { parent: top })
+    const hash = await newBoard('f10-k10')
+    const card = await mkCard(hash, 64, 96, 560, 320, { kind: 'folder', nodeId: top })
+    const cell = (id) => page.locator(`${item(card.id)} [data-node-id="${id}"]`)
+    const kids = async (id) => (await A().must('GET', `/nodes?parentId=${id}`)).map((n) => n.name)
+    await goTo(page, { hash, ids: [card.id] })
+    await cell(tgt).waitFor()
+    await dragTo(page, ctr(await rectOf(cell(src))), ctr(await rectOf(cell(tgt))))
+    await sleep(80)
+    const c = ctr(await rectOf(cell(tgt))) // 순서 미리보기로 칸이 비켜 갔을 수 있어 다시 잼
+    await page.mouse.move(c.x, c.y, { steps: 3 })
+    await page.keyboard.down('Control')
+    await page.mouse.move(c.x + 1, c.y + 1)
+    check('K10 (준비) 끌기 칩 = "→ tgt에 복사"', !!(await waitFor(async () => (await chipTo(page)) === '→ tgt에 복사', 4000)), await chipTo(page))
+    await sleep(1000) // 끄는 동안 Ctrl을 길게
+    const mid = await ui(page)
+    await page.mouse.up()
+    await sleep(150)
+    await page.keyboard.up('Control') // 놓은 뒤에 Ctrl을 뗌
+    await sleep(600)
+    const end = await ui(page)
+    check('K10 Ctrl 넣기 = 복사됨(원본 남고 대상에 사본)', !!(await waitFor(async () => (await kids(tgt)).includes('cc') && (await kids(top)).includes('cc'), 5000)), { top: await kids(top), tgt: await kids(tgt) })
+    check('K10 복사 끌기 동안·놓고 Ctrl을 뗀 뒤 선택 모드 안 켜짐', !mid.sel && !end.sel && !end.selFrame && !end.cam && !end.gauge, { mid: brief(mid), end: brief(end) })
+    await resetMode(page)
   })
 }
 
@@ -834,9 +996,9 @@ async function gD() {
     check('D3 카드 안 움직임', same(await posOf([c1, c2, c3]), pos))
   })
 
-  await step('D4 카메라 모드의 두 번 누르기 옆 끌기 = 영역 맞춤', async () => {
+  await step('D4 이동 모드의 두 번 누르기 옆 끌기 = 영역 맞춤', async () => {
     await goTo(page, fx)
-    check('D4 준비: 카메라 모드 켬', await enterCam(page))
+    check('D4 준비: 이동 모드 켬', await enterCam(page))
     const k0 = await camNow(page)
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = BG.top
@@ -1122,14 +1284,14 @@ async function gL() {
     await resetMode(page)
     await goTo(page, fx, { term: true })
     const t0 = Date.now()
-    await page.keyboard.down('Shift')
+    await page.keyboard.down('Control')
     await sleepTo(t0 + 500)
     await shot(page, 'look-gauge')
     const s = await ui(page)
-    await page.keyboard.up('Shift')
+    await page.keyboard.up('Control')
     await sleep(300)
     await resetMode(page)
-    check('L 게이지 스크린샷 시점에 게이지가 보임', s.gauge === 'shift', brief(s))
+    check('L 게이지 스크린샷 시점에 게이지가 보임', s.gauge === 'ctrl', brief(s))
   })
 }
 

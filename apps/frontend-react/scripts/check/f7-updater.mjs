@@ -8,6 +8,7 @@ import {
   A, APPDLG, LIST, T, WEB_URL, account, allowStatus, answer, attr, card, cardAt, check, clipboard, dialogText, dragBy, edges, expect, fit, go, headPoint, info, keysOn, layout, look, newCtx, open,
   parentOf, rawT, rs, selectedKey, settle, sleep, sql, step, textOf, waitFor,
 } from './f7-lib.mjs'
+import { altKey } from './lib.mjs'
 
 const MAIN = 'f7u-dev', V = 'v1', LIB = 'f7u-lib', C = 'c1', SUB = 'f7sub'
 const dk = `u${MAIN}`, bk = `b${MAIN}~${V}`, fk = `f${MAIN}~${V}`, sk = `s${MAIN}~${V}`, xk = `x${MAIN}~${V}`, ck = `c${LIB}~${C}`
@@ -99,7 +100,8 @@ export async function gUpdater() {
     await prompt(p, { mainKey: MAIN, memo: 'f7 시험 장비' })
     await card(p, dk).waitFor()
     await settle(p)
-    check('장비 카드 = 목록 옆(448,0,480,432) · 부모 = 목록', rs(cardAt(p, dk)) === '448,0,480,432' && parentOf(p, dk) === 'list', cardAt(p, dk))
+    // 새 카드 = 카메라 쪽(12-06 작업D): 목록 중심(208,320) -> 화면 가운데(640,400) 선 위, 목록과 32 떨어진 곳(손계산)
+    check('장비 카드 = 목록에서 화면 가운데 쪽(448,193,480,432) · 부모 = 목록', rs(cardAt(p, dk)) === '448,193,480,432' && parentOf(p, dk) === 'list', cardAt(p, dk))
     await expect('만들자마자 접속 키·updater.json 펼침', async () => ({ k: await card(p, dk).locator('[data-upd-key="shown"]').count(), c: await textOf(card(p, dk).locator('[data-upd-conf]')) }), (v) => v.k === 1 && v.c.includes(`"mainKey": "${MAIN}"`) && v.c.includes('nxu_'))
     await expect('목록 줄 + 열림 표시', () => attr(row(p, 'list', dk), 'data-open'), (v) => v === '')
   })
@@ -558,7 +560,10 @@ export async function gUpdater() {
     await code(p, free).click()
     await p.keyboard.press('Control+Alt+ArrowLeft')
     await settle(p)
-    check('편집 칸에서 Ctrl+Alt+화살표 = 탁자 단축키(목록 카드로, 글 그대로)', (await selectedKey(p)) === 'list' && (await code(p, free).inputValue()) === 'free\nunsaved', { sel: await selectedKey(p), t: await code(p, free).inputValue() })
+    check('편집 칸에서 Ctrl+Alt+화살표 = 탁자는 아무것도 안 함(고른 카드 그대로)', (await selectedKey(p)) === free, await selectedKey(p))
+    await altKey(p, 'ArrowLeft') // Alt를 0.2초 넘게 누른 뒤
+    await settle(p)
+    check('편집 칸에서 Alt+화살표 = 입력칸이라 탁자는 안 받음(고른 카드·글 그대로, UP1)', (await selectedKey(p)) === free && (await code(p, free).inputValue()) === 'free\nunsaved', { sel: await selectedKey(p), t: await code(p, free).inputValue() })
   })
 
   await step('새로고침해도 같은 배치(경로에 %가 든 키 포함)', async () => {

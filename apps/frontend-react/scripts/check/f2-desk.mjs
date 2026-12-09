@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { OUT, sleep } from './lib.mjs'
+import { OUT, altKey, fitCenter, sleep } from './lib.mjs'
 import { PW, WEB_URL, mkNode, startEnv } from './f2-env.mjs'
 
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
@@ -58,15 +58,9 @@ async function waitFor(fn, ms = 4000, step = 100) {
 }
 const near = (a, b, tol = 1.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol
 const S = (id) => `[data-board-item="${id}"]`
-// 초점-1(머리 띠 두 번 누르기 = 가로 맞춤, F5부터): 좌우 12를 남기고 가로 가득(최대 200%), 카드 위 끝은 늘 화면 맨 위 0(작업H, 12-06)
-const fitWidthOk = (page, b, k) => {
-  const v = page.viewportSize()
-  if (!k || !b) return false
-  const wide = near(k.s, 2, 0.01) || (near(b.x, 12, 3) && near(b.x + b.width, v.width - 12, 3))
-  const upright = near(b.y, 0, 3)
-  return wide && near(b.x + b.width / 2, v.width / 2, 3) && upright
-}
-const fitWidthCam = (page, id) => waitFor(async () => { const k = await settleCam(page); return fitWidthOk(page, await box(page, id), k) ? k : false }, 6000)
+// 머리 띠 두 번 = HD1(100% 가운데, 12-09): 아래 32px 뺀 화면에 다 들어가면 100%, 아니면 다 들어가는 배율, 늘 가운데(lib.mjs fitCenter)
+const fitCard = async (page, id) => fitCenter(await hostBox(page), await box(page, id), (await camOf(page))?.s)
+const fitCardCam = (page, id) => waitFor(async () => { const k = await settleCam(page); return (await fitCard(page, id)).ok ? k : false }, 6000)
 const boxFmt = (b) => (b ? `x ${Math.round(b.x)}~${Math.round(b.x + b.width)} y ${Math.round(b.y)}~${Math.round(b.y + b.height)}` : '없음')
 const fmt = (o) => JSON.stringify(o)
 
@@ -549,7 +543,7 @@ async function gCam() {
   const sOf = async () => (await settleCam(page)).s
   const centerWorld = (k) => ({ x: (640 - k.tx) / k.s, y: (400 - k.ty) / k.s })
 
-  check('배율 알약: 배율 칸 · 전체 · 카메라 모드', (await seg.count()) === 1 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 1 && (await page.locator('[data-cam-toggle]').count()) === 1)
+  check('배율 알약: 배율 칸 · [이동](12-09) — [전체]·[위치] 단추 없음', (await seg.count()) === 1 && (await page.locator('[data-cam-toggle]').count()) === 1 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 0 && (await page.locator('[data-spot-btn]').count()) === 0)
   check('처음 `100%`', (await pct()).trim() === '100%', await pct())
   let k = await camOf(page)
   const c0 = centerWorld(k)
@@ -566,11 +560,13 @@ async function gCam() {
   await seg.dblclick()
   const s3 = await sOf()
   check('배율 칸 두 번 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
-  await page.getByRole('button', { name: '전체', exact: true }).click()
+  await page.locator('[data-cam-toggle]').click() // 이동 모드 -> 위치 판의 [전체]
+  await page.locator('[data-spot-fit]').click()
   const k4 = await settleCam(page)
   const host = await hostBox(page)
   const boxes = await Promise.all(all.map((c) => box(page, c.id)))
-  check('전체 = 모든 카드가 화면 안에', boxes.every((b) => b && b.x >= -1 && b.y >= -1 && b.x + b.width <= host.width + 1 && b.y + b.height <= host.height + 1) && k4.s < 1, `s=${k4.s}`)
+  check('위치 판 [전체] = 모든 카드가 화면 안에', boxes.every((b) => b && b.x >= -1 && b.y >= -1 && b.x + b.width <= host.width + 1 && b.y + b.height <= host.height + 1) && k4.s < 1, `s=${k4.s}`)
+  await page.locator('[data-spot-close]').click()
 
   // 이름표: 50% 아래에서만
   const tagsAt = async (cam) => {
@@ -591,6 +587,14 @@ async function gCam() {
   // 축소 지도: 누르면 그곳이 화면 가운데로
   await gotoBoard(page, hash, '0,0,1', 4)
   const mini = page.locator('[title="탁자 전체 — 눌러서 이동"]')
+  // PC 미니맵(작업Q) = 카메라가 움직일 때만 -> 바탕에서 휠 한 칸 확대·축소로 띄우고 올려 둠(올려 둔 동안 유지)
+  await page.mouse.move(900, 600)
+  await page.mouse.wheel(0, -100)
+  await sleep(60)
+  await page.mouse.wheel(0, 100)
+  await mini.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
+  await mini.hover().catch(() => {})
+  await settleCam(page)
   check('축소 지도가 오른쪽 아래에 보임', (await mini.count()) === 1 && (await mini.boundingBox()).x + (await mini.boundingBox()).width > 1200)
   const mb = await mini.boundingBox()
   const vb = await mini.locator(':scope > div').last().boundingBox() // 마지막 칸 = 지금 보이는 영역(1280x800 보드 좌표 0,0 ~ 1280,800)
@@ -604,22 +608,45 @@ async function gCam() {
   const tol = Math.max(15, 2 / kmini)
   check('지도를 누르면 그곳이 화면 가운데로(배율 그대로)', near(scr.x, 640, tol) && near(scr.y, 400, tol) && near(k5.s, 1, 0.003), `화면 ${Math.round(scr.x)},${Math.round(scr.y)} s=${k5.s} (허용 ±${Math.round(tol)})`)
 
-  // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤
+  // 머리 띠 두 번 누르기 = HD1. 제목 글자 오른쪽 빈 자리(글자 위 = 주인 이름 고치기)
+  const headTwice = async (id) => {
+    const t = page.locator(`${S(id)} [data-card-title]`).first()
+    await t.waitFor({ state: 'visible', timeout: 8000 })
+    const hb = await page.locator(`${S(id)} [data-card-head]`).first().boundingBox({ timeout: 8000 }), tb = await t.boundingBox({ timeout: 8000 })
+    const at = { x: tb.x + tb.width + 12, y: hb.y + hb.height / 2 }
+    await page.mouse.click(at.x, at.y)
+    await sleep(80)
+    await page.mouse.click(at.x, at.y)
+  }
   await gotoBoard(page, hash, '0,0,0.6', 4)
-  const t6 = page.locator(`${S(C2.id)} [data-card-title]`).first()
-  await t6.waitFor({ state: 'visible', timeout: 8000 })
-  const hb6 = await page.locator(`${S(C2.id)} [data-card-head]`).first().boundingBox({ timeout: 8000 }), tb6 = await t6.boundingBox({ timeout: 8000 })
-  const hp = { x: tb6.x + tb6.width + 12, y: hb6.y + hb6.height / 2 } // 제목 글자 오른쪽 빈 자리(글자 위 = 주인 이름 고치기)
-  await page.mouse.click(hp.x, hp.y)
-  await sleep(80)
-  await page.mouse.click(hp.x, hp.y)
-  const k6 = await fitWidthCam(page, C2.id)
+  await headTwice(C2.id)
+  const k6 = await fitCardCam(page, C2.id)
   const cb = await box(page, C2.id)
-  check('머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(최대 200%)', fitWidthOk(page, cb, k6), `s=${k6?.s} 카드 ${boxFmt(cb)}`)
+  check('머리 띠 두 번 = 100% + 화면 가운데(다 들어가는 480x336 카드, HD1)', !!k6 && near(k6.s, 1, 0.003), `s=${(await camOf(page))?.s} 카드 ${boxFmt(cb)} ${fmt(await fitCard(page, C2.id))}`)
+
+  // HD1 큰 카드·작은 카드: 안 들어가면 전체가 들어가는 배율, 작은 카드는 확대하지 않고 100%
+  const h2 = await newBoard(A, '카메라-HD1')
+  await parkRoot(A, h2, -3000, -3000)
+  const WIDE = await putCard(A, h2, 'folder', { x: 0, y: 0, w: 2000, h: 480 })
+  const TALL = await putCard(A, h2, 'folder', { x: 2400, y: 0, w: 480, h: 1600 })
+  const SMALL = await putCard(A, h2, 'folder', { x: 3200, y: 0, w: 240, h: 160 })
+  for (const [label, c, from, want] of [
+    ['가로가 안 들어가는 카드(2000x480)', WIDE, 0.6, 1280 / 2000],
+    ['세로가 안 들어가는 카드(480x1600)', TALL, 0.6, (800 - 32) / 1600],
+    ['작은 카드(240x160, 200%로 보던 중)', SMALL, 2, 1],
+    ['작은 카드(240x160, 60%로 보던 중)', SMALL, 0.6, 1],
+  ]) { // 시작 배율은 50% 넘게(아래면 이름표가 뜸)
+    await gotoBoard(page, h2, `${Math.round(100 - c.x * from)},${Math.round(100 - c.y * from)},${from}`, 1) // 카드 왼쪽 위 = 화면 (100,100)
+    await headTwice(c.id)
+    const k = await fitCardCam(page, c.id)
+    const b = await box(page, c.id)
+    check(`HD1 ${label}: 배율 ${want.toFixed(3)} + 아래 32px 뺀 화면 가운데`, !!k && near(k.s, want, 0.005), `s=${(await camOf(page))?.s} 카드 ${boxFmt(b)} ${fmt(await fitCard(page, c.id))}`)
+    check(`HD1 ${label}: 카드 전체가 화면 안(위·옆 여백 0까지, 아래 32px 위)`, !!b && b.x >= -1 && b.x + b.width <= 1281 && b.y >= -1 && b.y + b.height <= 800 - 32 + 1, boxFmt(b))
+  }
   await ctx.close()
 }
 
-// 6. 단축키(결정-E)
+// 6. 카드 고르기 키(결정-E -> 12-09: 간이 Alt+화살표, 이동 모드 숫자 = vault REF-move-mode.md)
 async function gKeys() {
   const A = fx.A
   const hash = await newBoard(A, '단축키')
@@ -636,6 +663,7 @@ async function gKeys() {
   await gotoBoard(page, hash, '0,0,1', 7)
   const sel = async () => fmt(await selectedIds(page))
   const key = async (k) => { await page.keyboard.press(k); await sleep(250); return settleCam(page) }
+  const alt = async (k) => { await altKey(page, k); await sleep(250); return settleCam(page) } // Alt를 0.2초 넘게 누른 뒤
   const same = (a, b) => near(a.s, b.s, 0.001) && near(a.tx, b.tx, 0.6) && near(a.ty, b.ty, 0.6)
   const host = await hostBox(page)
   const rootId = (await rootOf(A, hash)).id
@@ -658,54 +686,61 @@ async function gKeys() {
   let k0 = await fresh(M.id)
   check('카드를 누르면 고른 카드', (await sel()) === fmt([String(M.id)]), await sel())
   check('고른 것만으로는 카메라가 안 움직임', same(await camOf(page), k0))
-  let k = await key('Control+Alt+ArrowRight')
-  check('Ctrl+Alt+→ = 오른쪽 가장 가까운 카드(화면 안의 N)', (await sel()) === fmt([String(N.id)]), await sel())
+  let k = await alt('ArrowRight')
+  check('Alt+→ = 오른쪽 가장 가까운 카드(화면 안의 N)', (await sel()) === fmt([String(N.id)]), await sel())
   check('고를 카드가 화면 안이면 카메라 그대로', same(k, k0), fmt([k0, k]))
 
   // 화면 밖 -> 보이는 만큼만
   k0 = await fresh(N.id)
-  k = await key('Control+Alt+ArrowRight')
+  k = await alt('ArrowRight')
   let b = await box(page, R.id)
-  check('Ctrl+Alt+→ = 화면 밖의 R 카드를 고름', (await sel()) === fmt([String(R.id)]), await sel())
+  check('Alt+→ = 화면 밖의 R 카드를 고름', (await sel()) === fmt([String(R.id)]), await sel())
   check('화면 밖 카드는 보이는 만큼만 이동(오른쪽 끝이 여백 24px 안, 배율·세로 그대로)', near(k.s, 1, 0.001) && near(k.ty, k0.ty, 0.6) && !!b && near(b.x + b.width, host.width - MARGIN, 3) && b.x >= 0, `s=${k.s} ty=${k.ty} 카드 오른쪽 끝=${b && Math.round(b.x + b.width)} (기대 ${host.width - MARGIN}) tx ${k0.tx} -> ${k.tx}`)
 
   k0 = await fresh(M.id)
-  k = await key('Control+Alt+ArrowLeft')
+  k = await alt('ArrowLeft')
   b = await box(page, L.id)
-  check('Ctrl+Alt+← = 왼쪽(화면 밖) L 카드를 고름', (await sel()) === fmt([String(L.id)]), await sel())
+  check('Alt+← = 왼쪽(화면 밖) L 카드를 고름', (await sel()) === fmt([String(L.id)]), await sel())
   check('왼쪽 끝이 여백 24px 에 오게 이동(배율 그대로)', near(k.s, 1, 0.001) && !!b && near(b.x, MARGIN, 3), `카드 왼쪽 끝=${b && Math.round(b.x)} tx ${k0.tx} -> ${k.tx}`)
 
   k0 = await fresh(M.id)
-  k = await key('Control+Alt+ArrowUp')
+  k = await alt('ArrowUp')
   b = await box(page, U.id)
-  check('Ctrl+Alt+↑ = 위(화면 밖) U 카드를 고름', (await sel()) === fmt([String(U.id)]), await sel())
+  check('Alt+↑ = 위(화면 밖) U 카드를 고름', (await sel()) === fmt([String(U.id)]), await sel())
   check('위 끝이 화면 맨 위 0 에 오게 이동(작업H: 위 여백 0, 배율 그대로)', near(k.s, 1, 0.001) && !!b && near(b.y, 0, 3), `카드 위 끝=${b && Math.round(b.y)} ty ${k0.ty} -> ${k.ty}`)
 
   k0 = await fresh(M.id)
-  k = await key('Control+Alt+ArrowDown')
+  k = await alt('ArrowDown')
   b = await box(page, Dn.id)
-  check('Ctrl+Alt+↓ = 아래(화면 밖) 카드를 고름', (await sel()) === fmt([String(Dn.id)]), await sel())
+  check('Alt+↓ = 아래(화면 밖) 카드를 고름', (await sel()) === fmt([String(Dn.id)]), await sel())
   check('아래 끝이 여백 24px 에 오게 이동(배율 그대로)', near(k.s, 1, 0.001) && !!b && near(b.y + b.height, 800 - MARGIN, 3), `카드 아래 끝=${b && Math.round(b.y + b.height)} ty ${k0.ty} -> ${k.ty}`)
 
-  // 숫자 = 모아 보기 목록 n번째
-  const digits = [[1, M, '폴더 M'], [2, N, '폴더 N'], [3, R, '폴더 R'], [4, L, '장비 카드'], [5, U, '이미지'], [6, Dn, '영상']]
-  for (const [n, c, label] of digits) {
-    await fresh()
-    await key(`Control+Alt+Digit${n}`)
-    check(`Ctrl+Alt+${n} = 목록 ${n}번째(${label})`, (await sel()) === fmt([String(c.id)]), await sel())
-  }
-  await fresh()
-  const ev = await key('Control+Alt+Digit4')
-  b = await box(page, L.id)
-  check('숫자로 고른 화면 밖 카드도 보이는 만큼만(왼쪽 끝 24px, 배율 그대로)', near(ev.s, 1, 0.001) && !!b && near(b.x, MARGIN, 3), `카드 왼쪽 끝=${b && Math.round(b.x)}`)
+  // 옛 Ctrl+Alt+화살표·숫자, Alt+숫자, 빠른 Alt+화살표 = 탁자는 아무것도 안 함
   k0 = await fresh(M.id)
-  k = await key('Control+Alt+Digit9')
-  check('목록보다 큰 번호(9)는 아무 일도 없음', (await sel()) === fmt([String(M.id)]) && same(k, k0), await sel(), true)
+  for (const x of ['Control+Alt+ArrowRight', 'Control+Alt+ArrowDown', 'Control+Alt+Digit2', 'Alt+Digit2', 'Alt+ArrowRight', 'Alt+ArrowLeft']) {
+    k = await key(x)
+    check(`${x}(바로) = 고른 카드·카메라 그대로`, (await sel()) === fmt([String(M.id)]) && same(k, k0), await sel())
+  }
+
+  // 이동 모드의 숫자 = 모아 보기 목록 n번째 카드를 화면 가운데로(배율 그대로, 안 고름)
+  const digits = [[1, M, '폴더 M'], [2, N, '폴더 N'], [3, R, '폴더 R'], [4, L, '장비 카드'], [5, U, '이미지'], [6, Dn, '영상']]
+  const moveOn = async () => (await page.locator('[data-cam-pill]').count()) === 1 && (await page.locator('[data-spot-panel]').count()) === 1
+  k0 = await fresh()
+  await page.locator('[data-cam-toggle]').click()
+  check('(준비) [이동] = 이동 모드(알약 + 위치 판)', !!(await waitFor(moveOn)))
+  for (const [n, c, label] of digits) {
+    k = await key(`Digit${n}`)
+    b = await box(page, c.id)
+    check(`이동 모드 ${n} = 목록 ${n}번째(${label})가 화면 가운데 + 배율 그대로 + 안 고름`, !!b && near(b.x + b.width / 2, host.width / 2, 3) && near(b.y + b.height / 2, host.height / 2, 3) && near(k.s, k0.s, 0.001) && (await selectedIds(page)).length === 0, `s=${k.s} 카드 ${boxFmt(b)} 고름 ${await sel()}`)
+  }
+  const k9 = await settleCam(page)
+  k = await key('Digit9')
+  check('목록보다 큰 번호(9)는 아무 일도 없음(이동 모드 유지)', same(k, k9) && (await moveOn()), fmt([k9, k]), true)
+  await page.keyboard.press('Escape')
 
   // 고른 카드를 닫으면 아무것도 안 고름
-  await fresh()
-  await key('Control+Alt+Digit2')
-  check('(준비) Ctrl+Alt+2 로 폴더 N 을 고름', (await sel()) === fmt([String(N.id)]), await sel())
+  await fresh(N.id)
+  check('(준비) 폴더 N 을 고름', (await sel()) === fmt([String(N.id)]), await sel())
   await page.locator(`${S(N.id)} button[aria-label="닫기"]`).click()
   await waitFor(async () => !(await has(page, N.id)))
   await sleep(300)
@@ -713,9 +748,9 @@ async function gKeys() {
   const left = (await itemIds(page)).filter((x) => x !== String(rootId))
   check('닫은 카드는 모아 보기 목록 번호에서도 빠짐(남은 5장, 번호 1~5)', left.length === 5 && fmt(await page.$$eval(`${S(rootId)} button:not([data-tab])`, (bs) => bs.map((x) => x.querySelector('span')?.textContent ?? ''))) === fmt(['1', '2', '3', '4', '5']), fmt(left))
   // 고른 카드가 없을 때의 화살표(약속 밖: 화면 가운데에서 출발)
-  await key('Control+Alt+ArrowRight')
+  await alt('ArrowRight')
   const afterNone = await selectedIds(page)
-  check('고른 카드가 없을 때 Ctrl+Alt+→ = 화면 가운데에서 오른쪽 카드를 고름', afterNone.length === 1, fmt(afterNone), true)
+  check('고른 카드가 없을 때 Alt+→ = 화면 가운데에서 오른쪽 카드를 고름', afterNone.length === 1, fmt(afterNone), true)
   await ctx.close()
 }
 
@@ -995,21 +1030,28 @@ async function gName() {
   await dblTitle(pA, C1.id)
   const selBefore = await sel(pA), camBefore = await camOf(pA)
   const leaks = []
-  for (const k of ['Control+Alt+ArrowRight', 'Control+Alt+ArrowDown', 'Control+Alt+ArrowLeft', 'Control+Alt+ArrowUp', 'Control+Alt+Digit2', 'Control+Alt+Digit3', 'Control+Alt+Digit1']) {
+  for (const k of ['Control+Alt+ArrowRight', 'Control+Alt+ArrowDown', 'Control+Alt+ArrowLeft', 'Control+Alt+ArrowUp', 'Control+Alt+Digit2', 'Control+Alt+Digit3', 'Control+Alt+Digit1', 'Alt+ArrowRight', 'Alt+ArrowDown']) {
     await pA.keyboard.press(k)
     await sleep(250)
     const s = await sel(pA)
     const kc = await settleCam(pA)
     if (s !== selBefore || !sameCam(kc, camBefore)) leaks.push(`${k}: 고른 카드 ${selBefore} -> ${s}, 카메라 ${fmt(camBefore)} -> ${fmt(kc)}`)
   }
-  check('입력칸에서 Ctrl+Alt+화살표·숫자를 눌러도 고른 카드·카메라가 안 바뀜(탁자 단축키로 안 샘)', leaks.length === 0, leaks.slice(0, 2).join(' | '))
+  check('입력칸에서 빠른 Alt+화살표·Ctrl+Alt+화살표·숫자를 눌러도 고른 카드·카메라가 안 바뀜(탁자 키로 안 샘)', leaks.length === 0, leaks.slice(0, 2).join(' | '))
   check('그 키들을 누른 뒤에도 입력칸이 열려 있고 글자가 그대로', (await inputCount(pA, C1.id)) === 1 && (await inp.inputValue()) === '서류 Doc1', `${await inputCount(pA, C1.id)} / ${await inp.inputValue()}`)
+  // 터미널이 아닌 입력칸 안의 Alt(0.25초)+→(간이 카드 고르기 모양) = 탁자가 안 받음(12-09)
+  await altKey(pA, 'ArrowRight')
+  await sleep(300)
+  const kAlt = await settleCam(pA)
+  check('이름 입력칸에서 Alt(0.25초)+→ = 탁자가 안 받음(고른 카드·카메라 그대로)', (await sel(pA)) === selBefore && sameCam(kAlt, camBefore), `고른 카드 ${selBefore} -> ${await sel(pA)}, 카메라 ${fmt(camBefore)} -> ${fmt(kAlt)}`)
+  check('Alt(0.25초)+→ 뒤에도 입력칸이 열려 있고 글자가 그대로', (await inputCount(pA, C1.id)) === 1 && (await inp.inputValue()) === '서류 Doc1', `${await inputCount(pA, C1.id)}개`)
+  if ((await inputCount(pA, C1.id)) !== 1) await dblTitle(pA, C1.id)
   await pA.keyboard.press('Control+a')
   await pA.keyboard.type('a1b2 c3')
   check('입력칸에서는 숫자·공백·글자가 그냥 글자로 들어감(단축키가 아님)', (await inp.inputValue()) === 'a1b2 c3', await inp.inputValue())
   await pA.keyboard.press('Escape')
   await waitFor(async () => (await inputCount(pA, C1.id)) === 0, 3000)
-  check('(대조) 입력이 끝난 뒤에는 Ctrl+Alt+→ 가 다시 탁자 단축키로 돌아옴(카드를 고름)', await (async () => { const p = await bodyPoint(pA, C1.id); await pA.mouse.click(p.x, p.y); await waitFor(async () => (await sel(pA)) === fmt([String(C1.id)])); await pA.keyboard.press('Control+Alt+ArrowRight'); await sleep(300); return (await sel(pA)) === fmt([String(C2.id)]) })(), await sel(pA))
+  check('(대조) 입력이 끝난 뒤에는 Alt(0.25초)+→ 가 다시 탁자 키로 돌아옴(카드를 고름)', await (async () => { const p = await bodyPoint(pA, C1.id); await pA.mouse.click(p.x, p.y); await waitFor(async () => (await sel(pA)) === fmt([String(C1.id)])); await altKey(pA, 'ArrowRight'); await sleep(300); return (await sel(pA)) === fmt([String(C2.id)]) })(), await sel(pA))
 
   // ---- 바깥 누름 = 저장 · 같은 값 = 보내지 않음 · 64자 제한 ----
   await dblTitle(pA, C1.id)
@@ -1038,15 +1080,15 @@ async function gName() {
   check('비우고 Enter = 서버 이름이 null', await nameIs(C1.id, null), String(await nameOf(C1.id)))
   check('자동 제목으로 돌아오면 툴팁에서 "자동 제목:"이 사라짐', !(((await tip(pA, C1.id)) ?? '')).includes('자동 제목:'), await tip(pA, C1.id), true)
 
-  // ---- 머리 띠 빈 자리 두 번 누르기 = 예전처럼 카메라가 그 카드로(가로 맞춤) ----
+  // ---- 머리 띠 빈 자리 두 번 누르기 = 카메라가 그 카드로(HD1) ----
   await gotoBoard(pA, hash, '0,0,0.6', 4)
   const tb = await title(pA, C2.id).boundingBox(), xb = await pA.locator(`${S(C2.id)} [data-act="close"]`).boundingBox(), hb = await headBox(pA, C2.id)
   const gap = { x: (tb.x + tb.width + xb.x) / 2, y: hb.y + hb.height / 2 }
   check('(준비) 제목 끝과 닫기 버튼 사이에 빈 자리가 있음', xb.x - (tb.x + tb.width) >= 16, `빈 폭 ${Math.round(xb.x - (tb.x + tb.width))}px`)
   await dbl(pA, gap)
-  const kBlank = await fitWidthCam(pA, C2.id)
+  const kBlank = await fitCardCam(pA, C2.id)
   const cbl = await box(pA, C2.id)
-  check('머리 띠 빈 자리 두 번 누름 = 그 카드를 가로 맞춤(최대 200%)', fitWidthOk(pA, cbl, kBlank), `s=${kBlank?.s} 카드 ${boxFmt(cbl)}`)
+  check('머리 띠 빈 자리 두 번 누름 = 그 카드를 100%(안 들어가면 줄여서) 화면 가운데(HD1)', !!kBlank, `s=${(await camOf(pA))?.s} 카드 ${boxFmt(cbl)} ${fmt(await fitCard(pA, C2.id))}`)
   check('빈 자리 두 번 누름은 이름 입력칸을 안 띄움', (await inputCount(pA, C2.id)) === 0, `${await inputCount(pA, C2.id)}개`)
   // 같은 배율 0.6에서 제목 글자를 두 번 누르면 이름 고치기 — 카메라는 그대로
   await gotoBoard(pA, hash, '0,0,0.6', 4)
@@ -1107,10 +1149,10 @@ async function gName() {
     check(`${who}: 툴팁에 자동 제목은 있고 "두 번 눌러 이름 바꾸기"는 없음`, tv.includes(`자동 제목: ${auto1}`) && !tv.includes('두 번 눌러 이름 바꾸기'), tv)
     const k0 = await camOf(p)
     await dbl(p, await center(title(p, C1.id)))
-    const kv = await fitWidthCam(p, C1.id)
+    const kv = await fitCardCam(p, C1.id)
     const cv = await box(p, C1.id)
     check(`${who}: 제목을 두 번 눌러도 입력칸이 안 뜸`, (await inputCount(p, C1.id)) === 0 && (await p.locator('[data-card-name]').count()) === 0, `${await inputCount(p, C1.id)}개`)
-    check(`${who}: 제목 두 번 누름 = 빈 자리처럼 카드를 가로 맞춤`, fitWidthOk(p, cv, kv), `s=${kv?.s} 시작 ${fmt(k0)} 카드 ${boxFmt(cv)}`)
+    check(`${who}: 제목 두 번 누름 = 빈 자리처럼 카드 맞춤(HD1)`, !!kv, `s=${(await camOf(p))?.s} 시작 ${fmt(k0)} 카드 ${boxFmt(cv)} ${fmt(await fitCard(p, C1.id))}`)
   }
   await A.must('PUT', `/cards/${C1.id}/name`, { name: '신호로 바뀜' })
   check('주인이 이름을 바꾸면 방문자 B·C 화면 제목이 바로 바뀜', (await titleIs(pB, C1.id, '신호로 바뀜', 6000)) && (await titleIs(pC, C1.id, '신호로 바뀜', 6000)), `${await titleText(pB, C1.id)} / ${await titleText(pC, C1.id)}`)
@@ -1161,10 +1203,10 @@ const wanted = (k) => ONLY.length === 0 || ONLY.includes(k)
 
 let env
 const hard = setTimeout(async () => {
-  console.log('시간 초과(5분) — 중단하고 정리')
+  console.log('시간 초과(6분) — 중단하고 정리')
   await env?.stop().catch(() => {})
   process.exit(2)
-}, 5 * 60_000)
+}, 6 * 60_000)
 hard.unref()
 
 try {

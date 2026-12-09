@@ -9,7 +9,6 @@ import { TERMINAL } from '@/theme/tokens'
 import * as api from '../api/process.api'
 import type { ProcessResponse, ProcessSnapshot, ProcessStatus } from '../api/process.api'
 import { bindClipboard } from '../util/clipboard'
-import { passDeskKey } from '../util/keysOff'
 import { bindMouseKeep } from '../util/mouseKeep'
 import { bindScaleMouse } from '../util/scaleMouse'
 import { afterOff, fromStart, liveCut, type Chunk } from '../util/seam'
@@ -119,7 +118,7 @@ function createHandle(uid: string): TermHandle {
   const term = new Terminal({ convertEol: true, fontSize: TERM_FONT_SIZE, fontFamily: fontOk ? TERM_FONT : TERM_FONT_WAIT, theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
   const fit = new FitAddon()
   term.loadAddon(fit)
-  const clip = bindClipboard(term, { allow: () => !replaying.has(uid), passKey: (ev) => passDeskKey(ev, uid) })
+  const clip = bindClipboard(term, { allow: () => !replaying.has(uid) })
   bindMouseKeep(term)
   muteQueries(term, () => isOwner(uid)) // 질의 응답은 크기 주인 탭만(지킴-4). term.dispose()가 같이 해제
   term.onData((d) => sendInput(uid, utf8.encode(applyMods(d)))) // 키 줄의 Ctrl·Alt(F6-2(키 줄))
