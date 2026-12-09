@@ -1,5 +1,7 @@
 # REF — 선택 모드 + 길게 눌러 모드 토글 (작업E, 2026-12-06~)
 
+> **12-09 이동 모드로 합쳐짐**(카메라 모드 + 위치 판, 여는 키 = Alt 길게·두 번, 선택 모드 키 = Ctrl, Ctrl+Alt 키 없앰) → `REF-move-mode.md`가 이 문서의 키·나가기·판 결정을 대신함
+
 > → 이력 `history/select-mode.md` · 카메라 모드(같은 알약·몸짓 틀) `REF-camera-mode.md` · → `CURRENT.md`
 
 ## 배경

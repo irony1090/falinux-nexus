@@ -1,5 +1,7 @@
 # REF — 카메라 모드 · 배율 칸 · 푸터 양끝 알약 (12-05)
 
+> **12-09 이동 모드로 합쳐짐**(카메라 모드 + 위치 판, 여는 키 = Alt 길게·두 번, 선택 모드 키 = Ctrl, Ctrl+Alt 키 없앰) → `REF-move-mode.md`가 이 문서의 키·나가기·판 결정을 대신함
+
 > 12-07 작업K(모드 들어가면 포커스 해제 — 켤 때 포커스를 지키던 `giveBack`·"터미널 포커스면 Esc 안 꺼짐"을 뒤집음) → `REF-desk-1207.md`
 > 이력 → `history/camera-mode.md` / 현재 진행 → `CURRENT.md` / 시안 = https://claude.ai/artifact/U3SM9cU56ymS98oGVoPZep (Design 캔버스) / 코드 = `apps/frontend-react/src/board/core/gesture.ts` · `board/view/Board.tsx` · `feature/desk/component/CameraTools.tsx` · `DeskFooter.tsx` · `pages/Table.tsx` / 브랜치 `feat/camera-mode` / 앞 제스처 손질 = `REF-board-gesture-fix.md`
 

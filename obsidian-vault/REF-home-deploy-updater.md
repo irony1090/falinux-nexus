@@ -9,6 +9,13 @@
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
 
+## 12-09 이동 모드 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261209-move/`(파일 169개, 50M): `build/261209-move-win`의 `supervisor.exe`(태그 `SUPERVISOR-MOVE-261209`) · `worker.exe`(`WORKER-MOVE-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BnOr5YEO.js` = test3용 `build/261209-move`와 같음) + `261208-focus`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master 태그 `supervisor-261209-move`: 이동 모드 파트(CM1~CM10·HD1·HD2·ZL1·UP1) → `REF-move-mode.md`. **프론트만, 마이그레이션·env 없음**
+- 빌드 중 `tsc -b`가 `Table.tsx` 타입 오류 1건을 잡음(시험 때 `tsc --noEmit -p .`는 참조 프로젝트를 안 봐서 놓침 — **타입 검사는 `npm run typecheck`(= `tsc -b`)로**). 빈 선택 대비 한 줄 고쳐 같은 커밋에 넣음
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BnOr5YEO.js`(nexus·direct), 직전 `index-B_YxQ6VV.js` = `text/html`(갈아치우기)
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-move/supervisor desk && ln -sfn ../261209-move/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-BnOr5YEO.js` 확인
+
 ## 12-08 밤 위치 판 포커스·각도 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261208-focus/`(파일 169개, 50M): `build/261208-focus-win`의 `supervisor.exe`(태그 `SUPERVISOR-FOCUS-261208`) · `worker.exe`(`WORKER-FOCUS-261208`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B_YxQ6VV.js` = test3용 `build/261208-focus`와 같음) + `261208-layer`의 `steps.json`·`nexus-steps/` 그대로. updater·deskmove 제외
 - 내용 = **커밋 전 작업 트리**(dev `3c0c0f8` + 미커밋, 뒤에 그대로 커밋 `fix/desk-focus` -> master 태그 `supervisor-261208-focus`): MF2(위치 판 포커스) + 포커스 리팩토링 `deskFocus.ts` · 두 번 탭 끌기 각도 35° (`REF-desk-1208.md` "MF2" "구현"). **프론트만, 마이그레이션·env 없음**. 사용자 "우선 build 파일부터" -> 커밋보다 먼저 만듦(커밋·master 머지·태그는 뒤에)
