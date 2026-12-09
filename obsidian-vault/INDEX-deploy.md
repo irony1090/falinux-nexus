@@ -20,7 +20,7 @@
 
 ## REF / history 목록
 - `REF-build-scripts.md` / `history/build-scripts.md` · `REF-build.md` / `history/build.md`(빌드본 분리 파트 = `INDEX-build.md`)
-- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·12-07~ 묶음) · `REF-home-deploy-updater-1204.md` / `history/home-deploy-updater-1204.md`(묶음 12-04~12-06, 12-08 분할) · `REF-home-deploy-updater-1112.md` / `history/home-deploy-updater-1112.md`(묶음 11-12~11-24, 12-05 분할) · `REF-home-deploy-updater-1105.md` / `history/home-deploy-updater-1105.md`(옛 묶음 11-05~11-11, 11-24 분할) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
+- `REF-home-deploy-updater.md` / `history/home-deploy-updater.md`(지금 규칙·12-09~ 묶음) · `REF-home-deploy-updater-1207.md` / `history/home-deploy-updater-1207.md`(묶음 12-07~12-08, 12-09 분할) · `REF-home-deploy-updater-1204.md` / `history/home-deploy-updater-1204.md`(묶음 12-04~12-06, 12-08 분할) · `REF-home-deploy-updater-1112.md` / `history/home-deploy-updater-1112.md`(묶음 11-12~11-24, 12-05 분할) · `REF-home-deploy-updater-1105.md` / `history/home-deploy-updater-1105.md`(옛 묶음 11-05~11-11, 11-24 분할) · `REF-home-deploy-updater-setup.md` / `history/home-deploy-updater-setup.md`(11-03~11-04 updater 도입·설치) · `REF-home-deploy.md` / `history/home-deploy.md`
 - `REF-test3-service.md` / `history/test3-service.md`(11-30 신설)
 - `REF-home-direct.md` / `history/home-direct.md` · `REF-home-server.md` / `history/home-server.md`
 
