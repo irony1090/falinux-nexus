@@ -1,21 +1,36 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-09 저녁 정리 — 열린 일 없음)
-1. 없음 — 사용자 지시를 기다린다. 12-09 이동 모드 파트 + 뒤 고침(ZL1a·ZL1b·ZL2·CM4b·FD1a) = 커밋·집 서버·test3 배포·push 모두 끝. 다음 파트를 고르자고 하면 `BACKLOG.md`를 연다
+## 세션 시작 시 먼저 할 것 (12-09 밤 — 웹 푸시 WP5 진행 중)
+1. **WP5(프론트 화면) 결과 확인**: herdr 칸 `w7:pC`(이름 `push-ui`, Sonnet xhigh, 지시문 scratchpad `push/wp5-ui.md` — 재부팅이면 사라짐)가 시안대로 화면을 만드는 중. `herdr agent list`로 상태 + `pgrep -f "[v]itest|[t]sc -b"` 없음 확인 → 보고는 `~/.claude/projects/-home-jh-bae-irony-nexus/` 의 가장 최근 다른 jsonl 마지막 assistant text(칸 cwd = 저장소 루트). 칸이 아직 일하면 기다린다고 말함
+2. 보고를 받으면: ① 코드 검토(찰떡 규칙 `REF-design-chaltteok.md`, 시안 `REF-web-push.md` "화면 시안") ② headless로 화면 찍어 시안과 비교(메모리 `reference_mockup_render_check`) ③ 문제는 모아 보고 + 고칠 모델 물음(바로 고치지 않음)
+3. 그다음 WP7(실기기 확인) 준비: 개발 supervisor 8022를 새 코드로 다시 띄움(dev DB에 마이그레이션 00009 적용 — **기존 회원 `push_key`가 채워졌는지 SQL로 확인**, 시험에서 못 본 항목) + VAPID 키(`go run ./cmd/supervisor -vapid`)를 git에 안 올라가는 곳에 두고 `VAPID_SUBJECT`와 함께 넘김 → test1(8011)이 새 코드를 내주는지 curl → 사용자에게 PC·폰 확인 부탁
+4. 웹 푸시 작업은 **전부 커밋 전**(브랜치 `feat/web-push`, 코드 = 서버·프론트·시험 스크립트). 커밋은 파트 마감 때 사용자에게 물음
 2. 개발 worker(test1용, `cmd/worker` `go run . -env desk.env`)가 12-09 15:44부터 떠 있음 — 끄지 않음(재부팅 뒤엔 없을 수 있음)
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
-| N1(명령 끝 판정) | "명령이 끝난 것을 무엇으로 알까요? ① AI(Claude Code Stop 훅 등)가 API를 불러 알림 ② shell 프로세스 종료를 worker가 감지" | 웹 푸시(보류 중). ①이면 API + 토큰 + 훅 예시만, ②면 worker·프로토콜까지 손댐 | ① 추천(AI가 언제 끝났는지 제일 잘 앎), ②는 나중 | `REF-user-env.md` "배경"·"웹 푸시 메모" |
-| N2(받는 사람 범위) | "R1(본인만)·R2(본인 + 기기 고르기)·R3(공유 관계)·R4(아무 회원) 중 어디까지?" | 넓을수록 권한 판정·스팸 막기가 필요해 범위가 커짐 | R1 + API 본문에 받는 사람 칸은 미리 추천 | 같은 곳 |
-| N4(눌렀을 때) | "알림을 누르면 어디로 갈까요?" | 서비스 워커 notificationclick 동작·API 본문에 링크 칸이 필요한지가 정해짐 | 보낼 때 링크를 같이 받음, shell에서 보낸 것은 그 터미널 카드로 추천 | 같은 곳 |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
+
+## 웹 푸시 계획 (12-09 승인: 추천대로 + 빠른 진행안)
+| 번호(이름) | 내용 | 모델 | 상태 |
+|---|---|---|---|
+| WP1(화면 시안) | https://claude.ai/artifact/4JkRs62SR6aCDE23f7X9SQ (요약 `REF-web-push.md` "화면 시안") | Opus 직접 | 끝(사용자 "맘에 들어") |
+| WP2(약속 확정) | `REF-web-push-api.md` | Fable 직접 | 끝 |
+| WP3(서버) | 마이그레이션 00009·API·VAPID·7일 삭제·횟수 제한 | Fable 직접 | 끝(메인 확인 통과) |
+| WP4(프론트 뼈대) | `sw.js`·manifest·`src/feature/push/` | Opus 칸 w7:pB | 끝 |
+| WP5(프론트 화면) | 시안대로 화면(지시문 scratchpad `push/wp5-ui.md`) | Sonnet xhigh 칸 w7:pC `push-ui` | **진행 중** |
+| WP6(시험) | `scripts/check/desk/push.py` 429/431(`to` 빈 항목 400으로 고침, SKIP 2, 49초) + 메인 smoke scratchpad `push/smoke.py` 52/52 · 그 뒤 headless 화면 시험(WP5 뒤, 새로 작성) | 칸(앞 칸은 /exit) | API 시험 끝 |
+| WP7(실기기 확인) | 사용자: PC·폰 test1 — **그 전에 개발 supervisor 8022를 새 코드로 다시 띄우고(dev DB에 00009 적용됨) VAPID 키를 넣어야 함**(키는 git에 안 올라가는 파일에 두고 프로세스 환경으로 넘김) | - | WP5 뒤 |
+| WP8(문서·배포) | curl·Stop 훅 예시(화면 ③에 들어감), test3·집 서버 VAPID 키(한 번 만들면 안 바꿈, 백업)·`VAPID_SUBJECT` 연락처(사이트 주소 추천 — 개인 메일 안 넣어도 됨)는 그때 사용자에게 물음 | Fable 직접 | 마지막 |
+- 정한 것: PL1(라이브러리) = `webpush-go` · PL2(주소 자동 주입) = `NEXUS_PUSH_URL` · 결정 전부(N1·N2·N4·N5·W1~W5·P1~P3, 알림 내역 = 받는 사람마다 1행·7일 삭제) = `REF-web-push.md` "사용자 결정" — 다시 묻지 않음
+- 어기면 안 되는 것(웹 푸시): 구독 endpoint 호스트 목록(SSRF 막기)을 풀지 않음 · 구독 행의 `session_id` CASCADE(N5) 유지 · 송신 키는 해시만 저장 · 푸시 로그엔 endpoint 호스트만 · 서비스 워커에 fetch 핸들러(캐시) 넣지 않음
+- 배포 영향: 마이그레이션 00009 · supervisor env 3줄 · worker 코드 변경 없음(묶음엔 규칙대로 같이)
 
 ## 하던 일 / 다음 한 걸음 (12-09)
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
-| **이동 모드 파트 + 뒤 고침(12-09, 끝)** | 이동 모드(CM1~CM10·HD1·HD2·ZL1) 뒤 고침 = ZL1a(이름표 보이는 변 우선) · ZL1b(이름표 모양) · ZL2(이름표 바깥 우선: 위 바깥 -> 아래 바깥 -> 없으면 숨김) · CM4b(PC Alt+화살표 = 입력도 옮김) · FD1a(터치 기기 보드 세 층 레이어 없음) | **전부 끝**: 사용자 확인(test1·폰 "부드러워") · master 태그 `supervisor-261209-label` · 집 서버(16:57)·test3(17:01) `261209-label` · push | `REF-move-mode.md` · `REF-rest-flicker.md` "FD1a 고침" · `history/move-mode.md` |
+| 이동 모드 파트 + 뒤 고침(12-09, 끝) | ZL1a·ZL1b·ZL2·CM4b·FD1a, 배포·push 끝 | 끝 | `REF-move-mode.md` · `history/move-mode.md` |
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만. 사용자가 꺼내면 H1(터미널 갱신 묶기) 조율 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
   - **용어(12-09 바뀜)**: "이동 모드" = 카메라 모드 + 위치 판을 합친 유지 모드(Alt 길게·두 번) · "간이 이동 모드" = Alt 누른 채(판 없음) · "카드 고르기 키" = 옛 Ctrl+Alt+화살표·숫자(없앰) · "포커스" = 고른 카드 푸른 테두리(`Table` `sel`). 해석 확인 질문에 답을 못 받았으면 진행하지 않고 다시 묻는다(메모리 `feedback_confirm_before_proceed`)
@@ -26,13 +41,11 @@
   - 이동 모드 뒤 정함: 이름표 = 늘 구역 바깥(ZL2, 안쪽 자리 금지 · 자리 없으면 숨김), 위아래는 자리가 있는지로만(ZL1a, 가운데 기준 금지) · Alt+화살표 입력 옮김은 PC만(CM4b, 터치 기기는 가상 키보드 때문에 제외)
   - 폰 확인 부탁 전 test1(8011)이 고친 파일을 새 코드로 내주는지 curl 확인(메모리 `test1_dev_server`)
   - 시험 칸 대기 = `herdr agent list` 상태 + 시험 프로세스 없음(칸이 백그라운드를 걸고 턴을 끝내면 done이 일찍 옴 — 12-09에도 한 번)
-- 12-09 저녁 시험(Fable 직접, 전부 통과): typecheck · vitest 369 · `f3-tagfix` C1~C5·L1~L4 73/73 · `f3-layers SETTLE=1` 6/6 · `f5-zones` 전체 607/608(실패 1 = 낡은 overlap 두 손가락 이동) · `f6-gesture OWN=1` F·P 36/36 · `f3-tagfix` C5 4/4(ZL2 뒤)
-- BACKLOG 낡은 시험(이번에도 실패, 손대지 않음): f7-frame 새 카드 자리 5·[축소] 단추 · f5-overlap 두 손가락 이동
 - git: 12-08 밤 push 끝(GitHub master `ad8f046`·dev `7c485c8`·태그 panel·layer·focus). 12-09 이동 모드 = `feat/move-mode` -> dev -> master + 태그 `supervisor-261209-move`, push 끝(GitHub dev `80a6720`·master `882dfb0`). `apps/core/cmd/worker/log/`는 커밋하지 않음 · **12-09 저녁 = `fix/move-mode-after` -> dev(`8497e05`) -> master(`3f34666`) + 태그 `supervisor-261209-label`, push 끝**
 - 빌드: 집 서버 = `261209-label`(12-09 16:57 배포) · test3 = `261209-label`(12-09 17:01 교체). `261209-move`는 되돌리기용, `261208-focus`는 보관 터미널 4개(`worker -hold`)가 아직 실행 중이라 지우면 안 됨. **`build/`는 최신 3벌만 남김(12-09 사용자): `261209-label`·`261209-move`·`261208-focus`(각 linux·`-win`·`home-update/`)** — 지움 = 261208-layer·panel·261207-spots·pinchrel·261206-pinch·261124-pin(+_win, 옛 `nexus-supervisor` 되돌리기용 → 그 서비스·`CURR/supervisor` 링크는 가리킬 파일 없음, disabled라 무해). 새 빌드 뒤에도 3벌 유지(쓰는 것은 `/proc/*/exe`로 확인 뒤)
 - **타입 검사는 `npm run typecheck`(`tsc -b`)** — `tsc --noEmit -p .`는 앱 코드를 안 봄(12-09 빌드 때 오류 1건 늦게 발견)
 - 감각 숫자(사용자가 바꾸자고 하면): 휠 `gesture.ts` `SLOW_LOG`·`FAST_LOG`·`V_SLOW`·`V_FAST` · `DECIDE_PX`(16) · `AREA_AXIS` 35° · 두 번 누름 `keyHold.ts` `TAP_GAP_MS` 350·탭 = 0.2초 안 · 길게 0.8초
-- **웹 푸시 알림(보류, 12-08)**: 결정·질문 = `REF-user-env.md` "배경"·"웹 푸시 메모". N5(구독 주인) = 로그인 세션 정함. N2·N1·N4 답 대기(사용자가 꺼낼 때, Fable 전환 요청 먼저)
+- **웹 푸시 알림(조율 중, 12-09 재개)**: 정한 것 = `REF-web-push.md`(송신 키 + 수신 공개키, 사람 단위, N1·N2·W1~W4). P1·P2·P3·N4·W5(7일 삭제)도 정함 → 다음 = 계획(Fable 전환 요청 먼저)
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-09 확인)
