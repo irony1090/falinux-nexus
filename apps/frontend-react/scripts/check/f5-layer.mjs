@@ -349,24 +349,23 @@ export async function gLayer() {
     check('0.6초 벌려 두 번 누르면 맞춤 아님(카메라 그대로)', Math.abs(k3.s - k2.s) < 0.001 && Math.abs(k3.tx - k2.tx) < 1 && Math.abs(k3.ty - k2.ty) < 1, { k2, k3 })
   })
 
-  await step('ZL1(이름표 따라오기): 다 보임 · 오른쪽 위에 조금 · 왼쪽 아래에 조금 · 다 덮음 · 평소 자리만 잘림 · 끌기', async () => {
+  await step('ZL1(이름표 따라오기)·ZL2(바깥 우선): 다 보임 · 오른쪽 위에 조금 · 왼쪽 아래에 조금 · 다 덮음 · 위 자리만 없음 · 위아래 다 없음 · 끌기', async () => {
     const hz = await newBoard('f5-layer-zl1')
     hashes.push(hz)
     const R = { x: 1008, y: 1008, w: 960, h: 640 }
     const z = await mkZone(hz, R, '따라')
-    const PAD = 8 // 옮겨 붙을 때 화면 가장자리 여백
-    // 화면(아래 32px 뺀 곳)·구역의 보이는 부분·이름표
+    const INSET = 14 // 가로 여백: 구역 변에서 14(배율 1) / 위·아래는 변에 딱 붙음
+    // 이름표 모양: 아래 변 밑에 매달리면 위 평평·아래 둥긂, 위 변에 올라앉으면 위 둥긂·아래 평평
+    const shape = async () => page.locator(`${lab(z.id)} > :first-child`).evaluate((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopLeftRadius) > 0 && parseFloat(c.borderBottomLeftRadius) === 0 ? 'sit' : parseFloat(c.borderTopLeftRadius) === 0 && parseFloat(c.borderBottomLeftRadius) > 0 ? 'hang' : 'other' })
+    const shown = () => page.locator(lab(z.id)).evaluate((e) => getComputedStyle(e).visibility)
+    // 화면(아래 32px 뺀 곳) 안인지 · 구역과 겹치는지(바깥이면 안 겹침)
     const seen = (v) => {
       const sc = { x: v.host.x, y: v.host.y, w: v.host.w, h: v.host.h - BAND }
-      const x = Math.max(sc.x, v.z.x), y = Math.max(sc.y, v.z.y)
-      const vis = { x, y, w: Math.min(sc.x + sc.w, v.z.x + v.z.w) - x, h: Math.min(sc.y + sc.h, v.z.y + v.z.h) - y }
       const inScreen = v.l.x >= sc.x - 1 && v.l.y >= sc.y - 1 && v.l.x + v.l.w <= sc.x + sc.w + 1 && v.l.y + v.l.h <= sc.y + sc.h + 1
-      const overlap = v.l.x < vis.x + vis.w && v.l.x + v.l.w > vis.x && v.l.y < vis.y + vis.h && v.l.y + v.l.h > vis.y
-      // 이름표가 보이는 부분의 네 변에서 떨어진 거리
-      const gap = { l: v.l.x - vis.x, t: v.l.y - vis.y, r: vis.x + vis.w - v.l.x - v.l.w, b: vis.y + vis.h - v.l.y - v.l.h }
-      return { vis, inScreen, overlap, gap }
+      const overlap = v.l.x < v.z.x + v.z.w && v.l.x + v.l.w > v.z.x && v.l.y < v.z.y + v.z.h - 1 && v.l.y + v.l.h > v.z.y + 1
+      return { inScreen, overlap }
     }
-    const nearPad = (g) => Math.abs(g - PAD) <= 4
+    const near = (g, want) => Math.abs(g - want) <= 3
     const wait = (at) => waitFor(async () => (await page.locator(lab(z.id)).getAttribute('data-zone-label-at')) === at, 3000)
     // 구역의 화면 자리를 정해 여는 카메라
     const open1 = async (cam, at) => {
@@ -374,39 +373,43 @@ export async function gLayer() {
       await wait(at)
       return zoneView(page, z.id)
     }
-    const judgeBL = (name, v) => {
-      const q = seen(v)
-      check(`${name}: 이름표 = 보이는 부분의 왼쪽 아래(bl)·화면 안`, v.at === 'bl' && q.inScreen && q.overlap && nearPad(q.gap.l) && nearPad(q.gap.b), { at: v.at, l: v.l, ...q })
+    // 아래 변 밑 왼쪽에 매달림(under): 위가 구역 아래 변에 딱 붙음 · 구역 밖 · 화면 안
+    const judgeUnder = async (name, v) => {
+      const q = seen(v), sh = await shape()
+      check(`${name}: 이름표 = 아래 변 밑 왼쪽(under)·변에 딱 붙음·구역 밖·화면 안·위 평평`, v.at === 'under' && q.inScreen && !q.overlap && near(v.l.x - v.z.x, INSET) && near(v.l.y, v.z.y + v.z.h) && sh === 'hang' && (await shown()) === 'visible', { at: v.at, l: v.l, z: v.z, ...q, shape: sh })
     }
 
     let v = await open1(`${160 - R.x},${100 - R.y},1`, 'home')
-    check('다 보임: 이름표 = 평소 자리(구역 왼쪽 위 바깥, home)', v.at === 'home' && atHome(v.z, v.l) && seen(v).inScreen, v)
+    check('다 보임: 이름표 = 평소 자리(구역 왼쪽 위 바깥, home)·위 둥긂', v.at === 'home' && atHome(v.z, v.l) && seen(v).inScreen && (await shape()) === 'sit', v)
 
     // 열어 둔 채 바탕을 끌어(관성 없이) 오른쪽 위로 밀면 따라옴: 구역 왼쪽 780, 아래 300
     await drag(page, { x: 200, y: 700 }, { x: 200 + 620, y: 700 - 440 }, { hold: 300 })
-    await wait('bl')
+    await wait('under')
     await settleCam(page)
-    judgeBL('화면을 끌어 구역이 오른쪽 위에 조금(끄는 것만으로 따라옴)', await zoneView(page, z.id))
+    await judgeUnder('화면을 끌어 구역이 오른쪽 위에 조금(끄는 것만으로 따라옴)', await zoneView(page, z.id))
 
-    v = await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'bl')
+    v = await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'under')
     await look(page, 'layer-zl1-topright')
-    judgeBL('오른쪽 위에 조금', v)
+    await judgeUnder('오른쪽 위에 조금', v)
 
-    v = await open1(`${500 - R.x - R.w},${468 - R.y},1`, 'tr')
+    v = await open1(`${500 - R.x - R.w},${468 - R.y},1`, 'top')
     await look(page, 'layer-zl1-bottomleft')
     let q = seen(v)
-    check('왼쪽 아래에 조금: 이름표 = 보이는 부분의 오른쪽 위(tr)·화면 안', v.at === 'tr' && q.inScreen && q.overlap && nearPad(q.gap.r) && nearPad(q.gap.t), { at: v.at, l: v.l, ...q })
+    check('왼쪽 아래에 조금: 이름표 = 위 변 바깥 오른쪽 끝(top)·구역 밖·화면 안·위 둥긂', v.at === 'top' && q.inScreen && !q.overlap && near(v.z.x + v.z.w - v.l.x - v.l.w, INSET) && near(v.l.y + v.l.h, v.z.y) && (await shape()) === 'sit', { at: v.at, l: v.l, z: v.z, ...q, shape: await shape() })
 
-    v = await open1(`${640 - (R.x + R.w / 2) * 2},${400 - (R.y + R.h / 2) * 2},2`, 'view')
+    v = await open1(`${640 - (R.x + R.w / 2) * 2},${400 - (R.y + R.h / 2) * 2},2`, 'none')
     await look(page, 'layer-zl1-cover')
-    q = seen(v)
-    check('구역이 화면을 다 덮음: 이름표 = 화면 왼쪽 위(view)', v.at === 'view' && q.inScreen && nearPad(v.l.x) && nearPad(v.l.y), { at: v.at, l: v.l, z: v.z })
+    check('구역이 화면을 다 덮음: 바깥 자리 없음 = 이름표 숨김(none)', v.at === 'none' && (await shown()) === 'hidden', { at: v.at, vis: await shown(), z: v.z })
 
-    v = await open1(`${160 - R.x},${16 - R.y},1`, 'in')
-    check('구역은 다 보이는데 평소 자리만 잘림: 이름표 = 구역 안 왼쪽 위(in)', v.at === 'in' && seen(v).inScreen && v.l.x - v.z.x >= 0 && v.l.x - v.z.x <= 24 && v.l.y - v.z.y >= 0 && v.l.y - v.z.y <= 16, v)
+    v = await open1(`${160 - R.x},${16 - R.y},1`, 'under')
+    await judgeUnder('구역은 다 보이는데 위 자리만 없음(구역 안으로 안 들어옴)', v)
+
+    // 위 16·아래는 화면 밖(배율 1.2 = 구역 높이 768): 위·아래 다 자리 없음
+    v = await open1(`${160 - R.x * 1.2},${16 - R.y * 1.2},1.2`, 'none')
+    check('위·아래 바깥 자리가 다 없음: 이름표 숨김(none)', v.at === 'none' && (await shown()) === 'hidden', { at: v.at, vis: await shown(), z: v.z })
 
     // 옮겨 붙은 이름표를 끌기 = 구역 옮기기 그대로
-    await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'bl')
+    await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'under')
     const n = await rectOf(page.locator(`${lab(z.id)} [data-zone-name]`))
     const at = { x: n.x + 24, y: n.y + n.h / 2 }
     await drag(page, at, { x: at.x + 48, y: at.y - 64 })
@@ -416,7 +419,7 @@ export async function gLayer() {
     await sleep(500)
     await labelTwice(page, z.id)
     v = await zoneView(page, z.id)
-    check('옮겨 붙은 이름표를 두 번 = 맞춤, 이름표는 평소 자리로', zoneFit(v.host, v.z, v.l, v.s) && v.at === 'home' && atHome(v.z, v.l), v)
+    check('옮겨 붙은 이름표를 두 번 = 맞춤, 이름표는 평소 자리로(모양도 위 둥긂)', zoneFit(v.host, v.z, v.l, v.s) && v.at === 'home' && atHome(v.z, v.l) && (await shape()) === 'sit', { ...v, shape: await shape() })
   })
 
   await step('CM10(이동 모드 크기 조절 막기): 이동 모드·Alt 누른 채 = 카드 꼭짓점·구역 손잡이·경계선·이름표 끌기 안 됨, 끄면 다시 됨', async () => {
@@ -555,7 +558,8 @@ export async function gLayer() {
       const k3 = await settleCam(page)
       check('네 변 두 번 누르기: 카메라는 그대로', Math.abs(k3.s - k2.s) < 0.005 && Math.abs(k3.tx - k2.tx) < 2 && Math.abs(k3.ty - k2.ty) < 2, { k2, k3 })
       const v = await zoneView(page, za.id)
-      check('네 변 뒤(구역이 화면 안에 꽉 참): 이름표 = 구역 안 왼쪽 위(ZL1 in)', v.at === 'in' && v.l.y >= v.z.y && v.l.x >= v.z.x && v.l.y - v.z.y <= 16, v)
+      const vis = await page.locator(`[data-zone-label="${za.id}"]`).evaluate((e) => getComputedStyle(e).visibility)
+      check('네 변 뒤(구역이 화면 안에 꽉 참): 바깥 자리 없음 = 이름표 숨김(ZL2 none)', v.at === 'none' && vis === 'hidden', { at: v.at, vis })
     } finally {
       await delBoard(h2)
     }

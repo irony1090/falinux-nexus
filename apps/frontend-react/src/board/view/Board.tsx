@@ -136,10 +136,6 @@ export interface BoardProps {
 
 const AREA_MIN = 16 // 영역 그리기: 가로·세로 중 큰 쪽이 이만큼(화면 px) 안 되면 취소(Q4(작은 끌기))
 const LANDED_MS = 600 // 놓기·크기 조절이 끝난 항목은 이 동안 미끄러짐·사라짐 없이 바로(사용처가 늦게 반영해도 튀지 않게)
-// 재발 방지(12-08 폰 정지 깜빡임, vault REF-rest-flicker.md): Chromium은 will-change: transform 레이어를 100% 해상도 아래로 래스터하지 않는다
-// -> 축소할수록 타일 메모리가 1/배율^2로 늘어 폰 GPU 예산을 넘고, 다시 그리는 터미널 타일이 멈춰 있어도 비었다 채워짐.
-// 그래서 터치 기기는 이 배율 미만에서 세 층을 레이어로 올리지 않는다(화면 해상도로 그림). PC는 메모리가 넉넉해 늘 올림
-const LAYER_MIN_S = 0.75
 const MOVING_IDLE_MS = 250 // 카메라가 이만큼 멈추면 묶은 장식 배율을 풀고 배경 점을 다시 보임
 const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·패널 위에서도 보이게, 고리 층(PRESS_Z)보다는 아래
 const FIT_MAX = 1 // 전체 맞춤 때 배율 상한
@@ -266,7 +262,7 @@ export function Board(p: BoardProps) {
   const land = (ids: string[]) => ids.forEach((id) => landed.current.set(id, performance.now() + LANDED_MS))
 
   // notify = false: 사용처에 알리지 않음(처음 맞춘 카메라가 주소에 붙지 않게)
-  // 작업I 2차(12-07): 카드·아래·위 층은 레이어(will-change)를 움직임에 맞춰 켜고 끄지 않음(12-08부터 터치 기기는 LAYER_MIN_S 이상에서만 올림). 움직일 때만 올리고 풀면 시작·멈춤 순간 레이어가 생기고 합쳐지며
+  // 작업I 2차(12-07): 카드·아래·위 층은 레이어(will-change)를 움직임에 맞춰 켜고 끄지 않음(12-09부터 터치 기기는 아예 안 올림, 아래 layered). 움직일 때만 올리고 풀면 시작·멈춤 순간 레이어가 생기고 합쳐지며
   // 터미널 등을 통째로 다시 래스터해 폰에서 깜빡였음(옛 PF6 = 움직이는 동안만 고정, 늘 걸면 확대 뒤 흐림 걱정 — 폰 확인 대상, vault REF-pinch-flicker.md)
   const moving = useRef(0)
   // 움직이는 동안 화면 px 고정 장식(고름 테두리·크기 조절 띠·손잡이 = 값/배율)은 시작 때 배율로 묶고 멈추면 한 번 맞춤.
@@ -1296,8 +1292,10 @@ export function Board(p: BoardProps) {
   }, [p.edges, p.focusOver, p.selected])
   const scaleNow = useRef(() => rendered.current?.s ?? 1).current
   const us = uiS.current ?? cam?.s ?? 1 // 장식 크기용 배율(움직이는 동안 묶임, markMoving)
-  // 세 층 레이어: 움직임이 아니라 배율로만 정함(움직임마다 켜고 끄면 시작·멈춤 깜빡, REF-pinch-flicker). 배율이 바뀌면 늘 다시 그리므로 렌더에서만 정함
-  const layered = !coarse || (cam?.s ?? 1) >= LAYER_MIN_S ? 'transform' : 'auto'
+  // 재발 방지(12-08 폰 정지 깜빡임 · 12-09 FD1 폴드 펼침 이동 깜빡임, vault REF-rest-flicker.md): Chromium은 will-change: transform 레이어를
+  // 100% 해상도 아래로 래스터하지 않아 축소할수록 타일 메모리가 1/배율^2로 늘고, 화면 픽셀이 많은 터치 기기(펼친 폴드)는 75% 위에서도 타일이 못 따라와 깜빡인다.
+  // 그래서 세 층 레이어는 기기로만 정함: 터치 기기 = 늘 안 올림(화면 해상도로 그림), PC = 늘 올림. 움직임·배율로 켜고 끄지 않음(켜고 끄면 시작·멈춤 깜빡, REF-pinch-flicker)
+  const layered = coarse ? 'auto' : 'transform'
 
   return (
     <div ref={host} data-board-host="" data-board-cam={p.camMode || grabSel ? '' : undefined} style={{ position: 'relative', overflow: 'clip', touchAction: 'none', userSelect: 'none', background: look.background, ...p.style }}>

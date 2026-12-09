@@ -2,8 +2,8 @@
 // C1 핀치 도중(위·아래 두 방향) / C2 멈추고 ~450ms 뒤 / C3 한 손가락 끌기 / C4 PC Ctrl+휠 한 번 / C5 구역 이름표 크기 + 미니맵 사각형
 // [2차, 12-07] 앱 동작: world·under·over = 정적 will-change(움직임으로 켜고 끄지 않음). "움직이는 중" = world의 data-board-moving 속성(시작 때 붙고 마지막 카메라 변화 250ms 뒤 지움).
 //   배경 점 = 배율이 바뀐 움직임이면 인라인 opacity 0(transition none), 250ms 뒤 transition opacity 0.15s + opacity 지움(서서히 나타남). visibility는 안 씀 -> 점은 계산된 opacity로 판정
-// [12-08, REF-rest-flicker] 세 층 will-change는 배율로만 정함: 터치 기기(phone 프로필)는 0.75 이상 transform / 미만 auto, PC는 늘 transform
-// L1 phone 배율별 / L2 PC 배율별 / L3 phone 0.6 끌기·핀치 내내 auto / L4 phone 0.75 넘나듦 / L5·L6 = 판정 없는 참고 숫자(info.json): 정지 중 터미널 출력, 낮은 배율 움직임의 새·옛(주입) 비교
+// [12-09 FD1a, REF-rest-flicker] 세 층 will-change는 기기로만 정함: 터치 기기(phone 프로필)는 배율과 상관없이 auto, PC는 늘 transform(12-08엔 phone 0.75 이상 transform)
+// L1 phone 배율별 / L2 PC 배율별 / L3 phone 0.6 끌기·핀치 내내 auto / L4 phone 옛 경계 0.75를 넘나들어도 auto 그대로 / L5·L6 = 판정 없는 참고 숫자(info.json): 정지 중 터미널 출력, 낮은 배율 움직임의 새·옛(주입) 비교
 // 실행: node scripts/check/f3-tagfix.mjs   결과: scripts/check/out/f3-tagfix/(run.log·result.json·info.json·shot-*.png)   환경변수: ONLY=C1,C2,...,L(=L1~L6),L1,... KEEP=1
 import { chromium } from 'playwright-core'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ const log = (...a) => {
 }
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
 const want = (g) => !ONLY.length || ONLY.includes(g) || (/^L\d/.test(g) && ONLY.includes('L'))
-const LAYER_MIN_S = 0.75 // Board.tsx의 값(바뀌면 여기도)
+const OLD_EDGE = 0.75 // 12-08 옛 경계(phone이 이 위에서 레이어를 올렸음). 지금은 넘나들어도 값이 안 바뀌는지 볼 때만 씀
 const infos = []
 const results = []
 const fmt = (o) => JSON.stringify(o, (_, v) => (typeof v === 'number' ? Math.round(v * 10000) / 10000 : v))
@@ -209,7 +209,7 @@ async function c1c2(board) {
     const firstMv = F.findIndex((f) => f.mv)
     check(G, `핀치가 0.5 경계를 넘음(배율 ${start.s.toFixed(3)} 시작)`, crossed, { sMin, sMax, frames: F.length, moving: mv.length })
     check(G, '핀치 도중 world에 data-board-moving 있음(첫 움직임부터 놓기 전까지 끊김 없음)', firstMv >= 0 && mv.length > 5 && F.slice(firstMv).every((f) => f.mv), { moving: mv.length, frames: F.length, gapsAfterFirst: firstMv >= 0 ? F.slice(firstMv).filter((f) => !f.mv).length : null })
-    check(G, 'under·over·world 셋 다 will-change: auto (phone 0.75 미만, 움직이는 모든 프레임)', sMax < LAYER_MIN_S && mv.length > 5 && mv.every((f) => allT(f.wc, 'auto')), { sMax, moving: mv.length, bad: mv.filter((f) => !allT(f.wc, 'auto')).length, sampleWc: mv[mv.length >> 1]?.wc })
+    check(G, 'under·over·world 셋 다 will-change: auto (phone, 움직이는 모든 프레임)', mv.length > 5 && mv.every((f) => allT(f.wc, 'auto')), { sMax, moving: mv.length, bad: mv.filter((f) => !allT(f.wc, 'auto')).length, sampleWc: mv[mv.length >> 1]?.wc })
     check(G, '배율이 바뀐 프레임마다 배경 점 opacity 0(계산값)', zoomed.length > 5 && zoomed.every((f) => f.dotOp === 0), { zoomedFrames: zoomed.length, notZero: zoomed.filter((f) => f.dotOp !== 0).length, dotOp: zoomed[0]?.dotOp })
     check(G, '배경 점 visibility는 안 건드림(visible)', zoomed.length > 5 && zoomed.every((f) => f.dots === 'visible'), { hidden: zoomed.filter((f) => f.dots !== 'visible').length, dots: zoomed[0]?.dots })
     check(G, '--board-s = 핀치 시작 배율 그대로', mv.length > 5 && mv.every((f) => near(f.bs, start.s, 0.003)), { start: start.s, min: Math.min(...mv.map((f) => f.bs)), max: Math.max(...mv.map((f) => f.bs)) })
@@ -228,7 +228,7 @@ async function c1c2(board) {
     check(G2, `멈춘 뒤 안정(배율 ${cam2.s.toFixed(3)})`, quiet && Math.abs(cam2.s - start.s) > 0.05, { start: start.s, now: cam2.s, quiet })
     const relMs = rel ? Math.round(rel.t - lastChange) : null
     check(G2, 'data-board-moving 없음(마지막 카메라 변화 뒤 약 250ms에 지워짐)', !last.mv && relMs !== null && relMs >= 150 && relMs <= 450, { mvNow: last.mv, releaseMsAfterLastChange: relMs })
-    check(G2, '멈춘 뒤에도 셋 다 will-change: auto (phone 0.75 미만)', cam2.s < LAYER_MIN_S && allT(last.wc, 'auto'), { s: cam2.s, wc: last.wc })
+    check(G2, '멈춘 뒤에도 셋 다 will-change: auto (phone)', allT(last.wc, 'auto'), { s: cam2.s, wc: last.wc })
     check(G2, '배경 점 다시 보임(계산된 opacity 1, visibility visible)', last.dotOp !== null && last.dotOp >= 0.999 && last.dots === 'visible', { dotOp: last.dotOp, dots: last.dots })
     check(G2, '--board-s = 지금 배율', near(last.bs, cam2.s, 0.002), { bs: last.bs, s: cam2.s })
     if (cam2.s >= 0.5) check(G2, '0.5 이상이면 이름표 없음', last.tags === 0, { tags: last.tags, s: cam2.s })
@@ -361,7 +361,7 @@ async function c5(board) {
   await v.ctx.close()
 }
 
-// ---- L 레이어 배율 기준(12-08) ----
+// ---- L 레이어 기준(12-08 배율 -> 12-09 FD1a 기기로만) ----
 const layerNow = (page) =>
   page.evaluate(() => {
     const els = ['world', 'under', 'over'].map((n) => document.querySelector(`[data-board-${n}]`))
@@ -413,7 +413,7 @@ async function levels(group, dev, board, list) {
   if (v.errors.length) log('  페이지 오류: ' + [...new Set(v.errors)].slice(0, 3).join(' / '))
   await v.ctx.close()
 }
-const l1 = (board) => levels('L1', 'phone', board, [[0.9, 'transform'], [0.76, 'transform'], [0.75, 'transform'], [0.74, 'auto'], [0.5, 'auto'], [0.25, 'auto']])
+const l1 = (board) => levels('L1', 'phone', board, [1.5, 1, 0.9, 0.76, 0.75, 0.74, 0.5, 0.25].map((s) => [s, 'auto']))
 async function l2(board) {
   await levels('L2', 'pc', board, [0.25, 0.5, 0.74, 0.75, 0.9, 1, 1.5].map((s) => [s, 'transform']))
   // (추가) PC에서 Ctrl+휠로 0.75를 넘나들어도 값이 한 번도 안 바뀜
@@ -432,7 +432,7 @@ async function l2(board) {
   const F = await frames(v)
   const sMin = Math.min(...F.map((f) => f.s)), sMax = Math.max(...F.map((f) => f.s))
   const changes = await wcLog(v)
-  check('L2', '(추가) PC Ctrl+휠로 0.75를 넘나드는 동안 값 바뀜 0·모든 프레임 transform', sMin < LAYER_MIN_S && sMax > LAYER_MIN_S && changes.length === 0 && F.every((f) => allT(f.wc, 'transform')), { sMin, sMax, changes: changes.length, frames: F.length })
+  check('L2', '(추가) PC Ctrl+휠로 0.75를 넘나드는 동안 값 바뀜 0·모든 프레임 transform', sMin < OLD_EDGE && sMax > OLD_EDGE && changes.length === 0 && F.every((f) => allT(f.wc, 'transform')), { sMin, sMax, changes: changes.length, frames: F.length })
   await v.ctx.close()
 }
 
@@ -489,7 +489,7 @@ async function l4(board) {
   await sample(v)
   await watchWc(v)
   await sleep(300)
-  for (const [name, d0, d1, s1, to] of [['0.6 -> 0.9', 100, 150, 0.9, 'transform'], ['0.9 -> 0.6', 150, 100, 0.6, 'auto']]) {
+  for (const [name, d0, d1, s1] of [['0.6 -> 0.9', 100, 150, 0.9], ['0.9 -> 0.6', 150, 100, 0.6]]) {
     const n0 = (await wcLog(v)).length
     const { t0, t1 } = await pinch(v, d0, d1)
     await idleAfter(v, 450)
@@ -497,15 +497,15 @@ async function l4(board) {
     const cam = await camOf(v.page)
     const F = (await frames(v)).filter((f) => f.t >= t0)
     const changes = (await wcLog(v)).slice(n0)
-    const bad = F.filter((f) => !allT(f.wc, (f.raw ?? f.s) >= LAYER_MIN_S ? 'transform' : 'auto'))
-    const edge = F.filter((f) => Math.abs(f.s - LAYER_MIN_S) < 1e-6) // 화면 읽기로는 딱 0.75인 프레임
+    const bad = F.filter((f) => !allT(f.wc, 'auto'))
+    const sMin = Math.min(...F.map((f) => f.raw ?? f.s)), sMax = Math.max(...F.map((f) => f.raw ?? f.s))
     const end = await layerNow(v.page)
-    check('L4', `핀치 ${name}: 끝 배율에서 세 층 ${to}`, near(cam.s, s1, 0.02) && end.wc.every((x) => x === to), { s: cam.s, wc: end.wc })
-    check('L4', `핀치 ${name}: 모든 프레임에서 배율 0.75 이상 = transform / 미만 = auto(넘는 순간 바로)`, F.length > 10 && bad.length === 0, { frames: F.length, bad: bad.length, sample: bad.slice(0, 2).map((f) => ({ s: f.s, raw: String(f.raw), wc: f.wc })), edgeRaw: [...new Set(edge.map((f) => `${f.raw} ${f.wc[0]}`))] })
-    check('L4', `핀치 ${name}: 층마다 전환 딱 한 번(셋 다, 오락가락 없음)`, changes.length === 3 && new Set(changes.map((c) => c.n)).size === 3 && changes.every((c) => c.to === to), changes.map((c) => ({ n: c.n, from: c.from, to: c.to, s: c.s })))
+    check('L4', `핀치 ${name}: 끝 배율에서 세 층 auto`, near(cam.s, s1, 0.02) && end.wc.every((x) => x === 'auto'), { s: cam.s, wc: end.wc })
+    check('L4', `핀치 ${name}: 옛 경계 0.75를 넘는 동안 모든 프레임 auto`, F.length > 10 && sMin < OLD_EDGE && sMax > OLD_EDGE && bad.length === 0, { frames: F.length, sMin, sMax, bad: bad.length, sample: bad.slice(0, 2).map((f) => ({ s: f.s, raw: String(f.raw), wc: f.wc })) })
+    check('L4', `핀치 ${name}: 층 will-change 값 바뀜 0(레이어를 새로 만들지 않음)`, changes.length === 0, changes.map((c) => ({ n: c.n, from: c.from, to: c.to, s: c.s })))
     const m = movingOnly(await frames(v), t0, t1)
     check('L4', `핀치 ${name}: data-board-moving은 움직이는 동안만`, m.ok, m)
-    await v.page.screenshot({ path: join(DIR, `shot-L4-${to}.png`) })
+    await v.page.screenshot({ path: join(DIR, `shot-L4-${s1}.png`) })
   }
   if (v.errors.length) log('  페이지 오류: ' + [...new Set(v.errors)].slice(0, 3).join(' / '))
   await v.ctx.close()
@@ -557,7 +557,7 @@ async function openTerm(s, foc, old) {
   if (old) await v.page.addStyleTag({ content: OLD_CSS })
   await sleep(6500) // 앞 화면·앞 배율의 안 쓰는 타일이 풀에서 사라진 뒤(cc 자원 풀 만료 5초) 재야 메모리 값이 안 섞임
   const r = await layerNow(v.page)
-  const expect = old || s >= LAYER_MIN_S ? 'transform' : 'auto'
+  const expect = old ? 'transform' : 'auto'
   if (!r.wc.every((x) => x === expect)) throw new Error(`${s}${old ? ' 옛 동작 주입' : ''}: will-change가 ${r.wc} (기대 ${expect})`)
   return v
 }
