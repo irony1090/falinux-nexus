@@ -32,6 +32,11 @@ type EnvVars struct {
 	BrevoKey    string // 메일 발송 API 키(빈 값 = 안 보내고 로그에 출력) — REF-email.md
 	MailFrom    string // 보내는 사람 "이름 <주소>"(BrevoKey가 있으면 필수)
 	PublicURL   string // 메일 링크 주소 앞부분(빈 값 = 요청의 Origin)
+	// 웹 푸시 — VAPID 키 한 쌍은 한 번 정하면 바꾸지 않는다(바꾸면 모든 구독이 무효). 빈 값 = 푸시 전송 끔(REF-web-push-api.md)
+	VapidPublic    string
+	VapidPrivate   string
+	VapidSubject   string   // 푸시 서비스에 알리는 연락처(https 주소 또는 mailto:)
+	PushExtraHosts []string // 시험용: 구독 endpoint로 더 받는 host:port(http 허용)
 }
 
 var env *EnvVars
@@ -172,6 +177,22 @@ func LoadEnv(envPath string, projectDir string) (*EnvVars, error) {
 	if brevoKey != "" && mailFrom == "" {
 		return nil, fmt.Errorf("BREVO_API_KEY가 있으면 MAIL_FROM 필수")
 	}
+	vapidPublic, vapidPrivate, vapidSubject := os.Getenv("VAPID_PUBLIC"), os.Getenv("VAPID_PRIVATE"), os.Getenv("VAPID_SUBJECT")
+	if !isNil {
+		vapidPublic, vapidPrivate, vapidSubject = keepOld(vapidPublic, env.VapidPublic), keepOld(vapidPrivate, env.VapidPrivate), keepOld(vapidSubject, env.VapidSubject)
+	}
+	if (vapidPublic == "") != (vapidPrivate == "") {
+		return nil, fmt.Errorf("VAPID_PUBLIC·VAPID_PRIVATE는 둘 다 있거나 둘 다 없어야 함")
+	}
+	if vapidPublic != "" && vapidSubject == "" {
+		return nil, fmt.Errorf("VAPID 키가 있으면 VAPID_SUBJECT(https 주소 또는 mailto:) 필수")
+	}
+	var pushExtraHosts []string
+	for _, h := range strings.Split(os.Getenv("PUSH_EXTRA_HOSTS"), ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			pushExtraHosts = append(pushExtraHosts, strings.ToLower(h))
+		}
+	}
 
 	if isNil {
 		// 환경 변수 값으로 구조체 초기화
@@ -197,10 +218,12 @@ func LoadEnv(envPath string, projectDir string) (*EnvVars, error) {
 	env.BrevoKey = brevoKey
 	env.MailFrom = mailFrom
 	env.PublicURL = publicURL
+	env.VapidPublic, env.VapidPrivate, env.VapidSubject, env.PushExtraHosts = vapidPublic, vapidPrivate, vapidSubject, pushExtraHosts
 
 	log.Printf("root path %s", projectDir)
 	shown := *env
 	shown.BrevoKey, shown.DBPass, shown.SessionKey, shown.KeySecret = mask(shown.BrevoKey), mask(shown.DBPass), mask(shown.SessionKey), mask(shown.KeySecret) // 로그에 비밀값 원문 금지(journal에 남음)
+	shown.VapidPrivate = mask(shown.VapidPrivate)
 	log.Printf("Loaded %v", shown)
 
 	return env, nil

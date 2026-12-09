@@ -65,3 +65,6 @@
 - (CURRENT에서 내림 12-09 저녁) 시험 칸 기록(전부 scratchpad, 재부팅 때 사라짐): 지시문 `move-mode-tests.md`·`-2.md`·`move-mode-run.md`·`fit-tests.md`·`fit-run.md`·`regress-run.md` / 칸 보고 `/tmp/claude-1000/s/103825416661/scratchpad/move-mode-tests-report.md`·`/tmp/claude-1000/s/263969248242/scratchpad/fit-tests-report.md` / 시험 로그 `/tmp/claude-1000/s/489431454918/scratchpad/logs/`
 - ZL2(이름표 바깥 우선, 12-09 저녁, Fable 직접): 사용자 "공유 라벨이 안쪽에 들어오니 카드를 가림, 바깥에 있어야" + "바깥 자리가 없을 땐 안쪽에 표현하지 말자" -> 위 바깥 · 아래 바깥(매달림) · 없으면 숨김. `labelSpot` 다시 씀 · `zoneCam.test.ts` 9개로 · `f5-layer` ZL1 단계 기대 바꿈(under·top·none) · 결정 = `REF-move-mode.md` ZL2
 - 12-09 저녁: ZL2 시험(f5-zones 전체 607/608 · f6-gesture F·P 36/36 · tagfix C5) -> 사용자 test1·폰 확인 -> `fix/move-mode-after`(`c29c229`) -> dev -> master 태그 `supervisor-261209-label` -> 빌드·집 서버 배포(16:57)·test3 교체(17:01)·push. 이동 모드 파트 + 뒤 고침 마감(사용자 마감 확인은 따로 안 받음)
+
+- (12-09 밤 CURRENT에서 내림) 12-09 저녁 시험(Fable 직접, 전부 통과): typecheck · vitest 369 · `f3-tagfix` C1~C5·L1~L4 73/73 · `f3-layers SETTLE=1` 6/6 · `f5-zones` 전체 607/608(실패 1 = 낡은 overlap 두 손가락 이동) · `f6-gesture OWN=1` F·P 36/36 · `f3-tagfix` C5 4/4(ZL2 뒤)
+- (같이 내림) BACKLOG 낡은 시험(이번에도 실패, 손대지 않음): f7-frame 새 카드 자리 5·[축소] 단추 · f5-overlap 두 손가락 이동

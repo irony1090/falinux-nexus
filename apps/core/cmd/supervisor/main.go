@@ -22,6 +22,7 @@ import (
 	"nexus/internal/desk/db/migrations"
 	"nexus/internal/desk/store"
 
+	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
@@ -31,6 +32,9 @@ var envContent string
 
 // 빌드본은 실행 파일 옆 env를 읽는다(-env로 바꿈). 개발은 -env dev.env 필수
 var envFile = flag.String("env", "", "env 파일 (개발 = 필수·상대 경로는 소스 폴더 / 빌드본 = 기본 env·상대 경로는 실행 파일 폴더)")
+
+// VAPID 키는 서버마다 한 번만 만들어 env에 넣는다(REF-web-push-api.md)
+var vapidGen = flag.Bool("vapid", false, "웹 푸시 VAPID 키 한 쌍을 만들어 출력하고 끝냄")
 
 func init() {
 	initEnv()
@@ -81,6 +85,14 @@ func mountStore(env constants.EnvVars) {
 func initEnv() {
 	projectDir := getProjectRoot()
 	flag.Parse()
+	if *vapidGen {
+		private, public, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			panic(err)
+		}
+		fmt.Printf("VAPID_PUBLIC=%s\nVAPID_PRIVATE=%s\n", public, private)
+		os.Exit(0)
+	}
 	envPath := *envFile
 	if constants.IsDev() {
 		// 개발은 -env 필수: 빼먹으면 embed(배포 값)로 떠서 개발 마이그레이션이 배포 DB(nexus_build)에 적용된다

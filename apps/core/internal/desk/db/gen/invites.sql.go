@@ -69,7 +69,7 @@ const createGuestUser = `-- name: CreateGuestUser :one
 INSERT INTO users (identification, password, nickname, perms, worker_limit, is_guest)
 VALUES ('', '', $1, '{}', 0, true)
 ON CONFLICT DO NOTHING
-RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest
+RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on
 `
 
 // 손님 계정. 닉네임이 겹치면 0행 -> Go가 다시 뽑음(ON CONFLICT = uq_users_nickname)
@@ -90,6 +90,8 @@ func (q *Queries) CreateGuestUser(ctx context.Context, nickname string) (User, e
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
@@ -488,13 +490,14 @@ func (q *Queries) ListOrphanGuests(ctx context.Context, ids []int64) ([]int64, e
 }
 
 const listUsersBrief = `-- name: ListUsersBrief :many
-SELECT id, nickname, is_guest FROM users WHERE id = ANY($1::bigint[])
+SELECT id, nickname, is_guest, push_key FROM users WHERE id = ANY($1::bigint[])
 `
 
 type ListUsersBriefRow struct {
 	ID       int64
 	Nickname string
 	IsGuest  bool
+	PushKey  string
 }
 
 // 누가 와 있나(초대-7)
@@ -507,7 +510,12 @@ func (q *Queries) ListUsersBrief(ctx context.Context, ids []int64) ([]ListUsersB
 	var items []ListUsersBriefRow
 	for rows.Next() {
 		var i ListUsersBriefRow
-		if err := rows.Scan(&i.ID, &i.Nickname, &i.IsGuest); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nickname,
+			&i.IsGuest,
+			&i.PushKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

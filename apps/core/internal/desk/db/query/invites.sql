@@ -118,7 +118,7 @@ DELETE FROM users WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND is_guest;
 
 -- name: ListUsersBrief :many
 -- 누가 와 있나(초대-7)
-SELECT id, nickname, is_guest FROM users WHERE id = ANY(sqlc.arg(ids)::bigint[]);
+SELECT id, nickname, is_guest, push_key FROM users WHERE id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: ListBoardZoneMembers :many
 -- 그 탁자의 (구역, 사람) 전부 — "누가 와 있나"의 범위와 사람별 구역(zoneIds)을 계산

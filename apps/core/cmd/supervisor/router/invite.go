@@ -84,6 +84,7 @@ type presenceUser struct {
 	Guest    bool    `json:"guest"`
 	Owner    bool    `json:"owner"`
 	ZoneIDs  []int64 `json:"zoneIds"` // 그 사람이 든 구역 중 내가 볼 수 있는 것(주인 = 빈 목록, 모든 구역에 든 것으로 봄)
+	PushKey  string  `json:"pushKey"` // 수신 공개키(REF-web-push-api.md)
 }
 
 type boardPresenceEvent struct {
@@ -626,7 +627,7 @@ func (r *supervisorRouter) boardPresence(c echo.Context) error {
 			if !owner {
 				zones = append(zones, zonesOf[row.ID]...)
 			}
-			out = append(out, presenceUser{UserID: row.ID, Nickname: row.Nickname, Guest: row.IsGuest, Owner: owner, ZoneIDs: zones})
+			out = append(out, presenceUser{UserID: row.ID, Nickname: row.Nickname, Guest: row.IsGuest, Owner: owner, ZoneIDs: zones, PushKey: row.PushKey})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

@@ -232,7 +232,7 @@ func (q *Queries) ListSharedBoards(ctx context.Context, userID int64) ([]ListSha
 }
 
 const listZoneMembers = `-- name: ListZoneMembers :many
-SELECT m.zone_id, m.user_id, m.level, u.nickname, m.invite_id, u.is_guest
+SELECT m.zone_id, m.user_id, m.level, u.nickname, m.invite_id, u.is_guest, u.push_key
 FROM zone_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.zone_id = ANY($1::bigint[])
@@ -246,6 +246,7 @@ type ListZoneMembersRow struct {
 	Nickname string
 	InviteID pgtype.Int8
 	IsGuest  bool
+	PushKey  string
 }
 
 // 구역들의 사람(닉네임 포함) — 주인의 구역 설정·각자 닫음의 "볼 수 있는 사람"
@@ -266,6 +267,7 @@ func (q *Queries) ListZoneMembers(ctx context.Context, zoneIds []int64) ([]ListZ
 			&i.Nickname,
 			&i.InviteID,
 			&i.IsGuest,
+			&i.PushKey,
 		); err != nil {
 			return nil, err
 		}

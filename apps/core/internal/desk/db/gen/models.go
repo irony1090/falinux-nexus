@@ -135,6 +135,44 @@ type Process struct {
 	DirNodeID       pgtype.Int8
 }
 
+type PushInbox struct {
+	ID         int64
+	UserID     int64
+	SenderID   pgtype.Int8
+	SenderName string
+	Title      string
+	Body       string
+	Link       string
+	ReadAt     pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+}
+
+type PushSendKey struct {
+	ID         int64
+	UserID     int64
+	Name       string
+	KeyHash    string
+	CreatedAt  pgtype.Timestamptz
+	LastUsedAt pgtype.Timestamptz
+}
+
+type PushSubscription struct {
+	ID        int64
+	UserID    int64
+	SessionID string
+	Endpoint  string
+	P256dh    string
+	Auth      string
+	UserAgent string
+	CreatedAt pgtype.Timestamptz
+}
+
+type PushZoneMute struct {
+	UserID    int64
+	ZoneID    int64
+	CreatedAt pgtype.Timestamptz
+}
+
 type UpdateBundle struct {
 	ID        int64
 	Kind      string
@@ -246,6 +284,8 @@ type User struct {
 	EmailVerifiedAt pgtype.Timestamptz
 	SignupExpiresAt pgtype.Timestamptz
 	IsGuest         bool
+	PushKey         string
+	PushOn          bool
 }
 
 type UserSession struct {

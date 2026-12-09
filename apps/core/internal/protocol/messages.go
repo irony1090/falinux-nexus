@@ -576,6 +576,13 @@ type SettingsUpdateEvent struct {
 	Rev      int64                      `json:"rev"`
 }
 
+// 받은 알림이 바뀜(생김·읽음·지움) — USER:<userId> 토픽, 화면은 목록을 다시 읽는다(REF-web-push-api.md)
+const MsgPushChange MsgType = "PUSH:CHANGE" // sup→browser EVENT: PushChangeEvent
+
+type PushChangeEvent struct {
+	Unread int64 `json:"unread"`
+}
+
 // 로그인 세션 끝남(모든 기기 로그아웃·기기별 로그아웃·비밀번호 변경) — 그 세션 소켓에만 보내고 바로 끊는다. 브라우저는 세션을 다시 확인 → REF-account.md 세션-2(기기 API)
 const MsgSessionEnd MsgType = "SESSION:END" // sup→browser EVENT: 빈 객체
 

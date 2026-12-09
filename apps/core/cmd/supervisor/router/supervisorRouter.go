@@ -66,6 +66,7 @@ type supervisorRouter struct {
 	updLinks       *updLinks                                     // 접속한 updater(updaterConn.go)
 	updRuns        *updRunSet                                    // 단계 실행 로그(updaterRun.go)
 	inviteWake     chan struct{}                                 // 새 링크 -> 정리 고루틴이 다음 기간 끝을 다시 잼(invite.go)
+	pushLimit      *pushLimiter                                  // 웹 푸시 보내기 횟수 제한(pushSend.go)
 }
 
 // NewSupervisorRouter는 echo 서버를 세우고 worker WS 연결 라우트를 단다.
@@ -119,6 +120,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 		upd:            newUpdStore(constants.GetEnv()),
 		updLinks:       newUpdLinks(),
 		inviteWake:     make(chan struct{}, 1),
+		pushLimit:      newPushLimiter(),
 	}
 	router.updRuns = newUpdRunSet(router.upd.Dir())
 	router.updRuns.pub = router.publishUpdOutput
@@ -130,6 +132,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	go router.runViewSweep()
 	go router.upd.runSweep()
 	go router.runInviteSweep()
+	go router.runPushSweep()
 
 	e := echo.New()
 	e.Validator = &CustomValidator{validator: validator.New()}
@@ -168,6 +171,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountZones(api)
 	router.mountViewers(api)
 	router.mountInvites(api)
+	router.mountPush(api)
 
 	return e, router
 }
