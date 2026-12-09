@@ -15,13 +15,9 @@ export function setKeysOff(uid: string, off: boolean) {
   writeUserPref(KEY, next)
 }
 
-// 탁자 단축키(카드 사이 이동): Ctrl+Alt+화살표·숫자. e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판)
-export const isDeskKey = (e: KeyboardEvent) =>
-  e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && /^(Arrow(Left|Right|Up|Down)|Digit[1-9])$/.test(e.code)
-
-// xterm 키 처리에서: true = xterm이 이 키를 PTY로 보내지 않고 탁자에 넘김
-// 작업Q AQ1(판 없이 바로 이동 없앰): Ctrl+Alt+글자는 늘 터미널 프로그램으로
-export const passDeskKey = (e: KeyboardEvent, uid: string) => isDeskKey(e) && !isKeysOff(uid)
+// 탁자 단축키(카드 고르기, CM4·CM6 vault REF-move-mode.md): Alt+화살표. 옛 Ctrl+Alt+화살표·숫자는 없앰(리눅스 데스크톱 전환과 겹침)
+// 탁자가 가져갈 때는 keyHold가 창 capture에서 끊으므로 터미널(xterm)에는 넘기는 처리가 따로 없음 — 안 가져간 빠른 Alt+화살표는 터미널이 그대로 받음
+export const isDeskKey = (e: KeyboardEvent) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && /^Arrow(Left|Right|Up|Down)$/.test(e.code)
 
 // 탁자 쪽에서: 지금 입력 중인 터미널이 단축키를 껐는가(포커스가 그 터미널 안)
 export function deskKeysOffAt(target: EventTarget | null) {

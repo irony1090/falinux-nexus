@@ -117,7 +117,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
               <MdiIcon path={kbMode === 'float' ? mdiDockTop : mdiFitToScreenOutline} />
             </ButtonBase>
           )}
-          <ButtonBase data-act="keys" aria-pressed={keysOff} title={keysOff ? '이 카드에서 탁자 단축키 꺼짐 (누르면 켬)' : '이 카드에서 탁자 단축키 끄기 (Ctrl+Alt+화살표·숫자를 터미널로)'} onClick={() => setKeysOff(uid, !keysOff)} sx={{ ...headBtn, color: keysOff ? 'warning.main' : 'text.secondary' }}>
+          <ButtonBase data-act="keys" aria-pressed={keysOff} title={keysOff ? '이 카드에서 탁자 단축키 꺼짐 (누르면 켬)' : '이 카드에서 탁자 단축키 끄기 (Alt·Ctrl 길게·두 번, Alt+화살표를 터미널로)'} onClick={() => setKeysOff(uid, !keysOff)} sx={{ ...headBtn, color: keysOff ? 'warning.main' : 'text.secondary' }}>
             <MdiIcon path={keysOff ? mdiKeyboardOffOutline : mdiKeyboardOutline} />
           </ButtonBase>
           {canTake && (

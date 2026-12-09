@@ -1,5 +1,6 @@
-// F7 시험 묶음 phone(390x844, 터치): 세 페이지 열기 · 목록 줄 -> 카드 · 화면 안으로 옴 · 닫기 · 가로 맞춤 · 스크롤 · 끌기 · 이동 메뉴 · 계정 창
+// F7 시험 묶음 phone(390x844, 터치): 세 페이지 열기 · 목록 줄 -> 카드 · 화면 안으로 옴 · 닫기 · 카드 맞춤(HD1) · 스크롤 · 끌기 · 이동 메뉴 · 계정 창
 import { A, LIST, account, allowStatus, camOf, card, cardAt, check, ensureDevices, expect, fakeInstance, go, headBlank, keysOn, layout, look, near, open, parentOf, pathOf, rectOf, round, rs, settle, sleep, step, textOf, touchOf, waitFor } from './f7-lib.mjs'
+import { fitCenter } from './lib.mjs'
 
 const W = 390, H = 844
 // 카드가 화면 안: 화면보다 작으면 통째로, 크면 왼쪽 위가 보이게(여백 24)
@@ -11,8 +12,8 @@ const shown = (r) => {
 }
 const head = (page, key) => card(page, key).locator('[data-card-head]')
 const row = (page, key, r) => card(page, key).locator(`[data-row="${r}"]`)
-// 머리 띠 두 번 = 그 카드 가로 맞춤(작게 보일 때 누르기 쉽게)
-async function widen(page, key) {
+// 머리 띠 두 번 = 그 카드 맞춤(HD1: 100% 또는 전체가 들어가게 가운데) — 작게 보일 때 누르기 쉽게
+async function fitHead(page, key) {
   const at = await headBlank(page, key)
   await page.touchscreen.tap(at.x, at.y)
   await sleep(90)
@@ -55,16 +56,17 @@ export async function gPhone() {
     check('줄을 누르면 장비 카드(부모 = 목록)', parentOf(q, 'df7ph-1') === 'list', layout(q))
     check('연 카드가 화면 안으로 옴', shown(await rectOf(q, 'df7ph-1')), { rect: round(await rectOf(q, 'df7ph-1')), cam: round(await camOf(q)) })
     await look(q, 'phone-opened')
-    await widen(q, 'df7ph-1')
-    const r = await rectOf(q, 'df7ph-1')
-    check('머리 띠 두 번 = 가로 맞춤(여백 12)', near(r.x, 12, 2) && near(r.w, W - 24, 3), round(r))
+    await fitHead(q, 'df7ph-1')
+    const r = await rectOf(q, 'df7ph-1'), k = await camOf(q)
+    const f = fitCenter(await q.locator('[data-board-host]').boundingBox(), r, k.s)
+    check('머리 띠 두 번 = 480폭 카드가 줄어 가로 꽉(옆 0), 아래 32px 뺀 화면 가운데(HD1)', f.ok && near(r.x, 0, 2) && near(r.w, W, 3), { rect: round(r), s: k.s, want: f.want, off: f.off && round(f.off) })
     await look(q, 'phone-device')
     const t = cardAt(q, 'df7ph-1')
     await q.reload()
     await card(q, 'df7ph-1').waitFor({ state: 'attached' })
     await settle(q, 700)
     check('새로고침해도 같은 배치', rs(cardAt(q, 'df7ph-1')) === rs(t), { before: rs(t), after: rs(cardAt(q, 'df7ph-1')) })
-    await widen(q, 'df7ph-1')
+    await fitHead(q, 'df7ph-1')
     const label = card(q, 'df7ph-1').locator('input[aria-label="라벨"]')
     await label.tap()
     check('입력칸이 첫 탭에 포커스', await label.evaluate((e) => document.activeElement === e))
@@ -85,7 +87,7 @@ export async function gPhone() {
 
   await step('목록 안 터치 스크롤(보드는 안 움직임) · 몸통 밖 바탕 끌기 = 보드 이동', async () => {
     await go(p, '/devices', { cam: null })
-    await widen(p, 'list')
+    await fitHead(p, 'list')
     const scroller = card(p, 'list').locator('[data-row]').first().locator('xpath=ancestor::*[@data-board-scroll][1]')
     await scroller.waitFor()
     const info1 = await scroller.evaluate((e) => ({ sh: e.scrollHeight, ch: e.clientHeight }))
@@ -117,7 +119,7 @@ export async function gPhone() {
     await card(p, `m${m.uid}`).waitFor({ state: 'attached' })
     await settle(p, 700)
     check('관리자: 회원 카드가 화면 안으로', shown(await rectOf(p, `m${m.uid}`)), round(await rectOf(p, `m${m.uid}`)))
-    await widen(p, `m${m.uid}`)
+    await fitHead(p, `m${m.uid}`)
     await card(p, `m${m.uid}`).locator('[data-act="limit-up"]').tap()
     await expect('관리자: 회원 카드 버튼(상한 +) 탭', () => textOf(card(p, `m${m.uid}`).locator('[data-limit]')), (v) => v.endsWith('/ 4'))
     await card(p, `m${m.uid}`).locator('[data-act="limit-down"]').tap()
@@ -141,7 +143,7 @@ export async function gPhone() {
     await card(p, 'uf7ph-upd').waitFor({ state: 'attached' })
     await settle(p, 700)
     check('업데이트: 장비 카드가 화면 안으로', shown(await rectOf(p, 'uf7ph-upd')), round(await rectOf(p, 'uf7ph-upd')))
-    await widen(p, 'uf7ph-upd')
+    await fitHead(p, 'uf7ph-upd')
     await card(p, 'uf7ph-upd').locator('[data-act="add-build"]').tap()
     const prompt = p.locator('[data-dialog="upd-prompt"]')
     await prompt.waitFor()

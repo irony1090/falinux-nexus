@@ -8,7 +8,6 @@ import { useCloseOnMissing } from '../hook/useCloseOnMissing'
 import { guardClose } from '../hook/guardClose'
 import { useLiveText } from '../hook/useLiveText'
 import { confirmUpd, errText, useUpdRun } from '../hook/useUpdActions'
-import { isDeskKey } from '@/feature/process/util/keysOff'
 import { updTargetOf } from '../util/updKey'
 import { osSetOf, stepsExt, stepsTemplate } from '../util/updSteps'
 import { CodeArea, type CodeAreaHandle } from './CodeArea'
@@ -91,7 +90,6 @@ export function UpdStepsCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
   const close = guardClose(dirty, '저장하지 않은 steps.json', '저장하지 않고 닫으면 고친 내용이 사라집니다.', onClose)
 
   const onKey = (e: KeyboardEvent) => {
-    if (isDeskKey(e.nativeEvent)) return // 탁자 단축키(Ctrl+Alt+화살표)는 그대로 넘김
     e.stopPropagation()
     if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return
     e.preventDefault()

@@ -5,13 +5,13 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type ItemPatch, type MenuItem, type TapInfo } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
-import { camStore, fitWidthOn, MiniMap, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
+import { camStore, fitCardOn, MiniMap, watchAltChord, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
 import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
 import { ARROW, nearestInDir, revealCam, revealShift } from '@/feature/desk/nav'
 import { place } from '@/feature/desk/place'
-import { deskKeysOffAt } from '@/feature/process/util/keysOff'
+import { isDeskKey } from '@/feature/process/util/keysOff'
 import { authStore } from '@/feature/user/store/auth.store'
 import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
@@ -157,27 +157,27 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(서버 탁자 초점-1과 같음)
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? cardsRef.current.find((x) => x.key === t.id) : undefined
-    if (c && inHead(t.target)) fitWidthOn(board.current, c)
+    if (c && inHead(t.target)) fitCardOn(board.current, c)
   }
 
-  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드(서버 탁자 결정-E와 같음). 앱 단축키 검사를 맨 앞에(MEMORY "앱 단축키")
+  // Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = 그 방향 가장 가까운 카드(사용자 탁자 CM4와 같음, vault REF-move-mode.md). 받는 조건·순서는 keyHold.ts
   const navRef = useRef({ sel, cards })
   navRef.current = { sel, cards }
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || deskKeysOffAt(e.target)) return
-      const dir = ARROW[e.code]
-      if (!dir) return
-      e.preventDefault()
-      const { sel: s, cards: list } = navRef.current
-      const v = board.current?.view()
-      const from = list.find((c) => c.key === s) ?? (v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined)
-      const to = from && nearestInDir(from, list.filter((c) => c.key !== s), dir)
-      if (to) pick(to.key)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [pick])
+  useEffect(
+    () =>
+      watchAltChord((e) => {
+        const dir = isDeskKey(e) ? ARROW[e.code] : undefined
+        if (!dir) return false
+        if (e.repeat) return true
+        const { sel: s, cards: list } = navRef.current
+        const v = board.current?.view()
+        const from = list.find((c) => c.key === s) ?? (v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined)
+        const to = from && nearestInDir(from, list.filter((c) => c.key !== s), dir)
+        if (to) pick(to.key)
+        return true
+      }),
+    [pick],
+  )
 
   const Card = spec.Card
   const renderItem = useCallback(

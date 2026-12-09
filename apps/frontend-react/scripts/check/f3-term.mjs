@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core'
 import { existsSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { OUT, sleep } from './lib.mjs'
+import { OUT, altKey, sleep } from './lib.mjs'
 import { PW, WEB_URL, mkNode, startEnv } from './f3-env.mjs'
 
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
@@ -851,52 +851,56 @@ async function gClose() {
   check('치운 카드의 프로세스는 종료 요청 10초 뒤 서버가 강제 종료함(강제 종료 ①)', !!killedAuto, fmt(killedAuto && killedAuto.status))
 }
 
-// 11. 탁자 단축키(카드별 끄기)
+// 11. 탁자 키(간이 Alt+화살표, 12-09 vault REF-move-mode.md) · 카드별 끄기
 async function gKeys() {
   const hash = await newBoard(fx.A, '단축키')
   await parkRoot(fx.A, hash)
   const ctx = await newCtx()
   const page = await newPage(ctx, 'keys')
   await gotoBoard(page, hash, '0,0,0.5', 0)
-  // 먼저 만든 카드 = 오른쪽(모아 보기 목록 1번), 나중 = 왼쪽(2번). 시험 대상은 왼쪽 터미널
+  // 먼저 만든 카드 = 오른쪽, 나중 = 왼쪽. 시험 대상은 왼쪽 터미널
   const R = await runShell(hash, { x: 816, y: 48 })
   const L = await runShell(hash, { x: 48, y: 48 })
   const okR = await waitShell(page, R), okL = await waitShell(page, L)
-  check('(준비) 터미널 두 개가 뜸(왼쪽 = 시험 대상, 오른쪽 = 목록 1번)', okR && okL)
+  check('(준비) 터미널 두 개가 뜸(왼쪽 = 시험 대상)', okR && okL)
   const sel = () => selectedIds(page)
   const hasEsc = async (uid) => ((await termLines(page, uid)) ?? []).some((l) => l.includes('^['))
+  const tail = async () => fmt(((await termLines(page, L.uid)) ?? []).filter(Boolean).slice(-3))
+  // key를 눌렀을 때 cat -v에 seq가 새로 찍히고 고른 카드는 그대로인지
+  const toTerm = async (name, seq, press) => {
+    const n = await occ(page, L.uid, seq)
+    await press()
+    const got = await waitFor(async () => (await occ(page, L.uid, seq)) > n, 3000)
+    await sleep(300)
+    check(`${name} = 터미널로 감(\`${seq}\`가 cat -v에 찍힘) + 고른 카드 그대로`, !!got && fmt(await sel()) === fmt([String(L.cardId)]), `${await tail()} 고름 ${fmt(await sel())}`)
+  }
   const keysBtn = page.locator(`${S(L.cardId)} [data-act="keys"]`)
   check('머리 띠에 단축키 끄기 버튼(처음엔 aria-pressed=false)', (await keysBtn.count()) === 1 && (await keysBtn.getAttribute('aria-pressed')) === 'false')
+  check('그 단추의 title = 무엇을 터미널로 보내는지', (await keysBtn.getAttribute('title')) === '이 카드에서 탁자 단축키 끄기 (Alt·Ctrl 길게·두 번, Alt+화살표를 터미널로)', await keysBtn.getAttribute('title'))
 
   await clickTerm(page, L.uid)
   check('(준비) 터미널을 누르면 그 카드가 골라짐', fmt(await sel()) === fmt([String(L.cardId)]), fmt(await sel()))
   await typeLine(page, 'cat -v')
   await waitLine(page, L.uid, /cat -v/)
   await sleep(200)
-  // 끄기 전: 탁자가 가져감
-  await page.keyboard.press('Control+Alt+ArrowRight')
-  check('Ctrl+Alt+→ = 오른쪽 카드가 골라짐', !!(await waitFor(async () => fmt(await sel()) === fmt([String(R.cardId)]), 3000)), fmt(await sel()))
+  // 끄기 전: Alt를 0.2초 넘게 누른 뒤 화살표 = 탁자가 가져감
+  await altKey(page, 'ArrowRight')
+  check('Alt 0.25초 뒤 → = 오른쪽 카드가 골라짐', !!(await waitFor(async () => fmt(await sel()) === fmt([String(R.cardId)]), 3000)), fmt(await sel()))
   await sleep(400)
-  check('Ctrl+Alt+→ 가 터미널(cat -v)에는 안 찍힘', !(await hasEsc(L.uid)), fmt(((await termLines(page, L.uid)) ?? []).filter(Boolean).slice(-3)))
+  check('그 →는 터미널(cat -v)에는 안 찍힘', !(await hasEsc(L.uid)), await tail())
+  // 빠른 Alt+화살표, 옛 Ctrl+Alt 조합, Alt+숫자 = 터미널로
   await clickTerm(page, L.uid)
-  await page.keyboard.press('Control+Alt+Digit1')
-  check('Ctrl+Alt+1 = 목록 1번(오른쪽 터미널)이 골라짐', !!(await waitFor(async () => fmt(await sel()) === fmt([String(R.cardId)]), 3000)), fmt(await sel()))
-  await sleep(400)
-  check('Ctrl+Alt+1 이 터미널에는 안 찍힘', !(await hasEsc(L.uid)))
+  await toTerm('빠른 Alt+←', '^[[1;3D', () => page.keyboard.press('Alt+ArrowLeft'))
+  await toTerm('빠른 Alt+→', '^[[1;3C', () => page.keyboard.press('Alt+ArrowRight'))
+  await toTerm('Ctrl+Alt+→', '^[[1;7C', () => page.keyboard.press('Control+Alt+ArrowRight'))
+  await toTerm('Ctrl+Alt+1', '^[1', () => page.keyboard.press('Control+Alt+Digit1'))
+  await toTerm('Alt+1', '^[1', () => page.keyboard.press('Alt+Digit1'))
 
   // 단축키 끄기 켜기
   await keysBtn.click()
   check('keys 버튼을 누르면 aria-pressed=true', (await keysBtn.getAttribute('aria-pressed')) === 'true')
   await clickTerm(page, L.uid)
-  const n0 = await occ(page, L.uid, '^[[1;7C')
-  await page.keyboard.press('Control+Alt+ArrowRight')
-  const got = await waitFor(async () => (await occ(page, L.uid, '^[[1;7C')) > n0, 3000)
-  check('끈 뒤 Ctrl+Alt+→ = 터미널로 감(`^[[1;7C`가 cat -v에 찍힘)', !!got, fmt(((await termLines(page, L.uid)) ?? []).filter(Boolean).slice(-3)))
-  check('끈 뒤 고른 카드는 그대로(터미널 자신)', fmt(await sel()) === fmt([String(L.cardId)]), fmt(await sel()))
-  await page.keyboard.press('Control+Alt+Digit1')
-  await sleep(500)
-  check('끈 뒤 Ctrl+Alt+1 도 고른 카드를 안 바꿈', fmt(await sel()) === fmt([String(L.cardId)]), fmt(await sel()))
-  check('끈 뒤 Ctrl+Alt+1 이 터미널로 감(입력줄에 ESC가 찍힘)', await waitFor(async () => (await countLines(page, L.uid, /\^\[1/)) > 0, 2000))
+  await toTerm('끈 뒤 Alt 0.25초 뒤 →', '^[[1;3C', () => altKey(page, 'ArrowRight'))
 
   // 새로고침 뒤에도 켜짐 유지
   await page.reload()
@@ -906,14 +910,11 @@ async function gKeys() {
   const keysBtn2 = page.locator(`${S(L.cardId)} [data-act="keys"]`)
   check('새로고침 뒤에도 keys 버튼 aria-pressed=true(이 브라우저에 저장)', (await waitFor(async () => (await keysBtn2.count()) === 1, 4000)) && (await keysBtn2.getAttribute('aria-pressed')) === 'true')
   await clickTerm(page, L.uid)
-  const n1 = await occ(page, L.uid, '^[[1;7C')
-  await page.keyboard.press('Control+Alt+ArrowRight')
-  check('새로고침 뒤에도 같은 키가 터미널로 감', !!(await waitFor(async () => (await occ(page, L.uid, '^[[1;7C')) > n1, 3000)), `전 ${n1} 후 ${await occ(page, L.uid, '^[[1;7C')}`)
-  check('새로고침 뒤에도 고른 카드는 그대로', fmt(await sel()) === fmt([String(L.cardId)]), fmt(await sel()))
+  await toTerm('새로고침 뒤에도 Alt 0.25초 뒤 →', '^[[1;3C', () => altKey(page, 'ArrowRight'))
   // 다시 켜면(끄기 해제) 탁자가 가져감
   await keysBtn2.click()
   await clickTerm(page, L.uid)
-  await page.keyboard.press('Control+Alt+ArrowRight')
+  await altKey(page, 'ArrowRight')
   check('단축키 끄기를 풀면 다시 탁자가 가져감(오른쪽 카드가 골라짐)', !!(await waitFor(async () => fmt(await sel()) === fmt([String(R.cardId)]), 3000)), fmt(await sel()))
 }
 

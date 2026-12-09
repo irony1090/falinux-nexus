@@ -43,9 +43,9 @@ for (const f of readdirSync(OUT5)) if (run.some(([g]) => f.startsWith(`fail-${g}
 let signaled = false
 for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => (signaled = true))
 const hard = setTimeout(() => {
-  console.log('시간 초과(13분) — 중단하고 정리')
+  console.log('시간 초과(17분) — 중단하고 정리')
   process.kill(process.pid, 'SIGTERM')
-}, 13 * 60_000)
+}, 17 * 60_000)
 hard.unref()
 
 let leftKids = []

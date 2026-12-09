@@ -16,7 +16,6 @@ const write = (text: string) => navigator.clipboard?.writeText(text).catch((err)
 
 export interface ClipOptions {
   allow(): boolean // false = 프로그램의 복사 요청을 버림(복원 출력을 다시 쓰는 중)
-  passKey(ev: KeyboardEvent): boolean // true = 이 키를 xterm이 처리하지 않고 탁자로 넘김(카드 사이 이동 단축키)
 }
 
 // term을 만들 때 부른다. 돌려주는 opened()는 term.open 뒤에 한 번
@@ -37,7 +36,6 @@ export function bindClipboard(term: Terminal, opt: ClipOptions) {
   })
 
   term.attachCustomKeyEventHandler((ev) => {
-    if (opt.passKey(ev)) return false
     const ctrlOnly = ev.ctrlKey && !ev.shiftKey && !ev.altKey && !ev.metaKey
     // I5: xterm이 ^V(0x16)로 바꾸며 기본 동작을 막으므로 넘겨서 브라우저 paste -> xterm onData로 가게 한다
     if (ctrlOnly && ev.code === 'KeyV') return false
