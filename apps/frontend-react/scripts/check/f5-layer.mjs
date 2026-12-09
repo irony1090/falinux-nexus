@@ -1,17 +1,39 @@
-// F5 시험 묶음 layer: 구역 층(F5-2(구역 층)) — 바탕 메뉴·그리기·옮기기·크기 손잡이·과녁·주인 아님. PC 마우스 + 폰 390 터치
+// F5 시험 묶음 layer: 구역 층(F5-2(구역 층)) — 바탕 메뉴·그리기·옮기기·크기 손잡이·구역 맞춤(HD2)·이름표 따라오기(ZL1)·이동 모드(CM10)·주인 아님. PC 마우스 + 폰 390 터치
+// HD2·ZL1·CM10 = vault REF-move-mode.md. 화면 = 보드에서 아래 32px(알약 띠)를 뺀 곳
 import { allow } from './f4-lib.mjs'
 import {
   A, GONE_404, account, camOf, camSet, cardRect, check, count, delBoard, drag, getCard, goBoard, look, menuRows, mkCard, mkZone, moveSteps, newBoard, noticeGone, open, patchZone, pick,
-  hitOf, info, press, pressSeg, putMembers, rectOf, rowOf, same, setFocus, settleCam, sleep, step, text, touchOf, until, waitFor, zoneOf, zonesOf, zoneRect,
+  hitOf, info, patchCard, press, putMembers, rectOf, rowOf, same, setFocus, settleCam, sleep, step, text, touchOf, until, waitFor, zoneOf, zonesOf, zoneRect,
 } from './f5-lib.mjs'
 
-// 카메라-1(과녁 = 가로 맞춤): 화면 여백 좌우 24·위 64(24 + 이름표 40)·아래 72(24 + 알약 띠 48), 배율 상한 2.5. z = 구역 몸의 화면 상자
-const focusOk = (k, z, vw, vh) => {
-  const x = Math.abs(z.x - 24) < 3 && Math.abs(z.x + z.w - (vw - 24)) < 3
-  const capped = Math.abs(k.s - 2.5) < 0.01 && Math.abs(z.x + z.w / 2 - vw / 2) < 3
-  const bh = vh - 64 - 72
-  const y = z.h <= bh + 1 ? Math.abs(z.y + z.h / 2 - (64 + bh / 2)) < 3 : Math.abs(z.y - 64) < 3
-  return (x || capped) && y
+const BAND = 32 // 화면 아래 알약 띠
+// HD2(구역 맞춤): 맞출 상자 = 구역 + 그 위 이름표. 100%로 다 들어가면 100%, 아니면 줄여서 전체, 가운데(옆·위 여백 0)
+// 이름표 띠 높이의 정의가 몇 px 다를 수 있어 세로만 ±12. host·z·l = 보드·구역 몸·이름표의 화면 상자
+const zoneFit = (host, z, l, s) => {
+  const W = host.w, H = host.h - BAND
+  const top = Math.min(z.y, l.y), uh = z.y + z.h - top
+  const inside = l.x >= host.x - 1 && l.x + l.w <= host.x + W + 1 && top >= host.y - 1 && z.x >= host.x - 1 && z.x + z.w <= host.x + W + 1 && z.y + z.h <= host.y + H + 1
+  const full = s > 0.995 || Math.abs(z.w - W) <= 3 || Math.abs(uh - H) <= 12
+  const mid = Math.abs(z.x + z.w / 2 - (host.x + W / 2)) <= 3 && Math.abs(top + uh / 2 - (host.y + H / 2)) <= 12
+  return s <= 1.005 && inside && full && mid
+}
+// 이름표 평소 자리 = 구역 왼쪽 위 바깥(왼쪽 변에서 조금 안쪽, 아래 변이 구역 위 변에 붙음)
+const atHome = (z, l) => l.x - z.x >= -2 && l.x - z.x <= 40 && Math.abs(l.y + l.h - z.y) <= 4
+// 지금 화면의 보드·구역·이름표 상자 + 이름표 자리 값(data-zone-label-at) + 배율
+const zoneView = async (pg, id) => ({
+  host: await rectOf(pg.locator('[data-board-host]')), z: await zoneRect(pg, id), l: await rectOf(pg.locator(`[data-zone-label="${id}"]`)),
+  at: await pg.locator(`[data-zone-label="${id}"]`).getAttribute('data-zone-label-at'), s: (await camOf(pg)).s,
+})
+// 이름표의 sel 칸을 두 번 누름(gap = 두 누름 사이). phone = 손가락
+const labelTwice = async (pg, id, { gap = 80, sel = '[data-zone-name]', phone = false } = {}) => {
+  const r = await rectOf(pg.locator(`[data-zone-label="${id}"] ${sel}`))
+  const x = r.x + Math.min(24, r.w / 2), y = r.y + r.h / 2
+  const tap = () => (phone ? pg.touchscreen.tap(x, y) : pg.mouse.click(x, y))
+  await tap()
+  await sleep(gap)
+  await tap()
+  await sleep(500)
+  await settleCam(pg)
 }
 
 const NOTICE = '.MuiSnackbarContent-message'
@@ -292,16 +314,219 @@ export async function gLayer() {
     await A().must('DELETE', `/zones/${other.id}`)
   })
 
-  await step('과녁 = 그 구역으로 카메라', async () => {
-    await camSet(page, hash, '700,380,0.6')
-    await page.locator(`${lab(zoneA.id)} [data-zone-focus]`).click()
-    await sleep(900)
-    const k = await settleCam(page)
-    const z = await zoneRect(page, zoneA.id)
-    check('과녁: 가로 맞춤(여백 24, 배율 상한 2.5면 가로 가운데), 세로는 남으면 가운데·넘치면 위 64', focusOk(k, z, 1280, 800), { k, z })
+  await step('HD2(구역 맞춤): 🎯 단추 없음 · 이름표 두 번 = 맞춤 · 단추 두 번은 아님', async () => {
+    check('이름표에 🎯 단추(data-zone-focus) 없음', (await count(page, '[data-zone-focus]')) === 0, await count(page, '[data-zone-focus]'))
+    const hf = await newBoard('f5-layer-fit')
+    hashes.push(hf)
+    const small = await mkZone(hf, { x: 0, y: 0, w: 480, h: 320 }, '작은')
+    const wide = await mkZone(hf, { x: 1200, y: 0, w: 2000, h: 480 }, '넓은')
+    const tall = await mkZone(hf, { x: 0, y: 800, w: 400, h: 1200 }, '긴')
+    // 시작 카메라 = 구역 왼쪽 위가 화면 (200,200)
+    const camAt = (z, s) => `${Math.round(200 - z.x * s)},${Math.round(200 - z.y * s)},${s}`
+    for (const [name, z, from, wantS] of [
+      ['작은 구역(480x320, 60%에서)', small, 0.6, 1],
+      ['작은 구역(200%에서)', small, 2, 1],
+      ['넓은 구역(2000x480)', wide, 0.6, 1280 / 2000],
+      ['긴 구역(400x1200)', tall, 0.6, null],
+    ]) {
+      await goBoard(page, hf, camAt(z, from))
+      await labelTwice(page, z.id)
+      const v = await zoneView(page, z.id)
+      check(`HD2 ${name}: 이름표 두 번 = 이름표까지 화면 안·가운데${wantS ? `, 배율 ${wantS.toFixed(2)}` : ', 세로에 맞춰 줄임'}`, zoneFit(v.host, v.z, v.l, v.s) && (wantS ? Math.abs(v.s - wantS) < 0.005 : v.s < 0.995), v)
+      check(`HD2 ${name}: 맞춘 뒤 이름표 = 평소 자리(home)`, v.at === 'home' && atHome(v.z, v.l), v)
+    }
+    check('이름표를 두 번 눌러도 구역은 안 옮겨짐', same(pick(await zoneOf(hf, small.id)), { x: 0, y: 0, w: 480, h: 320 }) && same(pick(await zoneOf(hf, tall.id)), { x: 0, y: 800, w: 400, h: 1200 }))
+    await goBoard(page, hf, camAt(small, 0.6))
+    const k0 = await settleCam(page)
+    await labelTwice(page, small.id, { sel: '[data-zone-settings]' })
+    const k1 = await settleCam(page)
+    check('이름표 안 단추(설정)를 두 번 누르면 맞춤 아님(카메라 그대로)', Math.abs(k1.s - k0.s) < 0.001 && Math.abs(k1.tx - k0.tx) < 1 && Math.abs(k1.ty - k0.ty) < 1, { k0, k1 })
+    if (await count(page, DIALOG)) await closeDialog()
+    await goBoard(page, hf, camAt(small, 0.6))
+    const k2 = await settleCam(page)
+    await labelTwice(page, small.id, { gap: 600 })
+    const k3 = await settleCam(page)
+    check('0.6초 벌려 두 번 누르면 맞춤 아님(카메라 그대로)', Math.abs(k3.s - k2.s) < 0.001 && Math.abs(k3.tx - k2.tx) < 1 && Math.abs(k3.ty - k2.ty) < 1, { k2, k3 })
   })
 
-  await step('손잡이 두 번 누르기 = 그 변이 화면 끝까지(카메라-2), 이웃 구역에 닿으면 멈춤, 네 변 뒤 과녁 = 카메라 그대로(카메라-3)', async () => {
+  await step('ZL1(이름표 따라오기): 다 보임 · 오른쪽 위에 조금 · 왼쪽 아래에 조금 · 다 덮음 · 평소 자리만 잘림 · 끌기', async () => {
+    const hz = await newBoard('f5-layer-zl1')
+    hashes.push(hz)
+    const R = { x: 1008, y: 1008, w: 960, h: 640 }
+    const z = await mkZone(hz, R, '따라')
+    const PAD = 8 // 옮겨 붙을 때 화면 가장자리 여백
+    // 화면(아래 32px 뺀 곳)·구역의 보이는 부분·이름표
+    const seen = (v) => {
+      const sc = { x: v.host.x, y: v.host.y, w: v.host.w, h: v.host.h - BAND }
+      const x = Math.max(sc.x, v.z.x), y = Math.max(sc.y, v.z.y)
+      const vis = { x, y, w: Math.min(sc.x + sc.w, v.z.x + v.z.w) - x, h: Math.min(sc.y + sc.h, v.z.y + v.z.h) - y }
+      const inScreen = v.l.x >= sc.x - 1 && v.l.y >= sc.y - 1 && v.l.x + v.l.w <= sc.x + sc.w + 1 && v.l.y + v.l.h <= sc.y + sc.h + 1
+      const overlap = v.l.x < vis.x + vis.w && v.l.x + v.l.w > vis.x && v.l.y < vis.y + vis.h && v.l.y + v.l.h > vis.y
+      // 이름표가 보이는 부분의 네 변에서 떨어진 거리
+      const gap = { l: v.l.x - vis.x, t: v.l.y - vis.y, r: vis.x + vis.w - v.l.x - v.l.w, b: vis.y + vis.h - v.l.y - v.l.h }
+      return { vis, inScreen, overlap, gap }
+    }
+    const nearPad = (g) => Math.abs(g - PAD) <= 4
+    const wait = (at) => waitFor(async () => (await page.locator(lab(z.id)).getAttribute('data-zone-label-at')) === at, 3000)
+    // 구역의 화면 자리를 정해 여는 카메라
+    const open1 = async (cam, at) => {
+      await goBoard(page, hz, cam)
+      await wait(at)
+      return zoneView(page, z.id)
+    }
+    const judgeBL = (name, v) => {
+      const q = seen(v)
+      check(`${name}: 이름표 = 보이는 부분의 왼쪽 아래(bl)·화면 안`, v.at === 'bl' && q.inScreen && q.overlap && nearPad(q.gap.l) && nearPad(q.gap.b), { at: v.at, l: v.l, ...q })
+    }
+
+    let v = await open1(`${160 - R.x},${100 - R.y},1`, 'home')
+    check('다 보임: 이름표 = 평소 자리(구역 왼쪽 위 바깥, home)', v.at === 'home' && atHome(v.z, v.l) && seen(v).inScreen, v)
+
+    // 열어 둔 채 바탕을 끌어(관성 없이) 오른쪽 위로 밀면 따라옴: 구역 왼쪽 780, 아래 300
+    await drag(page, { x: 200, y: 700 }, { x: 200 + 620, y: 700 - 440 }, { hold: 300 })
+    await wait('bl')
+    await settleCam(page)
+    judgeBL('화면을 끌어 구역이 오른쪽 위에 조금(끄는 것만으로 따라옴)', await zoneView(page, z.id))
+
+    v = await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'bl')
+    await look(page, 'layer-zl1-topright')
+    judgeBL('오른쪽 위에 조금', v)
+
+    v = await open1(`${500 - R.x - R.w},${468 - R.y},1`, 'tr')
+    await look(page, 'layer-zl1-bottomleft')
+    let q = seen(v)
+    check('왼쪽 아래에 조금: 이름표 = 보이는 부분의 오른쪽 위(tr)·화면 안', v.at === 'tr' && q.inScreen && q.overlap && nearPad(q.gap.r) && nearPad(q.gap.t), { at: v.at, l: v.l, ...q })
+
+    v = await open1(`${640 - (R.x + R.w / 2) * 2},${400 - (R.y + R.h / 2) * 2},2`, 'view')
+    await look(page, 'layer-zl1-cover')
+    q = seen(v)
+    check('구역이 화면을 다 덮음: 이름표 = 화면 왼쪽 위(view)', v.at === 'view' && q.inScreen && nearPad(v.l.x) && nearPad(v.l.y), { at: v.at, l: v.l, z: v.z })
+
+    v = await open1(`${160 - R.x},${16 - R.y},1`, 'in')
+    check('구역은 다 보이는데 평소 자리만 잘림: 이름표 = 구역 안 왼쪽 위(in)', v.at === 'in' && seen(v).inScreen && v.l.x - v.z.x >= 0 && v.l.x - v.z.x <= 24 && v.l.y - v.z.y >= 0 && v.l.y - v.z.y <= 16, v)
+
+    // 옮겨 붙은 이름표를 끌기 = 구역 옮기기 그대로
+    await open1(`${780 - R.x},${300 - R.y - R.h},1`, 'bl')
+    const n = await rectOf(page.locator(`${lab(z.id)} [data-zone-name]`))
+    const at = { x: n.x + 24, y: n.y + n.h / 2 }
+    await drag(page, at, { x: at.x + 48, y: at.y - 64 })
+    const moved = await until(() => zoneOf(hz, z.id), (m) => m.x === R.x + 48 && m.y === R.y - 64)
+    check('옮겨 붙은 이름표를 끌면 구역이 그만큼 옮겨짐(+48,-64)', moved.ok, moved.v && pick(moved.v))
+    await settleCam(page)
+    await sleep(500)
+    await labelTwice(page, z.id)
+    v = await zoneView(page, z.id)
+    check('옮겨 붙은 이름표를 두 번 = 맞춤, 이름표는 평소 자리로', zoneFit(v.host, v.z, v.l, v.s) && v.at === 'home' && atHome(v.z, v.l), v)
+  })
+
+  await step('CM10(이동 모드 크기 조절 막기): 이동 모드·Alt 누른 채 = 카드 꼭짓점·구역 손잡이·경계선·이름표 끌기 안 됨, 끄면 다시 됨', async () => {
+    const hm = await newBoard('f5-layer-cm10')
+    hashes.push(hm)
+    const Z = { x: 96, y: 128, w: 640, h: 320 }
+    const z = await mkZone(hm, Z, '잠금')
+    const snapped = await mkCard(hm, 416, 160)
+    await patchCard(snapped.id, { snap: { zoneId: z.id, slot: 'r' } }) // 경계선이 생기게
+    const free = await mkCard(hm, 880, 128) // 구역 밖, 위치 판에 안 가리는 오른쪽 위
+    const FREE = pick(free)
+    const fresh = () => goBoard(page, hm, '0,0,1', [free.id, snapped.id])
+    const parts = async () => ({
+      handles: await count(page, '[data-zone-handle]'), splits: await count(page, '[data-zone-split]'),
+      cursor: await page.locator(lab(z.id)).evaluate((e) => getComputedStyle(e).cursor),
+      pill: await count(page, '[data-cam-pill]'), panel: await count(page, '[data-spot-panel]'),
+    })
+    // 끌 자리는 매번 화면에서 다시 잼(모드에서는 끌면 카메라가 움직임)
+    const cornerDrag = async () => {
+      const r = await cardRect(page, free.id)
+      const at = { x: r.x + r.w + 3, y: r.y + r.h + 3 }
+      await drag(page, at, { x: at.x + 64, y: at.y + 48 }, { hold: 200 })
+      await sleep(600)
+    }
+    const labelDrag = async () => {
+      const n = await rectOf(page.locator(`${lab(z.id)} [data-zone-name]`))
+      const at = { x: n.x + 24, y: n.y + n.h / 2 }
+      await drag(page, at, { x: at.x, y: at.y + 64 }, { hold: 200 })
+      await sleep(600)
+    }
+    // 오른쪽 변 손잡이가 있던 자리(변에서 7px 바깥, 세로 가운데)
+    const handleDrag = async () => {
+      const r = await zoneRect(page, z.id)
+      const at = { x: r.x + r.w + 7, y: r.y + r.h / 2 }
+      await drag(page, at, { x: at.x + 48, y: at.y }, { hold: 200 })
+      await sleep(600)
+    }
+    const kept = async (label, what) => {
+      const c = await getCard(free.id), zz = await zoneOf(hm, z.id)
+      check(`${label}: ${what} = 카드·구역 서버 값 그대로`, same(pick(c), FREE) && same(pick(zz), Z), { card: pick(c), zone: pick(zz) })
+    }
+
+    await fresh()
+    let p = await parts()
+    check('(준비) 기본 모드: 구역 손잡이 8·경계선 있음, 이름표 커서 grab', p.handles === 8 && p.splits > 0 && p.cursor === 'grab' && !p.pill, p)
+
+    await page.locator('[data-cam-toggle]').click()
+    await waitFor(async () => (await count(page, '[data-spot-panel]')) === 1, 3000)
+    p = await parts()
+    check('이동 모드: 구역 손잡이·경계선이 안 그려짐, 이름표 커서 default', p.pill === 1 && p.handles === 0 && p.splits === 0 && p.cursor === 'default', p)
+    await cornerDrag()
+    await kept('이동 모드', '카드 꼭짓점 끌기')
+    await fresh() // 위의 끌기가 카메라를 옮겼을 수 있음(새로 열면 기본 모드)
+    await page.locator('[data-cam-toggle]').click()
+    await waitFor(async () => (await count(page, '[data-spot-panel]')) === 1, 3000)
+    await handleDrag()
+    await kept('이동 모드', '구역 손잡이 자리 끌기')
+    await fresh()
+    await page.locator('[data-cam-toggle]').click()
+    await waitFor(async () => (await count(page, '[data-spot-panel]')) === 1, 3000)
+    await labelDrag()
+    await kept('이동 모드', '이름표 끌기')
+    await labelTwice(page, z.id)
+    let v = await zoneView(page, z.id)
+    check('이동 모드: 이름표 두 번 = 맞춤은 됨(모드 유지)', zoneFit(v.host, v.z, v.l, v.s) && (await count(page, '[data-cam-pill]')) === 1, v)
+
+    // 간이 이동 모드: Alt를 누른 채(0.8초 안에 마우스를 쓰기 시작해야 이동 모드로 안 바뀜)
+    await fresh()
+    await page.keyboard.down('Alt')
+    try {
+      await sleep(300)
+      p = await parts()
+      check('Alt 누른 채: 구역 손잡이·경계선이 안 그려짐, 이름표 커서 default, 위치 판 없음', p.handles === 0 && p.splits === 0 && p.cursor === 'default' && p.panel === 0, p)
+      await cornerDrag()
+      await kept('Alt 누른 채', '카드 꼭짓점 끌기')
+      await labelDrag()
+      await kept('Alt 누른 채', '이름표 끌기')
+      await handleDrag()
+      await kept('Alt 누른 채', '구역 손잡이 자리 끌기')
+    } finally {
+      await page.keyboard.up('Alt')
+    }
+    await sleep(400)
+    p = await parts()
+    check('Alt를 떼면 손잡이·경계선이 다시 그려짐, 이름표 커서 grab', p.handles === 8 && p.splits > 0 && p.cursor === 'grab' && !p.pill, p)
+
+    // 이동 모드를 켰다 끈 뒤(새로 열지 않음) 다시 됨
+    await fresh()
+    await page.locator('[data-cam-toggle]').click()
+    await waitFor(async () => (await count(page, '[data-spot-panel]')) === 1, 3000)
+    await page.locator('[data-cam-pill] [data-cam-toggle]').click()
+    await waitFor(async () => (await count(page, '[data-cam-pill]')) === 0, 3000)
+    await sleep(400)
+    p = await parts()
+    check('이동 모드를 끄면 손잡이·경계선이 다시 그려짐', p.handles === 8 && p.splits > 0 && p.cursor === 'grab', p)
+    await cornerDrag()
+    const c1 = await getCard(free.id)
+    check('끈 뒤: 카드 꼭짓점 끌기 = 크기 바뀜', c1.w > FREE.w && c1.h > FREE.h, pick(c1))
+    await labelDrag()
+    const z1 = await zoneOf(hm, z.id)
+    check('끈 뒤: 이름표 끌기 = 구역 옮겨짐(아래로 64)', z1.y === Z.y + 64 && z1.x === Z.x, pick(z1))
+    await waitFor(async () => same(await zoneRect(page, z.id), pick(z1), 1), 3000)
+    const hr = await rectOf(page.locator(handle(z.id, 'r')))
+    const at = { x: hr.x + hr.w / 2, y: hr.y + hr.h / 2 }
+    await drag(page, at, { x: at.x + 48, y: at.y })
+    const z2 = await until(() => zoneOf(hm, z.id), (m) => m.w === Z.w + 48)
+    check('끈 뒤: 구역 손잡이 끌기 = 크기 바뀜(+48)', z2.ok, z2.v && pick(z2.v))
+  })
+
+  await step('손잡이 두 번 누르기 = 그 변이 화면 끝까지(카메라-2), 이웃 구역에 닿으면 멈춤', async () => {
     const h2 = await newBoard('f5-layer-cam')
     try {
       const za = await mkZone(h2, { x: 400, y: 304, w: 640, h: 320 }, '카메라')
@@ -326,11 +551,11 @@ export async function gLayer() {
       const k2 = await settleCam(page)
       for (const at of ['r', 'b', 'l', 't']) await dbl(at)
       const r = await zoneRect(page, za.id)
-      check('네 변 두 번 누르기: 구역 = 화면에서 여백(좌우 24·위 64·아래 72) 뺀 상자', Math.abs(r.x - 24) < 3 && Math.abs(r.x + r.w - 1256) < 3 && Math.abs(r.y - 64) < 3 && Math.abs(r.y + r.h - 728) < 3, r)
-      await page.locator(`${lab(za.id)} [data-zone-focus]`).click()
-      await sleep(900)
+      check('네 변 두 번 누르기: 구역 = 아래 32px 뺀 화면(옆·위 여백 0)', Math.abs(r.x) < 3 && Math.abs(r.x + r.w - 1280) < 3 && Math.abs(r.y) < 3 && Math.abs(r.y + r.h - (800 - BAND)) < 3, r)
       const k3 = await settleCam(page)
-      check('카메라-3: 그 뒤 과녁 = 카메라 그대로', Math.abs(k3.s - k2.s) < 0.005 && Math.abs(k3.tx - k2.tx) < 2 && Math.abs(k3.ty - k2.ty) < 2, { k2, k3 })
+      check('네 변 두 번 누르기: 카메라는 그대로', Math.abs(k3.s - k2.s) < 0.005 && Math.abs(k3.tx - k2.tx) < 2 && Math.abs(k3.ty - k2.ty) < 2, { k2, k3 })
+      const v = await zoneView(page, za.id)
+      check('네 변 뒤(구역이 화면 안에 꽉 참): 이름표 = 구역 안 왼쪽 위(ZL1 in)', v.at === 'in' && v.l.y >= v.z.y && v.l.x >= v.z.x && v.l.y - v.z.y <= 16, v)
     } finally {
       await delBoard(h2)
     }
@@ -346,11 +571,15 @@ export async function gLayer() {
     await v.locator(lab(zoneA.id)).waitFor()
     check('방문자는 자기 구역만', (await count(v, '[data-zone]')) === 1, await count(v, '[data-zone]'))
     check('방문자: 크기 손잡이 없음', (await count(v, '[data-zone-handle]')) === 0)
-    check('방문자: 설정 버튼 없음(과녁은 있음)', (await count(v, '[data-zone-settings]')) === 0 && (await count(v, '[data-zone-focus]')) === 1)
+    check('방문자: 설정 버튼·🎯 단추 없음', (await count(v, '[data-zone-settings]')) === 0 && (await count(v, '[data-zone-focus]')) === 0)
     const n = await rectOf(v.locator(`${lab(zoneA.id)} [data-zone-name]`))
     await drag(v, { x: n.x + 20, y: n.y + n.h / 2 }, { x: n.x + 120, y: n.y + 80 })
     await sleep(800)
     check('방문자가 이름표를 끌어도 구역은 안 옮겨짐', same(pick(await zoneOf(hash, zoneA.id)), { x: 320, y: 224, w: 480, h: 320 }))
+    await goBoard(v, hash, '100,0,0.6')
+    await labelTwice(v, zoneA.id)
+    const fv = await zoneView(v, zoneA.id)
+    check('방문자도 이름표 두 번 = 구역 맞춤(HD2), 이름표는 평소 자리', zoneFit(fv.host, fv.z, fv.l, fv.s) && fv.at === 'home' && atHome(fv.z, fv.l), fv)
     await goBoard(v, hash)
     await press(v, { x: 150, y: 650 })
     await sleep(800)
@@ -433,10 +662,10 @@ export async function gLayer() {
     check('폰: ✕ = 그리기 모드 끝', await waitFor(async () => (await phint()) === 0, 2000))
   })
 
-  await step('폰: 이름표로 옮기기·손잡이·과녁', async () => {
+  await step('폰: 이름표로 옮기기·손잡이·맞춤', async () => {
     const c = await mkCard(hp, 48, 192)
     await goBoard(tp, hp, '0,0,1', [c.id])
-    check('폰: 이름표 = 이름·과녁·설정만(사람 수·단계 없음, 아무도 없으면 자리 없음)', (await count(tp, '[data-zone-present]')) === 0 && !(await text(tp, lab(pz.id))).includes('사람'), await text(tp, lab(pz.id)))
+    check('폰: 이름표 = 이름·설정만(🎯·사람 수·단계 없음, 아무도 없으면 자리 없음)', (await count(tp, '[data-zone-focus]')) === 0 && (await count(tp, '[data-zone-present]')) === 0 && !(await text(tp, lab(pz.id))).includes('사람'), await text(tp, lab(pz.id)))
     const n = await rectOf(tp.locator(`${lab(pz.id)} [data-zone-name]`))
     const at = { x: n.x + 14, y: n.y + n.h / 2 }
     await touch.swipe(at, { x: at.x, y: at.y + 64 })
@@ -451,14 +680,12 @@ export async function gLayer() {
     check('폰: 꼭짓점 손잡이를 손가락으로 = 크기', z2.ok, z2.v && pick(z2.v))
     await look(tp, 'layer-phone-zone')
     await camSet(tp, hp, '120,200,0.6')
-    await pressSeg(tp, `${lab(pz.id)} [data-zone-focus]`, { phone: true })
-    await sleep(900)
-    const cam = await settleCam(tp)
-    const r = await zoneRect(tp, pz.id)
-    check('폰: 과녁 = 가로 맞춤(여백 24)·세로 규칙 같음', focusOk(cam, r, 390, 844), { cam, r })
+    await labelTwice(tp, pz.id, { phone: true })
+    const v = await zoneView(tp, pz.id)
+    check('폰: 이름표를 손가락으로 두 번 = 구역 맞춤(다 들어가면 100% 가운데), 이름표는 평소 자리', zoneFit(v.host, v.z, v.l, v.s) && Math.abs(v.s - 1) < 0.005 && v.at === 'home' && atHome(v.z, v.l), v)
   })
 
-  // 이름표(위 변 바깥 탭)의 과녁·설정 버튼과 이름 자리를 누르면 그것이 받아야 함(크기 손잡이에 가리면 안 됨)
+  // 이름표(위 변 바깥 탭)의 설정 버튼과 이름 자리를 누르면 그것이 받아야 함(크기 손잡이에 가리면 안 됨)
   await step('이름표 버튼이 크기 손잡이에 안 가림', async () => {
     const hl = await newBoard('f5-layer-label')
     hashes.push(hl)
@@ -471,11 +698,11 @@ export async function gLayer() {
         await pg.locator(`${lab(z.id)} [data-zone-settings]`).waitFor()
         await waitFor(async () => Math.abs((await zoneRect(pg, z.id)).w - w) < 1, 3000)
         const bad = []
-        for (const [name, sel] of [['이름', '[data-zone-name]'], ['과녁', '[data-zone-focus]'], ['설정', '[data-zone-settings]']]) {
+        for (const [name, sel] of [['이름', '[data-zone-name]'], ['설정', '[data-zone-settings]']]) {
           const h = await hitOf(pg, `${lab(z.id)} ${sel}`)
           if (!h.ok) bad.push(`${name} <- ${h.by}`)
         }
-        check(`${dev} 구역 폭 ${w}: 이름표의 이름·과녁·설정 가운데를 그것이 받음`, bad.length === 0, bad.join(', '))
+        check(`${dev} 구역 폭 ${w}: 이름표의 이름·설정 가운데를 그것이 받음`, bad.length === 0, bad.join(', '))
       }
     }
     await look(tp, 'layer-phone-label-352')

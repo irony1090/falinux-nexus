@@ -141,7 +141,7 @@ function RootList({ card }: { card: Card }) {
 const ORDER: CardKind[] = ['terminal', 'folder', 'device', 'image', 'video', 'devinfo', 'devnew']
 const byKind = (cards: readonly Card[]) => ORDER.map((k) => ({ kind: k, list: cards.filter((c) => c.kind === k).sort((a, b) => a.id - b.id) })).filter((g) => g.list.length)
 
-// 목록 번호(Ctrl+Alt+숫자, 결정-E): 목록 순서대로 탁자에 보이는 카드만 1~9(내가 치운 터미널 카드는 번호 없음)
+// 목록 번호(이동 모드의 숫자 = 그 카드로 카메라, CM5): 목록 순서대로 탁자에 보이는 카드만 1~9(내가 치운 터미널 카드는 번호 없음)
 export function listNumbers(cards: readonly Card[]): Card[] {
   return byKind(cards).flatMap((g) => g.list).filter((c) => !c.hidden).slice(0, 9)
 }

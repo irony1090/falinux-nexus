@@ -12,7 +12,7 @@ import { InstancePick } from '../feature/desk/component/InstancePick'
 import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camActive, CamFrame, camModeStore, camStore, fitAllOn, fitArea, fitWidthOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
 import { SpotPanel } from '../feature/desk/component/SpotPanel'
 import { bindDeskFocus } from '../feature/desk/deskFocus'
 import { addPicks, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
@@ -35,7 +35,7 @@ import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
 import { bindSpotDesk } from '../feature/desk/camSpots'
 import { ensure, prune, termStore } from '../feature/process/store/term.store'
-import { deskKeysOffAt } from '../feature/process/util/keysOff'
+import { isDeskKey } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
@@ -53,7 +53,6 @@ const canOperate = (c: Card) => c.level >= LEVEL.operate
 const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
 // 새 단축키는 이 검사를 맨 앞에(MEMORY "앱 단축키"). 단축키-1(카드별 단축키 끄기) = 입력 중인 터미널이 껐으면 탁자가 안 가져감
 // TODO(F7(관리·업데이트·계정 화면)): 설정 '앱 단축키 끄기'(appShortcutsOff)도 여기에 연결
-const shortcutsOff = (e: KeyboardEvent) => deskKeysOffAt(e.target)
 // 주인 자리 표시: 내가 치웠는데 다른 사람이 아직 보는 터미널 카드(탁자에 옅은 테두리로 남김)
 const isSeat = (c: Card) => !!c.hidden && (c.watchers ?? 0) > 0
 const listTitle = (c: Card) => (c.kind === 'terminal' ? <TermListTitle card={c} /> : undefined)
@@ -141,7 +140,6 @@ function Desk() {
   useEffect(() => () => setDeskMode('normal'), [])
   // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
   useEffect(() => bindDeskFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
-  useEffect(watchModeKeys, [])
   useEffect(() => {
     if (!camMode.on && !selMode.on) return
     const onKey = (e: KeyboardEvent) => {
@@ -230,30 +228,32 @@ function Desk() {
     pick(reveal.id)
   }, [reveal, desk.cards, pick])
 
-  // 작업O·작업Q(화면 위치 등록): 이 탁자의 등록 글자·위치 판
-  useEffect(() => bindSpotDesk(desk.hash, { board: () => board.current, notify }), [desk.hash])
-
-  // Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드, Ctrl+Alt+숫자 = 모아 보기 목록 n번째(결정-E). e.code로 봄(Ctrl+Alt가 글자를 바꾸는 자판). Ctrl+Alt+글자는 안 받음(작업Q AQ1: 등록 화면 이동은 위치 판에서만)
   const navRef = useRef({ sel, shown, all })
   navRef.current = { sel, shown, all }
+  // 작업O·작업Q(화면 위치 등록): 이 탁자의 등록 글자·위치 판. card = 이동 모드의 숫자(CM5): 모아 보기 목록 n번째 카드로 카메라만(안 고름, 배율 그대로)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey || shortcutsOff(e)) return
-      const { sel: s, shown: list, all: every } = navRef.current
-      const dir = ARROW[e.code]
-      const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
-      let to: number | undefined
-      if (dir) {
-        const from = (s && list.find((c) => c.id === Number(s))) ?? viewCenter(board.current)
-        if (from) to = nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
-      } else if (digit) to = listNumbers(every.filter((c) => c.kind !== 'root'))[Number(digit) - 1]?.id
-      else return
-      e.preventDefault()
-      if (to !== undefined) pick(to)
+    const card = (n: number) => {
+      const c = listNumbers(navRef.current.all.filter((x) => x.kind !== 'root'))[n - 1]
+      if (c) centerOn(board.current, c.x + c.w / 2, c.y + c.h / 2)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [pick])
+    return bindSpotDesk(desk.hash, { board: () => board.current, notify, card })
+  }, [desk.hash])
+
+  // 간이 이동 모드(CM4, vault REF-move-mode.md): Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = 그 방향 가장 가까운 카드를 고름. 받는 조건·순서는 keyHold.ts
+  useEffect(
+    () =>
+      watchModeKeys((e) => {
+        const dir = isDeskKey(e) ? ARROW[e.code] : undefined
+        if (!dir) return false
+        if (e.repeat) return true // 누르고 있는 동안의 자동 반복은 가져가기만(터미널로 안 샘)
+        const { sel: s, shown: list } = navRef.current
+        const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
+        const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
+        if (to !== undefined) pick(to)
+        return true
+      }),
+    [pick],
+  )
 
   // ---- 모바일 키보드(F6, vault REF-react-rework-f6.md): 포커스 터미널을 카메라 맞춤 또는 띄우기 ----
   const kb = useStore(kbStore)
@@ -342,7 +342,7 @@ function Desk() {
       dropKbCam(String(c.id), kbStore.get().w)
       if (board.current?.refitKeyboard() || floatBox?.id === t.id) return // 띄운 카드는 이미 화면을 채움(가로 맞춤 카메라로 옮기면 띄운 자리가 어긋남)
     }
-    fitWidthOn(board.current, it ?? c)
+    fitCardOn(board.current, it ?? c)
   }
 
   // 맞춤(F5-3): 카드를 끌어 구역 가장자리에 머물면 미리보기, 놓으면 그 칸에 맞춤. 맞춘 카드는 SNAP_KEEP 넘게 끌어야 풀림
@@ -394,7 +394,7 @@ function Desk() {
       ...(desk.owner ? [{ id: 'zone-draw', label: '공유 구역 그리기', icon: <MdiIcon path={mdiShapeSquarePlus} /> }] : []),
       ...(z ? [{ id: 'zone-settings', label: `구역 설정 · ${z.name || '이름 없는 구역'}`, icon: <MdiIcon path={mdiCogOutline} /> }] : []),
       { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
-      { id: 'camera', label: camModeStore.get().on ? '카메라 모드 끝내기' : '카메라 모드', icon: <MdiIcon path={mdiCameraOutline} /> },
+      { id: 'camera', label: camModeStore.get().on ? '이동 모드 끝내기' : '이동 모드', icon: <MdiIcon path={mdiCameraOutline} /> },
       { id: 'select', label: selModeStore.get().on ? '선택 모드 끝내기' : '선택 모드', icon: <MdiIcon path={mdiSelectionMultiple} /> },
     ]
   }

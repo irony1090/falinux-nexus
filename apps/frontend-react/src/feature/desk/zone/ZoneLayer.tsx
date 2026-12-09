@@ -1,14 +1,15 @@
 import { Box, useMediaQuery } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import { mdiClose, mdiCogOutline, mdiShareVariantOutline, mdiTarget } from '@mdi/js'
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { mdiClose, mdiCogOutline, mdiShareVariantOutline } from '@mdi/js'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { edgePush, type BoardHandle } from '@/board'
 import { DBL_MS } from '@/board/core/gesture'
-import { DEFAULT_ZOOM } from '@/board/core/camera'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
-import { useStore } from '@/common/util/useStore'
+import { useStore, useStoreSel } from '@/common/util/useStore'
+import { camStore } from '../component/CameraTools'
 import { authStore } from '@/feature/user/store/auth.store'
+import { camModeStore, keyHoldStore } from '../deskMode'
 import type { Zone } from '../api/desk.api'
 import type { PresenceUser } from '../api/zone.api'
 import { GRID, LEVEL } from '../kinds'
@@ -17,7 +18,7 @@ import { presenceStore, presentIn } from './presence.store'
 import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
 import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
-import { focusCam, reachEdge, viewBox, type Side } from './zoneCam'
+import { CAM_PAD_BOTTOM, fitCam, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
 
 // 공유 구역 층(F5-2(구역 층)): 몸 = 카드 아래(under), 이름표 탭·크기 손잡이 = 카드 위(over). 약속 = vault REF-react-rework-f5.md
 // 이름표·손잡이는 data-board-ui라 보드가 누름을 안 가져가고, 여기서 포인터를 잡아 끈다(보드 좌표 = 화면 px / 배율)
@@ -102,6 +103,9 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
   const { users } = useStore(presenceStore)
   const me = useStore(authStore).auth?.id
   const ownerName = useStore(boardsStore).shared.find((b) => b.hash === hash)?.ownerNickname
+  // CM10(이동 모드 크기 조절): 이동 모드·Alt 누른 채(간이)에선 구역 크기 손잡이·경계선·이름표 끌기 없음
+  const hold = useStore(keyHoldStore)
+  const moving = useStore(camModeStore).on || (hold.key === 'alt' && hold.held)
   return (
     <>
       {zones.map((z) => {
@@ -110,9 +114,9 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
         const slots = z.level >= LEVEL.operate ? new Set([...cards.values()].filter((c) => c.snap && c.zoneId === z.id).map((c) => c.snap!.slot)) : null
         return (
           <div key={z.id}>
-            <ZoneLabel board={board} zone={z} rect={r} owner={owner} ownerName={ownerName} present={presentIn(users, z.id, me)} />
-            {owner && HANDLES.map((h) => <ZoneHandle key={h} board={board} zone={z} rect={r} at={h} />)}
-            {slots && slots.size > 0 && <ZoneSplits board={board} zone={z} rect={r} split={d?.split ?? splitOf(z)} slots={slots} />}
+            <ZoneLabel board={board} zone={z} rect={r} owner={owner} movable={owner && !moving} ownerName={ownerName} present={presentIn(users, z.id, me)} />
+            {owner && !moving && HANDLES.map((h) => <ZoneHandle key={h} board={board} zone={z} rect={r} at={h} />)}
+            {!moving && slots && slots.size > 0 && <ZoneSplits board={board} zone={z} rect={r} split={d?.split ?? splitOf(z)} slots={slots} />}
           </div>
         )
       })}
@@ -225,25 +229,60 @@ function Faces({ users }: { users: readonly PresenceUser[] }) {
   ))
 }
 
-function ZoneLabel({ board, zone, rect, owner, ownerName, present }: { board: RefObject<BoardHandle | null>; zone: Zone; rect: Rect; owner: boolean; ownerName?: string; present: readonly PresenceUser[] }) {
+function ZoneLabel({ board, zone, rect, owner, movable, ownerName, present }: { board: RefObject<BoardHandle | null>; zone: Zone; rect: Rect; owner: boolean; movable: boolean; ownerName?: string; present: readonly PresenceUser[] }) {
   const t = useTheme()
   const phone = useMediaQuery(t.breakpoints.down('sm'))
   // 이름표를 끌면 구역이 옮겨지고 그 위 카드도 같이 간다(F5-Q3(구역을 옮길 때 카드)). 주인만
   const drag = useWorldDrag<Rect>(board, {
-    start: (e) => (owner && !(e.target as Element).closest('button') ? rectOf(zone) : null),
+    start: (e) => (movable && !(e.target as Element).closest('button') ? rectOf(zone) : null),
     move: (s, dx, dy) => void draftZone(zone, { ...s, x: s.x + snap16(dx), y: s.y + snap16(dy) }),
     end: () => void commitDraft(),
   })
+  // HD2(구역 맞춤): 이름표 빈 곳 두 번 누르기(움직임 없이) = 이름표까지 화면에 맞춤. 단추 위는 아님
+  const tap = useRef({ x: 0, y: 0, last: -Infinity })
+  const down = (e: ReactPointerEvent<HTMLElement>) => {
+    tap.current = { ...tap.current, x: e.clientX, y: e.clientY }
+    drag.onPointerDown(e)
+  }
+  const up = (e: ReactPointerEvent<HTMLElement>) => {
+    drag.onPointerUp(e)
+    if (e.button !== 0 || (e.target as Element).closest('button') || Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > TAP_SLOP) return
+    const now = performance.now(), dbl = now - tap.current.last < DBL_MS
+    tap.current.last = dbl ? -Infinity : now
+    if (dbl) focusZone(board, rect)
+  }
+  // ZL1(이름표 따라오기): 카메라가 움직일 때 자리 계산 — 자리가 바뀔 때만 다시 그림
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 }) // 이름표 크기(배율 전 CSS px)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setSize({ w: el.offsetWidth, h: el.offsetHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const spot = useStoreSel(camStore, (k) => {
+    const v = k && board.current?.view()
+    if (!k || !v || !size.w) return `${rect.x + LABEL_INSET},${rect.y},home`
+    const keep = 1 / Math.max(k.s, 0.5) // 보드 좌표에서 이름표 크기 = 화면 px x keep(KEEP와 같은 식)
+    const p = labelSpot(rect, { ...v, h: v.h - CAM_PAD_BOTTOM / k.s }, size.w * keep, size.h * keep, LABEL_INSET, LABEL_PAD / k.s)
+    return `${Math.round(p.x * 10) / 10},${Math.round(p.y * 10) / 10},${p.at}`
+  })
+  const [lx, ly, at] = spot.split(',')
   const tint = (c: string, a = 0.13) => ({ color: c, bgcolor: alpha(c, a), '&:is(button):hover': { bgcolor: alpha(c, 0.24) } })
   const people = zone.members?.length ?? 0
   // zIndex 1: 위 변 손잡이 누름 범위가 이름표 버튼을 덮지 않게(시험-F5-5)
   return (
     <Box
+      ref={box}
       data-board-ui=""
       data-zone-label={zone.id}
+      data-zone-label-at={at}
       {...drag}
-      style={{ left: rect.x + 14, top: rect.y }}
-      sx={{ position: 'absolute', zIndex: 1, pointerEvents: 'auto', touchAction: 'none', cursor: owner ? 'grab' : 'default', transformOrigin: '0 100%', transform: `translateY(-100%) scale(${KEEP})`, '&:active': { cursor: owner ? 'grabbing' : 'default' } }}
+      onPointerDown={down}
+      onPointerUp={up}
+      style={{ left: Number(lx), top: Number(ly) }}
+      sx={{ position: 'absolute', zIndex: 1, pointerEvents: 'auto', touchAction: 'none', cursor: movable ? 'grab' : 'default', transformOrigin: '0 100%', transform: `translateY(-100%) scale(${KEEP})`, '&:active': { cursor: movable ? 'grabbing' : 'default' } }}
     >
       <CtGroup sx={{ height: ZONE_LABEL_H - 8, borderRadius: '12px 12px 0 0', bgcolor: 'background.paper', fontSize: 12.5 }}>
         <CtSeg data-zone-name="" sx={{ ...tint(t.color.share), fontWeight: 700, maxWidth: 220, '& > span': { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
@@ -259,9 +298,6 @@ function ZoneLabel({ board, zone, rect, owner, ownerName, present }: { board: Re
             {present.length ? <span style={{ marginLeft: phone ? 0 : 4 }}>{present.length}명</span> : '아무도 없음'}
           </CtSeg>
         )}
-        <CtSeg data-zone-focus="" aria-label="이 구역으로 카메라 이동" title="이 구역으로 카메라 이동" onClick={() => focusZone(board, rect)}>
-          <MdiIcon path={mdiTarget} size={15} />
-        </CtSeg>
         {owner && (
           <CtSeg data-zone-settings="" aria-label="구역 설정" title="구역 설정" onClick={() => openZoneSettings(zone.id)}>
             <MdiIcon path={mdiCogOutline} size={15} />
@@ -288,10 +324,12 @@ function resized(s: Rect, h: Handle, dx: number, dy: number): Rect {
   return { x, y, w, h: hh }
 }
 
-// 카메라-1(과녁 = 가로 맞춤)
+const LABEL_INSET = 14, LABEL_PAD = 8 // 이름표: 구역 왼쪽에서 띄움(보드 좌표) / 옮겨 붙을 때 가장자리에서 띄움(화면 px)
+const TAP_SLOP = 6
+// HD2(구역 맞춤): 구역 + 위 이름표가 화면에 다 들어가게(100% 상한), 가운데
 function focusZone(board: RefObject<BoardHandle | null>, r: Rect) {
   const h = board.current, k = h?.cam(), v = h?.view()
-  if (h && k && v) h.restoreCam(focusCam(r, v.w * k.s, v.h * k.s, DEFAULT_ZOOM.max))
+  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s, ZONE_LABEL_H))
 }
 
 // 카메라-2: 지금 카메라는 그대로, 구역 변만 화면 끝(여백 뺀 곳)까지. 다른 구역 앞·못 가는 크기에서 멈춤

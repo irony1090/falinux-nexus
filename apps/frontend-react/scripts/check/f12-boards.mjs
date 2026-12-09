@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAIN, PW, WEB_URL, dbExists, mkNode, startEnv } from './f4-env.mjs'
 import { ERR, FIVE, T, allow, camOf, settleCam, sleep, unexpectedErrors, waitFor } from './f4-lib.mjs'
+import { altKey, altTwice, ctrlTwice } from './lib.mjs'
 import {
   A, OUT5, account, accounts, check, closeAll, count, info, mkCard, mkZone, newBoard, notes, open, putMembers, readBoard, results, setFocus, setGroup, skip, step,
 } from './f5-lib.mjs'
@@ -512,13 +513,13 @@ async function b8() {
     }))
   const sameCam = (a, b) => Math.abs(a.tx - b.tx) < 1 && Math.abs(a.ty - b.ty) < 1 && Math.abs(a.s - b.s) < 0.002
 
-  // 대조: 창이 없으면 Ctrl+Alt+오른쪽이 카메라를 옮김(이 판정이 의미 있으려면)
+  // 대조: 창이 없으면 Alt(0.25초)+오른쪽이 카메라를 옮김(이 판정이 의미 있으려면)
   const k0 = await camOf(page)
-  await page.keyboard.press('Control+Alt+ArrowRight')
-  await page.keyboard.press('Control+Alt+ArrowRight')
+  await altKey(page, 'ArrowRight')
+  await altKey(page, 'ArrowRight')
   await sleep(300)
   const k1 = await settleCam(page)
-  check('B8 (대조) 창 없이 Ctrl+Alt+→ = 카메라가 움직임', !sameCam(k0, k1), { k0, k1 })
+  check('B8 (대조) 창 없이 Alt(0.25초)+→ = 카메라가 움직임', !sameCam(k0, k1), { k0, k1 })
 
   for (const kind of ['rename', 'delete']) {
     const ko = kind === 'rename' ? '이름 창' : '지우기 창'
@@ -526,23 +527,28 @@ async function b8() {
     await go(page, hash)
     await openDialog(page, kind)
     const a = await camOf(page)
-    for (const key of ['Control+Alt+ArrowRight', 'Control+Alt+ArrowRight', 'Control+Alt+Digit1']) await page.keyboard.press(key)
+    await altKey(page, 'ArrowRight')
+    await altKey(page, 'ArrowRight')
+    for (const key of ['Control+Alt+ArrowRight', 'Control+Alt+Digit1']) await page.keyboard.press(key)
     await sleep(300)
     const b = await settleCam(page)
-    check(`B8 ${ko}: Ctrl+Alt+화살표·숫자가 탁자로 안 감`, sameCam(a, b) && (await count(page, dlg)) === 1, { a, b })
+    check(`B8 ${ko}: Alt(0.25초)+화살표·Ctrl+Alt+화살표·숫자가 탁자로 안 감`, sameCam(a, b) && (await count(page, dlg)) === 1, { a, b })
 
-    // Ctrl+왼쪽 Alt 길게 -> 떼기
-    await page.keyboard.down('Control')
+    // 왼쪽 Alt 길게 -> 떼기, Alt 두 번(이동 모드 여는 키)
+    await sleep(500)
     await page.keyboard.down('AltLeft')
     await sleep(500)
     const mid = await state()
     await sleep(600)
     await page.keyboard.up('AltLeft')
-    await page.keyboard.up('Control')
     await sleep(500)
     const after = await state()
-    await shot(page, `B8-${kind}-after-ctrlalt-hold`)
-    check(`B8 ${ko}: Ctrl+Alt 길게 = 위치 판 안 열림`, !after.panel, { mid: { gauge: mid.gauge, panel: mid.panel }, after: { panel: after.panel, active: after.active } })
+    await shot(page, `B8-${kind}-after-alt-hold`)
+    check(`B8 ${ko}: Alt 길게 = 게이지·이동 모드·위치 판 안 뜸`, !mid.gauge && !after.cam && !after.panel, { mid: { gauge: mid.gauge, panel: mid.panel }, after: { cam: after.cam, panel: after.panel, active: after.active } })
+    await altTwice(page)
+    await sleep(500)
+    const twice = await state()
+    check(`B8 ${ko}: Alt 두 번 = 이동 모드·위치 판 안 뜸`, !twice.cam && !twice.panel, { cam: twice.cam, panel: twice.panel })
     // 사용자처럼 포커스를 다시 주지 않고 그대로 침
     if (kind === 'rename') {
       const input = page.locator(R_INPUT)
@@ -551,12 +557,12 @@ async function b8() {
       await sleep(300)
       const v = await input.inputValue()
       const s = await state()
-      check('B8 이름 창: Ctrl+Alt 길게 뒤 그대로 친 글자가 입력칸에 들어감', v.includes('q'), { before, after: v, active: s.active, panel: s.panel, spots: s.spots })
+      check('B8 이름 창: Alt 길게·두 번 뒤 그대로 친 글자가 입력칸에 들어감', v.includes('q'), { before, after: v, active: s.active, panel: s.panel, spots: s.spots })
     }
     await page.keyboard.press('Escape')
     await sleep(500)
     const esc = await state()
-    check(`B8 ${ko}: Ctrl+Alt 길게 뒤 Esc 한 번 = 창이 닫힘`, (await count(page, dlg)) === 0, { dialog: await count(page, dlg), panel: esc.panel })
+    check(`B8 ${ko}: Alt 길게·두 번 뒤 Esc 한 번 = 창이 닫힘`, (await count(page, dlg)) === 0, { dialog: await count(page, dlg), panel: esc.panel })
     await page.evaluate(() => localStorage.removeItem('nexus.user.desk.camSpots'))
   }
 
@@ -594,17 +600,23 @@ async function b8() {
   const off = (r) => !r.sel && !r.cam && !r.panel
   for (const kind of ['rename', 'delete']) {
     const ko = kind === 'rename' ? '이름 창' : '지우기 창'
-    for (const [label, keys] of [['Shift', ['Shift']], ['왼쪽 Alt', ['AltLeft']]]) {
+    for (const [label, keys] of [['Shift', ['Shift']], ['Ctrl', ['Control']], ['왼쪽 Alt', ['AltLeft']]]) {
       await go(page, hash)
       await openDialog(page, kind)
       const r = await hold(...keys)
-      check(`B8 ${ko}: ${label}만 길게 = 모드 안 켜짐`, off(r), r)
+      check(`B8 ${ko}: ${label}만 길게 = 게이지·모드 안 켜짐`, off(r) && !r.gauge, r)
     }
+    await go(page, hash)
+    await openDialog(page, kind)
+    await ctrlTwice(page)
+    await sleep(500)
+    const tw = await state()
+    check(`B8 ${ko}: Ctrl 두 번 = 선택 모드 안 켜짐`, off(tw), { sel: tw.sel, cam: tw.cam, panel: tw.panel })
     await go(page, hash)
     await openDialog(page, kind)
     await page.locator(`${kind === 'rename' ? R_DLG : D_DLG} h2`).click()
     const where = await page.evaluate(() => `${document.activeElement?.tagName} role=${document.activeElement?.getAttribute('role')}`)
-    for (const [label, keys] of [['Ctrl+Alt', ['Control', 'AltLeft']], ['Shift', ['Shift']], ['왼쪽 Alt', ['AltLeft']]]) {
+    for (const [label, keys] of [['Ctrl+Alt', ['Control', 'AltLeft']], ['Shift', ['Shift']], ['Ctrl', ['Control']], ['왼쪽 Alt', ['AltLeft']]]) {
       const r = await hold(...keys)
       check(`B8 ${ko} 제목 글자를 누른 뒤 ${label} 길게 = 안 켜짐`, off(r), { ...r, focus: where })
     }
@@ -616,8 +628,12 @@ async function b8() {
   await page.keyboard.press('Escape')
   await dlgGone(page, R_DLG)
   await sleep(300)
-  const p = await hold('Control', 'AltLeft')
-  check('B8 (대조) 창을 닫은 뒤 Ctrl+Alt 길게 = 위치 판 열림', p.panel, p)
+  const ca = await hold('Control', 'AltLeft')
+  check('B8 창 밖에서도 Ctrl+Alt 길게 = 아무것도 안 켜짐(없앰)', off(ca) && !ca.gauge, ca)
+  const p = await hold('AltLeft')
+  check('B8 (대조) 창을 닫은 뒤 Alt 길게 = 이동 모드(알약 + 위치 판)', p.cam && p.panel, p)
+  const c = await hold('Control')
+  check('B8 (대조) 이어서 Ctrl 길게(뗄 때) = 선택 모드', c.sel && !c.panel, c)
 }
 
 // ===== 실행 =====

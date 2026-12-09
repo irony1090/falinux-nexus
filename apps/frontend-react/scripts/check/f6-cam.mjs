@@ -1,5 +1,5 @@
 // F6 시험 묶음 cam: 카메라 방식(F6-3a) — 카드 전체가 [보이는 영역 - 키 줄] 안 · 배율 한도 · 높이 바뀜 · 다른 터미널 · 닫힘 복귀 · 가로 600 경계 · 56 줄임
-// + 작업K 폰(12-07) · MF2(탁자 포커스 규칙, 12-08): 모드(카메라·선택)에 들어가면 포커스·고른 카드 해제, 끝에 안 되돌림 (PC는 f6-gesture.mjs 묶음 K)
+// + 작업K 폰(12-07) · MF2(탁자 포커스 규칙, 12-08): 모드(이동·선택, 이동 모드 = vault REF-move-mode.md)에 들어가면 포커스·고른 카드 해제, 끝에 안 되돌림 (PC는 f6-gesture.mjs 묶음 K)
 import {
   BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, newBoard, openPage, patchCard,
   rectOf, round, runShell, same, sameCam, sameRect, serverCard, serverSize, settle, skip, sleep, step, takeOwner, tapTerm, termSize,
@@ -170,11 +170,11 @@ export async function gCam() {
     check('태블릿: 닫혀도 그대로', sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
   })
 
-  // ===== 작업K(2026-12-07) · MF1(모드 포커스)·MF2(위치 판 포커스, 12-08), vault REF-desk-1208.md: 모드(카메라·선택)에 들어가면 포커스와 고른 카드(푸른 테두리)를 같이 풂 =====
+  // ===== 작업K(2026-12-07) · MF1(모드 포커스)·MF2(위치 판 포커스, 12-08), vault REF-desk-1208.md: 모드(이동·선택)에 들어가면 포커스와 고른 카드(푸른 테두리)를 같이 풂 =====
   // 나올 때는 폰도 아무것도 안 되돌림(KQ2b(키보드 다시 열기) 없어짐). headless는 진짜 키보드가 없어서 "포커스 해제 뒤 키보드 닫힘"은 kbClose로 흉내(포커스가 있어도 창 높이는 그대로라 알아서 안 닫힘)
   const BG = { x: 195, y: 60 } // 카드(가로 맞춤, 화면 가운데) 밖 바탕
   const activeTag = (p) => p.evaluate(() => document.activeElement?.tagName ?? null)
-  const modeUi = (p) => p.evaluate(() => ({ cam: !!document.querySelector('[data-cam-pill]'), sel: !!document.querySelector('[data-sel-pill]') }))
+  const modeUi = (p) => p.evaluate(() => ({ cam: !!document.querySelector('[data-cam-pill]'), sel: !!document.querySelector('[data-sel-pill]'), panel: !!document.querySelector('[data-spot-panel]') }))
   // 길게 누르기 메뉴: 바탕을 누른 채 기다려 메뉴가 뜨면 그 줄 위로 밀어 뗌(누른 채 밀어서 고름)
   async function longMenu(p, label) {
     const f = await finger(p)
@@ -201,7 +201,7 @@ export async function gCam() {
     )
   const onlyT = (s) => s.length === 1 && s[0] === String(t.id)
 
-  await step('작업K 폰: 키보드 열린 채 길게 누르기 메뉴로 카메라 모드', async () => {
+  await step('작업K 폰: 키보드 열린 채 길게 누르기 메뉴로 이동 모드', async () => {
     page = await openPage(PHONE, { who: 'cam-k-phone' })
     const b = await prepare({ w: 720, h: 240 })
     check('(준비) pointer: coarse(폰 판정) + 이 탭이 크기 주인', b.owned && (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)))
@@ -215,10 +215,10 @@ export async function gCam() {
     check('(준비) 키보드+터미널 포커스 동안 알약 숨김', (await around(page, t)).tools === 'none', await around(page, t))
     check('(준비) 누른 터미널 카드가 고른 카드', onlyT(await selected(page)), await selected(page))
 
-    check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
+    check('길게 누르기 메뉴에 "이동 모드"가 뜸', await longMenu(page, '이동 모드'))
     await sleep(400)
     const m = await modeUi(page), tag = await activeTag(page), foc = await focusedUid(page), s1 = await selected(page)
-    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림(터미널 아님, body) + 고른 카드 없음', m.cam && foc === null && tag === 'BODY' && !s1.length, { m, tag, foc, selected: s1 })
+    check('메뉴로 이동 모드 켜짐(알약 + 위치 판) + 포커스 풀림(터미널 아님, body) + 고른 카드 없음', m.cam && m.panel && foc === null && tag === 'BODY' && !s1.length, { m, tag, foc, selected: s1 })
     check('포커스가 풀려 키 줄이 사라지고 알약이 보임', (await barOf(page)) === null && (await around(page, t)).tools !== 'none', { bar: await barOf(page), around: await around(page, t) })
     // 키보드가 닫힘을 흉내: 열기 전 카메라(k0)로 돌아가지 않고 그 자리(k1, 창이 커지면 보드가 화면 가운데를 지키는 원래 규칙으로 아래로 KB/2)
     await kbClose(page)
@@ -229,10 +229,11 @@ export async function gCam() {
     info(`작업K 폰: 닫힘 뒤 카메라 = ${inPlace ? 'k1 그대로' : shifted ? 'k1에서 ty +KB/2(화면 가운데 규칙)' : '둘 다 아님'}`)
 
     // 모드 안에서 화면을 옮겨 터미널을 화면 밖으로(옮긴 뒤 안 튐)
-    await (await finger(page)).swipe({ x: 195, y: 600 }, 0, -550)
+    // 위치 판이 화면 아래쪽을 덮음 -> 판 위(y 440)에서 두 번 밀기
+    for (let i = 0; i < 2; i++) await (await finger(page)).swipe({ x: 195, y: 440 }, 0, -400)
     await settle(page, 600)
     const k3 = await camOf(page), r3 = await rectOf(page, item(t.id))
-    check('(준비) 카메라 모드에서 한 손가락 끌기 = 터미널 카드가 화면 밖(위)', !sameCam(k3, k2) && !!r3 && r3.y + r3.h <= 0, { k2: round(k2), k3: round(k3), r3: round(r3) })
+    check('(준비) 이동 모드에서 한 손가락 끌기 = 터미널 카드가 화면 밖(위)', !sameCam(k3, k2) && !!r3 && r3.y + r3.h <= 0, { k2: round(k2), k3: round(k3), r3: round(r3) })
 
     await endTap(page, 'cam')
     await sleep(800)
@@ -268,10 +269,10 @@ export async function gCam() {
     check('(준비) 터미널 포커스(키보드 안 열음)', await tapTerm(page, t), await focusedUid(page))
     await sleep(300)
     check('(준비) 누른 터미널 카드가 고른 카드', onlyT(await selected(page)), await selected(page))
-    check('길게 누르기 메뉴에 "카메라 모드"가 뜸', await longMenu(page, '카메라 모드'))
+    check('길게 누르기 메뉴에 "이동 모드"가 뜸', await longMenu(page, '이동 모드'))
     await sleep(400)
     const m = await modeUi(page), foc = await focusedUid(page), s1 = await selected(page)
-    check('메뉴로 카메라 모드 켜짐 + 포커스 풀림 + 고른 카드 없음', m.cam && foc === null && (await activeTag(page)) === 'BODY' && !s1.length, { m, foc, tag: await activeTag(page), selected: s1 })
+    check('메뉴로 이동 모드 켜짐(알약 + 위치 판) + 포커스 풀림 + 고른 카드 없음', m.cam && m.panel && foc === null && (await activeTag(page)) === 'BODY' && !s1.length, { m, foc, tag: await activeTag(page), selected: s1 })
     await endTap(page, 'cam')
     await sleep(500)
     const e = await modeUi(page), foc2 = await focusedUid(page), s2 = await selected(page)

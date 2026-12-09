@@ -7,7 +7,6 @@ import { invalidateUpdates, saveText, useBundle } from '../api/updater.api'
 import { guardClose } from '../hook/guardClose'
 import { useLiveText } from '../hook/useLiveText'
 import { confirmUpd, errText, useUpdRun } from '../hook/useUpdActions'
-import { isDeskKey } from '@/feature/process/util/keysOff'
 import { updTargetOf } from '../util/updKey'
 import { CodeArea } from './CodeArea'
 import { CardBox, Empty, ErrorLine, Foot, Hint, monoSx } from './parts'
@@ -69,7 +68,6 @@ export function UpdTextCard({ cardKey, copy, onPick, onClose }: AdminCardProps) 
       <CardBox
         onPick={onPick}
         onKeyDown={(e: KeyboardEvent) => {
-          if (isDeskKey(e.nativeEvent)) return // 탁자 단축키(Ctrl+Alt+화살표)는 그대로 넘김
           e.stopPropagation()
           if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return
           e.preventDefault()

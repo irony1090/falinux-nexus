@@ -75,6 +75,35 @@ export async function mockServer(page, state = { authed: true }) {
 export const camOf = (page) => new URL(page.url()).searchParams.get('cam')
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// 이동 모드 키(vault REF-move-mode.md). 간이 카드 고르기 = Alt를 0.2초 넘게 누른 뒤 키(CM4a)
+export async function altKey(page, key, wait = 250) {
+  await page.keyboard.down('Alt')
+  await sleep(wait)
+  await page.keyboard.press(key)
+  await page.keyboard.up('Alt')
+}
+// 그 키만 짧게(0.2초 안) 두 번(CM2a·CM8). 둘째를 뗄 때 전환. gap = 첫 뗌에서 둘째 누름까지(0.35초 안이어야)
+// Alt = 이동 모드, Control = 선택 모드
+export async function keyTwice(page, key, gap = 120) {
+  await page.keyboard.press(key)
+  await sleep(gap)
+  await page.keyboard.press(key)
+}
+export const altTwice = (page, gap) => keyTwice(page, 'Alt', gap)
+export const ctrlTwice = (page, gap) => keyTwice(page, 'Control', gap)
+
+// 카드 맞춤 HD1(머리 띠 두 번 = 100% 가운데, vault REF-move-mode.md): 화면 = 보드에서 아래 32px(알약 띠)를 뺀 곳.
+// 100%로 다 들어가면 100%, 아니면 다 들어가는 가장 큰 배율 -> 늘 가운데. host·box = 화면 상자(w/h 또는 width/height), s = 지금 배율
+export const FIT_BAND = 32
+export function fitCenter(host, box, s, tol = 3) {
+  if (!host || !box || !s) return { ok: false, host, box, s }
+  const w = (r) => r.w ?? r.width, h = (r) => r.h ?? r.height
+  const W = w(host), H = h(host) - FIT_BAND
+  const want = Math.min(1, (W * s) / w(box), (H * s) / h(box))
+  const off = { x: box.x + w(box) / 2 - (host.x + W / 2), y: box.y + h(box) / 2 - (host.y + H / 2) }
+  return { ok: Math.abs(s - want) <= 0.005 && Math.abs(off.x) <= tol && Math.abs(off.y) <= tol, s, want, off }
+}
+
 export function finish(results, errors, printed = false) {
   if (!printed) for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.note ? '  ' + r.note : ''}`)
   if (errors.length) console.log('콘솔 오류:\n  ' + errors.join('\n  '))

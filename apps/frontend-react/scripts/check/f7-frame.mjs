@@ -4,6 +4,7 @@ import {
   A, APPDLG, LIST, PC, WEB_URL, account, allowStatus, attr, camOf, card, cardAt, check, clickAt, dragBy, edges, encodeT, ensureDevices, expect, fit, go, headBlank, headPoint, info, item,
   keysOn, layout, look, near, newCtx, onTop, open, parentOf, pathOf, rawT, rectOf, round, rs, selectedKey, settle, sleep, step, textOf, waitFor, zIndexes,
 } from './f7-lib.mjs'
+import { altKey, fitCenter } from './lib.mjs'
 
 const NAV = '[data-nav]'
 const navNames = (page) => page.locator('[role="menu"] [data-nav]').evaluateAll((els) => els.map((e) => e.getAttribute('data-nav')))
@@ -291,31 +292,48 @@ export async function gFrame() {
     await expect('맨 위가 아닌 목록 카드의 줄이 첫 클릭에 카드를 엶', () => keysOn(p), (v) => v.includes('df7d1'), 3000)
   })
 
-  await step('머리 띠 두 번 = 가로 맞춤', async () => {
-    const p = await open({ state: a.state, who: 'fit-width' })
-    await go(p, '/devices', { t: [LIST, ['new', 448, 0, 480, 432, 'list']], wait: ['list', 'new'] })
-    const at = await headBlank(p, 'new')
-    await p.mouse.dblclick(at.x, at.y)
-    await settle(p, 600)
-    const k = await camOf(p), r = await rectOf(p, 'new')
-    check('배율 200%(위 한도), 가로 가운데, 머리 띠가 화면 맨 위(0, 작업H)', near(k.s, 2, 0.002) && near(r.x, 160, 2) && near(r.y, 0, 2) && near(r.w, 960, 2), { cam: round(k), rect: round(r) })
-    check('카드 크기·자리는 그대로', rs(cardAt(p, 'new')) === '448,0,480,432', rs(cardAt(p, 'new')))
+  await step('머리 띠 두 번 = 100% 가운데(HD1, 관리 탁자도 같음)', async () => {
+    const p = await open({ state: a.state, who: 'fit-card' })
+    // 시작 카메라 = 카드 왼쪽 위가 화면 (100,100)
+    for (const [label, w, h, from, want] of [
+      ['다 들어가는 카드(480x432, 60%에서)', 480, 432, 0.6, 1],
+      ['다 들어가는 카드(480x432, 150%에서)', 480, 432, 1.5, 1],
+      ['세로가 안 들어가는 카드(1600x1200)', 1600, 1200, 0.5, (800 - 32) / 1200],
+      ['가로가 안 들어가는 카드(2000x432)', 2000, 432, 0.5, 1280 / 2000],
+    ]) {
+      await go(p, '/devices', { t: [LIST, ['new', 448, 0, w, h, 'list']], cam: `${100 - 448 * from},100,${from}`, wait: ['list', 'new'] })
+      const at = await headBlank(p, 'new')
+      await p.mouse.dblclick(at.x, at.y)
+      await settle(p, 600)
+      const k = await camOf(p), r = await rectOf(p, 'new')
+      const f = fitCenter(await p.locator('[data-board-host]').boundingBox(), r, k.s)
+      check(`HD1 ${label}: 배율 ${want.toFixed(3)} + 아래 32px 뺀 화면 가운데`, f.ok && near(k.s, want, 0.005), { cam: round(k), rect: round(r), want: f.want, off: f.off && round(f.off) })
+      check(`HD1 ${label}: 카드 크기·자리는 그대로`, rs(cardAt(p, 'new')) === `448,0,${w},${h}`, rs(cardAt(p, 'new')))
+    }
   })
 
-  await step('Ctrl+Alt+화살표 = 가까운 카드', async () => {
+  await step('Alt+화살표 = 가까운 카드(옛 Ctrl+Alt+화살표는 없음)', async () => {
     const p = await open({ state: a.state, who: 'keys' })
     await go(p, '/devices', { t: [LIST, ['new', 448, 0, 480, 432, 'list'], ['df4-chk', 448, 464, 480, 432, 'list']], wait: ['list', 'new', 'df4-chk'] })
     const head = await headBlank(p, 'list')
     await p.mouse.click(head.x, head.y)
     await settle(p)
     check('(전제) 목록 카드를 고름', (await selectedKey(p)) === 'list', await selectedKey(p))
-    for (const [key, want] of [['ArrowRight', 'new'], ['ArrowDown', 'df4-chk'], ['ArrowUp', 'new'], ['ArrowLeft', 'list']]) {
-      await p.keyboard.press(`Control+Alt+${key}`)
-      await settle(p, 500)
-      check(`Ctrl+Alt+${key} -> ${want}`, (await selectedKey(p)) === want, await selectedKey(p))
-    }
     await p.keyboard.press('Control+Alt+ArrowRight')
-    await p.keyboard.press('Control+Alt+ArrowDown')
+    await settle(p, 500)
+    check('Ctrl+Alt+ArrowRight = 아무 일 없음(목록 카드 그대로)', (await selectedKey(p)) === 'list', await selectedKey(p))
+    const url = p.url()
+    await p.keyboard.press('Alt+ArrowRight')
+    await p.keyboard.press('Alt+ArrowLeft')
+    await settle(p, 500)
+    check('빠른 Alt+→·← = 안 고름 + 주소 그대로(뒤로·앞으로 가기 안 됨)', (await selectedKey(p)) === 'list' && p.url() === url, { sel: await selectedKey(p), url, now: p.url() })
+    for (const [key, want] of [['ArrowRight', 'new'], ['ArrowDown', 'df4-chk'], ['ArrowUp', 'new'], ['ArrowLeft', 'list']]) {
+      await altKey(p, key) // Alt를 0.2초 넘게 누른 뒤
+      await settle(p, 500)
+      check(`Alt+${key} -> ${want}`, (await selectedKey(p)) === want, await selectedKey(p))
+    }
+    await altKey(p, 'ArrowRight')
+    await altKey(p, 'ArrowDown')
     await settle(p, 600)
     check('옮겨 간 카드가 화면 안으로(df4-chk)', visible(await rectOf(p, 'df4-chk')), round(await rectOf(p, 'df4-chk')))
   })

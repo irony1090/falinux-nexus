@@ -1,15 +1,15 @@
 // 보드 제스처 손질(fix/board-gesture, 2026-12-04: 휠-A·B·C, 핀치 뒤 관성) 실제 브라우저 확인
-// G = 카메라 모드(+ GA Alt 누르는 동안·GB 손질), H = 배율 칸·푸터 알약(feat/camera-mode, 2026-12-05, vault REF-camera-mode.md)
+// G = 이동 모드(옛 카메라 모드, 12-09 위치 판과 합침, vault REF-move-mode.md)(+ GA Alt 누르는 동안·GB 손질), H = 배율 칸·푸터 알약(feat/camera-mode, 2026-12-05, vault REF-camera-mode.md)
 // I = 가장자리 카메라 밀기(카드 끌기·크기 조절·영역/공유 구역 그리기). 폴더 칸 끌기의 밀기는 f4-cards ONLY=drag가 봄
-// J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·머리 띠 두 번 누르기·Ctrl+Alt 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md)
+// J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·Alt+화살표 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md) + 머리 띠 두 번 = 100% 가운데(HD1, 12-09, REF-move-mode.md)
 // 떠 있는 개발 서버(test1 vite 8011 -> desk 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
 // 시험 탁자·폴더·터미널은 만들고 끝나면 지운다. 로그인 = 로그인 폼 기본값(.env.development.local) 그대로 누름
-// K = 모드(카메라·선택)에 들어가면 포커스·고른 카드 해제, PC는 나올 때 안 되돌림·카메라 그대로(작업K 12-07 · MF1(모드 포커스) 12-08, vault REF-camera-mode.md). 폰 쪽은 f6-cam.mjs "작업K 폰"
+// K = 모드(이동·선택)에 들어가면 포커스·고른 카드 해제, PC는 나올 때 안 되돌림·카메라 그대로(작업K 12-07 · MF1(모드 포커스) 12-08, vault REF-camera-mode.md). 폰 쪽은 f6-cam.mjs "작업K 폰"
 // P = 판정 거리 경계(DECIDE_PX 16, 2026-12-08): D1(두 번 탭 15px) · D2(두 손가락 15px)
 // W = 휠 가속 확대(작업 9, 2026-12-08, vault REF-desk-1208.md): 한 칸 8% · 빠르면 칸당 최대 30% · 방향 바뀜·쉼 = 처음부터 · 터치패드 핀치 그대로 · Ctrl+작은 칸(53·80·99) = 그냥 휠(W7)
 // 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K,P,W
 //   OWN=1 = 떠 있는 서버 대신 격리 환경(임시 DB + desk 5051 + vite 5062 + 시험용 worker, f4-env.mjs)을 띄우고 끝나면 정리. DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
-import { OUT, open, sleep } from './lib.mjs'
+import { OUT, altKey, fitCenter, open, sleep } from './lib.mjs'
 
 const OWN = !!process.env.OWN
 const E = OWN ? await import('./f4-env.mjs') : null
@@ -369,9 +369,9 @@ async function gW() {
     const want = Math.exp(-10 * 0.01)
     await check('W5(핀치 그대로) Ctrl+deltaY 10을 6번 = 매번 0.905배(가속 없음)', r.ev.length === 6 && r.ev.every((e) => e.ctrl && e.dy === 10) && r.ratios.every((v) => near(v, want, 0.005)), burstNote(r))
   })
-  // WA4: Ctrl+마우스 휠(100)·Alt+휠·카메라 모드 휠도 그냥 휠과 같은 가속 규칙
+  // WA4: Ctrl+마우스 휠(100)·Alt+휠·이동 모드 휠도 그냥 휠과 같은 가속 규칙
   await sub('WA4', async () => {
-    for (const [name, opt] of [['Ctrl+휠', { key: 'Control' }], ['Alt+휠', { key: 'Alt' }], ['카메라 모드 휠', { camera: true }]]) {
+    for (const [name, opt] of [['Ctrl+휠', { key: 'Control' }], ['Alt+휠', { key: 'Alt' }], ['이동 모드 휠', { camera: true }]]) {
       const r = await burst(fast(6, -NOTCH), opt)
       await check(`(추가) WA4 ${name} 빠르게 6칸 = 그냥 휠과 같은 가속(마지막 1.3, 식 1%)`, r.ev.length === 6 && near(r.ratios.at(-1), FAST, FAST * 0.02) && matchesSpec(r), burstNote(r))
     }
@@ -598,7 +598,7 @@ async function gF() {
   await ctx.close()
 }
 
-// ---- G·H 도우미(카메라 모드·배율 칸·푸터, 2026-12-05) ----
+// ---- G·H 도우미(이동 모드·배율 칸·푸터) ----
 const SEG = '[data-zoom-seg]'
 const AREA_D = { x: 300, y: 150 }
 const camUi = (p = page) =>
@@ -607,6 +607,7 @@ const camUi = (p = page) =>
     return {
       pill: !!document.querySelector('[data-cam-pill]'),
       frame: !!document.querySelector('[data-cam-frame]'),
+      panel: !!document.querySelector('[data-spot-panel]'), // 이동 모드 = 알약·테두리·위치 판, 간이(Alt 누른 채) = 판 없음
       armed: document.querySelector('[data-cam-area]')?.getAttribute('aria-pressed') ?? null,
       back: back ? !back.disabled : null,
     }
@@ -727,7 +728,7 @@ async function sub(name, fn) {
 }
 const shot = (p, name) => p.screenshot({ path: `${OUT}/f6g-look-${name}.png` }).catch(() => {})
 
-// ---- G. 카메라 모드 ----
+// ---- G. 이동 모드 ----
 async function menuPick(label) {
   const bg = await bgPoint()
   await page.mouse.click(bg.x, bg.y, { button: 'right' })
@@ -747,11 +748,13 @@ async function gG() {
   await sub('G1', async () => {
     await goBoard()
     const before = await camUi()
-    const labels = await menuPick('카메라 모드')
+    const labels = await menuPick('이동 모드')
     const on = await camUi()
     const hint = await page.locator('[data-cam-hint]').count()
+    const hintText = hint ? await page.locator('[data-cam-hint]').innerText() : ''
     await shot(page, 'cam-on')
-    await check('G1 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 파란 알약·화면 테두리', !before.pill && !before.frame && on.pill && on.frame, { labels, before, on })
+    await check('G1 바탕 오른쪽 클릭 메뉴 "이동 모드" = 파란 알약·화면 테두리·위치 판', !before.pill && !before.frame && !before.panel && on.pill && on.frame && on.panel, { labels, before, on })
+    await check('(추가) G1 안내 글 = "이동 모드 · …", 메뉴에 "카메라 모드" 글자 없음', hintText.startsWith('이동 모드 ·') && !labels.some((l) => l.includes('카메라 모드')), { hintText, labels })
     await sleep(3200)
     const hintLater = await page.locator('[data-cam-hint]').count()
     await check('(추가) G1 안내 글 = 켜면 보이고 3초 뒤 사라짐', hint === 1 && hintLater === 0, { hint, hintLater })
@@ -761,10 +764,10 @@ async function gG() {
     await page.locator('[data-cam-toggle]').click()
     await sleep(200)
     const again = await camUi()
-    await check('G1 카메라 단추로 끄고 다시 단추로 켜기', !off.pill && !off.frame && again.pill && again.frame && again.back === false && again.armed === 'false', { off, again })
-    const labels2 = await menuPick('카메라 모드 끝내기')
+    await check('G1 알약 [이동 모드 X]로 끄고 [이동] 단추로 다시 켜기(판도 같이)', !off.pill && !off.frame && !off.panel && again.pill && again.frame && again.panel && again.back === false && again.armed === 'false', { off, again })
+    const labels2 = await menuPick('이동 모드 끝내기')
     const off2 = await camUi()
-    await check('(추가) G1 켜진 동안 메뉴 = "카메라 모드 끝내기" -> 꺼짐', !off2.pill && !off2.frame, { labels: labels2, off2 })
+    await check('(추가) G1 켜진 동안 메뉴 = "이동 모드 끝내기" -> 꺼짐(판도)', !off2.pill && !off2.frame && !off2.panel, { labels: labels2, off2 })
   })
 
   await sub('G2', async () => {
@@ -901,7 +904,7 @@ async function gG() {
       ['아래로 50px', { x: 0, y: 50 }, true],
       ['위로 50px', { x: 0, y: -50 }, true],
       ['(추가) 세로에서 10° 기움', { x: 9, y: 50 }, true],
-      ['(추가) 세로에서 35° 기움', { x: 35, y: 50 }, false],
+      ['(추가) 세로에서 48° 기움(경계 35° 바깥)', { x: 45, y: 40 }, false],
     ]) {
       await goBoard()
       const k0 = await camOn()
@@ -957,7 +960,7 @@ async function gG() {
     await sleep(300)
     await check('(추가) G8 단추로 켠 직후(포커스 body) Esc = 꺼짐', focusBtn.tag === 'BODY' && !(await camUi()).pill, { focus: focusBtn })
 
-    // 터미널에 포커스를 둔 채 켬 = 포커스 풀림. 카메라 모드는 카드 안 클릭을 가져가므로 켜진 동안 터미널을 눌러도 포커스가 안 생기고 글자도 터미널에 안 들어감
+    // 터미널에 포커스를 둔 채 켬 = 포커스 풀림. 이동 모드는 카드 안 클릭을 가져가므로 켜진 동안 터미널을 눌러도 포커스가 안 생기고 글자도 터미널에 안 들어감
     await goBoard()
     await pickTerm()
     const focusPre = await focusInfo(), selPre = await selectedItems()
@@ -970,8 +973,8 @@ async function gG() {
     await page.keyboard.type('qzcamq')
     await sleep(600)
     const leaked = (await termState(page, S.uid)).lines.some((l) => l.includes('qzcamq'))
-    await check('G8 터미널에 포커스를 두고 카메라 모드를 켜면 포커스가 풀림(body)·고른 카드도', isTerm(focusPre) && onlyTerm(selPre) && isBody(focus1) && !sel1.length && (await camUi()).pill, { before: focusPre, after: focus1, selected: [selPre, sel1] })
-    await check('(추가) G8 켜진 동안 끌기·터미널 클릭해도 포커스 안 생김(카드 안 클릭은 카메라 모드가 가져감), 글자도 터미널에 안 들어감', isBody(focus2) && !leaked, { focus: [focus1, focus2], leaked })
+    await check('G8 터미널에 포커스를 두고 이동 모드를 켜면 포커스가 풀림(body)·고른 카드도', isTerm(focusPre) && onlyTerm(selPre) && isBody(focus1) && !sel1.length && (await camUi()).pill, { before: focusPre, after: focus1, selected: [selPre, sel1] })
+    await check('(추가) G8 켜진 동안 끌기·터미널 클릭해도 포커스 안 생김(카드 안 클릭은 이동 모드가 가져감), 글자도 터미널에 안 들어감', isBody(focus2) && !leaked, { focus: [focus1, focus2], leaked })
     await page.keyboard.press('Escape')
     await sleep(500)
     const ui = await camUi(), focus3 = await focusInfo(), sel3 = await selectedItems()
@@ -981,19 +984,17 @@ async function gG() {
     const typedOff = (await termState(page, S.uid)).lines.some((l) => l.includes('qzoffq'))
     await check('(추가) G8 꺼진 뒤 친 글자는 터미널에 안 들어감', !typedOff, { typedOff })
 
-    // 모드 안에서 터미널에 직접 포커스(프로그램) = textarea라 Esc는 터미널로 가고 모드 그대로
+    // 모드 안에서 터미널에 직접 포커스(프로그램) = 위치 판이 닫힘 = 이동 모드 끝(한글 조합은 keydown 없이 들어가 막을 수 없음)
     await goBoard()
     await camOn()
     await focusTerm()
-    const focus4 = await focusInfo()
-    await page.keyboard.press('Escape')
     await sleep(500)
+    const focus4 = await focusInfo()
     const ui4 = await camUi()
-    await check('G8 모드 안에서 터미널에 포커스를 주면 Esc로 안 꺼짐(그 칸이 받음)', isTerm(focus4) && ui4.pill && ui4.frame, { focus: focus4, ui: ui4 })
-    await page.keyboard.press('Control+c') // 셸의 Esc 대기 상태를 풂
+    await check('G8 모드 안에서 터미널에 포커스를 주면 이동 모드 끝(알약·테두리·판 없음) + 포커스는 터미널 그대로', isTerm(focus4) && !ui4.pill && !ui4.frame && !ui4.panel, { focus: focus4, ui: ui4 })
 
     // 터미널에 입력하던 중 모드를 켬: 알약 단추·바탕 메뉴 둘 다 포커스 body (작업K, 위 info 2줄이던 것)
-    for (const [how, enter] of [['카메라 단추', () => page.locator('[data-cam-toggle]').click()], ['바탕 메뉴', () => menuPick('카메라 모드')]]) {
+    for (const [how, enter] of [['알약 [이동] 단추', () => page.locator('[data-cam-toggle]').click()], ['바탕 메뉴', () => menuPick('이동 모드')]]) {
       await goBoard()
       await focusTerm()
       await enter()
@@ -1108,7 +1109,7 @@ async function gG() {
       await sleep(900)
       const rows = await tp.locator('[data-row]').allTextContents()
       await send('touchCancel')
-      await check('(추가) G9 터치: 터미널 위 길게 누르기 = 탁자 메뉴("카메라 모드 끝내기")', rows.some((r) => r.includes('카메라 모드 끝내기')), { rows })
+      await check('(추가) G9 터치: 터미널 위 길게 누르기 = 탁자 메뉴("이동 모드 끝내기")', rows.some((r) => r.includes('이동 모드 끝내기')), { rows })
 
       // 카드 안 단추 탭도 아무 일 없어야 함(새 카드가 생기면 지워 뒤 항목에 남기지 않음)
       await sub('(추가) G9 터치 단추', async () => {
@@ -1133,7 +1134,8 @@ async function gG() {
   await gAlt()
 }
 
-// ---- GA. Alt 누르는 동안 카메라 모드 / GB. 손질(포커스·click 먹기·360px) ----
+// ---- GA. Alt 누르는 동안 간이 이동 모드 / GB. 손질(포커스·click 먹기·360px) ----
+// Alt만 0.2초 안에 눌렀다 뗀 탭이 0.35초 안에 두 번이면 이동 모드가 전환됨(CM2a) -> 그럴 뜻이 아닌 Alt 누름 사이는 0.5초 이상 띄움
 const MODS = ['Alt', 'Control', 'Shift', 'Meta']
 const releaseMods = async (p = page) => {
   for (const k of MODS) await p.keyboard.up(k).catch(() => {})
@@ -1157,7 +1159,7 @@ const altUi = async (p = page) => ({
     gauge: document.querySelector('[data-hold-gauge]')?.getAttribute('data-hold-to') ?? null, // 작업E(12-06): Alt를 0.2초 넘게 누르면 알약 대신 게이지(to = 갈 모드)
   }))),
 })
-const altOff = (u) => !u.pill && !u.frame && !u.host && !u.gauge
+const altOff = (u) => !u.pill && !u.frame && !u.panel && !u.host && !u.gauge
 // 알약·안내가 한 번이라도 나타났는지 + Alt 누름·뗌 시각(쪽 안 시계)
 const watchAltUi = (p = page) =>
   p.evaluate(() => {
@@ -1224,7 +1226,7 @@ async function gAlt() {
     const k2 = await drag(page, await termPoint(), { x: 100, y: 0 })
     await sleep(900)
     const plain = await termState(page, S.uid), sel2 = await selectedItems()
-    await check('GA1 Alt를 뗀 뒤 같은 끌기 = 카메라 모드 아님(탁자 그대로·글자 선택·터미널 카드 고름)', altOff(off) && sameCam(k1, k2) && plain.hasSel && fmt(sel2) === fmt([String(S.term)]), { ui: off, moved: delta(k1, k2), sel: plain.sel, selected: sel2 })
+    await check('GA1 Alt를 뗀 뒤 같은 끌기 = 간이 이동 모드 아님(탁자 그대로·글자 선택·터미널 카드 고름)', altOff(off) && sameCam(k1, k2) && plain.hasSel && fmt(sel2) === fmt([String(S.term)]), { ui: off, moved: delta(k1, k2), sel: plain.sel, selected: sel2 })
 
     await goBoard()
     const m0 = await settleCam(page)
@@ -1278,17 +1280,17 @@ async function gAlt() {
     await check('GA2 0.8초 전에 떼면 게이지·모드 없음(취소)', altOff(off), off)
     await sleep(900)
     check0 = await altUi()
-    await check('(추가) GA2 뗀 뒤 0.9초가 지나도 카메라 모드 안 켜짐(타이머 없음)', altOff(check0), check0)
+    await check('(추가) GA2 뗀 뒤 0.9초가 지나도 이동 모드 안 켜짐(타이머 없음)', altOff(check0), check0)
     await page.keyboard.down('Alt')
     await sleep(950)
     const fired = await altUi()
     await page.keyboard.up('Alt')
     await sleep(250)
     const kept = await altUi()
-    await check('(추가) GA2 0.95초 누름 = 카메라 모드 켜짐(알약·파란 테두리, 일시 모드 아님), 떼도 그대로', fired.pill && fired.frame && !fired.altFrame && !fired.gauge && kept.pill && kept.frame, { fired, kept })
+    await check('(추가) GA2 0.95초 누름 = 이동 모드 켜짐(알약·파란 테두리·위치 판, 일시 모드 아님), 떼도 그대로', fired.pill && fired.frame && fired.panel && !fired.altFrame && !fired.gauge && kept.pill && kept.frame && kept.panel, { fired, kept })
     await page.locator('[data-cam-pill] [data-cam-toggle]').click()
     await sleep(200)
-    // 누른 채 마우스 = 일시 카메라 모드(알약 + data-cam-alt 테두리, 안내 없음), 떼면 끝
+    // 누른 채 마우스 = 간이 이동 모드(알약 + data-cam-alt 테두리, 판·안내 없음), 떼면 끝
     await watchAltUi()
     const bgp = await bgPoint()
     await page.mouse.move(bgp.x, bgp.y)
@@ -1301,7 +1303,7 @@ async function gAlt() {
     await page.keyboard.up('Alt')
     await sleep(250)
     const tOff = await altUi()
-    await check('GA2 Alt를 누른 채 마우스 = 게이지 없이 알약 + [data-cam-frame][data-cam-alt], 안내 없음', temp.pill && temp.altFrame && !temp.hint && !temp.gauge && tseen.gauge === 0, { ui: temp, seen: tseen })
+    await check('GA2 Alt를 누른 채 마우스 = 게이지 없이 알약 + [data-cam-frame][data-cam-alt], 위치 판·안내 없음', temp.pill && temp.altFrame && !temp.panel && !temp.hint && !temp.gauge && tseen.gauge === 0, { ui: temp, seen: tseen })
     await check('GA2 그때 Alt를 떼면 알약·테두리 둘 다 없음(일시 모드는 끝)', altOff(tOff), tOff)
   })
 
@@ -1334,7 +1336,7 @@ async function gAlt() {
       await sleep(150)
       await check(`GA3 ${name}: Alt 뗀 뒤 다시 Alt+마우스 = [이전] disabled(기록 버림)`, altOff(off) && again.pill && again.back === false && sameCam(k1, k2), { off, back: again.back, camKept: sameCam(k1, k2) })
       await camOn()
-      await check(`GA3 ${name}: 단추로 다시 모드 켬 = [data-cam-back] disabled`, (await camUi()).back === false, await camUi())
+      await check(`GA3 ${name}: 단추로 다시 이동 모드 켬 = [data-cam-back] disabled`, (await camUi()).back === false, await camUi())
     }
   })
 
@@ -1403,11 +1405,8 @@ async function gAlt() {
       const ui = await altUi(), seen = await altSeen()
       await releaseMods()
       await sleep(150)
-      // 작업Q(2026-12-08): Ctrl+Alt 함께 = 위치 판 게이지(to = spot), 0.8초 전에 떼면 판은 안 열림
-      const spot = keys.includes('Control') && keys.includes('Alt')
-      const panels = await page.locator('[data-spot-panel]').count()
-      const ok = spot ? altOff({ ...ui, gauge: null }) && ui.gauge === 'spot' && panels === 0 : altOff(ui)
-      await check(`${tag} ${name} = 알약 안 보임·카메라 규칙 아님${spot ? '(위치 판 게이지만, 일찍 떼면 판 없음)' : ''}`, seen.pill === 0 && ok, { pillSeen: seen.pill, ui, panels })
+      // Ctrl+Alt는 아무것도 아님(위치 판 게이지 없앰, 12-09)
+      await check(`${tag} ${name} = 알약·게이지·위치 판 안 보임·카메라 규칙 아님`, seen.pill === 0 && altOff(ui), { pillSeen: seen.pill, ui })
     }
     await page.keyboard.down('Alt')
     await sleep(350)
@@ -1424,12 +1423,16 @@ async function gAlt() {
     await page.keyboard.press('Control+Alt+ArrowRight')
     await sleep(900)
     const s1 = await selectedItems()
-    await check('(추가) GA5 Ctrl+Alt+오른쪽 화살표 = 옆 카드 고름 그대로', fmt(s0) === fmt([String(S.term)]) && fmt(s1) === fmt([String(S.dir)]), { selected: [s0, s1] })
+    await check('(추가) GA5 Ctrl+Alt+오른쪽 화살표 = 아무 일 없음(고른 카드 그대로)', fmt(s0) === fmt([String(S.term)]) && fmt(s1) === fmt(s0), { selected: [s0, s1] })
+    await altKey(page, 'ArrowRight')
+    await sleep(900)
+    const s2 = await selectedItems()
+    await check('(추가) GA5 Alt 0.25초 뒤 오른쪽 화살표 = 옆 카드 고름(터미널 안에서도)', fmt(s2) === fmt([String(S.dir)]), { selected: [s1, s2] })
   })
 
   await subAlt('GA6', async () => {
     await goBoard()
-    await menuPick('카메라 모드')
+    await menuPick('이동 모드')
     const on = await altUi()
     await page.keyboard.down('Alt')
     await sleep(350)
@@ -1439,12 +1442,14 @@ async function gAlt() {
     const after = await altUi()
     // 작업E(12-06): 켠 모드에서 Alt를 0.2초 넘게 누르면 알약 자리에 끄기 게이지(to = normal)가 잠깐 뜸. 0.8초 전에 떼면 알약 그대로
     await check('GA6 메뉴로 켠 모드에서 Alt 0.35초 눌렀다 뗌 = 게이지(끄기)가 잠깐 뜨고 뗀 뒤 알약 그대로', on.pill && held.gauge === 'normal' && !held.altFrame && after.pill && after.frame && after.host && !after.altFrame && !after.gauge, { on: on.pill, held, after })
+    await sleep(500) // 두 번 누름(CM2a)으로 안 읽히게
     await altTap(40)
-    await check('(추가) GA6 짧게 눌렀다 떼도 그대로', (await altUi()).pill, await altUi())
+    await check('(추가) GA6 짧게 눌렀다 떼도 그대로', (await altUi()).pill && (await altUi()).panel, await altUi())
     await dblDrag(await bgPoint(), AREA_D)
     await page.locator('[data-cam-area]').click()
     await sleep(100)
     const b0 = await camUi()
+    await sleep(500)
     await altTap(350)
     const b1 = await camUi()
     await check('(추가) GA6 켠 모드의 [이전] 기록·[영역] 눌림 = Alt를 떼도 그대로', b0.back === true && b1.back === true && b0.armed === 'true' && b1.armed === 'true', { before: b0, after: b1 })
@@ -1461,6 +1466,7 @@ async function gAlt() {
     await page.keyboard.up('Alt')
     await sleep(100)
     await check('GA7 Alt 누른 채 창 blur(흉내: window blur 사건) = 꺼짐', on.gauge === 'cam' && altOff(off), { on: on.gauge, after: off })
+    await sleep(500)
     await watchAltUi()
     await page.keyboard.down('Alt')
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
@@ -1468,6 +1474,7 @@ async function gAlt() {
     const quick = await altUi(), seen = await altSeen()
     await page.keyboard.up('Alt')
     await check('(추가) GA7 0.2초 전에 blur = 게이지·알약이 뒤늦게 안 뜸', seen.pill === 0 && seen.gauge === 0 && altOff(quick), { pillSeen: seen.pill, gaugeSeen: seen.gauge, ui: quick })
+    await sleep(500)
     await page.keyboard.down('Alt')
     await sleep(350)
     const on2 = await altUi()
@@ -1498,6 +1505,7 @@ async function gAlt() {
     const body = await log()
     await focusTerm()
     const f0 = await focusInfo(), t0 = await termState(page, S.uid)
+    await sleep(500)
     await altTap(350)
     const term = await log(), f1 = await focusInfo(), t1 = await termState(page, S.uid)
     const both = (l) => l.length === 2 && l[0].type === 'keydown' && l[1].type === 'keyup' && l.every((e) => e.prevented)
@@ -1534,6 +1542,7 @@ async function gAlt() {
     const term = await right()
     await check('GA9 오른쪽 Alt(AltRight) 0.4초 = 알약·게이지 안 보임·카메라 규칙 아님·defaultPrevented false(포커스 body·터미널)', ignored(body) && ignored(term), { body, term })
     await page.evaluate(() => document.activeElement?.blur())
+    await sleep(500)
     await page.keyboard.down('Alt')
     await sleep(350)
     const on = await altUi()
@@ -1577,6 +1586,7 @@ async function gAlt() {
       await check('GA10 그 상태의 마우스 = 카메라 규칙 아님(터미널 끌기 = 카드 고름, 두 번 누르고 옆 끌기 = 영역 없음)', fmt(sel0) === fmt([String(S.dir)]) && fmt(sel1) === fmt([String(S.term)]) && area === 0 && altOff(still), { selected: [sel0, sel1], areaSeen: area, altDragMoved: delta(k0, k1), dblDragMoved: delta(k1, k2), ui: still })
       // (추가) 같은 설정이라도 포커스가 그 터미널 밖이면 받음
       await page.evaluate(() => document.activeElement?.blur())
+      await sleep(500)
       await page.keyboard.down('Alt')
       await sleep(350)
       const out = await altUi()
@@ -1629,7 +1639,7 @@ async function gAlt() {
     await check('GA11 Alt를 뗐다 다시 누르면 다시 시작(게이지)', altOff(released) && again.gauge === 'cam' && again.host, { released, again })
     // (추가) 메뉴로 켠 모드에서 Alt 누른 채 X
     await goBoard()
-    await menuPick('카메라 모드')
+    await menuPick('이동 모드')
     await page.keyboard.down('Alt')
     await sleep(60)
     const bg1 = await bgPoint()
@@ -1657,15 +1667,15 @@ async function gAlt() {
     await page.locator('[data-cam-toggle]').click()
     await sleep(500)
     const f2 = await focusInfo(), ui = await camUi()
-    await check('GB1 터미널 -> 바탕 클릭(body) -> 알약 카메라 단추 = 포커스 body 유지', f0.tag === 'TEXTAREA' && f1.tag === 'BODY' && f2.tag === 'BODY' && ui.pill, { focus: [f0.tag, f1.tag, f2.tag] })
+    await check('GB1 터미널 -> 바탕 클릭(body) -> 알약 [이동] 단추 = 포커스 body 유지', f0.tag === 'TEXTAREA' && f1.tag === 'BODY' && f2.tag === 'BODY' && ui.pill, { focus: [f0.tag, f1.tag, f2.tag] })
     await goBoard()
     await focusTerm()
     const g0 = await focusInfo()
-    await menuPick('카메라 모드')
+    await menuPick('이동 모드')
     await sleep(300)
     const g1 = await focusInfo()
     // 작업K·MF1(모드 포커스): 모드에 들어가면 포커스를 풀고, PC는 나올 때도 안 되돌림
-    await check('GB1 터미널 -> 바탕 오른쪽 클릭 메뉴 "카메라 모드" = 포커스 body(풀림, 작업K)', g0.item === String(S.term) && g1.tag === 'BODY' && (await camUi()).pill, { focus: [g0, g1] })
+    await check('GB1 터미널 -> 바탕 오른쪽 클릭 메뉴 "이동 모드" = 포커스 body(풀림, 작업K)', g0.item === String(S.term) && g1.tag === 'BODY' && (await camUi()).pill, { focus: [g0, g1] })
     await goBoard()
     await focusTerm()
     await page.locator('[data-cam-toggle]').click()
@@ -1785,7 +1795,7 @@ async function gAlt() {
         })
         await shot(m, `alt-phone-${w}-cam`)
         const okL = w === 360 ? g.gapL > 1 : g.gapL >= 0
-        await check(`${w === 360 ? '' : '(추가) '}GB3 폭 ${w} 카메라 알약: 왼쪽 틈 ${w === 360 ? '> 1px' : '>= 0'}·오른쪽 틈 >= 0·잘림 없음`, okL && g.gapR >= 0 && !g.clipped, g)
+        await check(`${w === 360 ? '' : '(추가) '}GB3 폭 ${w} 이동 모드 알약: 왼쪽 틈 ${w === 360 ? '> 1px' : '>= 0'}·오른쪽 틈 >= 0·잘림 없음`, okL && g.gapR >= 0 && !g.clipped, g)
       }
     } finally {
       await ctx.close()
@@ -1903,7 +1913,7 @@ async function gH() {
     await check('(추가) H4 축소 지도(카메라를 움직여 띄움)가 계정 알약을 덮지 않음', !!g.map && g.account.top - (900 - g.map.bottom) >= 0, { shown: !!g.map, mapBottomEdge: g.map && 900 - g.map.bottom, accountTop: g.account.top })
     await camOn()
     const g2 = await geom(page)
-    await check('(추가) H4 카메라 알약도 아래 8px', near(g2.zoom.bottom, 8, 1), { bottom: g2.zoom.bottom, h: g2.zoom.h })
+    await check('(추가) H4 이동 모드 알약도 아래 8px', near(g2.zoom.bottom, 8, 1), { bottom: g2.zoom.bottom, h: g2.zoom.h })
 
     // 참고: 폰 폭에서 가운데 알약과 양끝 알약
     const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, storageState: await context.storageState() })
@@ -1915,8 +1925,8 @@ async function gH() {
         await m.goto(`${BASE}/b/${S.hash}?cam=0,0,1`)
         await m.waitForSelector('[data-zoom-seg]')
         await sleep(800)
-        for (const mode of ['평소', '카메라']) {
-          if (mode === '카메라') await camOn(m, true)
+        for (const mode of ['평소', '이동 모드']) {
+          if (mode === '이동 모드') await camOn(m, true)
           const q = await geom(m)
           const gapL = q.zoom.x0 - q.board.x1, gapR = q.account.x0 - q.zoom.x1
           info(`폰 폭 ${w} ${mode} 알약: 가운데 ${Math.round(q.zoom.x0)}~${Math.round(q.zoom.x1)}, 왼쪽 알약과 틈 ${Math.round(gapL)}px, 오른쪽 알약과 틈 ${Math.round(gapR)}px`)
@@ -2277,12 +2287,19 @@ async function gI() {
     // 끄는 동안 마우스가 축소 지도 위(가장자리 밀기 띠 밖)에 가도 카메라는 그대로여야 함
     await sub('I-map', async () => {
       // ok = 지도가 뜬 채 포인터가 그 위에서 움직였고 카메라가 그대로. 지도가 안 떴거나 지나기 전에 숨으면 실패
-      const overMap = async (start) => {
+      // alt = 간이 이동 모드(Alt 누른 채 두 번 누르고 옆 끌기 = 영역). 이동 모드에는 위치 판이 있어 미니맵이 안 뜸
+      const overMap = async (start, { alt = false } = {}) => {
         const shown = await peekMap()
         if (!shown) return { ok: false, shown: false }
         const m = at(shown), end = { x: m.x + 12, y: m.y + 8 }
         const k0 = await camOf(page)
         await page.mouse.move(start.x, start.y)
+        if (alt) {
+          await page.keyboard.down('Alt')
+          await page.mouse.down()
+          await page.mouse.up()
+          await sleep(60)
+        }
         await page.mouse.down()
         await slide(start, m)
         await page.mouse.move(end.x, end.y, { steps: 3 })
@@ -2297,6 +2314,7 @@ async function gI() {
       const end = async () => {
         await page.keyboard.press('Escape')
         await page.mouse.up()
+        await page.keyboard.up('Alt')
         await sleep(500)
       }
       const got = {}
@@ -2311,9 +2329,10 @@ async function gI() {
       await resetDir()
       await goBoard()
       await camOn()
-      await page.locator('[data-cam-area]').click()
-      await sleep(200)
-      got.area = await overMap({ x: 300, y: 300 })
+      const inMode = await peekMap()
+      await check('(추가) I-map 이동 모드(위치 판)에서는 카메라가 움직여도 PC 미니맵이 안 뜸', inMode === null, { map: inMode, ui: await camUi() })
+      await goBoard()
+      got.area = await overMap({ x: 300, y: 300 }, { alt: true })
       await end()
       await check('(추가) I-map 카드 끌기·크기 조절·영역 그리기 중 축소 지도 위를 지나도 카메라 그대로', Object.values(got).every((v) => v.ok), got)
       await goBoard()
@@ -2457,7 +2476,7 @@ async function gI() {
 }
 
 
-// ---- J. 맞춤 여백(작업H) ----
+// ---- J. 맞춤 여백(작업H)·머리 띠 두 번(HD1) ----
 // 새 카드 = 폴더 카드(새 폴더 노드). 시험 끝에 탁자·노드째 지움
 async function jCard(name, rect) {
   const node = (await must('POST', '/nodes', { kind: 'FOLDER', name, parentId: S.folder })).id
@@ -2485,9 +2504,9 @@ async function dblClickAt(p) {
 async function gJ() {
   const J = {}
   await sub('J0', async () => {
-    J.wide = await jCard('f6j-wide', { x: 2000, y: 48, w: 800, h: 304 }) // 가로 800: 배율 (1400 - 24) / 800 = 172%, 세로 523px
-    J.small = await jCard('f6j-small', { x: 2000, y: 480, w: 480, h: 304 }) // 가로 480: 200% 상한, 세로 608px
-    J.tall = await jCard('f6j-tall', { x: 3000, y: 48, w: 480, h: 1200 }) // 세로로 넘침
+    J.wide = await jCard('f6j-wide', { x: 2000, y: 48, w: 800, h: 304 }) // 100%로 다 들어감
+    J.small = await jCard('f6j-small', { x: 2000, y: 480, w: 480, h: 304 }) // 100%로 다 들어감(확대 안 함)
+    J.tall = await jCard('f6j-tall', { x: 3000, y: 48, w: 480, h: 1200 }) // 100%면 세로가 안 들어감
     J.up = await jCard('f6j-up', { x: 300, y: -900, w: 480, h: 304 }) // 화면 위로 넘침(cam 0,0,1)
     J.down = await jCard('f6j-down', { x: 300, y: 1200, w: 480, h: 304 }) // 화면 아래로 넘침
     J.vis = await jCard('f6j-vis', { x: 1050, y: 10, w: 288, h: 240 }) // 위가 화면 10px = 0~24px 사이, 다 보임
@@ -2529,43 +2548,34 @@ async function gJ() {
     await check('(추가) J2 배율 = 맞춤 식(1%)', near(k1.s, f.wantScale, f.wantScale * 0.01), { s: k1.s, want: f.wantScale })
   })
 
-  // 머리 띠 두 번 누르기: 카드 화면 상자를 재서 비교
-  const fitWidthCheck = async (name, c, { overflow }) => {
+  // 머리 띠 두 번 누르기(HD1): 카드 화면 상자를 재서 비교
+  const headFitCheck = async (name, c, { shrink }) => {
     const { h } = await fitStart(`${Math.round(100 - c.x * 0.6)},0,0.6`) // 카드 머리 띠가 화면 안(왼쪽에서 100px)
     const p = await headBlank(c.id)
     const k1 = await dblClickAt(p)
     const b = await box(page, item(c.id))
-    const want = Math.min(2, (h.width - 24) / c.w)
-    const top = b.y - h.y, left = b.x - h.x, right = h.x + h.width - (b.x + b.width)
-    const sideOk = near(want, 2, 0.001) ? near(left, right, 2) : near(left, 12, 2) && near(right, 12, 2)
-    const tallNow = b.height > h.height
+    const want = shrink ? (h.height - 32) / c.h : 1
+    const f = fitCenter(h, b, k1.s)
     await shot(page, `fit-${name.split(' ')[0]}`)
-    await check(`${name}: 머리 띠 두 번 누르기 = 카드 위 화면 0px(2px)`, Math.abs(top) <= 2, { top, boxH: b.height, hostH: h.height })
-    await check(`${name}: 배율 = min(200%, (폭 - 24) / 카드 폭)(1%), ${near(want, 2, 0.001) ? '200% 상한이라 가로 가운데' : '옆 12px'}`, near(k1.s, want, want * 0.01) && sideOk, { s: k1.s, want, left, right })
-    await check(`(추가) ${name}: 세로 ${overflow ? '넘침' : '다 들어감'} 전제`, tallNow === overflow, { boxH: b.height, hostH: h.height })
+    await check(`${name}: 배율 ${shrink ? '= (높이 - 32) / 카드 높이' : '100%'}(0.5%)`, near(k1.s, want, 0.005), { s: k1.s, want, boxH: b.height, hostH: h.height })
+    await check(`${name}: 아래 32px 뺀 화면 가운데(3px), 전체가 화면 안`, f.ok && b.y >= h.y - 1 && b.y + b.height <= h.y + h.height - 32 + 1, { off: f.off, top: b.y - h.y, bottom: h.y + h.height - b.y - b.height })
   }
   await sub('J3', async () => {
-    await fitWidthCheck('J3a 작은 카드(480폭, 200% 상한)', J.small, { overflow: false })
-    await fitWidthCheck('J3b 작은 카드(800폭, 옆 12)', J.wide, { overflow: false })
+    await headFitCheck('J3a 작은 카드(480x304)', J.small, { shrink: false })
+    await headFitCheck('J3b 넓은 카드(800x304)', J.wide, { shrink: false })
   })
   await sub('J4', async () => {
-    await fitWidthCheck('J4 세로로 넘치는 카드', J.tall, { overflow: true })
+    await headFitCheck('J4 세로가 안 들어가는 카드(480x1200)', J.tall, { shrink: true })
   })
 
-  // J5 Ctrl+Alt+숫자: 모아 보기 목록 번호는 목록 카드에서 읽음
+  // J5 이동 모드 숫자: n번째 카드를 화면 가운데로(배율 그대로, 안 고름). 모아 보기 목록 번호는 목록 카드에서 읽음
   await sub('J5', async () => {
     const digitOf = async (c) => {
       const root = (await must('GET', `/boards/${S.hash}`)).cards.find((x) => x.kind === 'root')
       const rows = await page.$$eval(`${item(root.id)} button:not([data-tab])`, (bs) => bs.map((b) => ({ n: b.querySelector('span')?.textContent ?? '', text: b.textContent ?? '' })))
       return { n: rows.find((r) => r.text.includes(c.name))?.n, rows }
     }
-    const press = async (n) => {
-      await page.keyboard.press(`Control+Alt+Digit${n}`)
-      await sleep(350)
-      return settleCam(page)
-    }
-    const { h, k0 } = await fitStart()
-    await page.evaluate(() => document.activeElement?.blur())
+    await fitStart()
     const dg = {}
     for (const key of ['up', 'down', 'vis']) dg[key] = (await digitOf(J[key])).n
     info(`목록 번호: ${fmt(dg)}`)
@@ -2573,28 +2583,54 @@ async function gJ() {
       await check('J5 (준비) 목록 카드에서 시험 카드 번호를 읽음', false, await digitOf(J.up))
       return
     }
-    const sel = async () => fmt(await selectedItems())
-    // 위로 넘친 카드
-    let k = await press(dg.up)
-    let b = await box(page, item(J.up.id))
-    await check('J5 Ctrl+Alt+숫자 = 위로 넘친 카드: 카드 위 화면 0px(2px)·배율 그대로', near(b.y - h.y, 0, 2) && near(k.s, k0.s, 0.001) && (await sel()) === fmt([String(J.up.id)]), { top: b.y - h.y, s: [k0.s, k.s], sel: await sel() })
-    await check('(추가) J5 위로 넘친 카드: 가로는 그대로(이미 보임)', near(k.tx, k0.tx, 0.6), { tx: [k0.tx, k.tx] })
-    // 아래로 넘친 카드
-    await fitStart()
-    await page.evaluate(() => document.activeElement?.blur())
-    k = await press(dg.down)
-    b = await box(page, item(J.down.id))
-    await check('J5 Ctrl+Alt+숫자 = 아래로 넘친 카드: 카드 아래 = 화면 아래에서 24px(2px)·배율 그대로', near(h.y + h.height - (b.y + b.height), 24, 2) && near(k.s, k0.s, 0.001), { bottomGap: h.y + h.height - (b.y + b.height), s: [k0.s, k.s] })
-    // 이미 다 보이는 카드(위가 10px)
-    const k00 = (await fitStart()).k0
-    await page.evaluate(() => document.activeElement?.blur())
-    const bv0 = await box(page, item(J.vis.id))
-    k = await press(dg.vis)
-    const bv1 = await box(page, item(J.vis.id))
-    await check('J5 Ctrl+Alt+숫자 = 이미 다 보이는 카드(위 10px, 0~24px 사이): 카메라 그대로', sameCam(k00, k) && near(bv0.y, bv1.y, 0.5) && near(bv0.y - h.y, 10, 2) && (await sel()) === fmt([String(J.vis.id)]), { top: [bv0.y - h.y, bv1.y - h.y], cam: [k00, k], sel: await sel() })
+    for (const key of ['up', 'down', 'vis']) {
+      const { h, k0 } = await fitStart()
+      await camOn()
+      await page.keyboard.press(`Digit${dg[key]}`)
+      await sleep(350)
+      const k = await settleCam(page)
+      const b = await box(page, item(J[key].id))
+      const off = { x: b.x + b.width / 2 - (h.x + h.width / 2), y: b.y + b.height / 2 - (h.y + h.height / 2) }
+      const picked = await selectedItems(), ui = await camUi()
+      await check(`J5 이동 모드 숫자(${key}) = 그 카드가 화면 가운데(3px)·배율 그대로·안 고름·모드 유지`, Math.abs(off.x) <= 3 && Math.abs(off.y) <= 3 && near(k.s, k0.s, 0.001) && !picked.length && ui.pill && ui.panel, { off, s: [k0.s, k.s], selected: picked, ui })
+    }
   })
 
-  // J6 전체 보기·위치 판 [전체](작업Q: 사용자 탁자는 알약 [전체] 자리가 [위치]) = 그전과 같음(사방 여백이 12px보다 큼)
+  // J5b 간이 Alt+화살표: 고르면서 화면 밖일 때만 보이는 만큼(위 0·아래 24), 배율 그대로(작업H). 출발 카드를 눌러 두고 방향을 줌
+  await sub('J5b', async () => {
+    const sel = async () => fmt(await selectedItems())
+    const from = async (click) => {
+      const r = await fitStart()
+      await page.mouse.click(...Object.values(await click()))
+      await sleep(500)
+      await page.evaluate(() => document.activeElement?.blur())
+      return { ...r, k0: await settleCam(page) }
+    }
+    const go = async (key) => {
+      await altKey(page, key)
+      await sleep(350)
+      return settleCam(page)
+    }
+    // 위로 넘친 카드: 터미널에서 위
+    let { h, k0 } = await from(termPoint)
+    let k = await go('ArrowUp')
+    let b = await box(page, item(J.up.id))
+    await check('J5b Alt+↑ = 위로 넘친 카드를 고름: 카드 위 화면 0px(2px)·배율 그대로', near(b.y - h.y, 0, 2) && near(k.s, k0.s, 0.001) && (await sel()) === fmt([String(J.up.id)]), { top: b.y - h.y, s: [k0.s, k.s], sel: await sel() })
+    await check('(추가) J5b 위로 넘친 카드: 가로는 그대로(이미 보임)', near(k.tx, k0.tx, 0.6), { tx: [k0.tx, k.tx] })
+    // 아래로 넘친 카드: 터미널에서 아래
+    ;({ h, k0 } = await from(termPoint))
+    k = await go('ArrowDown')
+    b = await box(page, item(J.down.id))
+    await check('J5b Alt+↓ = 아래로 넘친 카드를 고름: 카드 아래 = 화면 아래에서 24px(2px)·배율 그대로', near(h.y + h.height - (b.y + b.height), 24, 2) && near(k.s, k0.s, 0.001) && (await sel()) === fmt([String(J.down.id)]), { bottomGap: h.y + h.height - (b.y + b.height), s: [k0.s, k.s], sel: await sel() })
+    // 이미 다 보이는 카드(위가 10px): 폴더 카드(아래쪽 빈 몸통)에서 오른쪽
+    ;({ h, k0 } = await from(() => dirBody()))
+    const bv0 = await box(page, item(J.vis.id))
+    k = await go('ArrowRight')
+    const bv1 = await box(page, item(J.vis.id))
+    await check('J5b Alt+→ = 이미 다 보이는 카드(위 10px, 0~24px 사이)를 고름: 카메라 그대로', sameCam(k0, k) && near(bv0.y, bv1.y, 0.5) && near(bv0.y - h.y, 10, 2) && (await sel()) === fmt([String(J.vis.id)]), { top: [bv0.y - h.y, bv1.y - h.y], cam: [k0, k], sel: await sel() })
+  })
+
+  // J6 전체 보기·위치 판 [전체](사용자 탁자 알약에는 [전체] 없음, 이동 모드 판 안에만) = 그전과 같음(사방 여백이 12px보다 큼)
   await sub('J6', async () => {
     // 지금 탁자는 목록 카드가 5000,5000이라 전체 보기가 최소 배율(20%)에 걸림 -> 시험 카드를 지우고 목록 카드를 가까이 옮겨 걸리지 않게 함
     for (const c of Object.values(J)) if (c.id) await api('DELETE', `/cards/${c.id}`)
@@ -2615,7 +2651,7 @@ async function gJ() {
     const m1 = await margins(k1, h)
     await check('J6 메뉴 "전체 보기" = 카메라 바뀜·사방 여백이 12px보다 큼(위 0 아님)', !sameCam(k0, k1) && all(m1), m1)
     await fitStart('0,0,1')
-    await page.locator('[data-spot-btn]').click()
+    await camOn()
     await page.waitForSelector('[data-spot-panel]', { timeout: 5000 })
     await page.locator('[data-spot-fit]').click()
     await sleep(300)
@@ -2627,8 +2663,8 @@ async function gJ() {
 }
 
 // ---- K. 모드에 들어가면 포커스 해제(작업K, 2026-12-07 · MF1(모드 포커스) 2026-12-08, vault REF-camera-mode.md) ----
-// 규칙: 기본 -> 카메라·선택(알약 단추·메뉴·Alt 길게) = 포커스와 고른 카드(푸른 테두리)를 같이 풂 / 모드 -> 기본(Esc·끝내기 단추·메뉴) = PC는 아무것도 안 되돌림(카메라 그대로)
-//       Alt 짧게·누르는 동안 일시 모드 = 포커스 그대로 / 모드 안에서 다른 입력칸에 준 포커스 = 나올 때 그대로
+// 규칙: 기본 -> 이동·선택(알약 단추·메뉴·Alt 길게) = 포커스와 고른 카드(푸른 테두리)를 같이 풂 / 모드 -> 기본(Esc·끝내기 단추·메뉴) = PC는 아무것도 안 되돌림(카메라 그대로)
+//       Alt 짧게·누르는 동안 일시 모드 = 포커스 그대로 / 선택 모드 안에서 입력칸에 준 포커스 = 나올 때 그대로 / 이동 모드 안에서 입력칸·터미널에 포커스를 주면 이동 모드 끝(위치 판)
 // 고른 카드는 실제로 눌러야 생김(term.focus()만으로는 안 생김) -> pickTerm. 선택 모드 안의 테두리는 선택 모드에서 고른 것만 보여 줘서, 그 모드는 "끈 뒤" 검사가 판정
 // 폰(키보드 열린 채 들어감 등)은 f6-cam.mjs "작업K 폰"이 봄. 선택 모드 "두 번 탭 뒤 옆으로 끌기"는 첫 누름이 바탕을 눌러 포커스가 원래 풀리므로 포커스 시험 대상 아님
 const modeOf = (p = page) =>
@@ -2637,7 +2673,7 @@ const isTerm = (f) => f.tag === 'TEXTAREA' && f.item === String(S.term)
 const isBody = (f) => f.tag === 'BODY'
 const camBtn = () => page.locator('[data-cam-toggle]').click()
 const endBtn = (mode) => page.locator(`[data-${mode}-pill] [data-${mode}-toggle]`).click()
-const NAME = { cam: '카메라 모드', sel: '선택 모드' }
+const NAME = { cam: '이동 모드', sel: '선택 모드' }
 
 // 터미널을 실제로 누름 = 포커스 + 고른 카드
 async function pickTerm(p = page) {
@@ -2685,13 +2721,13 @@ async function gK() {
     '바탕 메뉴': (mode) => menuPick(`${NAME[mode]} 끝내기`),
   }
   await sub('K1', async () => {
-    await kRun('알약 카메라 단추 -> Esc', 'cam', camBtn, EXIT.Esc)
-    await kRun('알약 카메라 단추 -> 끝내기 단추', 'cam', camBtn, () => EXIT['끝내기 단추']('cam'))
-    await kRun('알약 카메라 단추 -> 바탕 메뉴 끝내기', 'cam', camBtn, () => EXIT['바탕 메뉴']('cam'))
+    await kRun('알약 [이동] 단추 -> Esc', 'cam', camBtn, EXIT.Esc)
+    await kRun('알약 [이동] 단추 -> 끝내기 단추', 'cam', camBtn, () => EXIT['끝내기 단추']('cam'))
+    await kRun('알약 [이동] 단추 -> 바탕 메뉴 끝내기', 'cam', camBtn, () => EXIT['바탕 메뉴']('cam'))
   })
   await sub('K2', async () => {
-    await kRun('바탕 메뉴 카메라 모드 -> Esc', 'cam', () => menuPick('카메라 모드'), EXIT.Esc)
-    await kRun('바탕 메뉴 카메라 모드 -> 끝내기 단추', 'cam', () => menuPick('카메라 모드'), () => EXIT['끝내기 단추']('cam'))
+    await kRun('바탕 메뉴 이동 모드 -> Esc', 'cam', () => menuPick('이동 모드'), EXIT.Esc)
+    await kRun('바탕 메뉴 이동 모드 -> 끝내기 단추', 'cam', () => menuPick('이동 모드'), () => EXIT['끝내기 단추']('cam'))
   })
   await sub('K3', async () => {
     await kRun('바탕 메뉴 선택 모드 -> Esc', 'sel', () => menuPick('선택 모드'), EXIT.Esc)
@@ -2699,7 +2735,7 @@ async function gK() {
     await kRun('바탕 메뉴 선택 모드 -> 바탕 메뉴 끝내기', 'sel', () => menuPick('선택 모드'), () => EXIT['바탕 메뉴']('sel'))
   })
 
-  // 카메라 <-> 선택으로 바로 바꿔도 그대로 풀려 있고, 기본으로 오면 PC는 안 되돌림
+  // 이동 <-> 선택으로 바로 바꿔도 그대로 풀려 있고, 기본으로 오면 PC는 안 되돌림
   await sub('K4', async () => {
     for (const [from, to, enter] of [['cam', 'sel', camBtn], ['sel', 'cam', () => menuPick('선택 모드')]]) {
       await goBoard()
@@ -2734,7 +2770,7 @@ async function gK() {
     let during
     await drag(page, await termPoint(), { x: 100, y: 0 }, { alt: true, during: async () => (during = { f: await focusInfo(), ui: await altUi(), s: await selectedItems() }) })
     const f2 = await focusInfo(), ui2 = await altUi(), s2 = await selectedItems()
-    await check('K5 터미널 포커스 + Alt 누른 채 끌기(일시 카메라 모드) = 끄는 동안·뗀 뒤 포커스·고른 카드 그대로', during.ui.pill && isTerm(during.f) && onlyTerm(during.s) && isTerm(f2) && onlyTerm(s2) && altOff(ui2), { during, after: { f2, s2, ui2 } })
+    await check('K5 터미널 포커스 + Alt 누른 채 끌기(간이 이동 모드) = 끄는 동안·뗀 뒤 포커스·고른 카드 그대로', during.ui.pill && isTerm(during.f) && onlyTerm(during.s) && isTerm(f2) && onlyTerm(s2) && altOff(ui2), { during, after: { f2, s2, ui2 } })
 
     await goBoard()
     await pickTerm()
@@ -2744,11 +2780,11 @@ async function gK() {
     await page.keyboard.up('Alt')
     await sleep(250)
     const kept = { f: await focusInfo(), m: await modeOf(), s: await selectedItems() }
-    await check('K5 터미널 포커스 + Alt 0.95초(게이지 다 참) = 카메라 모드 켜짐 + 포커스 풀림(body)·고른 카드 없음, 떼도 그대로', fired.m.cam && isBody(fired.f) && kept.m.cam && isBody(kept.f) && !kept.s.length, { fired, kept })
+    await check('K5 터미널 포커스 + Alt 0.95초(게이지 다 참) = 이동 모드 켜짐 + 포커스 풀림(body)·고른 카드 없음, 떼도 그대로', fired.m.cam && isBody(fired.f) && kept.m.cam && isBody(kept.f) && !kept.s.length, { fired, kept })
     await kOff('K5 그 모드에서 Esc', EXIT.Esc)
   })
 
-  // 모드 안에서 다른 입력칸에 포커스를 줌 -> 나올 때 그대로(터미널로 안 되돌림). 그 칸이 Esc를 받음
+  // 모드 안에서 입력칸에 포커스를 줌: 선택 모드 = 모드 그대로(그 칸이 Esc를 받음) / 이동 모드 = 판이 닫힘 = 모드 끝. 어느 쪽이든 포커스를 터미널로 안 되돌림
   await sub('K6', async () => {
     const mkInput = () =>
       page.evaluate(() => {
@@ -2758,37 +2794,41 @@ async function gK() {
         i.focus()
       })
     const inputFocused = () => page.evaluate(() => document.activeElement?.id === 'f6k-input')
-    for (const [mode, enter] of [['cam', camBtn], ['sel', () => menuPick('선택 모드')]]) {
-      await goBoard()
-      await pickTerm()
-      await enter()
-      await sleep(300)
-      await mkInput()
-      await sleep(100)
-      await page.keyboard.press('Escape')
-      await sleep(300)
-      const still = await modeOf(), keptInput = await inputFocused()
-      await check(`K6 ${NAME[mode]} 안에서 입력칸에 포커스 + Esc = 그 칸이 받아 모드 그대로`, still[mode] && keptInput, { still, keptInput })
-      await endBtn(mode)
-      await sleep(400)
-      const off = await modeOf(), f = await focusInfo(), onInput = await inputFocused(), s = await selectedItems()
-      await check(`K6 그 뒤 끝내기 단추 = 꺼짐 + 포커스는 그 입력칸 그대로(터미널로 안 되돌림)·고른 카드 없음`, !off.cam && !off.sel && onInput && !isTerm(f) && !s.length, { off, f, onInput, selected: s })
-      await page.evaluate(() => document.getElementById('f6k-input')?.remove())
-    }
-    // 모드 안에서 터미널에 직접 포커스(프로그램으로) = textarea라 Esc는 터미널로 가고 모드 그대로(옛 G8과 같은 규칙)
+    await goBoard()
+    await pickTerm()
+    await menuPick('선택 모드')
+    await sleep(300)
+    await mkInput()
+    await sleep(100)
+    await page.keyboard.press('Escape')
+    await sleep(300)
+    const still = await modeOf(), keptInput = await inputFocused()
+    await check('K6 선택 모드 안에서 입력칸에 포커스 + Esc = 그 칸이 받아 모드 그대로', still.sel && keptInput, { still, keptInput })
+    await endBtn('sel')
+    await sleep(400)
+    const off = await modeOf(), f = await focusInfo(), onInput = await inputFocused(), s = await selectedItems()
+    await check('K6 그 뒤 끝내기 단추 = 꺼짐 + 포커스는 그 입력칸 그대로(터미널로 안 되돌림)·고른 카드 없음', !off.cam && !off.sel && onInput && !isTerm(f) && !s.length, { off, f, onInput, selected: s })
+    await page.evaluate(() => document.getElementById('f6k-input')?.remove())
+
+    await goBoard()
+    await pickTerm()
+    await camBtn()
+    await sleep(300)
+    await mkInput()
+    await sleep(500)
+    const c1 = await camUi(), in1 = await inputFocused(), s1 = await selectedItems()
+    await check('K6 이동 모드 안에서 입력칸에 포커스 = 이동 모드 끝(알약·테두리·판 없음) + 포커스는 그 입력칸·고른 카드 없음', !c1.pill && !c1.frame && !c1.panel && in1 && !s1.length, { ui: c1, onInput: in1, selected: s1 })
+    await page.evaluate(() => document.getElementById('f6k-input')?.remove())
+    // 터미널에 직접 포커스(프로그램으로)도 같음
     await goBoard()
     await camOn()
     await focusTerm()
-    await page.keyboard.press('Escape')
-    await sleep(400)
-    const t1 = await modeOf(), tf = await focusInfo()
-    await check('(추가) K6 카메라 모드 안에서 터미널에 포커스를 주면 Esc는 터미널로 가고 모드 그대로', t1.cam && isTerm(tf), { t1, tf })
-    await page.keyboard.press('Control+c') // 셸의 Esc 대기 상태를 풂
-    await endBtn('cam')
-    await sleep(300)
+    await sleep(500)
+    const t1 = await camUi(), tf = await focusInfo()
+    await check('(추가) K6 이동 모드 안에서 터미널에 포커스를 주면 이동 모드 끝 + 포커스는 터미널 그대로', !t1.pill && !t1.panel && isTerm(tf), { t1, tf })
   })
 
-  // 사용자 신고 그대로(12-08): 터미널에 포커스 -> 카메라 모드로 화면을 옮김 -> 끔 -> 터미널로 튀면 안 됨
+  // 사용자 신고 그대로(12-08): 터미널에 포커스 -> 이동 모드로 화면을 옮김 -> 끔 -> 터미널로 튀면 안 됨
   await sub('K7', async () => {
     await goBoard()
     await pickTerm()
@@ -2797,7 +2837,7 @@ async function gK() {
     await sleep(300)
     const away = await moveOff()
     const m = await modeOf()
-    await check('K7(옮긴 뒤 안 튐) (준비) 터미널 클릭 -> 카메라 모드 -> 바탕을 크게 끌어 터미널이 화면 밖', isTerm(f0) && onlyTerm(s0) && m.cam && away.ok, { f0, s0, m, movedOff: away.ok, cam: away.k })
+    await check('K7(옮긴 뒤 안 튐) (준비) 터미널 클릭 -> 이동 모드 -> 바탕을 크게 끌어 터미널이 화면 밖', isTerm(f0) && onlyTerm(s0) && m.cam && away.ok, { f0, s0, m, movedOff: away.ok, cam: away.k })
     await endBtn('cam')
     await sleep(800)
     const k = await camOf(page), f = await focusInfo(), s = await selectedItems(), off = await modeOf()
@@ -2849,11 +2889,11 @@ async function gP() {
     }
     const state = async (p) => ({ cam: await camOf(p), area: await p.evaluate(() => document.querySelector('[data-board-area]')?.getAttribute('data-board-area') ?? null), seen: await areaSeen(p), sel: (await p.locator('[data-sel-pill]').count()) > 0 })
 
-    for (const mode of ['카메라 모드', '기본 모드']) {
+    for (const mode of ['이동 모드', '기본 모드']) {
       for (const kind of ['마우스', '터치']) {
         const p = kind === '터치' ? tp : page
         const label = `D1(두 번 탭 15px) ${mode} ${kind}`
-        const cam = mode === '카메라 모드'
+        const cam = mode === '이동 모드'
         const start = async () => {
           const k = await goBoard(p)
           const k0 = cam ? await camOn(p, kind === '터치') : k

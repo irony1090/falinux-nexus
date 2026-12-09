@@ -1329,7 +1329,7 @@ export function Board(p: BoardProps) {
           {edgesOver.length > 0 && <Edges edges={edgesOver} rects={shownRects} world={world} scale={scaleNow} style={p.lineStyle ?? 'elbow'} focus={focus} look={look.edge} bg={look.background} moveMs={look.move.ms} z={topZ + 1} />}
           {edgesLift.length > 0 && <Edges edges={edgesLift} rects={shownRects} world={world} scale={scaleNow} style={p.lineStyle ?? 'elbow'} focus={focus} look={look.edge} bg={look.background} moveMs={look.move.ms} z={topZ + 1} clipEnds />}
           {/* CH1: 꼭짓점 zone = 그 항목이 보이는 층(z 같음 + DOM에서 먼저 = 자기 항목 아래·더 낮은 항목 위, 2026-11-25 OV) */}
-          {p.mode === 'edit' && !p.selecting && p.canResize && p.items.flatMap((it) => {
+          {p.mode === 'edit' && !p.selecting && !p.camMode && p.canResize && p.items.flatMap((it) => { /* CM10: 이동 모드(간이 포함)에선 크기 조절 없음 */
             if (it.id === p.expanded?.id || drag?.id === it.id || carriedBy(drag, it) || p.canDrag?.(it.id) === false || !p.canResize!(it.id)) return []
             const r = shownRects.get(it.id)!, z = RESIZE_ZONE / us
             const corners = CORNERS.map((c) => (
@@ -1380,7 +1380,7 @@ export function Board(p: BoardProps) {
                 {mark && <div data-board-mark="" style={{ position: 'absolute', inset: -(ring + mw), pointerEvents: 'none', borderStyle: 'solid', borderWidth: mw, borderColor: mark, borderRadius: radiusCss(shapeFor(it), ring + mw) }} />}
                 {picked && p.selecting && !p.selectGrab && <Picked look={look.pick} radius={radiusCss(shapeFor(it))} s={us} />}
                 {p.resizeMark && rsz?.id === it.id && <ResizeMark corner={rsz.corner} s={cam.s} color={look.handle.color} />}
-                {p.mode === 'edit' && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
+                {p.mode === 'edit' && !p.camMode && p.arranging === it.id && !exp && p.canDrag?.(it.id) !== false &&
                   CORNERS.map((c) => (
                     <div
                       key={c} data-board-resize={it.id} data-board-corner={c}
