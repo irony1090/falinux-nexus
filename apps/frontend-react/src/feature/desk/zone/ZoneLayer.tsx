@@ -18,7 +18,7 @@ import { presenceStore, presentIn } from './presence.store'
 import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
 import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
-import { CAM_PAD_BOTTOM, fitCam, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
+import { CAM_PAD_BOTTOM, fitCam, LABEL_HANG, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
 
 // 공유 구역 층(F5-2(구역 층)): 몸 = 카드 아래(under), 이름표 탭·크기 손잡이 = 카드 위(over). 약속 = vault REF-react-rework-f5.md
 // 이름표·손잡이는 data-board-ui라 보드가 누름을 안 가져가고, 여기서 포인터를 잡아 끈다(보드 좌표 = 화면 px / 배율)
@@ -251,7 +251,7 @@ function ZoneLabel({ board, zone, rect, owner, movable, ownerName, present }: { 
     tap.current.last = dbl ? -Infinity : now
     if (dbl) focusZone(board, rect)
   }
-  // ZL1(이름표 따라오기): 카메라가 움직일 때 자리 계산 — 자리가 바뀔 때만 다시 그림
+  // ZL1(이름표 따라오기)·ZL2(바깥 우선): 카메라가 움직일 때 자리 계산 — 자리가 바뀔 때만 다시 그림. 바깥 자리가 없으면(none) 숨김
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 }) // 이름표 크기(배율 전 CSS px)
   useEffect(() => {
@@ -281,10 +281,10 @@ function ZoneLabel({ board, zone, rect, owner, movable, ownerName, present }: { 
       {...drag}
       onPointerDown={down}
       onPointerUp={up}
-      style={{ left: Number(lx), top: Number(ly) }}
+      style={{ left: Number(lx), top: Number(ly), visibility: at === 'none' ? 'hidden' : undefined }}
       sx={{ position: 'absolute', zIndex: 1, pointerEvents: 'auto', touchAction: 'none', cursor: movable ? 'grab' : 'default', transformOrigin: '0 100%', transform: `translateY(-100%) scale(${KEEP})`, '&:active': { cursor: movable ? 'grabbing' : 'default' } }}
     >
-      <CtGroup sx={{ height: ZONE_LABEL_H - 8, borderRadius: '12px 12px 0 0', bgcolor: 'background.paper', fontSize: 12.5 }}>
+      <CtGroup sx={{ height: ZONE_LABEL_H - 8, borderRadius: LABEL_HANG.has(at) ? '0 0 12px 12px' : '12px 12px 0 0', bgcolor: 'background.paper', fontSize: 12.5 }}>
         <CtSeg data-zone-name="" sx={{ ...tint(t.color.share), fontWeight: 700, maxWidth: 220, '& > span': { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
           <MdiIcon path={mdiShareVariantOutline} size={15} />
           <span>{zone.name || '이름 없는 구역'}</span>
@@ -324,7 +324,7 @@ function resized(s: Rect, h: Handle, dx: number, dy: number): Rect {
   return { x, y, w, h: hh }
 }
 
-const LABEL_INSET = 14, LABEL_PAD = 8 // 이름표: 구역 왼쪽에서 띄움(보드 좌표) / 옮겨 붙을 때 가장자리에서 띄움(화면 px)
+const LABEL_INSET = 14, LABEL_PAD = 8 // 이름표: 구역 변에서 가로로 띄움(보드 좌표) / 옮겨 붙을 때 화면 끝에서 가로로 띄움(화면 px)
 const TAP_SLOP = 6
 // HD2(구역 맞춤): 구역 + 위 이름표가 화면에 다 들어가게(100% 상한), 가운데
 function focusZone(board: RefObject<BoardHandle | null>, r: Rect) {

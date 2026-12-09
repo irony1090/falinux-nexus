@@ -17,20 +17,20 @@ export function fitCam(r: Rect, vw: number, vh: number, label = 0): Cam {
   return { s, tx: (vw - r.w * s) / 2 - r.x * s, ty: top - r.y * s }
 }
 
-// ZL1(이름표 따라오기): 이름표(보드 좌표 크기 w·h)의 왼쪽 아래 기준점. 평소 = 구역 왼쪽 위 바깥(r.x + inset, r.y)
-// 평소 자리가 화면(vb)에서 잘리면: 구역이 다 보이면 구역 안 왼쪽 위 · 화면을 다 덮으면 화면 왼쪽 위 · 그 밖 = 구역의 보이는 부분에서 화면 가운데에 가장 가까운 모서리 안쪽
-export type LabelAt = 'home' | 'in' | 'view' | 'tl' | 'tr' | 'bl' | 'br'
+// ZL1(이름표 따라오기)·ZL2(바깥 우선): 이름표(보드 좌표 크기 w·h)의 왼쪽 아래 기준점. 늘 구역 바깥 — 안쪽에 두면 카드를 가림(12-09 신고)
+// 세로 = 위 변 위에 자리가 있으면 위 · 없고 아래 변 밑에 자리가 있으면 아래(under, 매달림) · 둘 다 없으면 숨김(none)
+// 화면 가운데 기준으로 위아래를 고르지 않음: 가운데를 지날 때마다 뒤집혀 튐(12-09 신고). 자리가 있는지로만 정함
+// 가로 = 왼쪽 변이 보이면 변에서 inset · 왼쪽이 잘리고 오른쪽 변이 보이면 오른쪽 끝 · 둘 다 잘리면 화면 왼쪽 끝에서 pad
+export type LabelAt = 'home' | 'top' | 'under' | 'none'
+export const LABEL_HANG: ReadonlySet<string> = new Set(['under']) // 아래 변 밑에 매달린 자리 = 위 평평·아래 둥긂
 export function labelSpot(r: Rect, vb: Rect, w: number, h: number, inset: number, pad: number): { x: number; y: number; at: LabelAt } {
   const home = { x: r.x + inset, y: r.y }
-  const inV = (x: number, y: number) => x >= vb.x && y - h >= vb.y && x + w <= vb.x + vb.w && y <= vb.y + vb.h
-  if (inV(home.x, home.y)) return { ...home, at: 'home' }
-  const x1 = Math.max(r.x, vb.x), y1 = Math.max(r.y, vb.y), x2 = Math.min(r.x + r.w, vb.x + vb.w), y2 = Math.min(r.y + r.h, vb.y + vb.h)
-  if (x1 >= x2 || y1 >= y2) return { ...home, at: 'home' } // 구역이 화면 밖 = 안 보이니 그대로
-  if (x1 === r.x && y1 === r.y && x2 === r.x + r.w && y2 === r.y + r.h) return { x: r.x + inset, y: r.y + pad + h, at: 'in' }
-  if (x1 === vb.x && y1 === vb.y && x2 === vb.x + vb.w && y2 === vb.y + vb.h) return { x: vb.x + pad, y: vb.y + pad + h, at: 'view' }
-  const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2
-  const right = Math.abs(x2 - cx) < Math.abs(x1 - cx), bottom = Math.abs(y2 - cy) < Math.abs(y1 - cy)
-  return { x: right ? x2 - pad - w : x1 + pad, y: bottom ? y2 - pad : y1 + pad + h, at: `${bottom ? 'b' : 't'}${right ? 'r' : 'l'}` as LabelAt }
+  const x1 = Math.max(r.x, vb.x), x2 = Math.min(r.x + r.w, vb.x + vb.w)
+  if (x1 >= x2 || r.y >= vb.y + vb.h || r.y + r.h <= vb.y) return { ...home, at: 'home' } // 구역이 화면 밖 = 안 보이니 그대로
+  const up = r.y - h >= vb.y, down = r.y + r.h + h <= vb.y + vb.h
+  if (!up && !down) return { ...home, at: 'none' }
+  const x = x1 === r.x ? home.x : x2 === r.x + r.w ? x2 - inset - w : x1 + pad
+  return up ? { x, y: r.y, at: x === home.x ? 'home' : 'top' } : { x, y: r.y + r.h + h, at: 'under' }
 }
 
 // 지금 화면(보드 좌표 v, 배율 s)에서 아래 여백을 뺀 상자. 정수로 안쪽에 맞춤
