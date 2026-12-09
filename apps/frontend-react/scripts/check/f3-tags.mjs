@@ -39,7 +39,7 @@ const pick = (name, all) => {
 }
 
 // ---- 변형(원인 가르기용 주입, 그대로 쓸 고칠 안이 아님) ----
-// body[data-mv] = 카메라가 움직이는 동안(world에 data-board-moving 속성이 있는 동안, 아래 WATCH가 붙임. 1차까지는 인라인 will-change로 판정했으나 2차(12-07)부터 will-change는 움직임과 무관, 12-08부터 터치 기기는 배율 0.75 미만에서 auto). 이름표 = WATCH가 data-diag="nametag"를 붙임
+// body[data-mv] = 카메라가 움직이는 동안(world에 data-board-moving 속성이 있는 동안, 아래 WATCH가 붙임. 1차까지는 인라인 will-change로 판정했으나 2차(12-07)부터 will-change는 움직임과 무관, 12-09부터 터치 기기는 늘 auto). 이름표 = WATCH가 data-diag="nametag"를 붙임
 const MV = 'body[data-mv]'
 const ZONE_PARTS = `${MV} [data-board-over] [data-zone-label], ${MV} [data-board-over] [data-zone-handle], ${MV} [data-board-over] [data-zone-split]`
 const TAGS_ALWAYS_OFF = '[data-diag="nametag"] { display: none !important }'
@@ -716,7 +716,7 @@ function injStagger() {
 }
 const INJ = { dotsFade: injDotsFade, stagger: injStagger }
 const UVARS = {
-  U0: { desc: '그대로(옛 결과 = 1차 고친 상태, 12-07 = 2차: 세 층 늘 will-change + 점 opacity, 12-08부터 phone은 0.75 미만에서 will-change auto)' },
+  U0: { desc: '그대로(옛 결과 = 1차 고친 상태, 12-07 = 2차: 세 층 늘 will-change + 점 opacity, 12-09부터 phone은 늘 will-change auto)' },
   U1: { js: ['dotsFade'], desc: '점 서서히: 점이 다시 보일 때 opacity 0 -> 1을 0.15초(점 층 인라인 visibility 해제를 감시해 opacity 전환으로 바꿈)' },
   U2: { css: CSS_DOTS_KEEP, desc: '점 안 숨김: 움직이는 동안 점 숨김 무력화(visibility: visible !important)' },
   U3: { css: CSS_TAG_FADE, desc: '이름표 서서히: 이름표가 생길 때 opacity 0 -> 1을 0.15초' },
@@ -1230,7 +1230,7 @@ const CSS_UO_KEEP = '[data-board-under], [data-board-over] { will-change: transf
 const CSS_UO_OFF = '[data-board-under], [data-board-over] { will-change: auto !important }'
 const CSS_ALL_OFF = '[data-board-world], [data-board-under], [data-board-over] { will-change: auto !important }'
 const VVARS = {
-  V0: { desc: '그대로(옛 결과 = 1차 고친 상태, 12-07 = 2차: 세 층 늘 will-change + 점 opacity, 12-08부터 phone은 0.75 미만에서 will-change auto)' },
+  V0: { desc: '그대로(옛 결과 = 1차 고친 상태, 12-07 = 2차: 세 층 늘 will-change + 점 opacity, 12-09부터 phone은 늘 will-change auto)' },
   V1: { css: CSS_ALL_KEEP, desc: '늘 레이어 셋: world·under·over 셋 다 늘 will-change: transform !important(시작·끝에 레이어 구성이 안 바뀜) = 앞 "놓는 순간"의 U8과 같은 조건' },
   V2: { css: CSS_WORLD_KEEP, desc: 'world만 늘: world만 늘 will-change, under·over는 앱대로(시작 때 올리고 끝에 풂)' },
   V3: { css: CSS_UO_OFF, desc: 'under·over 안 올림: 두 층 will-change를 auto !important로 무력화, world는 앱대로' },

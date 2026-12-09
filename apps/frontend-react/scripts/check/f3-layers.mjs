@@ -1,7 +1,7 @@
 // 진단: 배율을 바꾸는 동안 터미널 카드 안에 합성 레이어가 몇 개, 왜 생기는지(CDP LayerTree) + 변형 CSS 비교(src는 안 고침, 페이지에 주입).
 // 환경 = f3-env(임시 DB + desk 5051 + 시험용 worker + vite 5062). 실행: node scripts/check/f3-layers.mjs   결과: scripts/check/out/f3-layers/(run.log·result.json)
 // 환경변수: DEV=phone,pc ROLE=owner,viewer,over VAR=V0,V1,V2,V2b,V3,V4,X2,X3,X4,X5 (골라 실행) TRACE=0 SCROLL=0 CAUSE=0 SETTLE=1(추가: 멈춘 뒤 장식 크기 확인) FLAGS="크롬 인자" TAG=결과 파일 꼬리표 DESK_BIN·WORKER_BIN KEEP=1
-// [12-08] 터치 기기(phone)는 배율 0.75 미만에서 앱이 세 층 will-change를 안 걸음(REF-rest-flicker). phone(cam 0.45, ×2.2)은 한 왕복에 0.75를 두 번 넘음 -> 12-07 결과와 래스터 수가 다름. V4는 0.75 이상에서만 V0과 다름
+// [12-09 FD1a] 터치 기기(phone)는 배율과 상관없이 앱이 세 층 will-change를 안 걸음(REF-rest-flicker, 12-08엔 0.75 미만만) -> 12-07·12-08 결과와 래스터 수가 다름. phone에선 V4 = V0
 // 주의: headless(소프트웨어 래스터)는 흰 칸(타일 지연) 자체를 재현하지 않는다. 여기서 재는 것은 레이어 구성과 래스터 작업량
 // "원인 가르기" = 앱 줌 / world의 transform만 직접 바꿈 / 거기에 앱이 배율마다 바꾸는 것(크기 조절 띠·고름 테두리)을 하나씩 흉내
 import { chromium } from 'playwright-core'
@@ -678,7 +678,7 @@ async function settleCheck(v, role) {
   const after = await read()
   const near = (a, b) => a !== null && Math.abs(a - b) <= 0.5
   const scaled = Math.abs(after.s / before.s - 1) > 0.5
-  const wcOk = (x) => x.willChange === (v.dev === 'phone' && x.s < 0.75 ? 'auto' : 'transform') // 12-08: will-change는 배율로만(Board.tsx LAYER_MIN_S)
+  const wcOk = (x) => x.willChange === (v.dev === 'phone' ? 'auto' : 'transform') // 12-09 FD1a: will-change는 기기로만(Board.tsx layered)
   const held = scaled && moving.moving && wcOk(before) && wcOk(moving) && near(moving.ringCss, before.ringCss) && near(moving.zoneCss, before.zoneCss) // 12-07: 움직이는 중 = data-board-moving
   const fit = scaled && !after.moving && wcOk(after) && near(after.ringScreen, 2) && near(after.zoneScreen, 32) // 멈춘 뒤: data-board-moving 없음
   ;(result.settle ??= []).push({ dev: v.dev, role, held, fit, before, moving, after })

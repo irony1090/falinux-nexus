@@ -1856,6 +1856,33 @@ async function gQ() {
     check('Q18 Alt + 마우스 누름 -> 바로 → = 오른쪽 카드(둘째) 고름, 판 없음', (await selectedIds(page)).join() === String(fx.folders[1]) && !s.panel, { took, sel: await selectedIds(page), ...brief(s) })
     if (took >= 200) info(`Q18: Alt 누름부터 →까지 ${took}ms(0.2초를 넘어 "마우스를 쓴 뒤" 경로만 본 것은 아님)`)
   })
+
+  // 12-09 신고: A 터미널에서 Alt+화살표로 B를 고른 뒤 다른 탭에 갔다 오면 브라우저가 A에 포커스를 되돌려 카메라가 A로 튐 -> 고르면 입력도 옮김(PC)
+  await step('Q20(입력도 옮김): 터미널에서 Alt+→ = 옆 터미널로 입력도, 다른 탭 갔다 와도 그대로, 터미널 아닌 카드 = 입력 풂', async () => {
+    const fx = await mkFix('f11-input', { term: true })
+    const B = await mkTerm(fx.hash, [688, 432, 560, 320])
+    const page = await open()
+    await goTo(page, fx, '30,10,1')
+    await page.waitForSelector(`${item(B.id)} .xterm`, { timeout: 15000, state: 'attached' })
+    await waitFor(async () => /f4\$/.test((await termText(page, B.uid)) ?? ''), 12000)
+    await clickTerm(page, fx, 'Q20')
+    await altKey(page, 'ArrowRight')
+    await sleep(600)
+    const k1 = await settleCam(page)
+    check('Q20 Alt+→ = B 터미널을 고르고 입력도 B로', (await selectedIds(page)).join() === String(B.id) && (await focusedUid(page)) === B.uid, { sel: await selectedIds(page), focused: await focusedUid(page) })
+    // 다른 탭으로 갔다 돌아옴
+    const other = await page.context().newPage()
+    await other.bringToFront()
+    await sleep(400)
+    await page.bringToFront()
+    await sleep(800)
+    await other.close()
+    check('Q20 다른 탭 갔다 와도 B 그대로(고른 카드·입력·카메라)', (await selectedIds(page)).join() === String(B.id) && (await focusedUid(page)) === B.uid && sameCam(k1, await settleCam(page)), { sel: await selectedIds(page), focused: await focusedUid(page), k1, now: await camOf(page) })
+    await altKey(page, 'ArrowUp')
+    await sleep(600)
+    const s = await selectedIds(page)
+    check('Q20 Alt+↑ = 위 폴더 카드, 터미널 입력은 풂(B로 글자가 안 감)', s.length === 1 && fx.folders.includes(Number(s[0])) && (await focusedUid(page)) === null, { sel: s, focused: await focusedUid(page) })
+  })
 }
 
 // ===== 단계: 폰 =====

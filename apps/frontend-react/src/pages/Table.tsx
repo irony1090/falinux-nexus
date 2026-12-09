@@ -34,7 +34,7 @@ import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '..
 import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
 import { bindSpotDesk } from '../feature/desk/camSpots'
-import { ensure, prune, termStore } from '../feature/process/store/term.store'
+import { ensure, focusTerm, prune, termStore } from '../feature/process/store/term.store'
 import { isDeskKey } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
@@ -228,6 +228,16 @@ function Desk() {
     pick(reveal.id)
   }, [reveal, desk.cards, pick])
 
+  // Alt+화살표로 고른 카드로 키보드 입력도 옮김(PC만, 터치 기기는 가상 키보드와 엮여 그대로): 터미널이면 그 터미널, 아니면 카드 안 입력을 풂.
+  // 안 옮기면 글자는 옛 터미널로 가고, 다른 탭에서 돌아올 때 브라우저가 옛 터미널에 포커스를 되돌려 보드 focusin이 카메라를 그리로 옮김(12-09 신고)
+  const moveInput = useCallback((id: number) => {
+    if (window.matchMedia('(pointer: coarse)').matches) return
+    const uid = cardsRef.current.get(id)?.processUid
+    if (uid && focusTerm(uid)) return
+    const a = document.activeElement
+    if (a instanceof HTMLElement && a.closest('[data-board-item]')) a.blur()
+  }, [])
+
   const navRef = useRef({ sel, shown, all })
   navRef.current = { sel, shown, all }
   // 작업O·작업Q(화면 위치 등록): 이 탁자의 등록 글자·위치 판. card = 이동 모드의 숫자(CM5): 모아 보기 목록 n번째 카드로 카메라만(안 고름, 배율 그대로)
@@ -249,10 +259,13 @@ function Desk() {
         const { sel: s, shown: list } = navRef.current
         const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
         const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
-        if (to !== undefined) pick(to)
+        if (to !== undefined) {
+          pick(to)
+          moveInput(to)
+        }
         return true
       }),
-    [pick],
+    [pick, moveInput],
   )
 
   // ---- 모바일 키보드(F6, vault REF-react-rework-f6.md): 포커스 터미널을 카메라 맞춤 또는 띄우기 ----
