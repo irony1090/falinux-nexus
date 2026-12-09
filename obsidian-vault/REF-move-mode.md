@@ -73,3 +73,6 @@
 | HD2 | `ZoneLayer` 🎯 단추 지움, 이름표 `down`·`up`에서 두 번 판정(6px·`DBL_MS`·단추 위 아님) -> `focusZone` = `fitCam(..., ZONE_LABEL_H)`. 이름표는 배율 0.5 아래에서만 같이 줄어들어 그 경우 식이 다름 |
 | ZL1·ZL2 | `zoneCam.ts` `labelSpot` 순수 함수(`home`·`top`·`under`·`none`, 12-09 저녁 전 = `home`·`in`·`view`·모서리) · `LABEL_HANG` = `under` · `ZoneLabel`이 `useStoreSel(camStore, …)`로 자리 문자열만 구독(자리가 바뀔 때만 다시 그림), 크기는 `ResizeObserver`(숨겨도 붙어 있어 크기 유지) · `data-zone-label-at` |
 | 시험 | vitest 366(새: keyHold 끄는 도중 3 · zoneCam fitCam 4 · labelSpot 6) · tsc |
+
+## 다음 문서
+- 간이 이동 단추(12-09 밤, [이동] 길게 누름 + 십자키) → `REF-quick-move.md`

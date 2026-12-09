@@ -18,3 +18,8 @@
 - WP6(API 시험, Sonnet 칸) `scripts/check/desk/push.py`(+ `push_fake.py`, 49초): 431 중 428 통과·실패 1·SKIP 2. 실패 = `to:[null]`이 400이 아니라 본인에게 보내짐(JSON null -> Go "" -> 빈 항목 버림 -> 비면 본인). SKIP = 시간당 600(분당 30이 먼저)·1분 뒤 풀림(`LIMIT_WAIT=1`). 못 본 것 = 7일 삭제 고루틴·기존 회원 push_key 채움·VAPID_SUBJECT 없을 때 시작 거부 → 사용자에게 보고, 고칠지·모델 물음
 - 사용자 (가) → 서버: `to` 빈 항목(null 포함) 400 · config에 `zones`(내가 닿는 구역, 시안 설정 탭용) 추가, 프론트 타입 `PushZone`. 다시 시험: `push.py` 429/431(실패 0, SKIP 2 그대로) · 메인 smoke 52/52(zones 3·null 1 추가). 시험 칸은 남은 컨텍스트 67%라 메인이 직접 돌림
 - 사용자 "시안도 맘에 들어" → WP5를 Sonnet xhigh 칸(w7:pC `push-ui`, 앞 시험 칸은 /exit)에 맡김
+- WP5(프론트 화면) 끝 · 메인 검토 문제 V1(팝업 위치 = PC 패널 높이 고정 `min(560px, 70vh)`)·V2(줄 끝 묶음 높이 26)·V3(속성 겹침 = `data-push-text`)·V4(설정 못 읽음 = `configFailed`+`reloadPushConfig`, `다시 시도`) Opus 직접 고침
+- WP6(headless 화면 시험) `scripts/check/f13-push.mjs`+`f13-lib.mjs` 224항목. V5(패널 안 Alt 길게 → 이동 모드) = Popover·Drawer 종이에 `role="dialog"`(`CameraTools` `skipKey`) → 224/224. 한 번 `send` 묶음 종 클릭 8초 시간 초과(가끔 실패, 원인 못 봄)
+- WP7(실기기, test1): 개발 VAPID 키 `~/.config/nexus/vapid-dev.env`(git 밖, `dev.env`엔 안 넣음) · 8022 다시 띄움(00009, push_key 채움) · 8021 vite(`NEXUS_PUSH_URL` = dev.env `PUBLIC_URL`). PC Edge·모바일 Edge(사용자는 Chrome 안 씀): 받기·curl 보내기·PC+폰 둘 다·종 숫자·알림 누름 → 읽음·화면 꺼진 폰·끄기 전부 통과. 아이폰 = BACKLOG
+- W1(차단 안내): PC Edge는 사이트 알림 "차단", 폰은 **휴대폰 설정의 Edge 앱 알림 꺼짐**이 원인 → `push.util` `deniedHint`(아이폰·안드로이드·PC) + `PushSettings` 차단 줄 hint, vitest 54·f13 settings 41/41
+- 코드 커밋 `ecff556`(feat/web-push) → 간이 이동 단추(`feat/quick-move`)와 같이 dev 머지·빌드(12-09 밤)
