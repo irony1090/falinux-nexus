@@ -9,6 +9,7 @@ import { useStore } from '@/common/util/useStore'
 import { useAuth } from '@/feature/user/store/useAuth'
 import { openAccount, openSettings } from '@/feature/user/store/accountUi.store'
 import { adminLinks } from '@/feature/admin/adminLinks'
+import { PushBell } from '@/feature/push/PushBell'
 import * as api from '../api/desk.api'
 import { boardsStore, deskStore, loadBoards, notify } from '../store/desk.store'
 
@@ -21,18 +22,21 @@ export const boardName = (b: { name: string; isDefault: boolean }) => b.name || 
 // 왼쪽 알약의 Nexus 로고(테마와 상관없이 같은 그림)
 export const PillLogo = () => <Box component="img" src={logoUrl} alt="" data-logo="" sx={{ width: 20, height: 20, flex: 'none' }} />
 
-// onClick이 없으면 누를 수 없는 라벨
-export function CornerPill({ side, children, onClick, label }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string }) {
+// onClick이 없으면 누를 수 없는 라벨. lead = 알약 안 왼쪽의 앞 칸(뒤 칸과 1px 선으로 나눔, 알림 칸)
+export function CornerPill({ side, children, onClick, label, lead }: { side: 'l' | 'r'; children: ReactNode; onClick?: (el: HTMLElement) => void; label?: string; lead?: ReactNode }) {
   const body = { gap: 0.75, pl: side === 'l' ? 1.75 : 2, pr: side === 'l' ? 2 : 1.75, fontSize: 12, fontWeight: 500 }
   return (
     <Box
       data-board-ui=""
+      data-corner-pill={side}
       sx={(t) => ({
         // 바닥·옆에서 8px 띄움(12-05 사용자 안 나): 위 안쪽만 크게(높이 34 - 아래 10 = 24, 999px면 브라우저가 네 모서리를 함께 줄여 아래 둥글기가 사라짐), 나머지 10px
         display: 'inline-flex', alignItems: 'stretch', height: 34, mb: 1, bgcolor: 'background.paper', border: 1, borderColor: t.palette.divider, overflow: 'hidden',
         ...(side === 'l' ? { ml: 1, borderRadius: '10px 24px 10px 10px' } : { mr: 1, borderRadius: '24px 10px 10px 10px' }),
       })}
     >
+      {lead}
+      {lead && <Box aria-hidden sx={{ flex: 'none', width: '1px', bgcolor: 'divider' }} />}
       {onClick ? (
         <ButtonBase aria-label={label} onClick={(e) => onClick(e.currentTarget)} sx={{ ...body, '&:hover': { bgcolor: 'action.hover' } }}>
           {children}
@@ -239,7 +243,7 @@ export function AccountPill() {
   const { pathname } = useLocation()
   return (
     <>
-      <CornerPill side="r" label="계정" onClick={setEl}>
+      <CornerPill side="r" label="계정" onClick={setEl} lead={<PushBell />}>
         <MdiIcon path={mdiAccountOutline} />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
           {auth?.nickname}

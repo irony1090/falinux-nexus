@@ -68,7 +68,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) (int64, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest FROM users WHERE id = $1
+SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
@@ -88,12 +88,14 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
 
 const getUserByIdentification = `-- name: GetUserByIdentification :one
-SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest FROM users WHERE identification <> '' AND lower(identification) = lower($1::text)
+SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on FROM users WHERE identification <> '' AND lower(identification) = lower($1::text)
 `
 
 // 대소문자 무시, ” = 아이디 없음은 찾지 않음
@@ -114,6 +116,8 @@ func (q *Queries) GetUserByIdentification(ctx context.Context, identification st
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
@@ -285,7 +289,7 @@ func (q *Queries) ReassignNodeCreatedBy(ctx context.Context, createdBy int64) er
 const setUserSuspended = `-- name: SetUserSuspended :one
 UPDATE users SET suspended_at = CASE WHEN $2::bool THEN NOW() ELSE NULL END, updated_at = NOW()
 WHERE id = $1
-RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest
+RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on
 `
 
 type SetUserSuspendedParams struct {
@@ -310,6 +314,8 @@ func (q *Queries) SetUserSuspended(ctx context.Context, arg SetUserSuspendedPara
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
@@ -331,7 +337,7 @@ func (q *Queries) UpdateUserIdentification(ctx context.Context, arg UpdateUserId
 const updateUserMember = `-- name: UpdateUserMember :one
 UPDATE users SET worker_limit = $2, perms = $3::text[], updated_at = NOW()
 WHERE id = $1
-RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest
+RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on
 `
 
 type UpdateUserMemberParams struct {
@@ -358,6 +364,8 @@ func (q *Queries) UpdateUserMember(ctx context.Context, arg UpdateUserMemberPara
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
