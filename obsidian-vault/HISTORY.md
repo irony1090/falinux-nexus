@@ -8,8 +8,8 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- 이동 모드(카메라 모드 + 위치 판 합치기, 12-09 커밋·집 서버 배포 `261209-move`, 뒤 고침 ZL1a·ZL1b·CM4b 커밋 전) → `history/move-mode.md` ↔ `REF-move-mode.md`
-- 폰 정지 깜빡임(12-08 고침·배포 `261208-layer`, 실사용 확인 대기) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
+- 이동 모드(카메라 모드 + 위치 판 합치기, 12-09 `261209-move`) + 뒤 고침 ZL1a·ZL1b·ZL2·CM4b(12-09 저녁 `261209-label`, 집 서버·test3 배포 끝) → `history/move-mode.md` ↔ `REF-move-mode.md`
+- 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 - 탁자 12-08 마감 뒤 고침: MF1(모드 포커스, 배포됨) · MF2(위치 판 포커스) + 포커스 리팩토링·각도 35°(배포 `261208-focus`) → `history/desk-1208.md` "12-08 저녁" ↔ `REF-desk-1208.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
