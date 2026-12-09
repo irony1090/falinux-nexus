@@ -54,7 +54,7 @@ func (r *supervisorRouter) execWorkerFile(c echo.Context) error {
 	}, sameFolderRoute(body.FolderID))
 	var userEnv []string
 	if body.Cmd != protocol.PlaceholderWorkerEditor {
-		userEnv = requireRunEnv(c, sess.Data.ID, body.PresetIDs)
+		userEnv = append(requireRunEnv(c, sess.Data.ID, body.PresetIDs), pushURLEnv(c)...)
 	}
 	EndTx(c) // 인가 끝 — worker 실행 응답을 기다리는 동안 DB 연결을 잡지 않게
 

@@ -30,7 +30,7 @@ WHERE id = $1;
 -- name: ListZoneMembers :many
 -- 구역들의 사람(닉네임 포함) — 주인의 구역 설정·각자 닫음의 "볼 수 있는 사람"
 -- invite_id가 있으면 손님(초대-3) — "모두 치웠나"·사람 목록 바꾸기는 손님을 빼고 본다
-SELECT m.zone_id, m.user_id, m.level, u.nickname, m.invite_id, u.is_guest
+SELECT m.zone_id, m.user_id, m.level, u.nickname, m.invite_id, u.is_guest, u.push_key
 FROM zone_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.zone_id = ANY(sqlc.arg(zone_ids)::bigint[])

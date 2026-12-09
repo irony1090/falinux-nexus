@@ -14,5 +14,6 @@
 - 커밋 `3c3116a`(MF1)·`278a36a`(레이어 배율 기준) -> dev `3c0c0f8` -> master `4f6031a` + 태그 `supervisor-261208-layer`(시험 칸이 도는 중이라 별도 작업 트리에서 머지, 메인 작업 트리는 `fix/mode-focus-layer`에 둠) -> 빌드 `261208-layer-win` -> 묶음 `home-update/261208-layer`. 업로드·배포 = 사용자 대기
 - 12-08 저녁: 사용자 "집서버 업데이트했고 test3도 업데이트해줘" -> curl 확인(nexus·direct `index-B85pXMbu.js`, 직전 = `text/html`) · test3 `261208-layer` 빌드·교체(8013 200, worker 다시 붙음, 오류 0)
 
-- 12-09: 이동 모드 묶음 `home-update/261209-move` 만듦(web `index-BnOr5YEO.js`, 배포 = 사용자 대기)
+- 12-09: 이동 모드 묶음 `home-update/261209-move` 만듦(web `index-BnOr5YEO.js`) -> 사용자 배포 -> curl 확인(nexus·direct 새 js, 직전 = `text/html`)
 - 12-08 밤: 사용자 "집서버 배포했어"(`261208-focus`, 커밋 전 작업 트리) -> curl 확인(nexus·direct `index-B_YxQ6VV.js`, 직전 `index-B85pXMbu.js` = `text/html`). test3 교체(8013 `index-B_YxQ6VV.js`, worker 다시 붙음, 오류 0)
+- 12-09 저녁: `home-update/261209-label` 만듦(web `index-v3H109O-.js`) -> 사용자 updater 배포(16:57) -> curl 확인. `90-prune` "skip (in use?) worker.exe.old-20261209-165720" 질문 -> 보관 터미널이 쥔 옛 exe라 정상으로 답함 · test3 교체(17:01) · `build/` 최신 3벌만 남기고 정리(사용자 요청, 메모리 `feedback_build_keep_three`)

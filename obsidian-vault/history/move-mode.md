@@ -59,3 +59,12 @@
 - 회귀 시험(f5-zones 나머지·f3-term·f6-keyboard·f6-gesture I) 실패 0
 - UP1(updater 편집 칸 Alt+화살표) 답 B: `UpdTextCard`·`UpdStepsCard`·`useUpdLog`의 `isDeskKey` 넘김 지움, `f7-updater` 기대 = 편집 칸에서 Alt+화살표 = 고른 카드 그대로. `ONLY=updater f7-admin` 151/151
 - 마감: 사용자 "커밋 머지(master까지, 태그)·집서버와 test3 build 준비" -> 빌드 중 `tsc -b` 오류 1건(`Table.tsx` 빈 선택 `''` 타입) 고쳐 같은 커밋에 넣음 · 커밋 `feat/move-mode` -> dev `--no-ff` -> master + 태그 `supervisor-261209-move` · 빌드 `261209-move`(+`-win`, web `index-BnOr5YEO.js`)·집 서버 묶음 `home-update/261209-move` → `REF-home-deploy-updater.md` · push 안 함
+- 배포 뒤 신고(12-09): 이름표가 오른쪽에 붙을 때 화면을 움직이면 위아래로 빠르게 튐 = "가운데에 가장 가까운 모서리" 규칙이 가운데를 지날 때 뒤집힘 -> 사용자 A안(보이는 변 우선, ZL1a) -> `labelSpot` 두 줄 + 단위 시험 · vitest 23 · typecheck · f5-zones layer 123/123 · f6-gesture I 37/37 · **커밋·배포 전**
+- ZL1b(이름표 모양, 12-09 사용자 "추천대로"): 붙는 변 쪽 평평·간격 0 · vitest 368 · typecheck · f5-zones layer 125/125(모양 확인 항목 추가, 스크린샷 확인) · f6-gesture I 37/37 · **커밋·배포 전**
+- CM4b(입력도 옮김, 12-09 사용자 A안 + "모바일 가상 키보드는?" -> 터치 기기 제외): `Table.tsx` `moveInput`(Alt+화살표 경로만) · 시험 `f11-spots` Q20 새로 · f11 전체 406/406 · f2-desk 213/215(실패 2 = ERR_NETWORK_CHANGED, keys 다시 34/34) · f12 113/113 · vitest 368 · **커밋·배포 전**
+- (CURRENT에서 내림 12-09 저녁) 시험 칸 기록(전부 scratchpad, 재부팅 때 사라짐): 지시문 `move-mode-tests.md`·`-2.md`·`move-mode-run.md`·`fit-tests.md`·`fit-run.md`·`regress-run.md` / 칸 보고 `/tmp/claude-1000/s/103825416661/scratchpad/move-mode-tests-report.md`·`/tmp/claude-1000/s/263969248242/scratchpad/fit-tests-report.md` / 시험 로그 `/tmp/claude-1000/s/489431454918/scratchpad/logs/`
+- ZL2(이름표 바깥 우선, 12-09 저녁, Fable 직접): 사용자 "공유 라벨이 안쪽에 들어오니 카드를 가림, 바깥에 있어야" + "바깥 자리가 없을 땐 안쪽에 표현하지 말자" -> 위 바깥 · 아래 바깥(매달림) · 없으면 숨김. `labelSpot` 다시 씀 · `zoneCam.test.ts` 9개로 · `f5-layer` ZL1 단계 기대 바꿈(under·top·none) · 결정 = `REF-move-mode.md` ZL2
+- 12-09 저녁: ZL2 시험(f5-zones 전체 607/608 · f6-gesture F·P 36/36 · tagfix C5) -> 사용자 test1·폰 확인 -> `fix/move-mode-after`(`c29c229`) -> dev -> master 태그 `supervisor-261209-label` -> 빌드·집 서버 배포(16:57)·test3 교체(17:01)·push. 이동 모드 파트 + 뒤 고침 마감(사용자 마감 확인은 따로 안 받음)
+
+- (12-09 밤 CURRENT에서 내림) 12-09 저녁 시험(Fable 직접, 전부 통과): typecheck · vitest 369 · `f3-tagfix` C1~C5·L1~L4 73/73 · `f3-layers SETTLE=1` 6/6 · `f5-zones` 전체 607/608(실패 1 = 낡은 overlap 두 손가락 이동) · `f6-gesture OWN=1` F·P 36/36 · `f3-tagfix` C5 4/4(ZL2 뒤)
+- (같이 내림) BACKLOG 낡은 시험(이번에도 실패, 손대지 않음): f7-frame 새 카드 자리 5·[축소] 단추 · f5-overlap 두 손가락 이동

@@ -282,6 +282,7 @@ type zoneMemberResponse struct {
 	Level    int16  `json:"level"`
 	Guest    bool   `json:"guest"`              // 초대 링크 손님(S4)
 	InviteID *int64 `json:"inviteId,omitempty"` // 손님이 들어온 링크
+	PushKey  string `json:"pushKey"`            // 수신 공개키(REF-web-push-api.md)
 }
 
 type zoneRequest struct {
@@ -341,7 +342,7 @@ func zoneResponses(c echo.Context, acc boardAccess, zones []deskdb.Zone) []zoneR
 	for i := range out {
 		out[i].Members = []zoneMemberResponse{}
 		for _, m := range members[out[i].ID] {
-			mr := zoneMemberResponse{UserID: m.UserID, Nickname: m.Nickname, Level: m.Level, Guest: m.IsGuest}
+			mr := zoneMemberResponse{UserID: m.UserID, Nickname: m.Nickname, Level: m.Level, Guest: m.IsGuest, PushKey: m.PushKey}
 			if m.InviteID.Valid {
 				mr.InviteID = &m.InviteID.Int64
 			}

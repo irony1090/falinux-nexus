@@ -65,7 +65,7 @@ const createUserWithEmail = `-- name: CreateUserWithEmail :one
 
 INSERT INTO users (identification, password, nickname, perms, email, signup_expires_at)
 VALUES ($1, $2, $3, $4::text[], $5::text, $6::timestamptz)
-RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest
+RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on
 `
 
 type CreateUserWithEmailParams struct {
@@ -102,6 +102,8 @@ func (q *Queries) CreateUserWithEmail(ctx context.Context, arg CreateUserWithEma
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
@@ -190,7 +192,7 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 }
 
 const getUserByVerifiedEmail = `-- name: GetUserByVerifiedEmail :one
-SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest FROM users
+SELECT id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on FROM users
 WHERE email <> '' AND lower(email) = lower($1::text) AND email_verified_at IS NOT NULL AND signup_expires_at IS NULL
 `
 
@@ -212,6 +214,8 @@ func (q *Queries) GetUserByVerifiedEmail(ctx context.Context, email string) (Use
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
@@ -257,7 +261,7 @@ func (q *Queries) PutEmailToken(ctx context.Context, arg PutEmailTokenParams) er
 const setUserEmailVerified = `-- name: SetUserEmailVerified :one
 UPDATE users SET email = $2::text, email_verified_at = NOW(), signup_expires_at = NULL, updated_at = NOW()
 WHERE id = $1
-RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest
+RETURNING id, identification, password, nickname, created_at, updated_at, perms, worker_limit, suspended_at, email, email_verified_at, signup_expires_at, is_guest, push_key, push_on
 `
 
 type SetUserEmailVerifiedParams struct {
@@ -283,6 +287,8 @@ func (q *Queries) SetUserEmailVerified(ctx context.Context, arg SetUserEmailVeri
 		&i.EmailVerifiedAt,
 		&i.SignupExpiresAt,
 		&i.IsGuest,
+		&i.PushKey,
+		&i.PushOn,
 	)
 	return i, err
 }
