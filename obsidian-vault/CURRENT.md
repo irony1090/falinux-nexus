@@ -2,7 +2,7 @@
 
 ## 세션 시작 시 먼저 할 것 (12-09 밤 마감 — 웹 푸시 + 간이 이동 단추 빌드)
 1. 아래 "하던 일"의 빌드 단계가 어디까지 됐는지 보고, 남은 단계를 이어서 한다(사용자 지시 = "마감 vault 정리 머지 커밋 후 test3와 집서버 빌드까지").
-2. 빌드 뒤 사용자에게 물을 것: **test3 교체·집 서버 배포는 사용자 요청 때만**. 이번 빌드는 **마이그레이션 00009 + supervisor env(VAPID 3줄)**가 들어가는 첫 묶음 — VAPID 키 없이 배포하면 웹 푸시만 "쓸 수 없음"(나머지 정상). 키 만들기·`VAPID_SUBJECT` 연락처 = WP8(Fable, 전환 요청 먼저)
+2. 빌드·VAPID 키까지 끝(12-10 0시). **test3 교체·집 서버 배포·GitHub push는 사용자 요청 때만**. 이번 묶음 = 마이그레이션 00009 + `vapidenv` 단계. 세션 모델이 Fable로 바뀌어 있음(12-10 사용자 `/model`, 새 세션 기본값도 Fable) — 최상 난이도 일이 끝났으니 Opus로 돌아가자고 말할 것
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
@@ -15,7 +15,7 @@
 | 웹 푸시 WP1~WP7 | 서버·프론트·시험·실기기 확인·W1(차단 안내) | 끝, 커밋 `ecff556`(feat/web-push) | `REF-web-push.md` · `REF-web-push-api.md` · `history/web-push.md` |
 | 간이 이동 단추 QM | [이동] 길게 누름 + 십자키, QF1·QF2 고침, f14 P 121·T 35, 사용자 test1 "맘에 든다" | 끝, 커밋 `45d501a`(feat/quick-move, web-push에서 갈라짐) | `REF-quick-move.md` · `history/quick-move.md` |
 | 마감·빌드(진행 중) | ① vault 정리·커밋 ② dev 머지(`--no-ff`, web-push -> quick-move) ③ master 머지 + 태그 `supervisor-261209-push` ④ env 태그 `SUPERVISOR-PUSH-261209`·`WORKER-PUSH-261209` ⑤ `build/261209-push`(linux) + `-win` + `home-update/261209-push`(`261209-label`의 steps.json·nexus-steps 승계, worker 포함) ⑥ build 3벌 정리(`261208-focus`는 보관 터미널 `worker -hold`가 씀 — `/proc/*/exe` 확인) | ①~⑤ 끝(12-09 밤): dev `108c842` · master `505dd2f` + 태그 `supervisor-261209-push` · 빌드 `261209-push`(+`-win`, 웹 `index-Dubd1gA7.js`) · 묶음 `home-update/261209-push`(174개, 50M). ⑥ = `261208-focus-win`·`home-update/261208-focus` 지움, **`261208-focus`(linux)는 보관 터미널 4개가 `worker -hold`로 씀 → 남김**. **push 안 함**(요청 때) · test3 교체·집 서버 배포 = 사용자 요청 때 | `INDEX-deploy.md` → `REF-build-scripts.md` · `REF-home-deploy-updater.md` |
-| WP8(문서·배포) | test3·집 서버 VAPID 키(한 번 만들면 안 바꿈, 백업) · `VAPID_SUBJECT`(사이트 주소 추천) · 배포 env 넣는 단계(11-23 `mailenv` 방식 참고) | 빌드 뒤, Fable | `REF-web-push.md` |
+| WP8(문서·배포) | **키 만들기 끝(12-10 0시, Fable 직접)**: K1(키 몇 쌍) = test3·집 서버 같은 키 · K2(연락처) = 사이트 주소 · K3(넣는 방법) = 묶음 단계. 원본 `~/.config/nexus/vapid-prod.env` · test3 `build/desk.env`에 3줄 · 묶음 `261209-push`에 `vapidenv` 단계(176개). 남은 것 = **test3 교체·집 서버 배포(사용자 요청 때)** → 뒤 확인(8013 웹 해시·goose v9·푸시 [받기] / 집 서버 공개 해시·`sw.js`) · GitHub push(요청 때) | 키 끝, 배포 대기 | `REF-web-push.md` "VAPID 키" · `REF-home-deploy-updater.md` |
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
   - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈

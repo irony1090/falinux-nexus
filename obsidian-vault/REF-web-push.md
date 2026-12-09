@@ -81,3 +81,19 @@ flowchart TD
 
 ## 다음
 조율 끝(12-09). 계획 표를 사용자에게 보임(12-09 밤) → 승인 대기. 계획 본문 = `CURRENT.md`
+
+## VAPID 키 (WP8, 12-10 0시 — 값은 여기 적지 않음)
+| 번호(이름) | 정한 것 |
+|---|---|
+| K1(키 몇 쌍) | **test3·집 서버 = 같은 키 한 쌍**(사용자), 개발(test1·8022) = 따로 |
+| K2(연락처) | `VAPID_SUBJECT` = 사이트 주소: test3 `https://test3.falinux.com` · 집 서버 `https://nexus.irony1090.app` · 개발 `https://test1.falinux.com` |
+| K3(넣는 방법) | 집 서버 = 묶음 `261209-push`의 `vapidenv` 단계 → `REF-home-deploy-updater.md` |
+
+| 곳 | 파일 |
+|---|---|
+| 원본(운영 키, 백업) | `~/.config/nexus/vapid-prod.env`(git 밖, 600, 키 2줄) — `build/261209-push/supervisor -vapid`로 만듦 |
+| 개발 키 | `~/.config/nexus/vapid-dev.env`(`export` 줄, 8022를 띄울 때 source) |
+| test3 | `build/desk.env` 끝 3줄(백업 `build/desk.env.bak-261210`) — 새 빌드로 교체해야 켜짐 |
+| 집 서버 | 배포 뒤 `C:\Nexus\supervisor.env`(단계가 넣음) |
+- **키는 바꾸지 않는다**: 바꾸면 그 서버의 모든 구독이 죽어 받는 사람 전부가 다시 [받기]를 눌러야 함. 원본 파일을 잃으면 서버 env에서 되살림. 이 PC 디스크가 죽으면 원본도 없어지므로 **사용자가 따로 한 부 보관**(권함, 12-10 알림)
+- 키가 든 파일(남에게 넘기지 말 것): 위 표 전부 + `build/home-update/261209-push/nexus-steps/vapid.env`

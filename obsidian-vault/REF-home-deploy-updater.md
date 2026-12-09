@@ -10,12 +10,13 @@
 
 
 ## 12-09 밤 웹 푸시·간이 이동 단추 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
-- `build/home-update/261209-push/`(파일 174개, 50M): `build/261209-push-win`의 `supervisor.exe`(태그 `SUPERVISOR-PUSH-261209`) · `worker.exe`(`WORKER-PUSH-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Dubd1gA7.js` = test3용 `build/261209-push`와 같음, `sw.js`·`manifest.webmanifest`·아이콘 새로 들어감) + `261209-label`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- `build/home-update/261209-push/`(파일 174개 -> 12-10 `vapidenv` 단계 넣어 176개, 50M): `build/261209-push-win`의 `supervisor.exe`(태그 `SUPERVISOR-PUSH-261209`) · `worker.exe`(`WORKER-PUSH-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Dubd1gA7.js` = test3용 `build/261209-push`와 같음, `sw.js`·`manifest.webmanifest`·아이콘 새로 들어감) + `261209-label`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master 태그 `supervisor-261209-push`(`505dd2f`): 웹 푸시 알림(WP1~WP7) → `REF-web-push.md` · 간이 이동 단추 → `REF-quick-move.md`
 - **처음으로 마이그레이션 들어감(00009 push, goose v8 -> v9)** — supervisor가 시작할 때 적용. `01-dbdump`가 먼저 덤프함. 되돌리기(restore)는 파일만 옛것으로 — DB는 v9로 남음(옛 바이너리가 v9 DB에서 뜨는지 못 봄, 문제면 덤프로 되돌림)
-- **env**: VAPID 3줄(`VAPID_PUBLIC`·`VAPID_PRIVATE`·`VAPID_SUBJECT`)이 없으면 웹 푸시만 "쓸 수 없음"(나머지 정상). 키가 있는데 SUBJECT가 없으면 supervisor가 시작을 거부 — 키는 WP8에서 만들어 넣음(이 묶음엔 env 단계 없음)
-- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-Dubd1gA7.js`(nexus·direct), 직전 `index-v3H109O-.js` = `text/html`(갈아치우기), `/sw.js`·`/manifest.webmanifest` 200
-- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-push/supervisor desk && ln -sfn ../261209-push/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-Dubd1gA7.js` 확인 · goose v9 확인(DB `nexus_build_desk`) · test3 `desk.env`에 VAPID 없음 = 푸시 "쓸 수 없음"
+- **`vapidenv` 단계(12-10 0시, WP8 — K3(넣는 방법) = 묶음 단계)**: copy 뒤·start 앞 `nexus-steps/02-vapid-env.ps1`(ASCII만)이 staging의 `nexus-steps/vapid.env`(키 2줄 + `VAPID_SUBJECT=https://nexus.irony1090.app`)를 `C:\Nexus\supervisor.env`에 넣음 — 없는 줄은 덧붙이고 빈 값은 채움, **이미 다른 키 값이 있으면 안 바꾸고 그만둠**(키는 바꾸면 안 됨), 같으면 아무것도 안 함, 고치기 전 `supervisor.env.bak-<DEPLOY_ID>`, UTF-8 BOM 없이. **실패해도 WARN만 찍고 exit 0**(이 단계가 실패하면 서버가 꺼진 채 남으므로 — 그땐 웹 푸시만 "쓸 수 없음"). 이 PC에 PowerShell이 없어 실행 시험 못 함(`steps.json`은 `updstore.Check` 오류 0 · 스크립트 파일 있음 확인)
+- **키가 묶음 안(`nexus-steps/vapid.env`, 600)과 배포 뒤 서버 `C:\Nexus\nexus-steps\vapid.env`에 남음** — 묶음 폴더를 남에게 넘기지 말 것. **다음 묶음은 `vapidenv` 단계·`02-vapid-env.ps1`·`vapid.env`를 빼고 만든다**(단계는 `261209-label` 것을 승계) → 갈아치우기로 서버의 `vapid.env`도 지워짐
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-Dubd1gA7.js`(nexus·direct), 직전 `index-v3H109O-.js` = `text/html`(갈아치우기), `/sw.js`·`/manifest.webmanifest` 200 · 사용자: 종 → 설정에서 [받기]가 보이는지("쓸 수 없음"이면 updater 출력의 `vapidenv` WARN 줄을 봄)
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-push/supervisor desk && ln -sfn ../261209-push/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-Dubd1gA7.js` 확인 · goose v9 확인(DB `nexus_build_desk`) · test3 `build/desk.env`에 VAPID 3줄 넣음(12-10, 백업 `desk.env.bak-261210`, SUBJECT `https://test3.falinux.com`) = 교체하면 푸시 켜짐
 
 ## 12-09 저녁 이름표·폴드 깜빡임 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261209-label/`(파일 169개, 50M): `build/261209-label-win`의 `supervisor.exe`(태그 `SUPERVISOR-LABEL-261209`) · `worker.exe`(`WORKER-LABEL-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-v3H109O-.js` = test3용 `build/261209-label`과 같음) + `261209-move`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
