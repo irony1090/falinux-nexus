@@ -1,6 +1,6 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 import { alpha, keyframes, type Theme } from '@mui/material/styles'
-import { mdiCameraOutline, mdiCheck, mdiClose, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
+import { mdiCameraOutline, mdiCheck, mdiClose, mdiCursorMove, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
@@ -9,7 +9,8 @@ import { useStore } from '@/common/util/useStore'
 import type { Card, CardKind } from '../api/desk.api'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
-import { camModeStore, clearPicks, deskMode, keyHoldStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
+import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
+import { endQuick, useQuickPress } from './QuickPad'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore } from '../camSpots'
 import { keepFocus } from '../deskFocus'
@@ -59,7 +60,7 @@ export const setSelMode = setModeOf('sel')
 export const armArea = (arm: boolean) => patchMode({ arm })
 // Alt 누르는 동안의 간이 이동 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
 const altHeld = (k: KeyHold) => k.key === 'alt' && k.held
-export const camActive = () => camModeStore.get().on || altHeld(keyHoldStore.get())
+export const camActive = () => camModeStore.get().on || quickModeStore.get().on || altHeld(keyHoldStore.get())
 let cancelHold = () => {}
 // 단축키를 끈 터미널 = 탁자 키를 안 받음. 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1(창 안 길게 누르기))
 const skipKey = (e: KeyboardEvent) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]'))
@@ -84,7 +85,7 @@ export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
     {
       skip: skipKey,
       fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
-      chord: (e) => deskMode() === 'normal' && chordAt(e) && chord(e), // 이동·선택 모드 안에서는 카드를 안 고름
+      chord: (e) => (deskMode() === 'normal' || deskMode() === 'quick') && chordAt(e) && chord(e), // 이동·선택 모드 안에서는 카드를 안 고름(간이 이동 모드는 고름)
       bindCancel: (c) => (cancelHold = c),
     },
   )
@@ -143,15 +144,18 @@ export function ZoomPill({ board, cards, camera = false }: { board: RefObject<Bo
   const mode = useStore(camModeStore)
   const sel = useStore(selModeStore)
   const hold = useStore(keyHoldStore)
+  const quick = useStore(quickModeStore).on
+  const press = useQuickPress(() => setCamMode(true))
   if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} />
   if (camera && (mode.on || (hold.key === 'alt' && hold.used))) return <CamPill board={board} mode={mode} />
   if (camera && sel.on) return <SelPill n={sel.picked.size} />
+  if (camera && quick) return <QuickPill board={board} />
   return (
     <Box data-board-ui="" sx={pillSx}>
       {FS_OK && <FullscreenSeg />}
       <ZoomSeg board={board} first={!FS_OK} />
       {camera ? (
-        <ButtonBase data-cam-toggle="" aria-label="이동 모드" title="이동 모드(Alt 길게 · Alt 두 번)" sx={{ ...segSx, gap: 0.5, pr: 1.5 }} onMouseDown={keepFocus} onClick={() => setCamMode(true)}>
+        <ButtonBase data-cam-toggle="" aria-label="이동 모드" title="이동 모드(Alt 길게 · Alt 두 번) · 길게 누르면 간이 이동" sx={{ ...segSx, gap: 0.5, pr: 1.5, touchAction: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }} onMouseDown={keepFocus} {...press}>
           <MdiIcon path={mdiCameraOutline} />
           <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이동</Box>
         </ButtonBase>
@@ -188,6 +192,21 @@ function CamPill({ board, mode }: { board: RefObject<BoardHandle | null>; mode: 
       <ButtonBase data-cam-toggle="" aria-label="이동 모드 끝내기" title="이동 모드 끝내기(Esc)" sx={{ ...btn, gap: 0.5, pr: { xs: 1, sm: 1.25 }, fontWeight: 600 }} onMouseDown={keepFocus} onClick={() => (setCamMode(false), cancelHold())}>
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}><MdiIcon path={mdiCameraOutline} /></Box>
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이동 모드</Box>
+        <MdiIcon path={mdiClose} />
+      </ButtonBase>
+    </Box>
+  )
+}
+
+// 간이 이동 모드 알약(P2(켜진 알약), 12-09): 파란 [- % + | 간이 이동 X]. 이동 모드의 [이전]·[영역]은 없음
+function QuickPill({ board }: { board: RefObject<BoardHandle | null> }) {
+  const ink = { color: 'primary.contrastText', '&:hover': { bgcolor: 'rgba(255,255,255,.14)' } } as const
+  return (
+    <Box data-board-ui="" data-quick-pill="" sx={(t) => ({ ...pillSx(t), bgcolor: 'primary.main', '& > * + *': { boxShadow: `inset 1px 0 0 ${alpha(t.palette.primary.contrastText, 0.3)}` } })}>
+      <ZoomSeg board={board} first sx={ink} />
+      <ButtonBase data-quick-end="" aria-label="간이 이동 모드 끝내기" title="간이 이동 모드 끝내기(Esc)" sx={{ ...segSx, ...ink, gap: 0.5, px: { xs: 0.75, sm: 1 }, pr: { xs: 1, sm: 1.25 }, fontWeight: 600 }} onMouseDown={keepFocus} onClick={endQuick}>
+        <MdiIcon path={mdiCursorMove} />
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>간이 이동</Box>
         <MdiIcon path={mdiClose} />
       </ButtonBase>
     </Box>
@@ -315,27 +334,29 @@ function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | 
 export function CamFrame() {
   const on = useStore(camModeStore).on
   const sel = useStore(selModeStore).on
+  const quick = useStore(quickModeStore).on
   const hold = useStore(keyHoldStore)
   const alt = hold.key === 'alt' && hold.used
   const [hint, setHint] = useState(false)
   useEffect(() => {
-    if (!on && !sel) return
+    if (!on && !sel && !quick) return
     setHint(true)
     const t = window.setTimeout(() => setHint(false), 3000)
     return () => clearTimeout(t)
-  }, [on, sel])
-  if (!on && !alt && !sel) return null
-  const cam = on || alt
+  }, [on, sel, quick])
+  if (!on && !alt && !sel && !quick) return null
+  const cam = on || alt || quick
   return (
     <>
-      <Box data-cam-frame={cam ? '' : undefined} data-sel-frame={cam ? undefined : ''} data-cam-alt={on || !alt ? undefined : ''} sx={(t) => ({ position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: `inset 0 0 0 3px ${cam ? t.palette.primary.main : t.color.select}` })} />
-      {(on || sel) && hint && (
+      <Box data-cam-frame={cam ? '' : undefined} data-sel-frame={cam ? undefined : ''} data-cam-alt={on || !alt ? undefined : ''} data-cam-quick={quick && !on ? '' : undefined} sx={(t) => ({ position: 'absolute', inset: 0, pointerEvents: 'none', boxShadow: `inset 0 0 0 3px ${cam ? t.palette.primary.main : t.color.select}` })} />
+      {(on || sel || quick) && hint && (
         <Typography
           data-cam-hint={on ? '' : undefined}
-          data-sel-hint={on ? undefined : ''}
+          data-sel-hint={sel ? '' : undefined}
+          data-quick-hint={quick ? '' : undefined}
           sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, whiteSpace: 'nowrap', pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
         >
-          {on ? '이동 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
+          {on ? '이동 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : quick ? '간이 이동 · 화살표 = 카드 고르기 · 가운데 끌기 = 옮기기' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
         </Typography>
       )}
     </>

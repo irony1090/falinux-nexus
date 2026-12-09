@@ -15,7 +15,8 @@ import { setDeskBoard } from '../feature/desk/drag/cellDrag'
 import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
 import { SpotPanel } from '../feature/desk/component/SpotPanel'
 import { bindDeskFocus } from '../feature/desk/deskFocus'
-import { addPicks, clearPicks, keepPicks, keyHoldStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
+import { addPicks, clearPicks, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
+import { QuickPad } from '../feature/desk/component/QuickPad'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
 import { TransferPill } from '../feature/device/TransferPill'
@@ -25,7 +26,7 @@ import { VideoCard } from '../feature/viewer/VideoCard'
 import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
 import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
-import { ARROW, nearestInDir, revealCam, revealShift } from '../feature/desk/nav'
+import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '../feature/desk/nav'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
@@ -135,13 +136,14 @@ function Desk() {
   // 카메라·선택 모드(12-05·12-06): 탁자를 떠나면 끔. Esc = 끔(들어갈 때 포커스를 풂(작업K) — 모드 안에서 다시 누른 입력칸의 Esc는 그 칸에)
   const camMode = useStore(camModeStore)
   const selMode = useStore(selModeStore)
+  const quick = useStore(quickModeStore).on
   const hold = useStore(keyHoldStore)
   const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
   // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
   useEffect(() => bindDeskFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
   useEffect(() => {
-    if (!camMode.on && !selMode.on) return
+    if (!camMode.on && !selMode.on && !quick) return
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null
       if (e.key !== 'Escape' || e.defaultPrevented || t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
@@ -149,7 +151,7 @@ function Desk() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [camMode.on, selMode.on])
+  }, [camMode.on, selMode.on, quick])
 
   // 내가 치운 터미널 카드는 탁자에서 빼고 모아 보기 카드 목록에만(흐리게). 남이 아직 보면 자리 표시로 남김
   const all = useMemo(() => [...desk.cards.values()], [desk.cards])
@@ -249,23 +251,30 @@ function Desk() {
     return bindSpotDesk(desk.hash, { board: () => board.current, notify, card })
   }, [desk.hash])
 
-  // 간이 이동 모드(CM4, vault REF-move-mode.md): Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = 그 방향 가장 가까운 카드를 고름. 받는 조건·순서는 keyHold.ts
+  // 그 방향 가장 가까운 카드를 고름(없으면 화면 가운데에서): Alt+화살표(CM4)와 십자키 화살표(QM3)가 같이 씀
+  const stepDir = useCallback(
+    (dir: Dir) => {
+      const { sel: s, shown: list } = navRef.current
+      const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
+      const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
+      if (to !== undefined) {
+        pick(to)
+        moveInput(to)
+      }
+    },
+    [pick, moveInput],
+  )
+  // 간이 이동 모드(CM4, vault REF-move-mode.md): Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = stepDir. 받는 조건·순서는 keyHold.ts — 의존(stepDir)은 안 바뀜(바뀌면 위치 판보다 뒤에 등록됨)
   useEffect(
     () =>
       watchModeKeys((e) => {
         const dir = isDeskKey(e) ? ARROW[e.code] : undefined
         if (!dir) return false
         if (e.repeat) return true // 누르고 있는 동안의 자동 반복은 가져가기만(터미널로 안 샘)
-        const { sel: s, shown: list } = navRef.current
-        const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
-        const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
-        if (to !== undefined) {
-          pick(to)
-          moveInput(to)
-        }
+        stepDir(dir)
         return true
       }),
-    [pick, moveInput],
+    [stepDir],
   )
 
   // ---- 모바일 키보드(F6, vault REF-react-rework-f6.md): 포커스 터미널을 카메라 맞춤 또는 띄우기 ----
@@ -466,7 +475,7 @@ function Desk() {
         shapeOf={cardShape}
         menuFor={menuFor}
         onPick={onPick}
-        camMode={camMode.on || camAlt}
+        camMode={camMode.on || camAlt || quick}
         areaArmed={camMode.arm}
         onArea={(r) => fitArea(board.current, r)}
         selecting={selMode.on ? selMode.picked : undefined}
@@ -498,6 +507,7 @@ function Desk() {
         <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
           <ZoomPill board={board} cards={shown} camera />
         </Box>
+        <QuickPad onDir={stepDir} />
       </Box>
     </>
   )
