@@ -11,6 +11,15 @@
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
 
 
+## 12-10 저녁 서버 이름·던져 맞추기 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261210-fling/`(파일 174개, 50M): `build/261210-fling-win`의 `supervisor.exe`(태그 `SUPERVISOR-FLING-261210`) · `worker.exe`(`WORKER-FLING-261210`) · `web/`(`index-BAUqT7SF.js` = test3용 `build/261210-fling`과 같음) + **`261209-label`의 `steps.json`·`nexus-steps/`**(`vapidenv` 단계·`02-vapid-env.ps1`·`vapid.env` 뺌 — 지난 묶음에서 정한 대로, 갈아치우기로 서버의 `vapid.env`도 지워짐). `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261210-fling`(`a271ab6`): RN(서버 이름 desk -> supervisor) → `history/rename-supervisor.md` · FL(던져 맞추기, FL-6 포함) → `REF-fling.md`·`REF-fling-area.md`
+- **마이그레이션 2개(00010 구역 나눔 방향·t/b 칸, 00011 카드 영역 기억, goose v9 -> v11)** — supervisor가 시작할 때 적용, `01-dbdump`가 먼저 덤프. 되돌리기는 파일만(DB는 v11로 남음, 더한 칸·제약만이라 옛 바이너리도 뜰 것으로 봄 — 못 봄)
+- **배포하면 모든 기기가 한 번 로그아웃됨**(RN: 쿠키 `desk_sid` -> `supervisor_sid`). env 키 이름은 그대로(`SUPERVISOR_*`는 시험용 PURGE·ORPHAN 값뿐이라 집 env에 없음)
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BAUqT7SF.js`(nexus·direct), 직전 `index-Dubd1gA7.js` = `text/html`(갈아치우기), 서버 `C:\Nexus\nexus-steps\vapid.env` 없어짐(사용자) · 푸시는 `supervisor.env`에 이미 키가 있어 그대로
+- **결과(12-10 19시대)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-BAUqT7SF.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-Dubd1gA7.js` = `text/html`(갈아치우기) · `/sw.js` 200 · `/api/users/session`·`/api/boards` 401(서버 뜸, 로그인 필요) — Claude가 curl로 확인. 집 DB goose 버전·`vapid.env` 지워짐은 이 PC에서 못 봄
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261210-fling/supervisor supervisor && ln -sfn ../261210-fling/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker` -> 8013 `index-BAUqT7SF.js` · goose v11(DB `nexus_build_supervisor`) 확인 · test3도 한 번 로그아웃됨. **12-10 22:30 교체 끝**(Claude, 사용자 요청): 서비스 둘 active · 8013 새 해시 · API 401 · goose 9 -> 11 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app`
+
 ## 12-09 밤 웹 푸시·간이 이동 단추 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261209-push/`(파일 174개 -> 12-10 `vapidenv` 단계 넣어 176개, 50M): `build/261209-push-win`의 `supervisor.exe`(태그 `SUPERVISOR-PUSH-261209`) · `worker.exe`(`WORKER-PUSH-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Dubd1gA7.js` = test3용 `build/261209-push`와 같음, `sw.js`·`manifest.webmanifest`·아이콘 새로 들어감) + `261209-label`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
 - 내용 = master 태그 `supervisor-261209-push`(`505dd2f`): 웹 푸시 알림(WP1~WP7) → `REF-web-push.md` · 간이 이동 단추 → `REF-quick-move.md`
