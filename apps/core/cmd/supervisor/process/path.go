@@ -5,8 +5,8 @@ import (
 	"path"
 	"regexp"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 )
 
 // WorkerNodePath는 worker 위 실행/저장 경로를 조립한다(치환 토큰 포함).
@@ -21,7 +21,7 @@ import (
 //
 // 이 문자열은 content 선배치 전송 DestPath와 실행 명세(EXEC Cmd / EDIT Args)가 함께
 // 쓴다 — 반드시 같은 파일을 가리켜야 하므로 단일 출처로 둔다(불일치=버그).
-func WorkerNodePath(node deskdb.Node, proc deskdb.Process) string {
+func WorkerNodePath(node supervisordb.Node, proc supervisordb.Process) string {
 	return fmt.Sprintf("%s/%d/%s%s", protocol.PlaceholderWorkerBase, node.ID, proc.Uid, NodeExt(node.Name))
 }
 

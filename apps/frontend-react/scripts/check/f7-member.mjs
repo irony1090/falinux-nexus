@@ -1,6 +1,6 @@
 // F7 시험 묶음 mine(내 장비 /devices)·admin(관리자 /admin) — F7-2(내 장비·관리자 카드). 시험 회원·장비는 격리 DB에만 만듦
 import {
-  A, APPDLG, LIST, PW, account, accounts, allowStatus, answer, apiLoginStatus, attr, card, cardAt, check, clipboard, deskLog, dialogText, edges, ensureDevices, expect, fakeInstance, fit, go, info,
+  A, APPDLG, LIST, PW, account, accounts, allowStatus, answer, apiLoginStatus, attr, card, cardAt, check, clipboard, supervisorLog, dialogText, edges, ensureDevices, expect, fakeInstance, fit, go, info,
   keysOn, layout, look, open, parentOf, rawT, rs, settle, sleep, sql, step, textOf, waitFor,
 } from './f7-lib.mjs'
 
@@ -438,5 +438,5 @@ export async function gAdmin() {
     await card(p, 'list').locator('[data-tab="users"]').click()
   })
 
-  info(`desk 로그 ${deskLog().split('\n').length}줄`)
+  info(`supervisor 로그 ${supervisorLog().split('\n').length}줄`)
 }

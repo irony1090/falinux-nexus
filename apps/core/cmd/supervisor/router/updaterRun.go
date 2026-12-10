@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
-	"nexus/internal/desk/updstore"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/updproto"
 	"nexus/internal/web"
 
@@ -204,7 +204,7 @@ func (s *updRunSet) replaceLog(l *updLink, g updproto.Log) {
 		u.total = int64(len(g.Data))
 	}
 	if row.Result != "running" && row.Result != "wait" {
-		_ = q.SetStepRunLogTail(ctx, deskdb.SetStepRunLogTailParams{ID: g.RunID, LogTail: dbTail(tail)})
+		_ = q.SetStepRunLogTail(ctx, supervisordb.SetStepRunLogTailParams{ID: g.RunID, LogTail: dbTail(tail)})
 	}
 }
 
@@ -247,7 +247,7 @@ func (s *updRunSet) finish(l *updLink, e updproto.End) {
 	if row, err := q.GetStepRun(ctx, e.RunID); err != nil || row.MainKey != l.main || row.SubKey != l.sub || (row.Result != "running" && row.Result != "wait") {
 		return
 	}
-	if err := q.FinishStepRun(ctx, deskdb.FinishStepRunParams{ID: e.RunID, Result: e.Result, ExitCode: code, LogTail: dbTail(tail)}); err != nil {
+	if err := q.FinishStepRun(ctx, supervisordb.FinishStepRunParams{ID: e.RunID, Result: e.Result, ExitCode: code, LogTail: dbTail(tail)}); err != nil {
 		log.Printf("[updater] 실행 %d 결과 저장 실패: %v", e.RunID, err)
 	}
 	// 끝난 실행은 파일만 닫고 메모리는 잠깐 둔다(바로 조회하는 화면·확인 스크립트) — 10분 뒤 비움
@@ -272,11 +272,11 @@ type mergedFile struct {
 	mode             int32
 }
 
-func mergedFiles(c echo.Context, b deskdb.GetBundleRow, sub string) []mergedFile {
+func mergedFiles(c echo.Context, b supervisordb.GetBundleRow, sub string) []mergedFile {
 	ctx := c.Request().Context()
 	q := TxQueries(c)
 	var all []mergedFile
-	add := func(id int64, files []deskdb.UpdateFile) {
+	add := func(id int64, files []supervisordb.UpdateFile) {
 		for _, f := range files {
 			if f.Scope == updstore.ScopeSub && f.SubKey != sub {
 				continue
@@ -387,7 +387,7 @@ func (r *supervisorRouter) updStartRun(c echo.Context) error {
 	// 기록은 요청 트랜잭션 밖에서 바로 커밋 — updater의 출력·끝이 커밋 전에 올 수 있다
 	ctx := c.Request().Context()
 	q := store.GetStorePool().Queries()
-	row, err := q.CreateStepRun(ctx, deskdb.CreateStepRunParams{
+	row, err := q.CreateStepRun(ctx, supervisordb.CreateStepRunParams{
 		BundleID: pgtype.Int8{Int64: b.ID, Valid: true}, MainKey: u.MainKey, SubKey: u.SubKey, Version: ref.Version,
 		List: body.List, StepID: step.ID, StepKind: ps.Kind, StartedBy: pgtype.Int8{Int64: me, Valid: true},
 	})
@@ -395,7 +395,7 @@ func (r *supervisorRouter) updStartRun(c echo.Context) error {
 		panic(web.Err(500, "%v", err))
 	}
 	if l.deploying.Load() != 0 || !l.running.CompareAndSwap(0, row.ID) {
-		_ = q.FinishStepRun(ctx, deskdb.FinishStepRunParams{ID: row.ID, Result: updproto.ResultCancel, LogTail: "다른 단계가 먼저 시작됨"})
+		_ = q.FinishStepRun(ctx, supervisordb.FinishStepRunParams{ID: row.ID, Result: updproto.ResultCancel, LogTail: "다른 단계가 먼저 시작됨"})
 		panic(web.Err(409, "이 인스턴스에서 다른 단계가 실행 중입니다"))
 	}
 	run := r.updRuns.open(row.ID, u.MainKey, u.SubKey, step.Interactive)
@@ -411,7 +411,7 @@ func (r *supervisorRouter) updStartRun(c echo.Context) error {
 	return c.JSON(200, map[string]any{"runId": row.ID})
 }
 
-func (r *supervisorRouter) readStoreFile(ref updstore.Ref, meta deskdb.UpdateFile) ([]byte, error) {
+func (r *supervisorRouter) readStoreFile(ref updstore.Ref, meta supervisordb.UpdateFile) ([]byte, error) {
 	f, err := r.upd.OpenFile(ref, meta.Scope, meta.SubKey, meta.Path)
 	if err != nil {
 		return nil, err
@@ -436,7 +436,7 @@ type updRunItem struct {
 	LogEnd    int64  `json:"logEnd"` // 실시간이면 로그 끝의 누적 바이트(UPD:OUTPUT off와 비교), 0 = 실시간 아님
 }
 
-func runItemOf(row deskdb.UpdateStepRun) updRunItem {
+func runItemOf(row supervisordb.UpdateStepRun) updRunItem {
 	it := updRunItem{ID: row.ID, MainKey: row.MainKey, SubKey: row.SubKey, Version: row.Version, List: row.List, StepID: row.StepID, Kind: row.StepKind,
 		Result: row.Result, StartedAt: row.StartedAt.Time.Unix(), EndedAt: tsPtr(row.EndedAt)}
 	if row.ExitCode.Valid {
@@ -446,7 +446,7 @@ func runItemOf(row deskdb.UpdateStepRun) updRunItem {
 	return it
 }
 
-func (r *supervisorRouter) requireRun(c echo.Context) deskdb.UpdateStepRun {
+func (r *supervisorRouter) requireRun(c echo.Context) supervisordb.UpdateStepRun {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		panic(web.Err(400, "잘못된 실행 id입니다"))
@@ -502,7 +502,7 @@ func readTail(name string, n int64) ([]byte, error) {
 func (r *supervisorRouter) updListRuns(c echo.Context) error {
 	r.requireAdmin(c)
 	u := r.requireUpdater(c)
-	rows, err := TxQueries(c).ListStepRuns(c.Request().Context(), deskdb.ListStepRunsParams{MainKey: u.MainKey, SubKey: u.SubKey, Limit: 30})
+	rows, err := TxQueries(c).ListStepRuns(c.Request().Context(), supervisordb.ListStepRunsParams{MainKey: u.MainKey, SubKey: u.SubKey, Limit: 30})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -514,7 +514,7 @@ func (r *supervisorRouter) updListRuns(c echo.Context) error {
 }
 
 // liveRun: 실행 중이고 그 updater가 붙어 있어야 입력·취소를 보낼 수 있다
-func (r *supervisorRouter) liveRun(c echo.Context) (*updLink, deskdb.UpdateStepRun) {
+func (r *supervisorRouter) liveRun(c echo.Context) (*updLink, supervisordb.UpdateStepRun) {
 	row := r.requireRun(c)
 	if row.Result != "running" {
 		panic(web.Err(409, "이미 끝난 실행입니다"))

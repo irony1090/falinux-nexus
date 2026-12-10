@@ -1,7 +1,7 @@
 import { mdiConsole, mdiFolder, mdiFolderNetwork, mdiImageOutline, mdiMovieOpenOutline, mdiPlus, mdiServer, mdiViewDashboardOutline } from '@mdi/js'
 import type { Card, CardKind } from './api/desk.api'
 
-// 카드 종류 표(프론트). 서버 internal/desk/board/kind.go와 같게 — 종류를 비교하지 말고 능력으로 묻는다(MEMORY "타일 종류")
+// 카드 종류 표(프론트). 서버 internal/supervisor/board/kind.go와 같게 — 종류를 비교하지 말고 능력으로 묻는다(MEMORY "타일 종류")
 export interface KindInfo {
   label: string
   icon: string // mdi 경로

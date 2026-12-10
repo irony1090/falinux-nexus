@@ -14,7 +14,7 @@
 | 실행 | cwd·실행 파일·편집 대상 확인 | `workerExec.go` · `process.go`(`ExecFile`·`launch`에 root 인자, 칸 물음 1) |
 | 방문자 카드 열기 | 새 뿌리가 부모 뿌리의 실제 경로 아래인지 worker에게 확인(칸 물음 2 = 사용자 "(2) 지금 고침") | `card.go` |
 
-- 그 밖: `internal/protocol/messages.go` · worker 새 `cmd/worker/router/root.go`(`underRoot` 한 곳)·`root_test.go`(8개) · 새 시험 `scripts/check/desk/links.py`
+- 그 밖: `internal/protocol/messages.go` · worker 새 `cmd/worker/router/root.go`(`underRoot` 한 곳)·`root_test.go`(8개) · 새 시험 `scripts/check/supervisor/links.py`
 - 안 고친 요청: 주소 옮기기(주인만) · 조각 읽기·쓰기·닫기·종료·크기·입력(경로 없음) · 스크립트 노드 실행(방문자가 경로를 안 넣음)
 - 칸이 정한 것: 단계가 같으면 **바깥쪽 뿌리**로 확인(방문자가 연 안쪽 카드가 범위를 못 넓힘. 대신 주인이 공유 폴더 안의 밖 링크를 따로 카드로 열어도 방문자에겐 404) · 확인 못 하면 전부 `outside`(끊긴 링크·`..`·권한 없음 -> 403 대신 404가 될 수 있음) · Windows junction은 직접 풀기(`EvalSymlinks`가 안 따라감)·`:`와 끝의 점·빈칸 이름 거절 · 거절된 실행은 process 행 FAILED
 
@@ -50,7 +50,7 @@
 - 시험: go build·vet·test 통과. headless = S4-4(`invites.py`, 칸 `s4-test`)
 
 ## S4-4(새 시험) — 12-02 밤, 칸 `s4-test`(Sonnet xhigh), 지시문 scratchpad `s4/brief-s4-4.md`·`-stage2.md`
-- `scripts/check/desk/invites.py`(1,285줄), 묶음 `make`·`info`·`member`·`guest`·`wall`·`end`·`members`·`presence`·`race`. 전체 136초(`end`가 정리 고루틴을 기다려 70초)
+- `scripts/check/supervisor/invites.py`(1,285줄), 묶음 `make`·`info`·`member`·`guest`·`wall`·`end`·`members`·`presence`·`race`. 전체 136초(`end`가 정리 고루틴을 기다려 70초)
 - 결과: 407 · 394 · 실패 13(전부 `presence`, 다시 돌려도 재현). 변이 빌드 둘(영상 위치 저장을 손님에게 허용 · 이미 손님이면 회원 전용 링크 통과)을 `wall`·`guest`가 잡음
 - 서버 응답 모양 메모(F5): 오류 본문 = `{"message": ..., "type": "CLIENT"}`
 
@@ -75,4 +75,4 @@
 - **worker 배포 전에는 링크 거절이 안 걸림**(옛 worker는 `Root`를 무시). 손님을 실제로 받기 전에 새 worker 배포 필요 — 배포는 사용자에게 물음
 - 개발 desk(8022)는 다시 안 띄움 = 옛 코드(migration `00006`도 개발 DB에 아직 안 들어감, 다시 띄울 때 들어감)
 - 안 본 것: 손님의 장비 목록·파일·probe·터미널 스냅샷·"모두 치웠나" 손님 빼기(장비·process 필요) · 옮겨 묶기와 처음 링크 끊기의 동시 실행(둘 다 탁자 행을 먼저 잠가 줄을 섬) · Windows의 링크 판정
-- 화면(F5)이 알아 둘 것: 오류 본문 = `{"message", "type"}` · 장비가 꺼져 있으면 방문자 카드 열기 409 · 손님 쿠키 = 회원과 같은 `desk_sid`, `GET /users/session`의 `guest`
+- 화면(F5)이 알아 둘 것: 오류 본문 = `{"message", "type"}` · 장비가 꺼져 있으면 방문자 카드 열기 409 · 손님 쿠키 = 회원과 같은 `supervisor_sid`, `GET /users/session`의 `guest`

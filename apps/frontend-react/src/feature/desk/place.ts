@@ -1,4 +1,4 @@
-// 새 카드 자리 — 서버 internal/desk/board/place.go를 그대로 옮김(관리 탁자처럼 서버가 자리를 정하지 않는 탁자용). 자리-1(부모와 이음선) ~ 자리-3(완전히 가리면 사선으로)
+// 새 카드 자리 — 서버 internal/supervisor/board/place.go를 그대로 옮김(관리 탁자처럼 서버가 자리를 정하지 않는 탁자용). 자리-1(부모와 이음선) ~ 자리-3(완전히 가리면 사선으로)
 export const PLACE_GAP = 32 // 부모와의 간격·사선으로 비켜 놓는 양
 const COVER = 0.7 // 어떤 카드 넓이의 이만큼을 덮으면 "가림"
 const MAX_SHIFT = 20

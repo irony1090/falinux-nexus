@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/google/uuid"
@@ -110,11 +110,11 @@ type boardOrderRequest struct {
 	Hashes []string `json:"hashes" validate:"required"`
 }
 
-func newBoardResponse(b deskdb.Board) boardResponse {
+func newBoardResponse(b supervisordb.Board) boardResponse {
 	return boardResponse{ID: b.ID, Hash: b.Hash, Name: b.Name, Ord: b.Ord, IsDefault: b.IsDefault}
 }
 
-func newBoardResponses(rows []deskdb.Board) []boardResponse {
+func newBoardResponses(rows []supervisordb.Board) []boardResponse {
 	out := make([]boardResponse, 0, len(rows))
 	for _, b := range rows {
 		out = append(out, newBoardResponse(b))
@@ -126,7 +126,7 @@ func newBoardHash() string { return strings.ReplaceAll(uuid.NewString(), "-", ""
 
 // requireBoard: 탁자 인가 — 주인이거나 그 탁자의 구역에 든 사람(방문자). 그 밖은 없는 것과 같게 404.
 // 주인만 하는 일은 뒤에 requireOwner를 부른다(zone.go)
-func requireBoard(c echo.Context, userID int64, hash string) (deskdb.Board, boardAccess) {
+func requireBoard(c echo.Context, userID int64, hash string) (supervisordb.Board, boardAccess) {
 	b, err := TxQueries(c).GetBoardByHash(c.Request().Context(), hash)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
@@ -145,7 +145,7 @@ func requireBoard(c echo.Context, userID int64, hash string) (deskdb.Board, boar
 }
 
 // requireOwnBoard: 주인만 하는 탁자 일(이름·지우기)
-func requireOwnBoard(c echo.Context, userID int64, hash string) deskdb.Board {
+func requireOwnBoard(c echo.Context, userID int64, hash string) supervisordb.Board {
 	b, _ := requireBoard(c, userID, hash)
 	requireOwner(c, userID, b, "탁자를 찾을 수 없습니다")
 	return b
@@ -162,9 +162,9 @@ func lockBoard(c echo.Context, id int64) {
 }
 
 // addRootCard: 모음-1(탁자마다 하나·못 닫음) — 탁자를 만들 때 서버가 모아 보기 카드를 한 장 넣는다
-func addRootCard(c echo.Context, b deskdb.Board, userID int64) {
+func addRootCard(c echo.Context, b supervisordb.Board, userID int64) {
 	size := board.Kinds[board.KindRoot].Default
-	if _, err := TxQueries(c).CreateCard(c.Request().Context(), deskdb.CreateCardParams{
+	if _, err := TxQueries(c).CreateCard(c.Request().Context(), supervisordb.CreateCardParams{
 		BoardID: b.ID, Kind: board.KindRoot, W: int32(size.W), H: int32(size.H),
 		State: []byte(`{}`), CreatedBy: int8Ptr(&userID),
 	}); err != nil {
@@ -173,7 +173,7 @@ func addRootCard(c echo.Context, b deskdb.Board, userID int64) {
 }
 
 // loadBoards: 내 탁자 목록. 하나도 없으면 기본 탁자를 만든다(기본 탁자는 못 지우므로 "없음" = 처음)
-func loadBoards(c echo.Context, userID int64) []deskdb.Board {
+func loadBoards(c echo.Context, userID int64) []supervisordb.Board {
 	q, ctx := TxQueries(c), c.Request().Context()
 	rows, err := q.ListBoards(ctx, userID)
 	if err != nil {
@@ -182,7 +182,7 @@ func loadBoards(c echo.Context, userID int64) []deskdb.Board {
 	if len(rows) > 0 {
 		return rows
 	}
-	b, err := q.CreateDefaultBoard(ctx, deskdb.CreateDefaultBoardParams{OwnerUserID: userID, Hash: newBoardHash()})
+	b, err := q.CreateDefaultBoard(ctx, supervisordb.CreateDefaultBoardParams{OwnerUserID: userID, Hash: newBoardHash()})
 	switch {
 	case err == nil:
 		addRootCard(c, b, userID)
@@ -222,7 +222,7 @@ func (r *supervisorRouter) createBoard(c echo.Context) error {
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	b, err := q.CreateBoard(ctx, deskdb.CreateBoardParams{
+	b, err := q.CreateBoard(ctx, supervisordb.CreateBoardParams{
 		OwnerUserID: userID, Hash: newBoardHash(), Name: strings.TrimSpace(body.Name), Ord: ord + 1,
 	})
 	if err != nil {
@@ -238,7 +238,7 @@ func (r *supervisorRouter) renameBoard(c echo.Context) error {
 	sess := r.requireSession(c)
 	b := requireOwnBoard(c, sess.Data.ID, c.Param("hash"))
 	body := bindBody[boardNameRequest](c)
-	b, err := TxQueries(c).RenameBoard(c.Request().Context(), deskdb.RenameBoardParams{ID: b.ID, Name: strings.TrimSpace(body.Name)})
+	b, err := TxQueries(c).RenameBoard(c.Request().Context(), supervisordb.RenameBoardParams{ID: b.ID, Name: strings.TrimSpace(body.Name)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -256,11 +256,11 @@ func (r *supervisorRouter) orderBoards(c echo.Context) error {
 		panic(web.Err(400, "순서가 탁자 목록과 맞지 않습니다"))
 	}
 	for i, h := range body.Hashes {
-		mine := slices.ContainsFunc(rows, func(b deskdb.Board) bool { return b.Hash == h })
+		mine := slices.ContainsFunc(rows, func(b supervisordb.Board) bool { return b.Hash == h })
 		if !mine || slices.Contains(body.Hashes[:i], h) {
 			panic(web.Err(400, "순서가 탁자 목록과 맞지 않습니다"))
 		}
-		if err := TxQueries(c).SetBoardOrd(c.Request().Context(), deskdb.SetBoardOrdParams{OwnerUserID: userID, Hash: h, Ord: int32(i + 1)}); err != nil {
+		if err := TxQueries(c).SetBoardOrd(c.Request().Context(), supervisordb.SetBoardOrdParams{OwnerUserID: userID, Hash: h, Ord: int32(i + 1)}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -346,7 +346,7 @@ func (r *supervisorRouter) readBoard(c echo.Context) error {
 	}
 	seen := cards[:0:0]
 	for _, card := range cards {
-		if acc.cardLevel(card) > deskdb.PermBlock {
+		if acc.cardLevel(card) > supervisordb.PermBlock {
 			seen = append(seen, card)
 		}
 	}

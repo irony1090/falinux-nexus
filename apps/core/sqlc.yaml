@@ -13,12 +13,12 @@ sql:
         #   - column: "settings.value"
         #     go_type: "database/sql.NullString"
 
-  # desk — PostgreSQL (nexus_desk, 탁자·카드 방식 supervisor. 옛 supervisor는 M-5에서 지움)
+  # supervisor — PostgreSQL (nexus_supervisor, 탁자·카드 방식)
   - engine: "postgresql"
-    schema: "internal/desk/db/migrations"
-    queries: "internal/desk/db/query"
+    schema: "internal/supervisor/db/migrations"
+    queries: "internal/supervisor/db/query"
     gen:
       go:
-        package: "deskdb"
-        out: "internal/desk/db/gen"
+        package: "supervisordb"
+        out: "internal/supervisor/db/gen"
         sql_package: "pgx/v5"

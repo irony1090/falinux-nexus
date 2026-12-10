@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 )
 
@@ -165,7 +165,7 @@ func (r *supervisorRouter) onTabView(conn *transport.Conn, userID int64) {
 		}
 		uids := make([]string, 0, len(procs))
 		for _, p := range procs {
-			if p.Permission >= deskdb.PermOperate {
+			if p.Permission >= supervisordb.PermOperate {
 				uids = append(uids, p.Process.Uid)
 			}
 		}
@@ -313,9 +313,9 @@ func (r *supervisorRouter) sizeOwnerCandidates(uid string) []browserTab {
 	var owner, others []browserTab
 	for _, v := range viewers {
 		switch {
-		case v.Permission == deskdb.PermOwner:
+		case v.Permission == supervisordb.PermOwner:
 			owner = viewing(r.tabs.tabsOfUser(v.UserID))
-		case v.Permission >= deskdb.PermOperate:
+		case v.Permission >= supervisordb.PermOperate:
 			others = append(others, viewing(r.tabs.tabsOfUser(v.UserID))...)
 		}
 	}

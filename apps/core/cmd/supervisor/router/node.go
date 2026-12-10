@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strconv"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -42,13 +42,13 @@ func paramID(c echo.Context) int64 {
 // node 변경 전달 = 볼 수 있는 접속 계정의 계정 토픽 — REF-node-list-sync.md NS2(받는 계정)·NS3(판정 시점)
 
 // publishNode: 받는 계정을 커밋 뒤 판정해서 보낸다(노드 자신 + 부모 + parents)
-func (router *supervisorRouter) publishNode(kind protocol.MsgType, node deskdb.Node, parents ...pgtype.Int8) {
+func (router *supervisorRouter) publishNode(kind protocol.MsgType, node supervisordb.Node, parents ...pgtype.Int8) {
 	users := router.nodeRecipients(context.Background(), store.GetStorePool().Queries(), nodeJudgeIDs(node, parents...))
 	router.publishUsers(users, kind, newNodeResponse(node))
 }
 
 // nodeRecipients: 접속 중 계정 중 ids 하나라도 보기 이상인 계정. 조회 실패 = 아무에게도 안 보냄
-func (router *supervisorRouter) nodeRecipients(ctx context.Context, q *deskdb.Queries, ids []int64) []int64 {
+func (router *supervisorRouter) nodeRecipients(ctx context.Context, q *supervisordb.Queries, ids []int64) []int64 {
 	users := router.tabs.onlineUsers()
 	if len(users) == 0 {
 		return nil
@@ -71,7 +71,7 @@ func (router *supervisorRouter) nodeRecipients(ctx context.Context, q *deskdb.Qu
 }
 
 // nodeJudgeIDs: 노드 자신(공유 루트면 부모를 못 보는 받은 쪽이 있음) + 부모 + 이동 전 부모
-func nodeJudgeIDs(node deskdb.Node, parents ...pgtype.Int8) []int64 {
+func nodeJudgeIDs(node supervisordb.Node, parents ...pgtype.Int8) []int64 {
 	ids := []int64{node.ID}
 	for _, p := range append([]pgtype.Int8{node.ParentID}, parents...) {
 		if p.Valid && !slices.Contains(ids, p.Int64) {
@@ -88,10 +88,10 @@ func (router *supervisorRouter) createNode(c echo.Context) error {
 
 	q := TxQueries(c)
 	ctx := c.Request().Context()
-	owner, perm := sess.Data.ID, deskdb.PermOwner
+	owner, perm := sess.Data.ID, supervisordb.PermOwner
 	if body.ParentID != nil {
-		var parentNode deskdb.Node
-		parentNode, perm = requireFolder(c, sess.Data.ID, *body.ParentID, deskdb.PermEdit)
+		var parentNode supervisordb.Node
+		parentNode, perm = requireFolder(c, sess.Data.ID, *body.ParentID, supervisordb.PermEdit)
 		owner = parentNode.OwnerUserID
 	}
 	parent := int8Ptr(body.ParentID)
@@ -101,7 +101,7 @@ func (router *supervisorRouter) createNode(c echo.Context) error {
 	if body.Ord != nil {
 		ord = *body.Ord
 	} else {
-		mx, err := q.MaxChildOrd(ctx, deskdb.MaxChildOrdParams{OwnerUserID: owner, ParentID: parent})
+		mx, err := q.MaxChildOrd(ctx, supervisordb.MaxChildOrdParams{OwnerUserID: owner, ParentID: parent})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -112,16 +112,16 @@ func (router *supervisorRouter) createNode(c echo.Context) error {
 		requireDeviceOwner(ctx, q, *body.DeviceKey, owner)
 	}
 
-	var node deskdb.Node
+	var node supervisordb.Node
 	var err error
 	switch body.Kind {
 	case "FOLDER":
-		node, err = q.CreateFolder(ctx, deskdb.CreateFolderParams{
+		node, err = q.CreateFolder(ctx, supervisordb.CreateFolderParams{
 			OwnerUserID: owner, ParentID: parent, Name: body.Name, Ord: ord,
 			DeviceKey: textPtr(body.DeviceKey), CreatedBy: sess.Data.ID,
 		})
 	case "SCRIPT":
-		node, err = q.CreateScript(ctx, deskdb.CreateScriptParams{
+		node, err = q.CreateScript(ctx, supervisordb.CreateScriptParams{
 			OwnerUserID: owner, ParentID: parent, Name: body.Name, Ord: ord,
 			Content: textPtr(body.Content), CreatedBy: sess.Data.ID,
 		})
@@ -141,7 +141,7 @@ func (router *supervisorRouter) listChildren(c echo.Context) error {
 
 	s := c.QueryParam("parentId")
 	if s == "" {
-		nodes, err := q.ListChildren(ctx, deskdb.ListChildrenParams{OwnerUserID: sess.Data.ID})
+		nodes, err := q.ListChildren(ctx, supervisordb.ListChildrenParams{OwnerUserID: sess.Data.ID})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -153,8 +153,8 @@ func (router *supervisorRouter) listChildren(c echo.Context) error {
 	if err != nil {
 		panic(web.Err(400, "잘못된 parentId입니다"))
 	}
-	requireNodePerm(c, sess.Data.ID, parentID, deskdb.PermView)
-	rows, err := q.ListChildrenVisible(ctx, deskdb.ListChildrenVisibleParams{UserID: sess.Data.ID, ParentID: parentID})
+	requireNodePerm(c, sess.Data.ID, parentID, supervisordb.PermView)
+	rows, err := q.ListChildrenVisible(ctx, supervisordb.ListChildrenVisibleParams{UserID: sess.Data.ID, ParentID: parentID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -164,10 +164,10 @@ func (router *supervisorRouter) listChildren(c echo.Context) error {
 // getNode: 보기(10) 이상(볼 수 없음·없음 = 404)
 func (router *supervisorRouter) getNode(c echo.Context) error {
 	sess := router.requireVisitor(c)
-	node, perm := requireNode(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	node, perm := requireNode(c, sess.Data.ID, paramID(c), supervisordb.PermView)
 	res := withNodePermission(newNodeResponse(node), perm)
 	// 소유자의 부모는 항상 내 것 / 아니면 부모 단계로 판정
-	visible := node.ParentID.Valid && (perm == deskdb.PermOwner || mustNodePerm(c, sess.Data.ID, node.ParentID.Int64) > 0)
+	visible := node.ParentID.Valid && (perm == supervisordb.PermOwner || mustNodePerm(c, sess.Data.ID, node.ParentID.Int64) > 0)
 	res.ParentVisible = &visible
 	if node.OwnerUserID != sess.Data.ID { // 공유받은 노드면 소유자 닉네임 — 공유-e-1
 		owner, err := TxQueries(c).GetUser(c.Request().Context(), node.OwnerUserID)
@@ -186,7 +186,7 @@ func (router *supervisorRouter) patchNode(c echo.Context) error {
 	body := bindPatchRequest(c)
 	q, ctx := TxQueries(c), c.Request().Context()
 
-	target, perm := requireNode(c, sess.Data.ID, id, deskdb.PermEdit)
+	target, perm := requireNode(c, sess.Data.ID, id, supervisordb.PermEdit)
 	oldParent := target.ParentID // 이동이면 옛 부모를 보는 계정에도 보낸다(그 목록에서 빠져야 함)
 	moving := body.ParentID.Set
 	if moving {
@@ -196,10 +196,10 @@ func (router *supervisorRouter) patchNode(c echo.Context) error {
 	reparent := moving && !sameParent(oldParent, body.ParentID.Value)
 
 	// DB CHECK(nodes_check1)보다 먼저 거름 — 시험-F4-2(스크립트 노드에 장비): 안 거르면 500
-	if body.DeviceKey.Set && body.DeviceKey.Value != nil && target.Kind != deskdb.NodeKindFolder {
+	if body.DeviceKey.Set && body.DeviceKey.Value != nil && target.Kind != supervisordb.NodeKindFolder {
 		panic(web.Err(400, "장비는 폴더에만 지정할 수 있습니다"))
 	}
-	if body.Content.Set && body.Content.Value != nil && target.Kind != deskdb.NodeKindScript {
+	if body.Content.Set && body.Content.Value != nil && target.Kind != supervisordb.NodeKindScript {
 		panic(web.Err(400, "내용은 스크립트에만 쓸 수 있습니다"))
 	}
 	if body.DeviceKey.Set && body.DeviceKey.Value != nil && *body.DeviceKey.Value != "" {
@@ -208,7 +208,7 @@ func (router *supervisorRouter) patchNode(c echo.Context) error {
 
 	params := body.toParams(id, target.OwnerUserID)
 	if reparent && !body.Ord.Set { // 옮겨 간 폴더의 끝 — 옛 ord를 들고 가면 새 폴더 아무 데나 끼어든다(칸-2(node 칸 끌기) 넣기)
-		mx, err := q.MaxChildOrd(ctx, deskdb.MaxChildOrdParams{OwnerUserID: target.OwnerUserID, ParentID: params.ParentID})
+		mx, err := q.MaxChildOrd(ctx, supervisordb.MaxChildOrdParams{OwnerUserID: target.OwnerUserID, ParentID: params.ParentID})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -219,7 +219,7 @@ func (router *supervisorRouter) patchNode(c echo.Context) error {
 		panic(web.Err(500, "%v", err))
 	}
 	if moving { // 위치가 바뀌면 가까운 공유도 바뀜
-		if perm, err = q.NodePermission(ctx, deskdb.NodePermissionParams{UserID: sess.Data.ID, NodeID: id}); err != nil {
+		if perm, err = q.NodePermission(ctx, supervisordb.NodePermissionParams{UserID: sess.Data.ID, NodeID: id}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -229,21 +229,21 @@ func (router *supervisorRouter) patchNode(c echo.Context) error {
 }
 
 // checkMove: 아래 편집 미만 공유 없음 + 목적지 편집 + 같은 소유자 + 루트로는 소유자만 + SB6(이동 사이클 검사). 같은 부모 안 순서 변경은 통과
-func checkMove(c echo.Context, userID int64, target deskdb.Node, perm int16, dest *int64) {
+func checkMove(c echo.Context, userID int64, target supervisordb.Node, perm int16, dest *int64) {
 	if dest != nil && target.ParentID.Valid && target.ParentID.Int64 == *dest {
 		return
 	}
 	if dest == nil {
-		if perm < deskdb.PermOwner {
+		if perm < supervisordb.PermOwner {
 			panic(web.Err(403, "루트로는 소유자만 옮길 수 있습니다"))
 		}
 		return
 	}
-	parent, _ := requireFolder(c, userID, *dest, deskdb.PermEdit)
+	parent, _ := requireFolder(c, userID, *dest, supervisordb.PermEdit)
 	if parent.OwnerUserID != target.OwnerUserID {
 		panic(web.Err(403, "소유자가 다른 폴더로 옮길 수 없습니다"))
 	}
-	cycle, err := TxQueries(c).IsDescendant(c.Request().Context(), deskdb.IsDescendantParams{AncestorID: target.ID, NodeID: *dest})
+	cycle, err := TxQueries(c).IsDescendant(c.Request().Context(), supervisordb.IsDescendantParams{AncestorID: target.ID, NodeID: *dest})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -257,7 +257,7 @@ func (router *supervisorRouter) deleteNode(c echo.Context) error {
 	sess := router.requireSession(c)
 	id := paramID(c)
 
-	victim, _ := requireNode(c, sess.Data.ID, id, deskdb.PermEdit)
+	victim, _ := requireNode(c, sess.Data.ID, id, supervisordb.PermEdit)
 	recipients := router.nodeRecipients(c.Request().Context(), TxQueries(c), nodeJudgeIDs(victim)) // 커밋 뒤엔 노드가 없어 판정 불가
 	// 이 노드(와 하위)를 보여 주던 카드는 FK로 같이 지워진다 -> 지우기 전에 모아 커밋 뒤 신호.
 	// 순서 의존: 주인의 탁자 행을 먼저 잠근다(탁자 행 -> 노드 행 -> 카드 행). 카드는 주인의 탁자에만 놓이므로(requireCardRefs)
@@ -286,7 +286,7 @@ func (router *supervisorRouter) deleteNode(c echo.Context) error {
 			byBoard[o.Hash] = append(byBoard[o.Hash], o.ID)
 		}
 	}
-	if err := TxQueries(c).DeleteNode(c.Request().Context(), deskdb.DeleteNodeParams{
+	if err := TxQueries(c).DeleteNode(c.Request().Context(), supervisordb.DeleteNodeParams{
 		ID:          id,
 		OwnerUserID: victim.OwnerUserID,
 	}); err != nil {

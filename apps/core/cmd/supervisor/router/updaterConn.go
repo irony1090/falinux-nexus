@@ -11,10 +11,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
-	"nexus/internal/desk/updstore"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/transport"
 	"nexus/internal/updproto"
 	"nexus/internal/util"
@@ -84,7 +84,7 @@ func (s *updLinks) byMain(main string) []*updLink {
 	return out
 }
 
-func (r *supervisorRouter) updaterItemOf(u deskdb.Updater) updaterItem {
+func (r *supervisorRouter) updaterItemOf(u supervisordb.Updater) updaterItem {
 	it := updaterItem{SubKey: u.SubKey, Label: u.Label, Memo: u.Memo, OS: u.Os, Arch: u.Arch, InstallDir: u.InstallDir, InstalledVersion: u.InstalledVersion, LastSeenAt: tsPtr(u.LastSeenAt)}
 	if l := r.updLinks.get(u.MainKey, u.SubKey); l != nil {
 		it.Online = true
@@ -191,7 +191,7 @@ func (r *supervisorRouter) handleUpdaterWS(c echo.Context) error {
 	if l := link.Load(); l != nil {
 		r.updLinks.remove(l)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		_ = store.GetStorePool().Queries().TouchUpdater(ctx, deskdb.TouchUpdaterParams{MainKey: l.main, SubKey: l.sub})
+		_ = store.GetStorePool().Queries().TouchUpdater(ctx, supervisordb.TouchUpdaterParams{MainKey: l.main, SubKey: l.sub})
 		cancel()
 		log.Printf("[updater] 끊김 %s (%v)", l.key(), err)
 		r.publishUpd(l.main, 0)
@@ -211,7 +211,7 @@ func (r *supervisorRouter) updHello(conn *transport.Conn, h updproto.Hello) (*up
 	if sub == "" {
 		for {
 			sub, _ = util.RandomKey(8, "", "")
-			if _, err := q.GetUpdater(ctx, deskdb.GetUpdaterParams{MainKey: h.MainKey, SubKey: sub}); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.GetUpdater(ctx, supervisordb.GetUpdaterParams{MainKey: h.MainKey, SubKey: sub}); errors.Is(err, pgx.ErrNoRows) {
 				break
 			}
 		}
@@ -223,11 +223,11 @@ func (r *supervisorRouter) updHello(conn *transport.Conn, h updproto.Hello) (*up
 		return nil, fmt.Errorf("서브키 %s#%s는 이미 접속 중입니다(state.json을 복사한 updater가 둘?)", h.MainKey, sub)
 	}
 	// 지운 인스턴스가 다시 붙으면 행이 새로 생긴다(별칭·메모는 비어 있음)
-	if err := q.UpsertUpdater(ctx, deskdb.UpsertUpdaterParams{MainKey: h.MainKey, SubKey: sub, Os: h.OS, Arch: h.Arch, InstallDir: h.TargetDir, InstalledVersion: h.Installed}); err != nil {
+	if err := q.UpsertUpdater(ctx, supervisordb.UpsertUpdaterParams{MainKey: h.MainKey, SubKey: sub, Os: h.OS, Arch: h.Arch, InstallDir: h.TargetDir, InstalledVersion: h.Installed}); err != nil {
 		r.updLinks.remove(l)
 		return nil, err
 	}
-	if lost, err := q.CancelLostStepRuns(ctx, deskdb.CancelLostStepRunsParams{MainKey: h.MainKey, SubKey: sub, Keep: append([]int64{}, h.Running...)}); err == nil {
+	if lost, err := q.CancelLostStepRuns(ctx, supervisordb.CancelLostStepRunsParams{MainKey: h.MainKey, SubKey: sub, Keep: append([]int64{}, h.Running...)}); err == nil {
 		for _, id := range lost {
 			r.updRuns.drop(id)
 		}
@@ -238,7 +238,7 @@ func (r *supervisorRouter) updHello(conn *transport.Conn, h updproto.Hello) (*up
 		}
 	}
 	// 배포: updater가 모르는 배포(재시작 = 중단, REF-update-p3.md "합의한 해석") · 아는 배포는 DeployEnd까지 바쁨
-	if lost, err := q.CancelLostDeployments(ctx, deskdb.CancelLostDeploymentsParams{MainKey: h.MainKey, SubKey: sub, Keep: append([]int64{}, h.Deploying...)}); err == nil && len(lost) > 0 {
+	if lost, err := q.CancelLostDeployments(ctx, supervisordb.CancelLostDeploymentsParams{MainKey: h.MainKey, SubKey: sub, Keep: append([]int64{}, h.Deploying...)}); err == nil && len(lost) > 0 {
 		_ = q.SkipWaitRunsOf(ctx, lost)
 	}
 	if len(h.Deploying) > 0 {
@@ -257,9 +257,9 @@ type updInstancePatch struct {
 	TargetDir *string `json:"targetDir"` // 정-5(설치 경로): updater가 설정 파일을 고쳐 씀 — 접속 중이고 실행 중이 아닐 때만
 }
 
-func (r *supervisorRouter) requireUpdater(c echo.Context) deskdb.Updater {
+func (r *supervisorRouter) requireUpdater(c echo.Context) supervisordb.Updater {
 	main, sub := updName(c.Param("owner"), "메인키"), updName(c.Param("sub"), "서브키")
-	u, err := TxQueries(c).GetUpdater(c.Request().Context(), deskdb.GetUpdaterParams{MainKey: main, SubKey: sub})
+	u, err := TxQueries(c).GetUpdater(c.Request().Context(), supervisordb.GetUpdaterParams{MainKey: main, SubKey: sub})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "인스턴스 %s#%s가 없습니다", main, sub))
 	}
@@ -284,7 +284,7 @@ func (r *supervisorRouter) updPatchInstance(c echo.Context) error {
 		if body.Memo != nil {
 			memo = *body.Memo
 		}
-		if _, err := q.UpdateUpdaterLabel(ctx, deskdb.UpdateUpdaterLabelParams{MainKey: u.MainKey, SubKey: u.SubKey, Label: label, Memo: memo}); err != nil {
+		if _, err := q.UpdateUpdaterLabel(ctx, supervisordb.UpdateUpdaterLabelParams{MainKey: u.MainKey, SubKey: u.SubKey, Label: label, Memo: memo}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -301,7 +301,7 @@ func (r *supervisorRouter) updPatchInstance(c echo.Context) error {
 		if _, err := l.conn.Call(cctx, updproto.MsgSetDir, updproto.SetDir{TargetDir: *body.TargetDir}); err != nil {
 			panic(web.Err(409, "updater가 거절했습니다: %v", err))
 		}
-		if _, err := q.UpdateUpdaterInstallDir(ctx, deskdb.UpdateUpdaterInstallDirParams{MainKey: u.MainKey, SubKey: u.SubKey, InstallDir: *body.TargetDir}); err != nil {
+		if _, err := q.UpdateUpdaterInstallDir(ctx, supervisordb.UpdateUpdaterInstallDirParams{MainKey: u.MainKey, SubKey: u.SubKey, InstallDir: *body.TargetDir}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -315,7 +315,7 @@ func (r *supervisorRouter) updDeleteInstance(c echo.Context) error {
 	if r.updLinks.get(u.MainKey, u.SubKey) != nil {
 		panic(web.Err(409, "접속 중인 인스턴스는 지울 수 없습니다"))
 	}
-	if _, err := TxQueries(c).DeleteUpdater(c.Request().Context(), deskdb.DeleteUpdaterParams{MainKey: u.MainKey, SubKey: u.SubKey}); err != nil {
+	if _, err := TxQueries(c).DeleteUpdater(c.Request().Context(), supervisordb.DeleteUpdaterParams{MainKey: u.MainKey, SubKey: u.SubKey}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(200, map[string]any{})

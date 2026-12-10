@@ -31,10 +31,10 @@
 - 집 서버에서 미리 볼 것: `irony` 계정에 DB 만들 권한이 있는지(`precheck`가 봄 — 없으면 superuser로 `ALTER ROLE irony CREATEDB` 또는 `CREATE DATABASE nexus_desk OWNER irony`). 미리 알고 싶으면 `deskmove.exe`만 올려 Nexus 터미널에서 `deskmove.exe -env C:\Nexus\supervisor.env -to nexus_desk -check`
 
 ## 시험
-- **Linux 리허설(끝 12:07, 결과 = 아래 "리허설 결과")**: 칸 `cutover`(w7:p5, Sonnet xhigh, 지시문 scratchpad `m3b/rehearse.md`) — 새 스크립트 `scripts/check/desk/cutover.py`: 옛 서버(임시 DB `nexus_cut_old`, 5071) + updater + 같은 단계의 sh 판 묶음으로 리-1(성공)·리-2(확인 단계 실패 -> 자동 되돌리기)·리-3(옮기기 실패)·리-4(미리 보기 실패)·리-5(성공 뒤 다시 배포)·리-6(성공 뒤 손으로 되돌리기)
+- **Linux 리허설(끝 12:07, 결과 = 아래 "리허설 결과")**: 칸 `cutover`(w7:p5, Sonnet xhigh, 지시문 scratchpad `m3b/rehearse.md`) — 새 스크립트 `scripts/check/supervisor/cutover.py`: 옛 서버(임시 DB `nexus_cut_old`, 5071) + updater + 같은 단계의 sh 판 묶음으로 리-1(성공)·리-2(확인 단계 실패 -> 자동 되돌리기)·리-3(옮기기 실패)·리-4(미리 보기 실패)·리-5(성공 뒤 다시 배포)·리-6(성공 뒤 손으로 되돌리기)
 - **ps1 자체는 Windows에서 안 돌려 봄**(이 PC에 PowerShell 없음). VM `nexus-win`에서 스크립트별 실행 = 아직. 안 하면 집 서버 첫 실행이 곧 시험 -> `autoRollback`과 `guard`가 안전망
 
-## 리허설 결과 (12-04 12:07, 칸 `cutover` Sonnet xhigh — `scripts/check/desk/cutover.py`)
+## 리허설 결과 (12-04 12:07, 칸 `cutover` Sonnet xhigh — `scripts/check/supervisor/cutover.py`)
 - 마지막 전체 실행 300초 = **PASS 93 · FAIL 10 · SKIP 6**. 뒷정리 확인(5071~5079·`nexus_cut_*` DB·프로세스 0). 리-1(성공) 끊김 4.8초 · 추-7(새 서버가 안 뜸) 옛 서버 복귀 80.5초. **결론 = 묶음 그대로는 올리면 안 됨(찾음-A)**. 보고 원문 = `~/.claude/projects/-home-jh-bae-irony-nexus/9ec971e2-67d7-4925-8656-181bfe591dbf.jsonl` 마지막 글
 
 | 시나리오 | 결과 |
@@ -46,11 +46,11 @@
 
 | 찾음 | 내용 | 고칠 곳 |
 |---|---|---|
-| 찾음-A(보관소 표시 파일) | `update-store`·`view-cache` 폴더의 `.nexus-db`에 주인 DB(`host:port/db이름`)가 적혀 있어, DB 이름이 바뀐 desk는 두 기능을 끔(`internal/desk/updstore/store.go` `Open`·`viewCache.go`) -> 갈아탄 뒤 업데이트 app 배포·되돌리기 503 · 이미지 사본 끔. **test3도 11:33부터 이 상태**(로그 경고 2줄, Claude 확인) | 묶음 `07-env-desk.ps1`·`r1-env-back.ps1`에서 두 폴더의 `.nexus-db` 삭제(위치 = env `UPDATE_STORE_DIR`·`VIEW_CACHE_DIR`, 없으면 `C:\Nexus\update-store`·`view-cache`) + `cutover.py` sh 단계. test3 = 두 파일 지우고 `nexus-desk` 재시작(옛 서버로 되돌릴 땐 다시 지움) |
-| 찾음-B(쿠키 이름) | desk `desk_sid` / 옛 `sid` -> 갈아타면 다시 로그인. 회사에서 집 서버를 갈아타면 비밀번호를 알아야 함 | 받아들이기 또는 desk 쿠키 이름을 `sid`로(개발 desk 8022와 옛 서버를 같은 localhost에서 띄울 때 덮이지 않게 하려던 것) |
+| 찾음-A(보관소 표시 파일) | `update-store`·`view-cache` 폴더의 `.nexus-db`에 주인 DB(`host:port/db이름`)가 적혀 있어, DB 이름이 바뀐 desk는 두 기능을 끔(`internal/supervisor/updstore/store.go` `Open`·`viewCache.go`) -> 갈아탄 뒤 업데이트 app 배포·되돌리기 503 · 이미지 사본 끔. **test3도 11:33부터 이 상태**(로그 경고 2줄, Claude 확인) | 묶음 `07-env-desk.ps1`·`r1-env-back.ps1`에서 두 폴더의 `.nexus-db` 삭제(위치 = env `UPDATE_STORE_DIR`·`VIEW_CACHE_DIR`, 없으면 `C:\Nexus\update-store`·`view-cache`) + `cutover.py` sh 단계. test3 = 두 파일 지우고 `nexus-desk` 재시작(옛 서버로 되돌릴 땐 다시 지움) |
+| 찾음-B(쿠키 이름) | desk `supervisor_sid` / 옛 `sid` -> 갈아타면 다시 로그인. 회사에서 집 서버를 갈아타면 비밀번호를 알아야 함 | 받아들이기 또는 desk 쿠키 이름을 `sid`로(개발 desk 8022와 옛 서버를 같은 localhost에서 띄울 때 덮이지 않게 하려던 것) |
 | 찾음-C(거절된 재배포 뒤 못 되돌림) | 성공 뒤 같은 묶음을 다시 배포하면 `precheck` 거절 -> `r0-guard`의 일부러 실패가 "되돌리기 실패"로 남아 첫 배포를 업데이트 app에서 못 되돌림 | 서버 코드(백업 없는 배포는 되돌리기 순서 판정에서 제외). 그 전엔 **성공 뒤 같은 묶음 재배포 금지** |
 | 찾음-D(옛 서버의 단계 기록) | 새 서버가 떠 있는 동안의 단계 결과는 새 DB에만 -> 되돌린 뒤 옛 화면 기록이 실제와 다름(`skip`·"실행 중"). 서버 상태는 정상 | 안 고침(자세한 로그 = updater 폴더 `logs\<기록 id>.log`) |
-| 찾음-E(로그 4KB 자르기) | 로그 끝 4KB를 바이트로 잘라 한글이 끊기면 PostgreSQL이 저장 거절 -> 단계 기록이 `running`으로 남음(`updaterRun.go` `finish`, 옛 서버·desk 같음) | desk 한 파일(이번 갈아타기의 `precheck`는 옛 서버가 기록 -> 이번엔 해당 없음) | **-> 12-04 밤 고침**(`dbTail`: 글자 경계에서 자르고 잘못된 UTF-8은 U+FFFD, NUL은 지움 — PostgreSQL text가 둘 다 거절. 시험 = `scripts/check/desk/updater-run.py` `long` 단계, `dbtail_test.go`)
+| 찾음-E(로그 4KB 자르기) | 로그 끝 4KB를 바이트로 잘라 한글이 끊기면 PostgreSQL이 저장 거절 -> 단계 기록이 `running`으로 남음(`updaterRun.go` `finish`, 옛 서버·desk 같음) | desk 한 파일(이번 갈아타기의 `precheck`는 옛 서버가 기록 -> 이번엔 해당 없음) | **-> 12-04 밤 고침**(`dbTail`: 글자 경계에서 자르고 잘못된 UTF-8은 U+FFFD, NUL은 지움 — PostgreSQL text가 둘 다 거절. 시험 = `scripts/check/supervisor/updater-run.py` `long` 단계, `dbtail_test.go`)
 
 - ps1을 눈으로 본 것(실행 안 함): `deskmove`가 성공 때도 표준 오류에 8줄 -> PowerShell 5.1이 오류로 다루면 `move` 실패 가능 · `08-verify`는 화면 200만 봄 · `07-env-desk`는 env를 UTF-8로 읽음(CP949 한글 주석이면 깨짐, 백업은 남음) · 문법 문제는 못 찾음
 

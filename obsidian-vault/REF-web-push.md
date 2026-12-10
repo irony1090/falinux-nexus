@@ -93,7 +93,7 @@ flowchart TD
 |---|---|
 | 원본(운영 키, 백업) | `~/.config/nexus/vapid-prod.env`(git 밖, 600, 키 2줄) — `build/261209-push/supervisor -vapid`로 만듦 |
 | 개발 키 | `~/.config/nexus/vapid-dev.env`(`export` 줄, 8022를 띄울 때 source) |
-| test3 | `build/desk.env` 끝 3줄(백업 `build/desk.env.bak-261210`) — 새 빌드로 교체해야 켜짐 |
+| test3 | `build/supervisor.env` 끝 3줄(백업 `build/supervisor.env.bak-261210`, 12-10 이름 바꿈) — 12-10 `261209-push` 교체로 켜짐 |
 | 집 서버 | 배포 뒤 `C:\Nexus\supervisor.env`(단계가 넣음) |
 - **키는 바꾸지 않는다**: 바꾸면 그 서버의 모든 구독이 죽어 받는 사람 전부가 다시 [받기]를 눌러야 함. 원본 파일을 잃으면 서버 env에서 되살림. 이 PC 디스크가 죽으면 원본도 없어지므로 **사용자가 따로 한 부 보관**(권함, 12-10 알림)
 - 키가 든 파일(남에게 넘기지 말 것): 위 표 전부 + `build/home-update/261209-push/nexus-steps/vapid.env`

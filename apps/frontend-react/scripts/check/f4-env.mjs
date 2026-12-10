@@ -1,14 +1,14 @@
-// F4 시험 환경: f3-env와 같은 짜임(임시 DB + desk 5051 + 두 번째 vite 5062 + 시험용 worker 장비 f4-chk) + 장비 카드가 볼 파일 만들기.
+// F4 시험 환경: f3-env와 같은 짜임(임시 DB + supervisor 5051 + 두 번째 vite 5062 + 시험용 worker 장비 f4-chk) + 장비 카드가 볼 파일 만들기.
 // 끝나면 자기가 띄운 프로세스와 임시 DB·작업 폴더만 정리한다. 개발 서버(8021·8022)·8012·8013·systemd 서비스는 안 건드림.
-// 환경변수: DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김)
+// 환경변수: SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김)
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { Api, CORE, DESK_PORT, DESK_URL, FRONT, PW, WEB_PORT, WEB_URL, cleanEnv, mkNode, portFree, psql, waitHttp } from './f2-env.mjs'
+import { Api, CORE, SUPERVISOR_PORT, SUPERVISOR_URL, FRONT, PW, WEB_PORT, WEB_URL, cleanEnv, mkNode, portFree, psql, waitHttp } from './f2-env.mjs'
 import { leftovers } from './f3-env.mjs'
 
-export { Api, DESK_URL, PW, WEB_URL, mkNode, leftovers }
+export { Api, SUPERVISOR_URL, PW, WEB_URL, mkNode, leftovers }
 export const DB = 'nexus_f4cards_tmp'
 export const MAIN = 'f4-chk' // 시험용 장비 이름(개발 worker desk-dev와 다름)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -16,10 +16,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export const dbExists = () => psql(`SELECT 1 FROM pg_database WHERE datname = '${DB}'`, 'workspace') === '1'
 
 export async function startEnv(log = console.log) {
-  const env = { serverErrors: [], work: '', stopped: false, procs: [], viteLog: '', deskLog: '', wrkLog: '' }
+  const env = { serverErrors: [], work: '', stopped: false, procs: [], viteLog: '', supervisorLog: '', wrkLog: '' }
   const work = (env.work = mkdtempSync('/tmp/f4cards-')) // 보관 프로세스 소켓 경로(107바이트) 제한 때문에 짧은 /tmp 폴더
   for (const d of ['bin', 't', 'view-cache', 'update-store', 'wrk', 'home', 'fx']) mkdirSync(join(work, d))
-  env.deskLog = join(work, 'desk.log')
+  env.supervisorLog = join(work, 'supervisor.log')
   env.viteLog = join(work, 'vite.log')
   env.wrkLog = join(work, 'wrk.log')
   env.fx = join(work, 'fx')
@@ -58,43 +58,43 @@ export async function startEnv(log = console.log) {
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => void stop().then(() => process.exit(130)))
 
   try {
-    for (const port of [DESK_PORT, WEB_PORT]) if (!(await portFree(port))) throw new Error(`포트 ${port} 사용 중 — 다른 시험이 돌고 있나? 끄지 않고 중단`)
+    for (const port of [SUPERVISOR_PORT, WEB_PORT]) if (!(await portFree(port))) throw new Error(`포트 ${port} 사용 중 — 다른 시험이 돌고 있나? 끄지 않고 중단`)
     if (spawnSync('docker', ['exec', 'postgres15', 'true']).status !== 0) throw new Error('postgres15 컨테이너가 없음')
 
     const bins = {}
-    for (const name of ['desk', 'worker']) {
+    for (const name of ['supervisor', 'worker']) {
       const given = process.env[name.toUpperCase() + '_BIN']
       if (given) {
         bins[name] = given
         continue
       }
       bins[name] = join(work, 'bin', name)
-      const b = spawnSync('go', ['build', '-o', bins[name], name === 'desk' ? './cmd/supervisor' : `./cmd/${name}`], { cwd: CORE, encoding: 'utf8', env: cleanEnv() }) // desk 소스 = cmd/supervisor(작업P)
+      const b = spawnSync('go', ['build', '-o', bins[name], `./cmd/${name}`], { cwd: CORE, encoding: 'utf8', env: cleanEnv() })
       if (b.status !== 0) throw new Error(`${name} 빌드 실패: ` + (b.stderr || '').slice(0, 400))
     }
     env.workerBin = bins.worker
 
-    // 임시 DB + desk 환경 파일(개발 설정에서 DB·키만 가져오고 메일은 끔)
+    // 임시 DB + supervisor 환경 파일(개발 설정에서 DB·키만 가져오고 메일은 끔)
     psql(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`, 'workspace')
     psql(`CREATE DATABASE ${DB} OWNER irony`, 'workspace')
     const dev = readFileSync(join(CORE, 'cmd/supervisor/dev.env'), 'utf8').split('\n')
     const keep = dev.filter((l) => /^(DB_USER|DB_PASS|DB_HOST|DB_PORT|SESSION_KEY|KEY_SECRET|WORKER_PATH)=/.test(l))
-    keep.push(`PORT=${DESK_PORT}`, 'IP=127.0.0.1', `DB_NAME=${DB}`, `VIEW_CACHE_DIR="${work}/view-cache"`, `UPDATE_STORE_DIR="${work}/update-store"`, 'BREVO_API_KEY=', `PUBLIC_URL=${DESK_URL}`)
-    const envFile = join(work, 'desk.env')
+    keep.push(`PORT=${SUPERVISOR_PORT}`, 'IP=127.0.0.1', `DB_NAME=${DB}`, `VIEW_CACHE_DIR="${work}/view-cache"`, `UPDATE_STORE_DIR="${work}/update-store"`, 'BREVO_API_KEY=', `PUBLIC_URL=${SUPERVISOR_URL}`)
+    const envFile = join(work, 'supervisor.env')
     writeFileSync(envFile, keep.join('\n') + '\n')
     chmodSync(envFile, 0o600)
 
-    const dlog = openSync(env.deskLog, 'a')
-    const desk = spawn(bins.desk, ['-env', envFile], { cwd: work, env: { ...cleanEnv(), TMPDIR: join(work, 't') }, stdio: ['ignore', dlog, dlog] })
-    env.procs.push(desk)
-    env.deskPid = desk.pid
-    if (!(await waitHttp(DESK_URL + '/', 20000))) throw new Error('desk가 안 뜸: ' + readFileSync(env.deskLog, 'utf8').split('\n').slice(-6).join(' | '))
+    const dlog = openSync(env.supervisorLog, 'a')
+    const supervisor = spawn(bins.supervisor, ['-env', envFile], { cwd: work, env: { ...cleanEnv(), TMPDIR: join(work, 't') }, stdio: ['ignore', dlog, dlog] })
+    env.procs.push(supervisor)
+    env.supervisorPid = supervisor.pid
+    if (!(await waitHttp(SUPERVISOR_URL + '/', 20000))) throw new Error('supervisor가 안 뜸: ' + readFileSync(env.supervisorLog, 'utf8').split('\n').slice(-6).join(' | '))
 
     const vbin = join(FRONT, 'node_modules/.bin/vite')
     if (!existsSync(vbin)) throw new Error('vite가 없음: npm install 필요')
     const vlog = openSync(env.viteLog, 'a')
     // 개발 서버(8021)가 떠 있으면 vite의 command-lock이 두 번째 실행을 막는다 -> --bypass-lock(8021은 안 건드림)
-    const vite = spawn(vbin, ['--bypass-lock'], { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), DESK_URL, TMPDIR: join(work, 't') }, stdio: ['ignore', vlog, vlog] })
+    const vite = spawn(vbin, ['--bypass-lock'], { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), SUPERVISOR_URL, TMPDIR: join(work, 't') }, stdio: ['ignore', vlog, vlog] })
     env.procs.push(vite)
     env.vitePid = vite.pid
     if (!(await waitHttp(WEB_URL + '/', 30000))) throw new Error('vite가 안 뜸: ' + readFileSync(env.viteLog, 'utf8').split('\n').slice(-6).join(' | '))
@@ -119,7 +119,7 @@ export async function startEnv(log = console.log) {
   env.startWorker = async (A) => {
     const dev = await A.must('POST', '/devices', { mainKey: MAIN })
     const wenv = join(work, 'wrk/env')
-    writeFileSync(wenv, `WS_SCHEME="ws"\nWS_HOST="127.0.0.1:${DESK_PORT}"\nSQLITE="${work}/wrk/worker.db"\nNAME="${MAIN}"\nAPI_KEY="${dev.apiKey}"\n`)
+    writeFileSync(wenv, `WS_SCHEME="ws"\nWS_HOST="127.0.0.1:${SUPERVISOR_PORT}"\nSQLITE="${work}/wrk/worker.db"\nNAME="${MAIN}"\nAPI_KEY="${dev.apiKey}"\n`)
     chmodSync(wenv, 0o600)
     // 편집기 = 파일을 안 고치고 오래 도는 대체물(터미널 카드가 뜨는지만 봄)
     const editor = join(work, 'wrk/editor.sh')
@@ -144,10 +144,10 @@ export async function startEnv(log = console.log) {
     throw new Error('worker가 접속 안 함: ' + readFileSync(env.wrkLog, 'utf8').split('\n').slice(-6).join(' | '))
   }
 
-  // desk 로그의 패닉·5xx 줄. "context canceled" = 화면 이동으로 브라우저가 끊은 요청이라 따로 셈(실패 아님, 건수만 알림)
-  const logHits = () => readFileSync(env.deskLog, 'utf8').split('\n').filter((l) => /panic|\b5\d\d\b.*(GET|POST|PATCH|PUT|DELETE)|(GET|POST|PATCH|PUT|DELETE).*\b5\d\d\b/i.test(l))
-  env.deskLogProblems = () => logHits().filter((l) => !/context canceled/.test(l)).slice(0, 5)
-  env.deskLogCanceled = () => logHits().filter((l) => /context canceled/.test(l))
+  // supervisor 로그의 패닉·5xx 줄. "context canceled" = 화면 이동으로 브라우저가 끊은 요청이라 따로 셈(실패 아님, 건수만 알림)
+  const logHits = () => readFileSync(env.supervisorLog, 'utf8').split('\n').filter((l) => /panic|\b5\d\d\b.*(GET|POST|PATCH|PUT|DELETE)|(GET|POST|PATCH|PUT|DELETE).*\b5\d\d\b/i.test(l))
+  env.supervisorLogProblems = () => logHits().filter((l) => !/context canceled/.test(l)).slice(0, 5)
+  env.supervisorLogCanceled = () => logHits().filter((l) => /context canceled/.test(l))
   env.viteLogText = () => readFileSync(env.viteLog, 'utf8')
   // 아직 살아 있는 내 자식 프로세스(headless 브라우저 포함) — 끝날 때 0이어야 함
   env.children = () =>

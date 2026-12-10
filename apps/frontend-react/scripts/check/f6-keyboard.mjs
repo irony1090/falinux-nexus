@@ -1,6 +1,6 @@
-// F6 시험: 모바일 키보드(F6)를 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
-// 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f5 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f6-keyboard.mjs   환경변수: ONLY=bar,cam,float,input,pc,ios,memo DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f6/look-*.png)
+// F6 시험: 모바일 키보드(F6)를 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f5 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f6-keyboard.mjs   환경변수: ONLY=bar,cam,float,input,pc,ios,memo SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f6/look-*.png)
 // 키보드 열림 흉내 = 창 높이를 340 줄임(Android resizes-content). ios 묶음만 가짜 visualViewport. 기준 = vault REF-react-rework-f6.md, 값은 앱 상수를 읽지 않고 시험에 직접 적음
 // 헤드리스로 못 보는 것: 실제 가상 키보드 높이·브라우저 막대, 두 손가락(키 줄 누른 채 + 가상 키보드), 한글 조합
 import { chromium } from 'playwright-core'
@@ -44,7 +44,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   T.A = await env.makeUser('f6chk-a') // 첫 회원(관리자) = 탁자 주인
   T.V = await env.makeUser('f6chk-v') // 보기 방문자
   T.O = await env.makeUser('f6chk-o') // 조작 방문자
@@ -103,8 +103,8 @@ try {
   info(`거른 콘솔 오류 ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

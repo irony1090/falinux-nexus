@@ -3,8 +3,8 @@ package router
 import (
 	"context"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -25,7 +25,7 @@ type nodeCopyResponse struct {
 
 // copyItem은 복사할 원본 하위 트리(넣기 전에 전부 읽어 둠).
 type copyItem struct {
-	node     deskdb.Node
+	node     supervisordb.Node
 	children []*copyItem
 }
 
@@ -33,16 +33,16 @@ type copyItem struct {
 // 복사본 소유 = 목적지 소유자, created_by = 요청 계정(SH8과 같은 규칙). 차단 하위는 빼고, 뺀 개수도 알리지 않음 — SC7(복사 제외 개수)
 func (router *supervisorRouter) copyNode(c echo.Context) error {
 	sess := router.requireSession(c)
-	src, srcPerm := requireNode(c, sess.Data.ID, paramID(c), deskdb.PermView)
+	src, srcPerm := requireNode(c, sess.Data.ID, paramID(c), supervisordb.PermView)
 	var body nodeCopyRequest
 	if err := c.Bind(&body); err != nil {
 		panic(web.Err(400, "%v", err))
 	}
 
-	owner, perm := sess.Data.ID, deskdb.PermOwner
+	owner, perm := sess.Data.ID, supervisordb.PermOwner
 	if body.ParentID != nil {
-		var dest deskdb.Node
-		dest, perm = requireFolder(c, sess.Data.ID, *body.ParentID, deskdb.PermEdit)
+		var dest supervisordb.Node
+		dest, perm = requireFolder(c, sess.Data.ID, *body.ParentID, supervisordb.PermEdit)
 		owner = dest.OwnerUserID
 	}
 	q, ctx := TxQueries(c), c.Request().Context()
@@ -52,7 +52,7 @@ func (router *supervisorRouter) copyNode(c echo.Context) error {
 	count := 0
 	root := collectCopy(ctx, q, src, srcPerm, sess.Data.ID, &count)
 
-	mx, err := q.MaxChildOrd(ctx, deskdb.MaxChildOrdParams{OwnerUserID: owner, ParentID: parent})
+	mx, err := q.MaxChildOrd(ctx, supervisordb.MaxChildOrdParams{OwnerUserID: owner, ParentID: parent})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -64,15 +64,15 @@ func (router *supervisorRouter) copyNode(c echo.Context) error {
 }
 
 // collectCopy는 원본 하위를 읽는다. 자식 단계는 ListChildrenVisible이 판정(차단 자식과 그 아래는 빠짐).
-func collectCopy(ctx context.Context, q *deskdb.Queries, n deskdb.Node, perm int16, userID int64, count *int) *copyItem {
+func collectCopy(ctx context.Context, q *supervisordb.Queries, n supervisordb.Node, perm int16, userID int64, count *int) *copyItem {
 	if *count++; *count > copyMax {
 		panic(web.Err(400, "한 번에 %d개까지 복사할 수 있습니다", copyMax))
 	}
 	item := &copyItem{node: n}
-	if n.Kind != deskdb.NodeKindFolder {
+	if n.Kind != supervisordb.NodeKindFolder {
 		return item
 	}
-	rows, err := q.ListChildrenVisible(ctx, deskdb.ListChildrenVisibleParams{UserID: userID, ParentID: n.ID})
+	rows, err := q.ListChildrenVisible(ctx, supervisordb.ListChildrenVisibleParams{UserID: userID, ParentID: n.ID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -83,16 +83,16 @@ func collectCopy(ctx context.Context, q *deskdb.Queries, n deskdb.Node, perm int
 }
 
 // insertCopy는 복사본을 넣는다. 최상위는 목적지 형제 끝(ord), 하위는 원본 ord 유지. device_key는 노드 자신의 값만(상속값 안 따라감).
-func insertCopy(ctx context.Context, q *deskdb.Queries, item *copyItem, parent pgtype.Int8, ord, owner, createdBy int64) deskdb.Node {
+func insertCopy(ctx context.Context, q *supervisordb.Queries, item *copyItem, parent pgtype.Int8, ord, owner, createdBy int64) supervisordb.Node {
 	n := item.node
-	var made deskdb.Node
+	var made supervisordb.Node
 	var err error
-	if n.Kind == deskdb.NodeKindFolder {
-		made, err = q.CreateFolder(ctx, deskdb.CreateFolderParams{
+	if n.Kind == supervisordb.NodeKindFolder {
+		made, err = q.CreateFolder(ctx, supervisordb.CreateFolderParams{
 			OwnerUserID: owner, ParentID: parent, Name: n.Name, Ord: ord, DeviceKey: n.DeviceKey, CreatedBy: createdBy,
 		})
 	} else {
-		made, err = q.CreateScript(ctx, deskdb.CreateScriptParams{
+		made, err = q.CreateScript(ctx, supervisordb.CreateScriptParams{
 			OwnerUserID: owner, ParentID: parent, Name: n.Name, Ord: ord, Content: n.Content, CreatedBy: createdBy,
 		})
 	}

@@ -2,13 +2,13 @@
 // G = 이동 모드(옛 카메라 모드, 12-09 위치 판과 합침, vault REF-move-mode.md)(+ GA Alt 누르는 동안·GB 손질), H = 배율 칸·푸터 알약(feat/camera-mode, 2026-12-05, vault REF-camera-mode.md)
 // I = 가장자리 카메라 밀기(카드 끌기·크기 조절·영역/공유 구역 그리기). 폴더 칸 끌기의 밀기는 f4-cards ONLY=drag가 봄
 // J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·Alt+화살표 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md) + 머리 띠 두 번 = 100% 가운데(HD1, 12-09, REF-move-mode.md)
-// 떠 있는 개발 서버(test1 vite 8011 -> desk 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
+// 떠 있는 개발 서버(test1 vite 8011 -> supervisor 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
 // 시험 탁자·폴더·터미널은 만들고 끝나면 지운다. 로그인 = 로그인 폼 기본값(.env.development.local) 그대로 누름
 // K = 모드(이동·선택)에 들어가면 포커스·고른 카드 해제, PC는 나올 때 안 되돌림·카메라 그대로(작업K 12-07 · MF1(모드 포커스) 12-08, vault REF-camera-mode.md). 폰 쪽은 f6-cam.mjs "작업K 폰"
 // P = 판정 거리 경계(DECIDE_PX 16, 2026-12-08): D1(두 번 탭 15px) · D2(두 손가락 15px)
 // W = 휠 가속 확대(작업 9, 2026-12-08, vault REF-desk-1208.md): 한 칸 8% · 빠르면 칸당 최대 30% · 방향 바뀜·쉼 = 처음부터 · 터치패드 핀치 그대로 · Ctrl+작은 칸(53·80·99) = 그냥 휠(W7)
 // 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K,P,W
-//   OWN=1 = 떠 있는 서버 대신 격리 환경(임시 DB + desk 5051 + vite 5062 + 시험용 worker, f4-env.mjs)을 띄우고 끝나면 정리. DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+//   OWN=1 = 떠 있는 서버 대신 격리 환경(임시 DB + supervisor 5051 + vite 5062 + 시험용 worker, f4-env.mjs)을 띄우고 끝나면 정리. SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 import { OUT, altKey, fitCenter, open, sleep } from './lib.mjs'
 
 const OWN = !!process.env.OWN
@@ -3000,11 +3000,11 @@ async function startOwn() {
 }
 async function stopOwn() {
   if (!env) return
-  const bad = env.deskLogProblems()
-  await check('(격리) desk 로그에 패닉·5xx 없음', !bad.length && !env.serverErrors.length, { log: bad, api: env.serverErrors })
+  const bad = env.supervisorLogProblems()
+  await check('(격리) supervisor 로그에 패닉·5xx 없음', !bad.length && !env.serverErrors.length, { log: bad, api: env.serverErrors })
   await env.stop()
-  const { portFree, DESK_PORT, WEB_PORT } = await import('./f2-env.mjs')
-  const free = [await portFree(DESK_PORT), await portFree(WEB_PORT)]
+  const { portFree, SUPERVISOR_PORT, WEB_PORT } = await import('./f2-env.mjs')
+  const free = [await portFree(SUPERVISOR_PORT), await portFree(WEB_PORT)]
   await check('(격리) 정리: 5051·5062 비었음, 남은 프로세스 0', free[0] && free[1] && !env.leftPids.length && !env.children().length, { free, left: env.leftPids, children: env.children() })
 }
 try {

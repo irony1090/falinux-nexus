@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { clampSplit, pushIn, slotRect, slotsFit, snapSlotAt, zonesClash, type Snapped, type Split } from './snap'
 
-// 서버 internal/desk/board/snap_test.go와 같은 값 — 두 쪽 식이 어긋나면 여기서 걸린다
+// 서버 internal/supervisor/board/snap_test.go와 같은 값 — 두 쪽 식이 어긋나면 여기서 걸린다
 const zone = { x: 100, y: 200, w: 800, h: 600 }
 const half: Split = { x: 0.5, yl: 0.5, yr: 0.5 }
 const term = { w: 320, h: 200 }

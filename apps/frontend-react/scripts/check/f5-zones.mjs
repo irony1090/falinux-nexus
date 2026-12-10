@@ -1,6 +1,6 @@
-// F5(구역·방문자 화면) 프론트 시험: 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 PC(1280x800)·폰(390x844 터치)을 확인한다.
-// 격리 환경은 f4-env.mjs(임시 DB + desk 5051 + vite 5062)라 개발 서버·개발 DB는 안 건드린다. f4-cards·f2-desk·desk/*.py와 동시에 돌리지 않음
-// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,size,swap,settings,visitor,invite,overlap DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
+// F5(구역·방문자 화면) 프론트 시험: 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 PC(1280x800)·폰(390x844 터치)을 확인한다.
+// 격리 환경은 f4-env.mjs(임시 DB + supervisor 5051 + vite 5062)라 개발 서버·개발 DB는 안 건드린다. f4-cards·f2-desk·supervisor/*.py와 동시에 돌리지 않음
+// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,size,swap,settings,visitor,invite,overlap SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
 // 기준 = 약속 문서(vault REF-react-rework-f5·s3·s4). 값(간격·시간·식)은 앱 상수를 읽지 않고 시험 파일에 직접 적었다
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
@@ -51,7 +51,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
 
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
@@ -93,10 +93,10 @@ try {
   info(`거른 콘솔 오류(일부러 낸 실패) ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음(브라우저·시험 API 호출 모두)', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
-  const canceled = env.deskLogCanceled()
-  if (canceled.length) info(`desk 로그에 "context canceled" ${canceled.length}줄(브라우저가 끊은 요청, 실패로 안 셈)`)
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const canceled = env.supervisorLogCanceled()
+  if (canceled.length) info(`supervisor 로그에 "context canceled" ${canceled.length}줄(브라우저가 끊은 요청, 실패로 안 셈)`)
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

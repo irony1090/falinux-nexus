@@ -1,7 +1,7 @@
 import type { Card, SnapSlot, Zone } from '../api/desk.api'
 import { KINDS } from '../kinds'
 
-// 구역 안 맞춤(가장자리 스냅)의 계산 — 서버 internal/desk/board/snap.go와 식이 같아야 한다(약속 = vault REF-react-rework-f5.md "S5(서버 보강) 약속")
+// 구역 안 맞춤(가장자리 스냅)의 계산 — 서버 internal/supervisor/board/snap.go와 식이 같아야 한다(약속 = vault REF-react-rework-f5.md "S5(서버 보강) 약속")
 // 맞춘 카드의 자리·크기는 저장한 값이 아니라 구역 자리 + 비율 + 칸에서 나온다. 여기 값은 끄는 동안의 미리보기용이고 정답은 서버 응답
 
 export const SNAP_GAP = 8 // 구역 벽·경계선과 카드 사이

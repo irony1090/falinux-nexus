@@ -8,6 +8,8 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
+- RN(서버 이름 desk -> supervisor, 12-10 `feat/rename-supervisor`): test3 운영 이름·코드·vault 경로 → `history/rename-supervisor.md` ↔ `REF-test3-service.md` · MEMORY "이름 규칙"
+- FL(던져 맞추기, 12-10~ 조율): 카드를 던져 카메라 끝·구역에 자석 배치 → `history/fling.md` ↔ `REF-fling.md`
 - 웹 푸시 알림(12-09~, 브랜치 `feat/web-push`): 송신 키 + 수신 공개키, 서버가 구역 관계 판정 → `history/web-push.md` ↔ `REF-web-push.md`(결정·조사) · `REF-web-push-api.md`(약속·코드 위치)
 - 이동 모드(카메라 모드 + 위치 판 합치기, 12-09 `261209-move`) + 뒤 고침 ZL1a·ZL1b·ZL2·CM4b(12-09 저녁 `261209-label`, 집 서버·test3 배포 끝) → `history/move-mode.md` ↔ `REF-move-mode.md`
 - 간이 이동 단추([이동] 길게 누름 + 십자키, 12-09 밤~ `feat/quick-move`) → `history/quick-move.md` ↔ `REF-quick-move.md`

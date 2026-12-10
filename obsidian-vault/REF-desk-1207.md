@@ -36,4 +36,4 @@
   - **순서 의존**: 탁자 행 -> 카드 행 둘을 id 오름차순(`moveCards`와 같음, 다르면 교착)
   - 서버 코드 = `card.go` `swapCards`·`topSnapped`·`putInSlot`, 라우트 `board.go`
 - 화면: `zone.store.ts` `hoverSwap`(포인터 아래 맨 위 맞춘 카드, `clampSplit` 실패 = bad·armed 없음)·`swapCard`(먼저 반영 -> 응답 두 카드)·`dropSnap`(bad = 제자리) · `SnapMark`(채움 = A가 갈 칸 "바꾸기", 점선 `[data-zone-swap-to]` = B가 갈 칸) · `desk.api.ts` `swapCards`
-- 시험: `scripts/check/desk/zones.py ONLY=swap` 51 · 새 `f5-swap.mjs`(N1~N7, 폰 터치 포함) 52
+- 시험: `scripts/check/supervisor/zones.py ONLY=swap` 51 · 새 `f5-swap.mjs`(N1~N7, 폰 터치 포함) 52

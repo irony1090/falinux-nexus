@@ -1,4 +1,4 @@
-// 작업I(핀치 깜빡임) 고친 뒤 동작 확인 C1~C5 + 레이어 배율 기준 L1~L6 (src 안 고침). 환경 = f3-env(임시 DB + desk 5051 + vite 5062). C·L1~L4는 폴더 카드·구역만, L5·L6만 시험용 worker(터미널)
+// 작업I(핀치 깜빡임) 고친 뒤 동작 확인 C1~C5 + 레이어 배율 기준 L1~L6 (src 안 고침). 환경 = f3-env(임시 DB + supervisor 5051 + vite 5062). C·L1~L4는 폴더 카드·구역만, L5·L6만 시험용 worker(터미널)
 // C1 핀치 도중(위·아래 두 방향) / C2 멈추고 ~450ms 뒤 / C3 한 손가락 끌기 / C4 PC Ctrl+휠 한 번 / C5 구역 이름표 크기 + 미니맵 사각형
 // [2차, 12-07] 앱 동작: world·under·over = 정적 will-change(움직임으로 켜고 끄지 않음). "움직이는 중" = world의 data-board-moving 속성(시작 때 붙고 마지막 카메라 변화 250ms 뒤 지움).
 //   배경 점 = 배율이 바뀐 움직임이면 인라인 opacity 0(transition none), 250ms 뒤 transition opacity 0.15s + opacity 지움(서서히 나타남). visibility는 안 씀 -> 점은 계산된 opacity로 판정

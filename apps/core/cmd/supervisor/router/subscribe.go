@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 
 	"github.com/labstack/echo/v4"
@@ -116,7 +116,7 @@ func (r *supervisorRouter) subscribeLiveProcesses(userID int64, conn *transport.
 	operable := make([]string, 0, len(procs))
 	for _, p := range procs {
 		r.subscribeHub.Subscribe(processTopic(p.Process.Uid), conn)
-		if p.Permission >= deskdb.PermOperate {
+		if p.Permission >= supervisordb.PermOperate {
 			operable = append(operable, p.Process.Uid)
 		}
 	}

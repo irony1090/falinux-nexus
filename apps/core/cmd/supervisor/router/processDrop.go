@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"nexus/internal/desk/store"
 	"nexus/internal/execute"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 )
 

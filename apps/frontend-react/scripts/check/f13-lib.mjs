@@ -4,11 +4,11 @@ import { createECDH, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DB, DESK_URL, WEB_URL } from './f4-env.mjs'
+import { DB, SUPERVISOR_URL, WEB_URL } from './f4-env.mjs'
 import { psql } from './f2-env.mjs'
 import { T, loginUI, setGroup as setF4Group, sleep, waitFor, watch } from './f4-lib.mjs'
 
-export { DESK_URL, T, WEB_URL, sleep, waitFor }
+export { SUPERVISOR_URL, T, WEB_URL, sleep, waitFor }
 
 export const OUT13 = join(dirname(fileURLToPath(import.meta.url)), 'out/f13')
 mkdirSync(OUT13, { recursive: true })
@@ -122,7 +122,7 @@ export const forgetSendKey = (acc) => keyCache.delete(acc.uid)
 // 송신 키(Bearer)로 보냄 -> {status, body}
 export async function sendFrom(acc, body, key) {
   const k = key ?? (await sendKeyOf(acc))
-  const r = await fetch(DESK_URL + '/api/push/send', { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const r = await fetch(SUPERVISOR_URL + '/api/push/send', { method: 'POST', headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const text = await r.text()
   let json = text
   try {

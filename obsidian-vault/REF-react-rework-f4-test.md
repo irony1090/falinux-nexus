@@ -13,7 +13,7 @@
 | `f4-folder`·`-device`·`-viewer.mjs` | 481·463·464 | 카드 묶음(칸 셋 스크립트를 격리 환경으로 옮김) |
 | `f4-shared`·`-drag`·`-edit.mjs` | 298·471·75 | 공용 고침 1~8, 끌기(F4-5), 미룬 9(편집 창) |
 
-- 실행: `cd apps/frontend-react && node scripts/check/f4-cards.mjs`(약 335~355초). env = `ONLY=folder,device,viewer,shared,drag,edit` · `KEEP=1` · `SHOTS=1` · `DESK_BIN`·`WORKER_BIN`(빌드 건너뜀)
+- 실행: `cd apps/frontend-react && node scripts/check/f4-cards.mjs`(약 335~355초). env = `ONLY=folder,device,viewer,shared,drag,edit` · `KEEP=1` · `SHOTS=1` · `SUPERVISOR_BIN`·`WORKER_BIN`(빌드 건너뜀)
 - 개발 환경(8021·8022·`desk-dev`)을 안 씀 -> 개발 데이터에 기대지 않고 다시 돌릴 수 있음. 5051·5062를 쓰므로 `f2-desk`·`f3-term`·`*.py`와 동시에 돌리지 않음
 - ffmpeg가 없으면 `viewer`·`drag`의 영상 항목 6건을 건너뜀으로 셈
 
