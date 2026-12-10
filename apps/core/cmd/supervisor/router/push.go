@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"nexus/cmd/supervisor/constants"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -124,7 +124,7 @@ type pushOnRequest struct {
 func (r *supervisorRouter) setPushOn(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	body := bindBody[pushOnRequest](c)
-	if err := TxQueries(c).SetPushOn(c.Request().Context(), deskdb.SetPushOnParams{ID: sess.Data.ID, PushOn: *body.On}); err != nil {
+	if err := TxQueries(c).SetPushOn(c.Request().Context(), supervisordb.SetPushOnParams{ID: sess.Data.ID, PushOn: *body.On}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(http.StatusOK, readPushConfig(c, sess.Data.ID))
@@ -140,7 +140,7 @@ func (r *supervisorRouter) setPushZoneMute(c echo.Context) error {
 	userID, zoneID := sess.Data.ID, paramID(c)
 	body := bindBody[pushMuteRequest](c)
 	ctx, q := c.Request().Context(), TxQueries(c)
-	ok, err := q.PushZoneReachable(ctx, deskdb.PushZoneReachableParams{UserID: userID, ZoneID: zoneID})
+	ok, err := q.PushZoneReachable(ctx, supervisordb.PushZoneReachableParams{UserID: userID, ZoneID: zoneID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -148,9 +148,9 @@ func (r *supervisorRouter) setPushZoneMute(c echo.Context) error {
 		panic(web.Err(404, "구역을 찾을 수 없습니다"))
 	}
 	if *body.Muted {
-		err = q.MutePushZone(ctx, deskdb.MutePushZoneParams{UserID: userID, ZoneID: zoneID})
+		err = q.MutePushZone(ctx, supervisordb.MutePushZoneParams{UserID: userID, ZoneID: zoneID})
 	} else {
-		err = q.UnmutePushZone(ctx, deskdb.UnmutePushZoneParams{UserID: userID, ZoneID: zoneID})
+		err = q.UnmutePushZone(ctx, supervisordb.UnmutePushZoneParams{UserID: userID, ZoneID: zoneID})
 	}
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -218,7 +218,7 @@ func (r *supervisorRouter) putPushSubscription(c echo.Context) error {
 		panic(web.Err(400, "잘못된 구독 키입니다"))
 	}
 	ctx, q := c.Request().Context(), TxQueries(c)
-	others, err := q.CountPushSubscriptions(ctx, deskdb.CountPushSubscriptionsParams{UserID: userID, Endpoint: body.Endpoint})
+	others, err := q.CountPushSubscriptions(ctx, supervisordb.CountPushSubscriptionsParams{UserID: userID, Endpoint: body.Endpoint})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -229,7 +229,7 @@ func (r *supervisorRouter) putPushSubscription(c echo.Context) error {
 	if len(ua) > 512 {
 		ua = ua[:512]
 	}
-	if err := q.UpsertPushSubscription(ctx, deskdb.UpsertPushSubscriptionParams{
+	if err := q.UpsertPushSubscription(ctx, supervisordb.UpsertPushSubscriptionParams{
 		UserID: userID, SessionID: sessionLogin(sess), Endpoint: body.Endpoint, P256dh: body.Keys.P256dh, Auth: body.Keys.Auth, UserAgent: ua,
 	}); err != nil {
 		panic(web.Err(500, "%v", err))
@@ -244,7 +244,7 @@ type pushUnsubscribeRequest struct {
 func (r *supervisorRouter) deletePushSubscription(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	body := bindBody[pushUnsubscribeRequest](c)
-	if err := TxQueries(c).DeletePushSubscription(c.Request().Context(), deskdb.DeletePushSubscriptionParams{Endpoint: body.Endpoint, UserID: sess.Data.ID}); err != nil {
+	if err := TxQueries(c).DeletePushSubscription(c.Request().Context(), supervisordb.DeletePushSubscriptionParams{Endpoint: body.Endpoint, UserID: sess.Data.ID}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(http.StatusOK, map[string]any{})
@@ -260,7 +260,7 @@ type pushSendKeyResponse struct {
 	Key        string `json:"key,omitempty"` // 만들 때만
 }
 
-func newPushSendKeyResponse(k deskdb.PushSendKey) pushSendKeyResponse {
+func newPushSendKeyResponse(k supervisordb.PushSendKey) pushSendKeyResponse {
 	out := pushSendKeyResponse{ID: k.ID, Name: k.Name, CreatedAt: unixOf(k.CreatedAt)}
 	if k.LastUsedAt.Valid {
 		t := k.LastUsedAt.Time.Unix()
@@ -325,7 +325,7 @@ func (r *supervisorRouter) createPushSendKey(c echo.Context) error {
 		panic(web.Err(400, "송신 키는 %d개까지 만들 수 있습니다", pushSendKeyMax))
 	}
 	key := newPushSendKey()
-	row, err := q.CreatePushSendKey(ctx, deskdb.CreatePushSendKeyParams{UserID: userID, Name: name, KeyHash: apiKeyHash(key)})
+	row, err := q.CreatePushSendKey(ctx, supervisordb.CreatePushSendKeyParams{UserID: userID, Name: name, KeyHash: apiKeyHash(key)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -337,7 +337,7 @@ func (r *supervisorRouter) createPushSendKey(c echo.Context) error {
 func (r *supervisorRouter) renamePushSendKey(c echo.Context) error {
 	sess := r.requireSession(c)
 	name := checkPushKeyName(bindBody[pushKeyNameRequest](c).Name)
-	row, err := TxQueries(c).RenamePushSendKey(c.Request().Context(), deskdb.RenamePushSendKeyParams{ID: paramID(c), UserID: sess.Data.ID, Name: name})
+	row, err := TxQueries(c).RenamePushSendKey(c.Request().Context(), supervisordb.RenamePushSendKeyParams{ID: paramID(c), UserID: sess.Data.ID, Name: name})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "송신 키를 찾을 수 없습니다"))
 	}
@@ -349,7 +349,7 @@ func (r *supervisorRouter) renamePushSendKey(c echo.Context) error {
 
 func (r *supervisorRouter) deletePushSendKey(c echo.Context) error {
 	sess := r.requireSession(c)
-	n, err := TxQueries(c).DeletePushSendKey(c.Request().Context(), deskdb.DeletePushSendKeyParams{ID: paramID(c), UserID: sess.Data.ID})
+	n, err := TxQueries(c).DeletePushSendKey(c.Request().Context(), supervisordb.DeletePushSendKeyParams{ID: paramID(c), UserID: sess.Data.ID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -395,7 +395,7 @@ func (r *supervisorRouter) listPushInbox(c echo.Context) error {
 	if n, err := strconv.Atoi(c.QueryParam("size")); err == nil && n > 0 {
 		size = min(n, pushInboxSizeMax)
 	}
-	rows, err := TxQueries(c).ListPushInbox(c.Request().Context(), deskdb.ListPushInboxParams{UserID: sess.Data.ID, Before: max(before, 0), Size: int32(size)})
+	rows, err := TxQueries(c).ListPushInbox(c.Request().Context(), supervisordb.ListPushInboxParams{UserID: sess.Data.ID, Before: max(before, 0), Size: int32(size)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -426,7 +426,7 @@ func (r *supervisorRouter) readPushInbox(c echo.Context) error {
 	if body.IDs == nil {
 		err = q.MarkAllPushRead(ctx, userID)
 	} else {
-		err = q.MarkPushRead(ctx, deskdb.MarkPushReadParams{UserID: userID, Ids: *body.IDs})
+		err = q.MarkPushRead(ctx, supervisordb.MarkPushReadParams{UserID: userID, Ids: *body.IDs})
 	}
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -436,7 +436,7 @@ func (r *supervisorRouter) readPushInbox(c echo.Context) error {
 
 func (r *supervisorRouter) deletePushInboxItem(c echo.Context) error {
 	sess := r.requireVisitor(c)
-	n, err := TxQueries(c).DeletePushInboxItem(c.Request().Context(), deskdb.DeletePushInboxItemParams{ID: paramID(c), UserID: sess.Data.ID})
+	n, err := TxQueries(c).DeletePushInboxItem(c.Request().Context(), supervisordb.DeletePushInboxItemParams{ID: paramID(c), UserID: sess.Data.ID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

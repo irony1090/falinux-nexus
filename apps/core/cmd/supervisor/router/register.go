@@ -8,8 +8,8 @@ import (
 	"log"
 	"time"
 
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/util"
 )
@@ -53,7 +53,7 @@ func (r *supervisorRouter) register(conn *transport.Conn, body *protocol.Registe
 
 		// q := store.GetStorePool().Queries()
 		// ctx := context.Background()
-		// n, err := q.GetNode(ctx, deskdb.GetNodeParams{ID: 3, OwnerUserID: 3})
+		// n, err := q.GetNode(ctx, supervisordb.GetNodeParams{ID: 3, OwnerUserID: 3})
 		// u, err := q.GetUser(ctx, n.OwnerUserID)
 		// if err == nil {
 

@@ -328,6 +328,18 @@ const GAP = 8 // 벽과 카드 사이
 const SHARE = 0.15
 const cut = (len, ratio) => Math.round(len * ratio)
 export function slotRect(z, sp, slot) {
+  // 위아래로 나눈 구역(FL): t·b는 늘, 네 귀·꽉은 sp.dir이 row일 때. 가로 경계선 y(높이) + 위 행 xt · 아래 행 xb(폭)
+  if (sp.dir === 'row' || slot === 't' || slot === 'b') {
+    const top = ['t', 'tl', 'tr'].includes(slot), bottom = ['b', 'bl', 'br'].includes(slot)
+    const left = ['tl', 'bl'].includes(slot), right = ['tr', 'br'].includes(slot)
+    let x0 = z.x + GAP, x1 = z.x + z.w - GAP, y0 = z.y + GAP, y1 = z.y + z.h - GAP
+    if (top) y1 = z.y + cut(z.h, sp.y ?? 0.5) - GAP / 2
+    if (bottom) y0 = z.y + cut(z.h, sp.y ?? 0.5) + GAP / 2
+    const rx = (bottom ? sp.xb : sp.xt) ?? 0.5
+    if (left) x1 = z.x + cut(z.w, rx) - GAP / 2
+    if (right) x0 = z.x + cut(z.w, rx) + GAP / 2
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+  }
   const left = ['l', 'tl', 'bl'].includes(slot), right = ['r', 'tr', 'br'].includes(slot)
   const top = ['tl', 'tr'].includes(slot), bottom = ['bl', 'br'].includes(slot)
   let x0 = z.x + GAP, x1 = z.x + z.w - GAP, y0 = z.y + GAP, y1 = z.y + z.h - GAP

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 )
 
 // recordSeen은 명부(worker_instances)에 접속(connected=true, os 갱신)·끊김을 기록한다 — RS1(기록 시점), REF-node-label.md "roster 계획".
@@ -21,9 +21,9 @@ func recordSeen(key string, connected bool, os string) {
 	q := store.GetStorePool().Queries()
 	var err error
 	if connected {
-		err = q.UpsertWorkerInstance(ctx, deskdb.UpsertWorkerInstanceParams{MainKey: main, SubKey: sub, Os: os})
+		err = q.UpsertWorkerInstance(ctx, supervisordb.UpsertWorkerInstanceParams{MainKey: main, SubKey: sub, Os: os})
 	} else {
-		err = q.TouchWorkerInstance(ctx, deskdb.TouchWorkerInstanceParams{MainKey: main, SubKey: sub})
+		err = q.TouchWorkerInstance(ctx, supervisordb.TouchWorkerInstanceParams{MainKey: main, SubKey: sub})
 	}
 	if err != nil {
 		log.Printf("[roster] 기록 실패 key=%s connected=%v: %v", key, connected, err)
@@ -39,7 +39,7 @@ func (r *supervisorRouter) publishDevice(mainKey string, also ...int64) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	users, err := store.GetStorePool().Queries().FilterDeviceWatchers(ctx, deskdb.FilterDeviceWatchersParams{UserIds: online, MainKey: mainKey})
+	users, err := store.GetStorePool().Queries().FilterDeviceWatchers(ctx, supervisordb.FilterDeviceWatchersParams{UserIds: online, MainKey: mainKey})
 	if err != nil {
 		log.Printf("[roster] 알림 받을 계정 조회 실패 main=%s: %v", mainKey, err)
 	}

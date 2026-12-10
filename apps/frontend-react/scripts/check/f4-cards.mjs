@@ -1,6 +1,6 @@
-// F4-6(시험): 폴더·장비·이미지·영상 카드(F4)를 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
-// 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
-// 실행: node scripts/check/f4-cards.mjs     환경변수: ONLY=folder,device,viewer,shared,drag,edit,barat(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷) SHOT_DIR=폴더(barat 묶음 스크린샷)
+// F4-6(시험): 폴더·장비·이미지·영상 카드(F4)를 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
+// 실행: node scripts/check/f4-cards.mjs     환경변수: ONLY=folder,device,viewer,shared,drag,edit,barat(골라 실행) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷) SHOT_DIR=폴더(barat 묶음 스크린샷)
 // 기준 = 약속 문서(vault REF-react-rework-f4·f4-build). 값(가장자리·시간)은 프론트 상수를 읽지 않고 시험 파일에 직접 적었다
 // 영상 항목은 ffmpeg로 만든 파일이 있어야 함(없으면 건너뜀으로 셈)
 import { chromium } from 'playwright-core'
@@ -45,7 +45,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   T.A = await env.makeUser('f4chk-a') // 첫 회원(관리자)
   T.E = await env.makeUser('f4chk-e') // 편집 창 묶음(세션을 끊음)
   T.inst = await env.startWorker(T.A)
@@ -94,10 +94,10 @@ try {
   info(`거른 콘솔 오류(일부러 낸 실패) ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음(브라우저·시험 API 호출 모두)', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
-  const canceled = env.deskLogCanceled()
-  if (canceled.length) info(`desk 로그에 "context canceled" 패닉 ${canceled.length}줄(브라우저가 끊은 요청, 실패로 안 셈): ${canceled[0].slice(0, 200)}`)
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const canceled = env.supervisorLogCanceled()
+  if (canceled.length) info(`supervisor 로그에 "context canceled" 패닉 ${canceled.length}줄(브라우저가 끊은 요청, 실패로 안 셈): ${canceled[0].slice(0, 200)}`)
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

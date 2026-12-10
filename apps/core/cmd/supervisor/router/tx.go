@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"log"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -95,7 +95,7 @@ func EndTx(c echo.Context) {
 }
 
 // TxQueries: 현재 요청 트랜잭션의 sqlc Queries
-func TxQueries(c echo.Context) *deskdb.Queries {
+func TxQueries(c echo.Context) *supervisordb.Queries {
 	return Tx(c).QueriesPanic()
 }
 

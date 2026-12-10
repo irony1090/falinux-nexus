@@ -5,8 +5,8 @@ import (
 	"errors"
 	"slices"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -56,7 +56,7 @@ type instanceLabelRequest struct {
 	Label string `json:"label" validate:"max=64"`
 }
 
-func (r *supervisorRouter) newDeviceResponse(d deskdb.Device, rows []deskdb.WorkerInstance) deviceResponse {
+func (r *supervisorRouter) newDeviceResponse(d supervisordb.Device, rows []supervisordb.WorkerInstance) deviceResponse {
 	out := deviceResponse{
 		MainKey:     d.MainKey,
 		OwnerID:     d.OwnerUserID,
@@ -84,7 +84,7 @@ func pickAPIKey(pasted string) string {
 }
 
 // requireMyDevice: 내 장비만(없거나 남의 것 = 404, 존재 여부 노출 방지)
-func requireMyDevice(c echo.Context, userID int64, mainKey string) deskdb.Device {
+func requireMyDevice(c echo.Context, userID int64, mainKey string) supervisordb.Device {
 	d, err := TxQueries(c).GetDevice(c.Request().Context(), mainKey)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && d.OwnerUserID != userID) {
 		panic(web.Err(404, "장비를 찾을 수 없습니다"))
@@ -160,7 +160,7 @@ func createDevice(c echo.Context, ownerID int64, body deviceCreateRequest, check
 	if _, err := q.GetDevice(ctx, body.MainKey); err == nil {
 		panic(web.Err(409, "이미 사용 중인 장비 이름입니다"))
 	}
-	if _, err := q.CreateDevice(ctx, deskdb.CreateDeviceParams{
+	if _, err := q.CreateDevice(ctx, supervisordb.CreateDeviceParams{
 		MainKey:     body.MainKey,
 		OwnerUserID: ownerID,
 		ApiKeyHash:  apiKeyHash(key),
@@ -182,7 +182,7 @@ func (r *supervisorRouter) createMyDevice(c echo.Context) error {
 	return c.JSON(200, res)
 }
 
-func showDeviceKey(d deskdb.Device) deviceKeyResponse {
+func showDeviceKey(d supervisordb.Device) deviceKeyResponse {
 	key, err := openAPIKey(d.ApiKeyEnc)
 	if err != nil {
 		panic(web.Err(500, "API 키를 풀 수 없습니다(KEY_SECRET이 바뀌었으면 재발급하세요)"))
@@ -198,7 +198,7 @@ func (r *supervisorRouter) showMyDeviceKey(c echo.Context) error {
 // reissueDeviceKey: 재발급·붙여넣기. 이미 붙은 연결은 그대로, 다음 접속부터 새 키
 func reissueDeviceKey(c echo.Context, mainKey string, pasted string) deviceKeyResponse {
 	key := pickAPIKey(pasted)
-	if _, err := TxQueries(c).UpdateDeviceKey(c.Request().Context(), deskdb.UpdateDeviceKeyParams{
+	if _, err := TxQueries(c).UpdateDeviceKey(c.Request().Context(), supervisordb.UpdateDeviceKeyParams{
 		MainKey:    mainKey,
 		ApiKeyHash: apiKeyHash(key),
 		ApiKeyEnc:  sealAPIKey(key),
@@ -219,7 +219,7 @@ func (r *supervisorRouter) reissueMyDeviceKey(c echo.Context) error {
 }
 
 // deleteDevice: 접속 중 인스턴스가 있으면 409. 명부(worker_instances)·폴더 device_key는 남긴다. 알림은 지우기 전 주인에게도
-func (r *supervisorRouter) deleteDevice(c echo.Context, d deskdb.Device) {
+func (r *supervisorRouter) deleteDevice(c echo.Context, d supervisordb.Device) {
 	mainKey := d.MainKey
 	if online := r.workers.FindAll(func(key string, _ *transport.Conn) bool {
 		main, _ := splitInstanceKey(key)
@@ -248,7 +248,7 @@ func labelInstance(c echo.Context, mainKey, subKey string) {
 	if err := c.Validate(&body); err != nil {
 		panic(web.Err(400, "라벨은 64자까지입니다"))
 	}
-	n, err := TxQueries(c).UpdateWorkerInstanceLabel(c.Request().Context(), deskdb.UpdateWorkerInstanceLabelParams{
+	n, err := TxQueries(c).UpdateWorkerInstanceLabel(c.Request().Context(), supervisordb.UpdateWorkerInstanceLabelParams{
 		MainKey: mainKey, SubKey: subKey, Label: body.Label,
 	})
 	if err != nil {
@@ -267,9 +267,9 @@ func (r *supervisorRouter) labelMyInstance(c echo.Context) error {
 	return c.JSON(200, map[string]any{})
 }
 
-// deviceGetter: 장비 주인 확인이 읽는 것 — *deskdb.Queries가 채운다(시험은 가짜로)
+// deviceGetter: 장비 주인 확인이 읽는 것 — *supervisordb.Queries가 채운다(시험은 가짜로)
 type deviceGetter interface {
-	GetDevice(ctx context.Context, mainKey string) (deskdb.Device, error)
+	GetDevice(ctx context.Context, mainKey string) (supervisordb.Device, error)
 }
 
 // requireDeviceOwner: 장비 이름의 주인 == ownerID(폴더·노드 소유자) — 회원-6(실행 권한).
@@ -285,7 +285,7 @@ func requireDeviceOwner(ctx context.Context, q deviceGetter, mainKey string, own
 }
 
 // newWorkerInstanceResponse: 명부 행 + 접속 여부(레지스트리)
-func (r *supervisorRouter) newWorkerInstanceResponse(row deskdb.WorkerInstance) workerInstanceResponse {
+func (r *supervisorRouter) newWorkerInstanceResponse(row supervisordb.WorkerInstance) workerInstanceResponse {
 	key := row.MainKey + "#" + row.SubKey
 	_, online := r.workers.Get(key)
 	return workerInstanceResponse{

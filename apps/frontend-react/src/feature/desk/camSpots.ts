@@ -2,9 +2,12 @@ import type { BoardHandle, Cam } from '@/board'
 import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { camModeStore, deskMode, setDeskMode } from './deskMode'
+import type { Split } from './zone/snap'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
-export interface CamSpot { x: number; y: number; s: number; t: number } // x·y = 화면 가운데의 탁자 좌표
+// id·sw·sh·split = FL-6b(위치 저장 확장, vault REF-fling.md "FL-6"): id = 카드가 "이 영역의 칸"임을 적는 값(다시 등록해도 같음),
+// sw·sh = 등록한 순간의 화면 크기(px) -> 위치 영역 크기를 고정(창 크기가 바뀌어도 그대로), split = 영역의 경계선 비율. 옛 저장값엔 없음(fillSpots가 채움)
+export interface CamSpot { x: number; y: number; s: number; t: number; id?: string; sw?: number; sh?: number; split?: Split } // x·y = 화면 가운데의 탁자 좌표
 type Spots = Record<string, CamSpot> // 글자(A~Z) -> 화면
 type All = Record<string, Spots> // 탁자 hash -> 글자들
 const KEY = 'desk.camSpots'
@@ -47,17 +50,44 @@ const persist = (spots: Spots) => {
   patch({ spots })
 }
 
+// 지금 탁자 화면의 크기(화면 px) — 위치 영역의 크기 계산용(FL-5(위치 영역)). 보드가 아직 없으면 null
+export function spotScreen(h: BoardHandle | null = hooks.board()) {
+  const k = h?.cam(), v = h?.view()
+  return k && v ? { sw: v.w * k.s, sh: v.h * k.s } : null
+}
 export const hasSpot = (l: string) => !!spotStore.get().spots[l]
+
+// 위치 영역의 열쇠(서버 area_key 형식 = 영숫자·-·_ 1~64자). randomUUID는 https·localhost에서만 있음
+const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
+// 위치가 바뀜(다시 등록 = before·after 둘 다, 지움 = after 없음) -> 그 영역의 칸에 놓인 카드가 따라감(spotSnap.ts가 등록, FL-6e)
+type SpotWatch = (letter: string, before: CamSpot | undefined, after: CamSpot | undefined) => string | void // 돌려준 말 = 등록 알림에 덧붙임(알림 자리는 하나, FL-C4)
+let watch: SpotWatch = () => {}
+export const watchSpots = (f: SpotWatch) => void (watch = f)
 
 export function saveSpot(l: string, h: BoardHandle | null) {
   const k = h?.cam(), v = h?.view()
-  if (!k || !v) return false
-  persist({ ...spotStore.get().spots, [l]: toSpot(k, v, Date.now()) })
-  return true
+  if (!k || !v) return null
+  const before = spotStore.get().spots[l]
+  // 같은 글자에 다시 등록 = 같은 영역(열쇠·비율 그대로)이 새 자리·크기로
+  const after: CamSpot = { ...toSpot(k, v, Date.now()), id: before?.id ?? newKey(), sw: Math.round(v.w * k.s), sh: Math.round(v.h * k.s), ...(before?.split && { split: before.split }) }
+  persist({ ...spotStore.get().spots, [l]: after })
+  return { note: (before && watch(l, before, after)) || '' }
 }
 export function dropSpot(l: string) {
-  const { [l]: _, ...rest } = spotStore.get().spots
+  const { [l]: before, ...rest } = spotStore.get().spots
   persist(rest)
+  if (before) watch(l, before, undefined)
+}
+// 옛 저장값(열쇠·화면 크기 없음)을 지금 화면 크기로 채움. 채웠으면 true
+export function fillSpots(h: BoardHandle | null = hooks.board()) {
+  const scr = spotScreen(h), { spots } = spotStore.get()
+  if (!scr || Object.values(spots).every((p) => p.id && p.sw && p.sh)) return false
+  persist(Object.fromEntries(Object.entries(spots).map(([l, p]) => [l, { ...p, id: p.id ?? newKey(), sw: p.sw ?? Math.round(scr.sw), sh: p.sh ?? Math.round(scr.sh) }])))
+  return true
+}
+export function setSpotSplit(l: string, split: Split) {
+  const p = spotStore.get().spots[l]
+  if (p) persist({ ...spotStore.get().spots, [l]: { ...p, split } })
 }
 export function goSpot(l: string, h: BoardHandle | null) {
   const p = spotStore.get().spots[l], k = h?.cam(), v = h?.view()
@@ -174,7 +204,8 @@ export function goSpotDir(dir: SpotDir) {
 // 지금 화면을 그 글자에 저장(있으면 덮어씀)
 export function saveSpotBy(l: string) {
   const had = hasSpot(l)
-  if (saveSpot(l, hooks.board())) hooks.notify(had ? `${l}에 덮어써서 등록` : `${l}에 화면 등록`)
+  const done = saveSpot(l, hooks.board())
+  if (done) hooks.notify((had ? `${l}에 덮어써서 등록` : `${l}에 화면 등록`) + (done.note && ` · ${done.note}`))
 }
 export function pickSpot(l: string) {
   saveSpotBy(l)

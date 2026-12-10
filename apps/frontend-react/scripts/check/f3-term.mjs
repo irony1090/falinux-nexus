@@ -1,6 +1,6 @@
-// F3-6 시험: 터미널 카드(F3(터미널 카드))를 실제 desk + 시험용 worker(장비 f3-chk)에 붙여 headless Chrome으로 확인한다.
-// 임시 DB(nexus_f3term_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f3-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
-// 실행: node scripts/check/f3-term.mjs     환경변수: ONLY=open,io,restore,reconnect,owner,scale,wheel,drag,resize,close,keys,copy,seat,font(골라 실행) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+// F3-6 시험: 터미널 카드(F3(터미널 카드))를 실제 supervisor + 시험용 worker(장비 f3-chk)에 붙여 headless Chrome으로 확인한다.
+// 임시 DB(nexus_f3term_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f3-env.mjs). 개발 서버·개발 DB·개발 worker는 안 건드림.
+// 실행: node scripts/check/f3-term.mjs     환경변수: ONLY=open,io,restore,reconnect,owner,scale,wheel,drag,resize,close,keys,copy,seat,font(골라 실행) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 // 기준 = 약속 문서(vault REF-react-rework-f3·s2). 값(크기·글자)은 프론트 상수를 읽지 않고 이 파일에 직접 적었다. 문서에 없는 동작은 "(약속 밖)" 표시
 // 터미널 화면 값은 개발 빌드의 window.__term(handleOf(uid).term, store.get())으로 읽는다
 import { chromium } from 'playwright-core'
@@ -432,7 +432,7 @@ async function gReconnect() {
   await parkRoot(fx.A, hash)
   const ctx = await newCtx()
   const page = await newPage(ctx, 'rec')
-  // 구독 소켓을 중계하며 끊을 수 있게 함(서버 연결은 그대로 실제 desk)
+  // 구독 소켓을 중계하며 끊을 수 있게 함(서버 연결은 그대로 실제 supervisor)
   const ctl = { block: false, live: [] }
   await page.routeWebSocket(/\/api\/subscribe/, (ws) => {
     if (ctl.block) return void ws.close({ code: 1012 })
@@ -1356,8 +1356,8 @@ function gError() {
   info('거른 콘솔 오류: ' + (Object.entries(skipped).map(([k, n]) => `${k} ${n}건`).join(', ') || '없음'))
   const five = [...FIVE, ...env.serverErrors]
   check('서버 5xx 없음(브라우저·시험 API 호출 모두)', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
 }
 
 // =============== 실행 ===============
@@ -1388,7 +1388,7 @@ hard.unref()
 
 try {
   env = await startEnv()
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (${WEB_URL}) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (${WEB_URL}) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const A = await env.makeUser('f3chk-a') // 첫 회원(관리자)
   const V = await env.makeUser('f3chk-v')
   const inst = await env.startWorker(A)

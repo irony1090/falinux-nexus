@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -180,7 +180,7 @@ func (router *supervisorRouter) changePassword(c echo.Context) error {
 // setPassword: 저장 + keep 말고 그 계정 세션 전부 종료(커밋 뒤). 관리자 재설정도 같이 쓴다
 func (router *supervisorRouter) setPassword(c echo.Context, userID int64, pw, keep string) {
 	q, ctx := TxQueries(c), c.Request().Context()
-	if err := q.UpdateUserPassword(ctx, deskdb.UpdateUserPasswordParams{ID: userID, Password: hashPassword(pw)}); err != nil {
+	if err := q.UpdateUserPassword(ctx, supervisordb.UpdateUserPasswordParams{ID: userID, Password: hashPassword(pw)}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	router.dropLogins(c, userID, keep)
@@ -188,7 +188,7 @@ func (router *supervisorRouter) setPassword(c echo.Context, userID int64, pw, ke
 
 // dropLogins: 그 계정의 세션 행을 keep 말고 지우고, 커밋 뒤 소켓을 끊는다
 func (router *supervisorRouter) dropLogins(c echo.Context, userID int64, keep string) {
-	ids, err := TxQueries(c).DeleteUserSessionsOfUser(c.Request().Context(), deskdb.DeleteUserSessionsOfUserParams{UserID: userID, KeepID: keep})
+	ids, err := TxQueries(c).DeleteUserSessionsOfUser(c.Request().Context(), supervisordb.DeleteUserSessionsOfUserParams{UserID: userID, KeepID: keep})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -215,7 +215,7 @@ func (router *supervisorRouter) setNickname(c echo.Context, userID int64, raw st
 	if !strings.EqualFold(u.Nickname, nick) { // 대소문자만 바꾸는 건 자기 값이라 통과
 		requireFreeNickname(c, nick)
 	}
-	if err := TxQueries(c).UpdateUserNickname(c.Request().Context(), deskdb.UpdateUserNicknameParams{ID: userID, Nickname: nick}); err != nil {
+	if err := TxQueries(c).UpdateUserNickname(c.Request().Context(), supervisordb.UpdateUserNicknameParams{ID: userID, Nickname: nick}); err != nil {
 		panic(dbWriteErr(err))
 	}
 }
@@ -230,7 +230,7 @@ func (router *supervisorRouter) setLoginID(c echo.Context, userID int64, raw str
 	if !strings.EqualFold(u.Identification, ident) {
 		requireFreeLoginID(c, ident)
 	}
-	if err := TxQueries(c).UpdateUserIdentification(c.Request().Context(), deskdb.UpdateUserIdentificationParams{ID: userID, Identification: ident}); err != nil {
+	if err := TxQueries(c).UpdateUserIdentification(c.Request().Context(), supervisordb.UpdateUserIdentificationParams{ID: userID, Identification: ident}); err != nil {
 		panic(dbWriteErr(err))
 	}
 }
@@ -295,7 +295,7 @@ func (router *supervisorRouter) endLogin(c echo.Context) error {
 		if loginKey(s.ID) != key {
 			continue
 		}
-		if _, err := q.DeleteUserSession(ctx, deskdb.DeleteUserSessionParams{ID: s.ID, UserID: sess.Data.ID}); err != nil {
+		if _, err := q.DeleteUserSession(ctx, supervisordb.DeleteUserSessionParams{ID: s.ID, UserID: sess.Data.ID}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		id := s.ID

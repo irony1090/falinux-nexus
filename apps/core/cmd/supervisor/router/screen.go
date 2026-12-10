@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"nexus/cmd/supervisor/process"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/ring"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -69,7 +69,7 @@ func (r *supervisorRouter) snapshotProcess(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	uid := c.Param("processId")
 
-	checkPerm(r.processPerm(uid, sess.Data.ID), deskdb.PermView, "화면 복원 버퍼가 없습니다")
+	checkPerm(r.processPerm(uid, sess.Data.ID), supervisordb.PermView, "화면 복원 버퍼가 없습니다")
 	rec, err := TxQueries(c).GetProcess(c.Request().Context(), uid)
 	if err != nil {
 		panic(web.Err(404, "화면 복원 버퍼가 없습니다"))

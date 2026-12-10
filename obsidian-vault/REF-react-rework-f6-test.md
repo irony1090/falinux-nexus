@@ -5,7 +5,7 @@
 
 ## 시험 파일
 - `apps/frontend-react/scripts/check/f6-keyboard.mjs`(실행기) · `f6-lib.mjs` · `f6-bar.mjs`(키 줄) · `f6-cam.mjs`(카메라 방식) · `f6-float.mjs`(띄우기) · `f6-etc.mjs`(`input`·`pc`·`ios`)
-- 실행 = `cd apps/frontend-react && node scripts/check/f6-keyboard.mjs`(약 6분, env `ONLY`·`KEEP`·`SHOTS`·`DESK_BIN`·`WORKER_BIN`). 5051을 쓰므로 `f2`~`f5` 시험과 동시에 못 돌림. 스크린샷 `scripts/check/out/f6/`
+- 실행 = `cd apps/frontend-react && node scripts/check/f6-keyboard.mjs`(약 6분, env `ONLY`·`KEEP`·`SHOTS`·`SUPERVISOR_BIN`·`WORKER_BIN`). 5051을 쓰므로 `f2`~`f5` 시험과 동시에 못 돌림. 스크린샷 `scripts/check/out/f6/`
 - 키보드 흉내 = 창 높이 340 줄이기(resizes-content) / `ios` 묶음 = 가짜 visualViewport
 
 ## 첫 결과 (12-03 밤) — 420 중 통과 410 · 실패 9 · 건너뜀 1

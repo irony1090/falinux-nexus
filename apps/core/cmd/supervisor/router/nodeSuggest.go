@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -33,7 +33,7 @@ type nodeSuggestResponse struct {
 }
 
 type nodeLevel struct {
-	node deskdb.Node
+	node supervisordb.Node
 	perm int16
 }
 
@@ -47,7 +47,7 @@ func (router *supervisorRouter) suggestNodes(c echo.Context) error {
 
 	var cur *nodeLevel
 	if body.BaseID != 0 {
-		node, perm := requireFolder(c, sess.Data.ID, body.BaseID, deskdb.PermView)
+		node, perm := requireFolder(c, sess.Data.ID, body.BaseID, supervisordb.PermView)
 		cur = &nodeLevel{node, perm}
 	}
 	for _, name := range body.Names {
@@ -101,23 +101,23 @@ func folderKids(c echo.Context, userID int64, parent *nodeLevel) []nodeLevel {
 	q, ctx := TxQueries(c), c.Request().Context()
 	var out []nodeLevel
 	if parent == nil {
-		own, err := q.ListChildren(ctx, deskdb.ListChildrenParams{OwnerUserID: userID, ParentID: pgtype.Int8{}})
+		own, err := q.ListChildren(ctx, supervisordb.ListChildrenParams{OwnerUserID: userID, ParentID: pgtype.Int8{}})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		for _, n := range own {
-			if n.Kind == deskdb.NodeKindFolder {
-				out = append(out, nodeLevel{n, deskdb.PermOwner})
+			if n.Kind == supervisordb.NodeKindFolder {
+				out = append(out, nodeLevel{n, supervisordb.PermOwner})
 			}
 		}
 		return out
 	}
-	rows, err := q.ListChildrenVisible(ctx, deskdb.ListChildrenVisibleParams{UserID: userID, ParentID: parent.node.ID})
+	rows, err := q.ListChildrenVisible(ctx, supervisordb.ListChildrenVisibleParams{UserID: userID, ParentID: parent.node.ID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	for _, r := range rows {
-		if r.Node.Kind == deskdb.NodeKindFolder {
+		if r.Node.Kind == supervisordb.NodeKindFolder {
 			out = append(out, nodeLevel{r.Node, r.Permission})
 		}
 	}

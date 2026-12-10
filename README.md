@@ -10,7 +10,7 @@
 ```
 nexus/
 ├── apps/
-│   ├── core/            Go 코어 — supervisor(desk) / worker / updater (단일 모듈, 멀티 cmd)
+│   ├── core/            Go 코어 — supervisor / worker / updater (단일 모듈, 멀티 cmd)
 │   └── frontend-react/  프론트엔드 — React + TS + MUI (탁자·카드 화면)
 └── obsidian-vault/   설계·진행 기록
 ```

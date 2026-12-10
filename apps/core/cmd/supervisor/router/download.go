@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/util"
 	"nexus/internal/web"
 
@@ -44,7 +44,7 @@ func (r *supervisorRouter) startDownload(c echo.Context) error {
 	// 내려받기 = 조작 이상(구역-17(장비 카드 단계)). 파일 하나면 그 파일, 여러 개(zip)면 지금 폴더가 공유 뿌리 아래
 	grant, _ := r.requireDeviceConn(c, sess.Data.ID, body.FolderID, mainKey, subKey)
 	target := cmp.Or(body.Path, body.Dir)
-	grant.require(deskdb.PermOperate, target)
+	grant.require(supervisordb.PermOperate, target)
 	root := grant.rootFor(target)
 	EndTx(c)
 

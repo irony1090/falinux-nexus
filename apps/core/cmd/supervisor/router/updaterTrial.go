@@ -3,8 +3,8 @@ package router
 import (
 	"errors"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/updstore"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -37,7 +37,7 @@ func (r *supervisorRouter) updGetTrial(c echo.Context) error {
 	out.StepsIssue = r.trialSteps(c, ref, b.ID, &out)
 
 	if sub := c.QueryParam("sub"); sub != "" {
-		rows, err := q.ListTrialRuns(ctx, deskdb.ListTrialRunsParams{MainKey: ref.Owner, SubKey: updName(sub, "서브키"), Version: ref.Version, Limit: trialRunsMax})
+		rows, err := q.ListTrialRuns(ctx, supervisordb.ListTrialRunsParams{MainKey: ref.Owner, SubKey: updName(sub, "서브키"), Version: ref.Version, Limit: trialRunsMax})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -50,7 +50,7 @@ func (r *supervisorRouter) updGetTrial(c echo.Context) error {
 
 // trialSteps: steps.json을 읽어 out에 단계를 채우고, 못 채우면 그 이유를 돌려준다
 func (r *supervisorRouter) trialSteps(c echo.Context, ref updstore.Ref, bundleID int64, out *updTrialDetail) string {
-	meta, err := TxQueries(c).GetBundleFile(c.Request().Context(), deskdb.GetBundleFileParams{BundleID: bundleID, Scope: updstore.ScopeMain, SubKey: "", Path: updstore.StepsFile})
+	meta, err := TxQueries(c).GetBundleFile(c.Request().Context(), supervisordb.GetBundleFileParams{BundleID: bundleID, Scope: updstore.ScopeMain, SubKey: "", Path: updstore.StepsFile})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "steps.json이 없습니다"
 	}

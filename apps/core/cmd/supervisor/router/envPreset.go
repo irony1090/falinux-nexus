@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -64,7 +64,7 @@ func (r *supervisorRouter) mountEnvPresets(e *echo.Group) {
 	v.DELETE("/:id", r.deleteEnvVar)
 }
 
-func newEnvVarResponse(v deskdb.EnvVar) envVarResponse {
+func newEnvVarResponse(v supervisordb.EnvVar) envVarResponse {
 	return envVarResponse{ID: v.ID, Name: v.Name, Value: v.Value, Enabled: v.Enabled}
 }
 
@@ -90,14 +90,14 @@ func readEnvPresets(c echo.Context, userID int64) []envPresetResponse {
 	return out
 }
 
-func envPresetOut(p deskdb.EnvPreset, vars []envVarResponse) envPresetResponse {
+func envPresetOut(p supervisordb.EnvPreset, vars []envVarResponse) envPresetResponse {
 	if vars == nil {
 		vars = []envVarResponse{}
 	}
 	return envPresetResponse{ID: p.ID, Name: p.Name, IsDefault: p.IsDefault, Vars: vars}
 }
 
-func readEnvPreset(c echo.Context, p deskdb.EnvPreset) envPresetResponse {
+func readEnvPreset(c echo.Context, p supervisordb.EnvPreset) envPresetResponse {
 	rows, err := TxQueries(c).ListEnvVars(c.Request().Context(), p.ID)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -109,8 +109,8 @@ func readEnvPreset(c echo.Context, p deskdb.EnvPreset) envPresetResponse {
 	return envPresetOut(p, vars)
 }
 
-func requireEnvPreset(c echo.Context, userID int64) deskdb.EnvPreset {
-	p, err := TxQueries(c).GetEnvPreset(c.Request().Context(), deskdb.GetEnvPresetParams{ID: paramID(c), UserID: userID})
+func requireEnvPreset(c echo.Context, userID int64) supervisordb.EnvPreset {
+	p, err := TxQueries(c).GetEnvPreset(c.Request().Context(), supervisordb.GetEnvPresetParams{ID: paramID(c), UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "프리셋을 찾을 수 없습니다"))
 	}
@@ -126,7 +126,7 @@ func checkPresetName(c echo.Context, userID, selfID int64, raw string) string {
 	if n := utf8.RuneCountInString(name); n == 0 || n > envNameMaxRunes {
 		panic(web.Err(400, "프리셋 이름은 1~%d자입니다", envNameMaxRunes))
 	}
-	taken, err := TxQueries(c).EnvPresetNameTaken(c.Request().Context(), deskdb.EnvPresetNameTakenParams{UserID: userID, Name: name, ID: selfID})
+	taken, err := TxQueries(c).EnvPresetNameTaken(c.Request().Context(), supervisordb.EnvPresetNameTakenParams{UserID: userID, Name: name, ID: selfID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -144,7 +144,7 @@ func checkVarName(c echo.Context, presetID, selfID int64, name string) {
 	if up := strings.ToUpper(name); strings.HasPrefix(up, "NEXUS_") || up == "TERM" {
 		panic(web.Err(400, "NEXUS_로 시작하는 이름과 TERM은 쓸 수 없습니다"))
 	}
-	taken, err := TxQueries(c).EnvVarNameTaken(c.Request().Context(), deskdb.EnvVarNameTakenParams{PresetID: presetID, ID: selfID, Name: name})
+	taken, err := TxQueries(c).EnvVarNameTaken(c.Request().Context(), supervisordb.EnvVarNameTakenParams{PresetID: presetID, ID: selfID, Name: name})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -193,7 +193,7 @@ func (r *supervisorRouter) createEnvPreset(c echo.Context) error {
 		panic(web.Err(400, "프리셋은 %d개까지입니다", envPresetMax))
 	}
 	name := checkPresetName(c, userID, 0, body.Name)
-	p, err := q.CreateEnvPreset(ctx, deskdb.CreateEnvPresetParams{UserID: userID, Name: name})
+	p, err := q.CreateEnvPreset(ctx, supervisordb.CreateEnvPresetParams{UserID: userID, Name: name})
 	if err != nil {
 		panic(envWriteErr(err))
 	}
@@ -218,7 +218,7 @@ func (r *supervisorRouter) updateEnvPreset(c echo.Context) error {
 	if body.IsDefault != nil {
 		def = *body.IsDefault
 	}
-	np, err := TxQueries(c).UpdateEnvPreset(c.Request().Context(), deskdb.UpdateEnvPresetParams{ID: p.ID, UserID: userID, Name: name, IsDefault: def})
+	np, err := TxQueries(c).UpdateEnvPreset(c.Request().Context(), supervisordb.UpdateEnvPresetParams{ID: p.ID, UserID: userID, Name: name, IsDefault: def})
 	if err != nil {
 		panic(envWriteErr(err))
 	}
@@ -229,7 +229,7 @@ func (r *supervisorRouter) updateEnvPreset(c echo.Context) error {
 func (r *supervisorRouter) deleteEnvPreset(c echo.Context) error {
 	sess := r.requireSession(c)
 	p := requireEnvPreset(c, sess.Data.ID)
-	if _, err := TxQueries(c).DeleteEnvPreset(c.Request().Context(), deskdb.DeleteEnvPresetParams{ID: p.ID, UserID: sess.Data.ID}); err != nil {
+	if _, err := TxQueries(c).DeleteEnvPreset(c.Request().Context(), supervisordb.DeleteEnvPresetParams{ID: p.ID, UserID: sess.Data.ID}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -255,7 +255,7 @@ func (r *supervisorRouter) copyEnvPreset(c echo.Context) error {
 		if r := []rune(cand); len(r) > envNameMaxRunes {
 			cand = string(r[len(r)-envNameMaxRunes:])
 		}
-		taken, err := q.EnvPresetNameTaken(ctx, deskdb.EnvPresetNameTakenParams{UserID: userID, Name: cand, ID: 0})
+		taken, err := q.EnvPresetNameTaken(ctx, supervisordb.EnvPresetNameTakenParams{UserID: userID, Name: cand, ID: 0})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -264,14 +264,14 @@ func (r *supervisorRouter) copyEnvPreset(c echo.Context) error {
 			break
 		}
 	}
-	if err := q.ShiftEnvPresetsBelow(ctx, deskdb.ShiftEnvPresetsBelowParams{UserID: userID, Sort: src.Sort}); err != nil {
+	if err := q.ShiftEnvPresetsBelow(ctx, supervisordb.ShiftEnvPresetsBelowParams{UserID: userID, Sort: src.Sort}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	p, err := q.InsertEnvPresetAt(ctx, deskdb.InsertEnvPresetAtParams{UserID: userID, Name: name, Sort: src.Sort + 1})
+	p, err := q.InsertEnvPresetAt(ctx, supervisordb.InsertEnvPresetAtParams{UserID: userID, Name: name, Sort: src.Sort + 1})
 	if err != nil {
 		panic(envWriteErr(err))
 	}
-	if err := q.CopyEnvVars(ctx, deskdb.CopyEnvVarsParams{ToID: p.ID, FromID: src.ID}); err != nil {
+	if err := q.CopyEnvVars(ctx, supervisordb.CopyEnvVarsParams{ToID: p.ID, FromID: src.ID}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(http.StatusOK, readEnvPreset(c, p))
@@ -306,7 +306,7 @@ func (r *supervisorRouter) orderEnvPresets(c echo.Context) error {
 		panic(web.Err(400, "프리셋 목록이 맞지 않습니다"))
 	}
 	for i, id := range body.IDs {
-		if err := q.SetEnvPresetSort(ctx, deskdb.SetEnvPresetSortParams{ID: id, UserID: userID, Sort: int32(i + 1)}); err != nil {
+		if err := q.SetEnvPresetSort(ctx, supervisordb.SetEnvPresetSortParams{ID: id, UserID: userID, Sort: int32(i + 1)}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -333,15 +333,15 @@ func (r *supervisorRouter) createEnvVar(c echo.Context) error {
 	checkVarName(c, p.ID, 0, body.Name)
 	checkVarValue(body.Value)
 	enabled := body.Enabled == nil || *body.Enabled
-	v, err := q.CreateEnvVar(ctx, deskdb.CreateEnvVarParams{PresetID: p.ID, Name: body.Name, Value: body.Value, Enabled: enabled})
+	v, err := q.CreateEnvVar(ctx, supervisordb.CreateEnvVarParams{PresetID: p.ID, Name: body.Name, Value: body.Value, Enabled: enabled})
 	if err != nil {
 		panic(envWriteErr(err))
 	}
 	return c.JSON(http.StatusOK, newEnvVarResponse(v))
 }
 
-func requireEnvVar(c echo.Context, userID int64) deskdb.EnvVar {
-	v, err := TxQueries(c).GetEnvVarOfUser(c.Request().Context(), deskdb.GetEnvVarOfUserParams{ID: paramID(c), UserID: userID})
+func requireEnvVar(c echo.Context, userID int64) supervisordb.EnvVar {
+	v, err := TxQueries(c).GetEnvVarOfUser(c.Request().Context(), supervisordb.GetEnvVarOfUserParams{ID: paramID(c), UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "변수를 찾을 수 없습니다"))
 	}
@@ -374,7 +374,7 @@ func (r *supervisorRouter) updateEnvVar(c echo.Context) error {
 	if body.Enabled != nil {
 		enabled = *body.Enabled
 	}
-	nv, err := TxQueries(c).UpdateEnvVar(c.Request().Context(), deskdb.UpdateEnvVarParams{ID: v.ID, Name: name, Value: value, Enabled: enabled})
+	nv, err := TxQueries(c).UpdateEnvVar(c.Request().Context(), supervisordb.UpdateEnvVarParams{ID: v.ID, Name: name, Value: value, Enabled: enabled})
 	if err != nil {
 		panic(envWriteErr(err))
 	}
@@ -418,8 +418,8 @@ func (r *supervisorRouter) listEnvDevices(c echo.Context) error {
 // 합치는 순서 = 목록 순서(위쪽이 이김, E6(이름 겹침)) — 보낸 id 순서와 무관. 이름 비교는 대소문자 무시(Windows)
 // envQuerier: runEnv가 읽는 조회(시험에서 가짜로 바꿈)
 type envQuerier interface {
-	ListEnvPresets(ctx context.Context, userID int64) ([]deskdb.EnvPreset, error)
-	ListEnvVarsOfUser(ctx context.Context, userID int64) ([]deskdb.EnvVar, error)
+	ListEnvPresets(ctx context.Context, userID int64) ([]supervisordb.EnvPreset, error)
+	ListEnvVarsOfUser(ctx context.Context, userID int64) ([]supervisordb.EnvVar, error)
 }
 
 func runEnv(ctx context.Context, q envQuerier, userID int64, ids *[]int64) ([]string, error) {

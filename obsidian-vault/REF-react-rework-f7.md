@@ -61,7 +61,7 @@
 - F7-5(시험) = 칸 `f7-test`(w7:p2, Sonnet xhigh), 지시문 scratchpad `f7-agents/f7-test.md`, 새 `scripts/check/f7-admin.mjs`(격리 환경, 묶음 frame·mine·admin·account·updater·phone) + `f2-desk` 다시
 
 ## F7-5(시험) 결과 (12-03 밤, 칸 `f7-test` Sonnet xhigh)
-- 새 시험 `apps/frontend-react/scripts/check/f7-admin.mjs`(실행기) + `f7-lib`·`f7-frame`·`f7-member`(mine·admin)·`f7-account`·`f7-updater`·`f7-phone`.mjs. 격리 환경(5051·5062), 약 5분, env `ONLY`·`KEEP`·`SHOTS`·`DESK_BIN`·`WORKER_BIN`, 스크린샷 `scripts/check/out/f7/`
+- 새 시험 `apps/frontend-react/scripts/check/f7-admin.mjs`(실행기) + `f7-lib`·`f7-frame`·`f7-member`(mine·admin)·`f7-account`·`f7-updater`·`f7-phone`.mjs. 격리 환경(5051·5062), 약 5분, env `ONLY`·`KEEP`·`SHOTS`·`SUPERVISOR_BIN`·`WORKER_BIN`, 스크린샷 `scripts/check/out/f7/`
 - **447 중 통과 445 · 실패 2**(frame 103/101 · mine 62 · admin 53 · account 41 · updater 145 · phone 38 · 오류·정리 5). `f2-desk` 217/217. 제외한 콘솔 오류 = 시험이 일부러 낸 404·409·400·422
 - **찾은 것 시험-F7-1(관리 탁자 크기 조절 안 됨)**: 꼭짓점·변 끌기 2건 실패. `AdminDesk.tsx`가 `canResize`를 안 넘김(보드는 `canResize`가 있어야 손잡이를 만듦, 서버 탁자 `Table.tsx`는 넘김). 고칠 것 = `canResize={() => true}` 한 줄(칸이 시험 브라우저에서만 넣어 보고 맞음 확인). 고친 뒤 `ONLY=frame` 다시
 - 실패 아님·참고: 폰에서 새로 연 카드 오른쪽 약 4px 화면 밖(서버 탁자 `nav.ts` 같은 규칙) · 업데이트 파일 변경은 서버 알림이 없어 다른 탭 변경은 다음 조회 때 감지(옛 것과 같음) · 다른 곳에서 회원을 지우면 열린 회원 카드가 바로 안 닫힐 수 있음(실측 안 함)

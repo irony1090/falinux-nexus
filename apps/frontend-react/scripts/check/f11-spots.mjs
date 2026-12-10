@@ -1,7 +1,7 @@
 // F11 시험: 위치 판(작업Q) + 이동 모드(12-09, vault REF-move-mode.md). 묶음 Q(PC 1280x800) = [이동] 단추 · Alt 길게·두 번 · 판에서 글자·Shift·화살표·숫자 · 칩·지도 · 미니맵 · 간이 Alt+화살표 · Ctrl = 선택 모드(CM8) / 묶음 QM(폰 390x844 터치) = 글자 판 등록 · 칩 이동 · 모드 끝
 // 없어진 것(없어졌는지 봄): Ctrl+Alt 길게(위치 판) · Ctrl+Alt+화살표·숫자(카드 고르기) · [위치] 단추 · 판 밖 탭으로 닫기 · Shift 길게(선택 모드)
-// 임시 DB(nexus_f4cards_tmp) + desk(5051, 작업 트리 서버 코드) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f10 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f11-spots.mjs   환경변수: SPOT_STEPS=Q3,QM2(그 단계만) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f11/look-*.png)
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051, 작업 트리 서버 코드) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f10 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f11-spots.mjs   환경변수: SPOT_STEPS=Q3,QM2(그 단계만) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f11/look-*.png)
 // 판정은 앱 상수를 읽지 않고 화면(data-* 속성·카메라)·localStorage(nexus.user.desk.camSpots)·URL·터미널이 받은 바이트로만 한다
 // 헤드리스로 못 보는 것: 실제 한글 IME(keydown 모양·CDP 조합 이벤트로 흉내), OS·브라우저가 먼저 가져가는 Ctrl+Alt 조합, AltGr 자판, 손가락 느낌
 import { chromium } from 'playwright-core'
@@ -2056,7 +2056,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
@@ -2112,8 +2112,8 @@ try {
   info(`거른 콘솔 오류 ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   check('브라우저 기본 대화상자(alert·confirm) 없음', dialogs.length === 0, dialogs.join(' | '))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)

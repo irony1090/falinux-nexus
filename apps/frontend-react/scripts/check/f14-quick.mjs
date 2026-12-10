@@ -1,6 +1,6 @@
 // F14 시험: 간이 이동 단추 = 알약 [이동] 단추 길게 누르기·끌어 놓기 -> 십자키(간이 이동 모드). 묶음 P(PC 1280x800 마우스) / 묶음 T(폰 390x844 터치)
-// 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f13 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f14-quick.mjs   환경변수: QUICK_STEPS=P3,T2(그 단계만, T = 폰 묶음 전체) KEEP=1 SHOTS=1(눈으로 볼 사진 out/f14/look-*.png) DESK_BIN·WORKER_BIN(빌드 건너뜀)
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f13 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f14-quick.mjs   환경변수: QUICK_STEPS=P3,T2(그 단계만, T = 폰 묶음 전체) KEEP=1 SHOTS=1(눈으로 볼 사진 out/f14/look-*.png) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀)
 // 판정은 앱 상수를 읽지 않고 화면(data-* 속성·카메라·getBoundingClientRect)·localStorage(nexus.user.desk.quickPad)·터미널이 받은 바이트로만 한다. 십자키 좌표 기준 = [data-desk-tools]의 부모
 // 헤드리스로 못 보는 것: 진짜 손가락 느낌, OS·브라우저의 길게 누름 메뉴(contextmenu), 진짜 가상 키보드(대신 focusedUid = null로 봄)
 import { chromium } from 'playwright-core'
@@ -1019,7 +1019,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
@@ -1077,8 +1077,8 @@ try {
   info(`거른 콘솔 오류 ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   check('브라우저 기본 대화상자(alert·confirm) 없음', dialogs.length === 0, dialogs.join(' | '))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)

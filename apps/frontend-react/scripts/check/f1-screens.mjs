@@ -1,4 +1,4 @@
-// F1 화면 시험(가짜 서버): 로그인 428 -> 인증번호 흐름, 가입 중복 확인·확인 불일치, 찾기 -> 재설정. desk 없이 돈다
+// F1 화면 시험(가짜 서버): 로그인 428 -> 인증번호 흐름, 가입 중복 확인·확인 불일치, 찾기 -> 재설정. supervisor 없이 돈다
 // 실행: node scripts/check/f1-screens.mjs
 import { BASE, OUT, finish, mockServer, open, sleep, USER } from './lib.mjs'
 

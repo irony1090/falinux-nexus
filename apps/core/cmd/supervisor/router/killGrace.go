@@ -5,8 +5,8 @@ import (
 	"log"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 )
 
 // 종료 유예(서버 10초 규칙) — 종료 요청 뒤 이만큼 지나야 강제 종료 ①(조작 이상이 모두 닫음)로 강제 종료한다.
@@ -43,8 +43,8 @@ func (r *supervisorRouter) markKillPending() { r.killPending.Store(true) }
 
 // forceKills: all = 종료 요청 전부, 아니면 uids만. 강제로 바뀐 행만 돌아오므로 같은 process에 두 번 보내지 않는다
 func (r *supervisorRouter) forceKills(all bool, uids []string) {
-	rows, err := store.GetStorePool().Queries().ForceAbandonedKills(context.Background(), deskdb.ForceAbandonedKillsParams{
-		AllUids: all, Uids: uids, GraceSecs: int32(killGrace / time.Second), MinPerm: deskdb.PermOperate,
+	rows, err := store.GetStorePool().Queries().ForceAbandonedKills(context.Background(), supervisordb.ForceAbandonedKillsParams{
+		AllUids: all, Uids: uids, GraceSecs: int32(killGrace / time.Second), MinPerm: supervisordb.PermOperate,
 	})
 	if err != nil {
 		log.Printf("[process] 모두 닫음 판정 실패 all=%v uids=%v: %v", all, uids, err)

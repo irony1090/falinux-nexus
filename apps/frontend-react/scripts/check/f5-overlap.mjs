@@ -45,6 +45,7 @@ export async function gOverlap() {
     await sleep(150)
     check('끄는 동안 그 카드의 표시는 빠짐', (await marks()) === 0, await marks())
     await moveSteps(page, { x: h.x + 60, y: h.y + 10 }, { x: h.x + 480, y: h.y }, 8)
+    await sleep(150) // 멈췄다 놓기 — 빠르게 움직이다 바로 떼면 던지기(FL)
     await page.mouse.up()
     await sleep(800)
     check('떨어뜨리면 표시 없음', (await marks()) === 0, await marks())

@@ -23,7 +23,7 @@
 - 직접 확인(12-01, 두 계정): 구역 밖 카드·폴더 404 · 보기 단계 이동·자리·노드 만들기 403 · 조작 단계 뿌리 아래 이동·뿌리 위 403·구역 밖으로 400·부모 없이 열기 403·뿌리 밖 열기 403·`at`을 구역 밖으로 줘도 구역 안 · 주인 이동 -> 뿌리 따라감 · 루트 목록 -> 공유 끊김 · 구역 옮김·지움 -> 바로 404. `cards.py`(450 · 447 · 3)·`procs.py`(180 · 176 · 4) 그대로
 
 ## 시험 (12-01 밤, S3-4(시험 스크립트))
-- `scripts/check/desk/zones.py`(herdr 칸 Sonnet 작성, 임시 DB + 5051 + 시험용 worker `zoneschk-dev`, 약 110초): **1,339항목 · 통과 1,337 · 실패 0 · 건너뜀 2**(사람 100명 경계·링크 거절). `ONLY=api,cards,read,perm,root,open,signal,race,device,proc`(worker 없이 = api·cards·read·root·open·signal). 묶음 끝마다 불변식(모든 카드의 `zoneId` = 직접 계산한 값) 검사. `cards.py` 450 · 447 · 3, `procs.py` 180 · 176 · 4 그대로
+- `scripts/check/supervisor/zones.py`(herdr 칸 Sonnet 작성, 임시 DB + 5051 + 시험용 worker `zoneschk-dev`, 약 110초): **1,339항목 · 통과 1,337 · 실패 0 · 건너뜀 2**(사람 100명 경계·링크 거절). `ONLY=api,cards,read,perm,root,open,signal,race,device,proc`(worker 없이 = api·cards·read·root·open·signal). 묶음 끝마다 불변식(모든 카드의 `zoneId` = 직접 계산한 값) 검사. `cards.py` 450 · 447 · 3, `procs.py` 180 · 176 · 4 그대로
 - 처음 결과 = 실패 2(새는 곳 1건) + 약속에 없던 동작 -> 사용자 답("추천대로") 뒤 Fable 직접 고침
 
 | 번호(이름) | 문제 | 고친 것 |

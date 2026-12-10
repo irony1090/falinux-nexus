@@ -9,7 +9,7 @@ import (
 	"sort"
 	"time"
 
-	"nexus/internal/desk/updstore"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"

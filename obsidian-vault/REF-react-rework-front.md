@@ -67,7 +67,7 @@
 
 ## F3(터미널 카드) — 12-02
 - 약속 → `REF-react-rework-f3.md` / 구현 표·구현하며 정한 것·손으로 써 보기·찾은 문제·시험 → `REF-react-rework-f3-build.md`
-- 구조에 더해진 것: `src/feature/process/`(api·store·util·component) · `scripts/check/f3-term.mjs`(+ `f3-env.mjs`) · 저장소 루트 `scripts/check/desk/open-term.py`
+- 구조에 더해진 것: `src/feature/process/`(api·store·util·component) · `scripts/check/f3-term.mjs`(+ `f3-env.mjs`) · 저장소 루트 `scripts/check/supervisor/open-term.py`
 - **찰떡 묶음 공용 컴포넌트 = `src/components/Chaltteok.tsx`**(`CtGroup` > `CtSeg`, 창 아래 버튼 `CtActions`): 새 버튼·라벨은 MUI `Button`·`Chip`을 그대로 쓰지 말고 이것으로(규칙 `REF-design-chaltteok.md`). 첫 칸 선택자는 `:not(* + *)`(emotion이 `:first-child`를 콘솔 오류로 알림)
 - 시험 환경 vite는 `--bypass-lock`(개발 vite 8021이 떠 있으면 두 번째 vite가 막힘, `f2-env.mjs`·`f3-env.mjs`)
 

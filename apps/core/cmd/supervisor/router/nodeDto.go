@@ -1,8 +1,8 @@
 package router
 
 import (
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/patch"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,8 +61,8 @@ func bindPatchRequest(c echo.Context) nodePatchRequest {
 // toParams는 PATCH 요청을 PatchNodeParams로 변환한다.
 //   - name/ord(NOT NULL): Set+값일 때만 채우고 아니면 skip(narg NULL → SQL COALESCE가 기존값 유지)
 //   - nullable 필드: set_* 플래그 + 값(NULL 포함). 플래그로 skip/갱신 구분
-func (body nodePatchRequest) toParams(id, ownerID int64) deskdb.PatchNodeParams {
-	p := deskdb.PatchNodeParams{ID: id, OwnerUserID: ownerID}
+func (body nodePatchRequest) toParams(id, ownerID int64) supervisordb.PatchNodeParams {
+	p := supervisordb.PatchNodeParams{ID: id, OwnerUserID: ownerID}
 	if body.Name.Set {
 		p.Name = pgtype.Text{String: *body.Name.Value, Valid: true}
 	}
@@ -87,13 +87,13 @@ type nodeResponse struct {
 	CreatedAt int64   `json:"createdAt"`
 	UpdatedAt *int64  `json:"updatedAt"`
 
-	Permission *int16 `json:"permission,omitempty"` // 요청 계정의 단계(deskdb.Perm*). 계정 기준이라 REST 응답에만(토픽 발행 땐 nil)
+	Permission *int16 `json:"permission,omitempty"` // 요청 계정의 단계(supervisordb.Perm*). 계정 기준이라 REST 응답에만(토픽 발행 땐 nil)
 
 	OwnerNickname *string `json:"ownerNickname,omitempty"` // 남의 노드 응답만(지금은 getNode)
 	ParentVisible *bool   `json:"parentVisible,omitempty"` // GET /nodes/:id만: 요청 계정이 parent를 볼 수 있나 — SD9(경로 줄 멈춤)
 }
 
-func newNodeResponse(n deskdb.Node) nodeResponse {
+func newNodeResponse(n supervisordb.Node) nodeResponse {
 	r := nodeResponse{ID: n.ID, OwnerID: n.OwnerUserID, Kind: n.Kind, Name: n.Name}
 	if n.ParentID.Valid {
 		v := n.ParentID.Int64
@@ -124,15 +124,15 @@ func withNodePermission(r nodeResponse, perm int16) nodeResponse {
 }
 
 // newOwnedNodeResponses는 소유한 노드 목록(루트)을 소유자 단계로 변환한다.
-func newOwnedNodeResponses(ns []deskdb.Node) []nodeResponse {
+func newOwnedNodeResponses(ns []supervisordb.Node) []nodeResponse {
 	out := make([]nodeResponse, len(ns))
 	for i, n := range ns {
-		out[i] = withNodePermission(newNodeResponse(n), deskdb.PermOwner)
+		out[i] = withNodePermission(newNodeResponse(n), supervisordb.PermOwner)
 	}
 	return out
 }
 
-func newVisibleNodeResponses(rows []deskdb.ListChildrenVisibleRow) []nodeResponse {
+func newVisibleNodeResponses(rows []supervisordb.ListChildrenVisibleRow) []nodeResponse {
 	out := make([]nodeResponse, len(rows))
 	for i, row := range rows {
 		out[i] = withNodePermission(newNodeResponse(row.Node), row.Permission)

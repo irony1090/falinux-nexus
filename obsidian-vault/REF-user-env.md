@@ -35,7 +35,7 @@
 ## 구현 (12-06, 빠른 진행안 — 서버 = 메인, 프론트 = Opus herdr 칸, 커밋 `68ca40e`·머지 `e35d7d8`)
 | 쪽 | 파일 | 요점 |
 |---|---|---|
-| DB | `internal/desk/db/migrations/00008_env_presets.sql`, `query/envPresets.sql` | `env_presets`(user_id·name·is_default·sort, 이름 겹침 확인은 대소문자 무시 = T3) · `env_vars`(preset_id·name·value·enabled, `(preset_id, upper(name))` 유일, 이름 형식·값 4096바이트 CHECK) |
+| DB | `internal/supervisor/db/migrations/00008_env_presets.sql`, `query/envPresets.sql` | `env_presets`(user_id·name·is_default·sort, 이름 겹침 확인은 대소문자 무시 = T3) · `env_vars`(preset_id·name·value·enabled, `(preset_id, upper(name))` 유일, 이름 형식·값 4096바이트 CHECK) |
 | API | `cmd/supervisor/router/envPreset.go` | `GET/POST /env-presets` · `PATCH/DELETE /env-presets/:id` · `POST /:id/copy`(원본 바로 아래, "… 복사") · `PUT /env-presets/order {ids}`(전부) · `POST /:id/vars` · `PATCH/DELETE /env-vars/:id` · `GET /env-presets/devices`(내 접속 instance의 env **이름**, null = 옛 worker). 남의 id = 404, 겹침 = 409, 프리셋 32·변수 64 |
 | 실행 | `processApi.go`·`workerExec.go` `presetIds`(없음 = 기본, 배열 = 그것만, 남의 id = 400, **편집 제외**) -> `requireRunEnv`(EndTx 전) -> `Exec/ExecFile/launch(..., userEnv)` -> `ProcessSpec.UserEnv` | `runEnv` = 목록 순서로 앞이 이김, 이름 대소문자 무시, 꺼진 변수 뺌(`envPreset_test.go`) |
 | worker | `cmd/worker/router/userEnv.go` | 접속 때 `RegisterRequest.EnvNames`(이름만) -> desk `workerEnv`. 실행 때 `addOnlyEnv`(worker 환경에 있는 이름 건너뜀, Windows 대소문자 무시, 로그 `[WORKER-EXEC] 환경 변수 프리셋 건너뜀`). 옛 worker는 `UserEnv`를 몰라 안 넣음 |

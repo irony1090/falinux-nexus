@@ -12,7 +12,7 @@
 - **F7 공용 부품 합치기·작은 것** · 12-03 · 관리 화면을 더 손볼 때 · 이름 입력 창·검색칸·쪽 넘김·`parts` 두 벌 · 다른 곳에서 회원을 지우면 회원 카드가 바로 안 닫힐 수 있음(실측 안 함) · 폰 새 카드 오른쪽 4px(서버 탁자도 같은 규칙) → `REF-react-rework-f7.md` "F7-5(시험) 결과"
 - **폰 전송 알약 겹침** · 12-04 · 탁자 알림 조율 때 같이(위 줄) · 폰 390폭에서 전송 알약("실패 1")이 확대·축소 묶음 오른쪽을 가림, F7-7 시험 칸이 곁다리로 봄 → `REF-react-rework-f7-7.md` "참고(안 셈)"
 - **다른 장비 worker 새로 바꾸기(뿌리 밖 거절)** · 12-04 · 손님(초대 링크)을 받기 전 · 이 PC(`nexus-worker`, 12-04 22:09)·집 서버 Windows(배포 15)는 새 worker. 나머지 장비(보드 등, 집 서버 장비 5개 중 linux 4)는 각 장비에서 바꿔야 함 → `REF-react-rework-m.md` "worker 호환"
-- **갈아탄 뒤 정리(test3·집 서버)** · 12-04 · M-5(옛 코드 지우기) 끝남(12-04 밤), 이건 사용자가 "지워도 된다"고 할 때 · 집 서버 `C:\Nexus`의 `supervisor.env.bak-desk-d15`(되돌리기가 씀)·`deskmove.exe` · 옛 DB(`nexus_build`·집 `nexus`)·옛 빌드 `build/261124-pin`·옛 서비스 `nexus-supervisor` 지우기 · 집 서버 `irony` 권한 도로 빼기(`ALTER ROLE irony NOCREATEDB`, 선택) · `build/261204-desk/web`의 옛 해시 파일 → `REF-react-rework-m.md` "M-4a" · `-m-home`
+- **갈아탄 뒤 정리(test3·집 서버)** · 12-04 · M-5(옛 코드 지우기) 끝남(12-04 밤), 이건 사용자가 "지워도 된다"고 할 때 · 집 서버 `C:\Nexus`의 `supervisor.env.bak-desk-d15`(되돌리기가 씀)·`deskmove.exe` · 옛 DB 집 `nexus` 지우기(test3 쪽 `nexus_build`·`261124-pin`·옛 서비스는 12-10 RN O1에서 지움) · 집 서버 `irony` 권한 도로 빼기(`ALTER ROLE irony NOCREATEDB`, 선택) · `build/261204-desk/web`의 옛 해시 파일 → `REF-react-rework-m.md` "M-4a" · `-m-home`
 - **테마 남은 것** · 12-04 · 거슬리면 · JS 실행 전 빈 화면은 시스템 밝기 · 탁자를 줄였을 때 카드 이름표가 갈색 도는 주황 · 폰 설정 탭 테마 설명 두 줄 · 어둡게에서 로고 네모 테두리가 흐림 → `REF-react-rework-theme.md`
 - **로고 뒤 안 돌린 시험** · 12-04 · 다음에 프론트 시험을 돌릴 때 · 손님 알약(로고만 남으면 화면 읽기 이름 없음)·`f2-desk`·`f5` 묶음 → `REF-react-rework-theme.md` "고침 + 로고"
 - **낡은 시험 6건(작업B 회귀에서 봄)** · 12-05 · 다음에 프론트 시험을 손볼 때(시험 쪽만, Sonnet high) · `f4-cards` viewer 터치 핀치·끌기 4(F5-Q8 두 손가락 = 탁자) · `f4-barat` "바깥 누름" 좌표 (1400,880)이 계정 버튼 · `f7` frame 옛 `축소` 버튼(배율 칸으로 바뀜) → `history/root-devices.md` 12-05 시험 결과
@@ -81,6 +81,8 @@
 - **터치 끊김 = 카드 놓기(pointercancel -> drop)** · 12-05 · 다시 볼 조건 = 폰에서 카드가 엉뚱한 자리에 놓였다는 신고 · `board/core/gesture.ts` `end()`가 끄는 중 `pointercancel`에도 `drop()`을 부름(카메라 모드 확인 시험 중 발견, 그전부터 있던 동작). 취소면 제자리로 돌릴지 판단 필요 → `REF-camera-mode.md`
 
 ## 보류한 설계 · 정리
+- **낡은 headless 시험 3개(RN T1·T2에서 찾음)** · 12-10 · 프론트 시험을 손볼 때 · dev 코드에서도 같게 실패 = 기능 변화를 시험이 못 따라감: `f1-login` "오른쪽 위 닉네임"(닉네임·로그아웃이 계정 알약 메뉴로 옮겨짐) · `f4-cards` viewer 핀치·끌기 4건(제스처-1(두 손가락 = 어디서든 탁자)과 안 맞음) · `f4-barat` "후보가 많을 때"(바깥 누름 좌표 (1400,880)이 계정 알약 위, 추정) · 상세 → `history/rename-supervisor.md`
+- **`f13-push` send 흔들림** · 12-10 · 같은 · 닫기 단추 누른 직후 Esc가 안 먹어 패널이 종을 가림(추정, 타이밍). RN 브랜치에서 4번 중 1번 통과, dev 1번 통과 · → `history/rename-supervisor.md`
 - **로그인 자동완성 B·C** · 2026-11-13 · 공용 PC에서 Edge 저장 계정 목록(②)이나 "저장할까요?" 창(③)이 문제될 때 · 지금 A(`off`만), B = 무작위 `name` + 누르기 전 `readonly`, C = `type="text"` 점 가림(한글 IME 부작용) → `REF-account.md` "로그인 자동완성 끄기"
 - **확인 스크립트 되돌리기 기대값 낡음** · 2026-11-07 · 다음에 `scripts/check` 손댈 때 · `updater-deploy.py`의 "되돌리기 다시 = 가능"·"백업이 지워진 배포 되돌리기 = fail" 2건이 11-04 `800336c`(이미 되돌린 배포 거절) 전 기대값이라 FAIL → `REF-tile-frame.md` "단계-1 결과"
 - **cloudflared 삭제** · 2026-10-28 · **2026-10-29 써 보고 문제없으면(사용자)** · 관리자 PowerShell `cloudflared service uninstall` + Zero Trust 터널 삭제(지금 Stopped·Disabled) · 보드 `imx8mp-f24` online 확인은 안 함(사용자: 신경 끔) → `user/home-server/주소-전환-명령.md` "5(cloudflared 정지)" · `REF-home-direct.md`

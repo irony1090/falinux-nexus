@@ -5,8 +5,8 @@ import (
 	"log"
 
 	"nexus/cmd/supervisor/process"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -75,7 +75,7 @@ func (r *supervisorRouter) lookupProcesses(c echo.Context) error {
 	if len(uids) == 0 {
 		return c.JSON(200, []processResponse{})
 	}
-	processes, err := TxQueries(c).ListVisibleProcessesByUids(c.Request().Context(), deskdb.ListVisibleProcessesByUidsParams{
+	processes, err := TxQueries(c).ListVisibleProcessesByUids(c.Request().Context(), supervisordb.ListVisibleProcessesByUidsParams{
 		UserID: sess.Data.ID,
 		Uids:   uids,
 	})
@@ -112,12 +112,12 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 		panic(web.Err(400, "%v", err))
 	}
 
-	min := deskdb.PermOperate
+	min := supervisordb.PermOperate
 	if protocol.ExecType(body.Type) == protocol.ExecTypeEdit {
-		min = deskdb.PermEdit
+		min = supervisordb.PermEdit
 	}
 	node, perm := requireNode(c, sess.Data.ID, body.NodeID, min)
-	if node.Kind != deskdb.NodeKindScript {
+	if node.Kind != supervisordb.NodeKindScript {
 		panic(web.Err(400, "스크립트만 실행할 수 있습니다"))
 	}
 	// 다른 장비로 잘못 실행되는 것 방지: authKey의 main_key = 스크립트의 상속 device_key (서브키 위조 검증은 별도)
@@ -130,7 +130,7 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 	}
 
 	// 방문자가 실행하면 터미널 카드는 실행한 폴더 카드의 구역에 놓인다 — 그 스크립트가 그 카드의 공유 뿌리 아래여야 한다
-	spot := resolveExecPlace(c, sess.Data.ID, node.OwnerUserID, body.Place, func(parent deskdb.Card) bool {
+	spot := resolveExecPlace(c, sess.Data.ID, node.OwnerUserID, body.Place, func(parent supervisordb.Card) bool {
 		return cardKind(parent).NodeRoot && parent.RootNodeID.Valid && nodeUnder(c, node.ID, parent.RootNodeID.Int64)
 	}, nil)
 	var userEnv []string
@@ -148,7 +148,7 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 
 // execResult: 시작한 process의 응답(크기 소유 탭·단계·이름 포함). 스크립트 실행·장비 파일 실행(workerExec.go) 공용
 func (r *supervisorRouter) execResult(c echo.Context, userID int64, tabID, uid string, perm int16) processResponse {
-	var rec deskdb.Process
+	var rec supervisordb.Process
 	if entry, ok := r.processManager.Get(uid); ok && entry.Record != nil {
 		rec = *entry.Record
 	} else {
@@ -160,7 +160,7 @@ func (r *supervisorRouter) execResult(c echo.Context, userID int64, tabID, uid s
 		rec = row
 	}
 	res := withPermission(withSizeOwner(newProcessResponse(rec), r.sizeOwnerOf(uid) == tabID), perm)
-	return withProcessNames(c, userID, []processResponse{res}, []deskdb.Process{rec})[0]
+	return withProcessNames(c, userID, []processResponse{res}, []supervisordb.Process{rec})[0]
 }
 
 // killRequest: POST /processes/kill/:processId — force = SIGKILL, 아니면 SIGTERM
@@ -177,9 +177,9 @@ func (r *supervisorRouter) killProcess(c echo.Context) error {
 		panic(web.Err(400, "%v", err))
 	}
 	perm := r.processPerm(uid, sess.Data.ID)
-	checkPerm(perm, deskdb.PermOperate, "존재하지 않는 process입니다")
+	checkPerm(perm, supervisordb.PermOperate, "존재하지 않는 process입니다")
 
-	row, err := TxQueries(c).RequestProcessKill(c.Request().Context(), deskdb.RequestProcessKillParams{Uid: uid, Force: body.Force})
+	row, err := TxQueries(c).RequestProcessKill(c.Request().Context(), supervisordb.RequestProcessKillParams{Uid: uid, Force: body.Force})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "실행 중인 process가 아닙니다"))
 	}
@@ -192,11 +192,11 @@ func (r *supervisorRouter) killProcess(c echo.Context) error {
 	})
 
 	res := withPermission(newProcessResponse(row), perm)
-	return c.JSON(200, withProcessNames(c, sess.Data.ID, []processResponse{res}, []deskdb.Process{row})[0])
+	return c.JSON(200, withProcessNames(c, sess.Data.ID, []processResponse{res}, []supervisordb.Process{row})[0])
 }
 
 // sendKill: 커밋된 종료 요청을 발행하고 접속 중인 worker에 보낸다(끊겨 있으면 안 보냄, 강제면 내려 둠 — processDrop.go)
-func (r *supervisorRouter) sendKill(row deskdb.Process) {
+func (r *supervisorRouter) sendKill(row supervisordb.Process) {
 	r.publishProcess(row)
 	if row.KillForced && r.dropIfOffline(row.Uid) {
 		return
@@ -231,7 +231,7 @@ func (r *supervisorRouter) resizeProcess(c echo.Context) error {
 		panic(web.Err(400, "%v", err))
 	}
 
-	entry := r.requireProcess(uid, sess.Data.ID, deskdb.PermOperate)
+	entry := r.requireProcess(uid, sess.Data.ID, supervisordb.PermOperate)
 	if !r.claimSizeOwner(uid, tabID) {
 		panic(web.Err(403, "크기를 바꿀 수 있는 탭이 아닙니다"))
 	}
@@ -247,7 +247,7 @@ func (r *supervisorRouter) resizeProcess(c echo.Context) error {
 		panic(web.Err(500, "resize 실패: %v", err))
 	}
 
-	row, err := TxQueries(c).UpdateProcessLayout(c.Request().Context(), deskdb.UpdateProcessLayoutParams{
+	row, err := TxQueries(c).UpdateProcessLayout(c.Request().Context(), supervisordb.UpdateProcessLayoutParams{
 		Uid:  uid,
 		Rows: int16(body.Rows),
 		Cols: int16(body.Cols),
@@ -259,7 +259,7 @@ func (r *supervisorRouter) resizeProcess(c echo.Context) error {
 	AfterCommit(c, func() { r.publishProcess(row) })
 
 	res := withPermission(withSizeOwner(newProcessResponse(row), true), r.processPerm(uid, sess.Data.ID))
-	return c.JSON(200, withProcessNames(c, sess.Data.ID, []processResponse{res}, []deskdb.Process{row})[0])
+	return c.JSON(200, withProcessNames(c, sess.Data.ID, []processResponse{res}, []supervisordb.Process{row})[0])
 }
 
 // takeProcessSizeOwner: 요청 탭이 크기 우선권을 바로 가져온다 — 크기-1(가져오기 API). PTY 크기는 가져온 탭이 resize로 맞춘다
@@ -267,8 +267,8 @@ func (r *supervisorRouter) takeProcessSizeOwner(c echo.Context) error {
 	sess := r.requireSession(c)
 	uid := c.Param("processId")
 	tabID := r.requireTab(c, sess.Name())
-	r.requireProcess(uid, sess.Data.ID, deskdb.PermOperate)
-	owner := r.processPerm(uid, sess.Data.ID) == deskdb.PermOwner // 스크립트 소유 계정(SH9) — K4(소유 계정 우선)
+	r.requireProcess(uid, sess.Data.ID, supervisordb.PermOperate)
+	owner := r.processPerm(uid, sess.Data.ID) == supervisordb.PermOwner // 스크립트 소유 계정(SH9) — K4(소유 계정 우선)
 
 	switch err := r.takeSizeOwner(uid, tabID, sess.Data.ID, owner); {
 	case errors.Is(err, errSizeOtherAccount):

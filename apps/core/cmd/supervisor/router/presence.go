@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -53,7 +53,7 @@ func sidKey(sid string) string {
 func (r *supervisorRouter) processPresence(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	uid := c.Param("processId")
-	checkPerm(r.processPerm(uid, sess.Data.ID), deskdb.PermView, "존재하지 않는 process입니다")
+	checkPerm(r.processPerm(uid, sess.Data.ID), supervisordb.PermView, "존재하지 않는 process입니다")
 	q, ctx := TxQueries(c), c.Request().Context()
 
 	viewers, err := q.ListProcessViewers(ctx, uid)
@@ -98,8 +98,8 @@ func (r *supervisorRouter) processPresence(c echo.Context) error {
 		if out[i].Online != out[j].Online {
 			return out[i].Online
 		}
-		if (out[i].Permission == deskdb.PermOwner) != (out[j].Permission == deskdb.PermOwner) {
-			return out[i].Permission == deskdb.PermOwner
+		if (out[i].Permission == supervisordb.PermOwner) != (out[j].Permission == supervisordb.PermOwner) {
+			return out[i].Permission == supervisordb.PermOwner
 		}
 		return out[i].Nickname < out[j].Nickname
 	})

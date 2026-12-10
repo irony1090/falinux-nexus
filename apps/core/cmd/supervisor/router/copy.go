@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/util"
 	"nexus/internal/web"
 
@@ -50,9 +50,9 @@ func (r *supervisorRouter) startCopy(c echo.Context) error {
 	}
 	// 장비 간 전송: 보내는 쪽 = 조작 이상(내려받기와 같음), 받는 쪽 = 편집 이상(올리기와 같음) — 구역-17(장비 카드 단계)
 	from, _ := r.requireDeviceConn(c, sess.Data.ID, body.From.FolderID, body.From.MainKey, body.From.SubKey)
-	from.require(deskdb.PermOperate, body.From.Path)
+	from.require(supervisordb.PermOperate, body.From.Path)
 	to, toConn := r.requireDeviceConn(c, sess.Data.ID, body.To.FolderID, body.To.MainKey, body.To.SubKey)
-	to.require(deskdb.PermEdit, body.To.Dir)
+	to.require(supervisordb.PermEdit, body.To.Dir)
 	fromRoot, toRoot := from.rootFor(body.From.Path), to.rootFor(body.To.Dir)
 	EndTx(c)
 	requireRealDir(c.Request().Context(), toConn, toRoot, body.To.Dir)

@@ -30,7 +30,7 @@
 ## 12-07 밤 내려보냄 (/vault — 웹 푸시로 넘어가기 전 맨 위 블록)
 ## 세션 시작 시 먼저 할 것 (12-07 저녁 — 탁자 손질 12-06~07 마감, test3·집 서버 배포 끝)
 1. **마감(12-07 저녁)**: 작업I·작업K·L·M·N·작업J·작업O → `INDEX-desk-1207.md`. master = 작업O 머지 `161141a` + vault 마감 머지(push 안 함)
-2. **test3 교체 끝(12-07 17:04) · 집 서버 배포 끝(12-07 저녁, 공개 해시 `index-BYroRkL3.js` 확인)**: 태그 `DESK-SPOTS-261207`(이름 바꾸기 전 빌드)·`WORKER-SPOTS-261207` · test3용 `build/261207-spots`(web `index-BYroRkL3.js`) · `build/261207-spots-win` · 집 서버 묶음 `build/home-update/261207-spots/`(169개 50M, `261207-pinchrel` 단계 그대로) → `REF-home-deploy-updater.md` "12-07 저녁 화면 글자 등록 묶음". test3 = 사용자 요청으로 교체 끝(8013 `index-BYroRkL3.js`·swap 401·worker 다시 붙음) · 집 서버 = **묶음 다시 안 만들어도 됨**(집 서버는 이미 `supervisor.exe` 이름, 이름 바꾸기와 무관) 업로드·배포 = 사용자, 끝나면 Claude가 공개 해시 curl 확인
+2. **test3 교체 끝(12-07 17:04) · 집 서버 배포 끝(12-07 저녁, 공개 해시 `index-BYroRkL3.js` 확인)**: 태그 `DESK-SPOTS-261207`(이름 바꾸기 전 빌드)·`WORKER-SPOTS-261207` · test3용 `build/261207-spots`(web `index-BYroRkL3.js`) · `build/261207-spots-win` · 집 서버 묶음 `build/home-update/261207-spots/`(169개 50M, `261207-pinchrel` 단계 그대로) → `REF-home-deploy-updater-1207.md` "12-07 저녁 화면 글자 등록 묶음". test3 = 사용자 요청으로 교체 끝(8013 `index-BYroRkL3.js`·swap 401·worker 다시 붙음) · 집 서버 = **묶음 다시 안 만들어도 됨**(집 서버는 이미 `supervisor.exe` 이름, 이름 바꾸기와 무관) 업로드·배포 = 사용자, 끝나면 Claude가 공개 해시 curl 확인
 3. **작업P(desk -> supervisor 이름 바꾸기) = 12-07 저녁 끝**(머지 `1f83e17`): `cmd/supervisor`·빌드 대상 `supervisor`·태그 `SUPERVISOR-`. test3 서비스 `nexus-desk`·`desk.env`·`CURR/desk` 이름은 그대로(옛 supervisor 되돌리기 보존) -> **다음 test3 교체 = `ln -sfn ../<새 폴더>/supervisor desk`** → `REF-build-scripts.md` "작업P". 다음 파트 후보 = `BACKLOG.md`
 4. 12-07 진행 줄 원문(작업J·O 조율·시험 경과, 작업K·L·M·N 끝낸 것) → `history/current-archive-13.md`
 - (같이 내려보냄, "하던 일" 옛 줄)

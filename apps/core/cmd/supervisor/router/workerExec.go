@@ -3,9 +3,9 @@ package router
 import (
 	"errors"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -43,11 +43,11 @@ func (r *supervisorRouter) execWorkerFile(c echo.Context) error {
 	if body.Cmd != protocol.PlaceholderWorkerShell && body.Cmd != protocol.PlaceholderWorkerEditor {
 		paths = append(paths, body.Cmd)
 	}
-	grant.require(deskdb.PermOperate, paths...)
+	grant.require(supervisordb.PermOperate, paths...)
 	perm, root := grant.levelFor(paths...), grant.rootFor(paths...)
 	// 방문자가 실행하면 터미널 카드는 실행한 장비 카드의 구역에 놓인다 — 같은 폴더·같은 인스턴스의 장비 카드이고 지금 폴더가 그 뿌리 아래.
 	// 방문자는 폴더 있는 길만 지난다(folderId 0은 위 판정에서 404, 폴더 없는 부모 카드는 node_id가 없어 여기서도 떨어짐)
-	spot := resolveExecPlace(c, sess.Data.ID, grant.ownerID, body.Place, func(parent deskdb.Card) bool {
+	spot := resolveExecPlace(c, sess.Data.ID, grant.ownerID, body.Place, func(parent supervisordb.Card) bool {
 		pk := cardKind(parent)
 		return pk.PathRoot && !pk.ShowsFile && parent.RootPath.Valid && parent.NodeID.Valid && parent.NodeID.Int64 == body.FolderID &&
 			parent.Instance.String == mainKey+"#"+subKey && board.PathUnder(parent.RootPath.String, body.Cwd)

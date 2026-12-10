@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -50,11 +50,11 @@ type boardAccess struct {
 	zones map[int64]int16
 }
 
-func loadBoardAccess(ctx context.Context, q *deskdb.Queries, userID int64, b deskdb.Board) (boardAccess, error) {
+func loadBoardAccess(ctx context.Context, q *supervisordb.Queries, userID int64, b supervisordb.Board) (boardAccess, error) {
 	if b.OwnerUserID == userID {
 		return boardAccess{owner: true}, nil
 	}
-	rows, err := q.ListMyZoneLevels(ctx, deskdb.ListMyZoneLevelsParams{BoardID: b.ID, UserID: userID})
+	rows, err := q.ListMyZoneLevels(ctx, supervisordb.ListMyZoneLevelsParams{BoardID: b.ID, UserID: userID})
 	if err != nil {
 		return boardAccess{}, err
 	}
@@ -67,25 +67,25 @@ func loadBoardAccess(ctx context.Context, q *deskdb.Queries, userID int64, b des
 
 // visibleToVisitor: 방문자에게 줄 수 있는 카드인지 — 모아 보기 카드, 공유 뿌리가 없는 폴더 카드(루트 목록),
 // 폴더 없는 장비·이미지·영상 카드(주인 전용)는 안 준다
-func visibleToVisitor(card deskdb.Card) bool {
+func visibleToVisitor(card supervisordb.Card) bool {
 	k := cardKind(card)
 	return !k.OwnerOnly && !(k.NodeRoot && !card.RootNodeID.Valid) && !k.Folderless(card.NodeID.Valid)
 }
 
 // cardLevel: 그 카드에서의 단계(0 = 볼 수 없음). 카드 단계 판정은 여기 한 곳
-func (a boardAccess) cardLevel(card deskdb.Card) int16 {
+func (a boardAccess) cardLevel(card supervisordb.Card) int16 {
 	if a.owner {
-		return deskdb.PermOwner
+		return supervisordb.PermOwner
 	}
 	if !card.ZoneID.Valid || !visibleToVisitor(card) {
-		return deskdb.PermBlock
+		return supervisordb.PermBlock
 	}
 	return a.zones[card.ZoneID.Int64]
 }
 
 // ===== 구역 계산 =====
 
-func loadZones(c echo.Context, boardID int64) []deskdb.Zone {
+func loadZones(c echo.Context, boardID int64) []supervisordb.Zone {
 	zones, err := TxQueries(c).ListZones(c.Request().Context(), boardID)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -93,11 +93,11 @@ func loadZones(c echo.Context, boardID int64) []deskdb.Zone {
 	return zones
 }
 
-func zoneRect(z deskdb.Zone) board.Rect {
+func zoneRect(z supervisordb.Zone) board.Rect {
 	return board.Rect{X: int(z.X), Y: int(z.Y), W: int(z.W), H: int(z.H)}
 }
 
-func zoneRects(zones []deskdb.Zone) []board.Rect {
+func zoneRects(zones []supervisordb.Zone) []board.Rect {
 	out := make([]board.Rect, len(zones))
 	for i, z := range zones {
 		out[i] = zoneRect(z)
@@ -106,25 +106,25 @@ func zoneRects(zones []deskdb.Zone) []board.Rect {
 }
 
 // zoneOf: 그 자리의 카드가 놓이는 구역(구역-6(50% 이상)). 없으면 NULL
-func zoneOf(zones []deskdb.Zone, rect board.Rect) pgtype.Int8 {
+func zoneOf(zones []supervisordb.Zone, rect board.Rect) pgtype.Int8 {
 	if i := board.ZoneOf(rect, zoneRects(zones)); i >= 0 {
 		return pgtype.Int8{Int64: zones[i].ID, Valid: true}
 	}
 	return pgtype.Int8{}
 }
 
-func findZone(zones []deskdb.Zone, id pgtype.Int8) (deskdb.Zone, bool) {
+func findZone(zones []supervisordb.Zone, id pgtype.Int8) (supervisordb.Zone, bool) {
 	for _, z := range zones {
 		if id.Valid && z.ID == id.Int64 {
 			return z, true
 		}
 	}
-	return deskdb.Zone{}, false
+	return supervisordb.Zone{}, false
 }
 
 // rezoned: 구역이 바뀐 카드와 옛 구역
 type rezoned struct {
-	card deskdb.Card
+	card supervisordb.Card
 	from pgtype.Int8
 }
 
@@ -132,7 +132,7 @@ type rezoned struct {
 // gone = 지워질 구역(그 위 카드는 구역 없음으로) — FK SET NULL에 맡기면 rev가 안 올라 다른 탭이 모른다
 func rezoneCards(c echo.Context, boardID int64, gone pgtype.Int8) []rezoned {
 	q, ctx := TxQueries(c), c.Request().Context()
-	var zones []deskdb.Zone
+	var zones []supervisordb.Zone
 	for _, z := range loadZones(c, boardID) {
 		if !gone.Valid || z.ID != gone.Int64 {
 			zones = append(zones, z)
@@ -149,7 +149,7 @@ func rezoneCards(c echo.Context, boardID int64, gone pgtype.Int8) []rezoned {
 			continue
 		}
 		noteZone(c, card.ZoneID)
-		upd, err := q.SetCardZone(ctx, deskdb.SetCardZoneParams{ID: card.ID, ZoneID: zone})
+		upd, err := q.SetCardZone(ctx, supervisordb.SetCardZoneParams{ID: card.ID, ZoneID: zone})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -293,11 +293,15 @@ type zoneRequest struct {
 	H    *int    `json:"h"`
 }
 
-// zoneSplitRequest: 경계선 비율(0 ~ 1) — 준 것만 바꾼다
+// zoneSplitRequest: 경계선 비율(0 ~ 1) — 준 것만 바꾼다. x·yl·yr = 좌우 먼저 나눈 구역, y·xt·xb = 위아래 먼저 나눈 구역(FL-1(칸 구조 확장))
+// 나누는 방향은 여기서 못 바꾼다(카드를 반 칸에 맞추거나 던질 때 서버가 정함)
 type zoneSplitRequest struct {
 	X  *float64 `json:"x"`
 	YL *float64 `json:"yl"`
 	YR *float64 `json:"yr"`
+	Y  *float64 `json:"y"`
+	XT *float64 `json:"xt"`
+	XB *float64 `json:"xb"`
 }
 
 type zoneMembersRequest struct {
@@ -321,18 +325,18 @@ func (r *supervisorRouter) mountZones(e *echo.Group) {
 }
 
 // zoneResponses: 탁자 읽기의 zones[] — 주인에게는 전부 + 사람 목록, 방문자에게는 자기가 든 구역과 자기 단계만
-func zoneResponses(c echo.Context, acc boardAccess, zones []deskdb.Zone) []zoneResponse {
+func zoneResponses(c echo.Context, acc boardAccess, zones []supervisordb.Zone) []zoneResponse {
 	out := make([]zoneResponse, 0, len(zones))
 	ids := make([]int64, 0, len(zones))
 	for _, z := range zones {
 		level, ok := acc.zones[z.ID]
 		if acc.owner {
-			level, ok = deskdb.PermOwner, true
+			level, ok = supervisordb.PermOwner, true
 		}
 		if !ok {
 			continue
 		}
-		out = append(out, zoneResponse{ID: z.ID, Name: z.Name, X: z.X, Y: z.Y, W: z.W, H: z.H, Level: level, SplitX: z.SplitX, SplitYL: z.SplitYl, SplitYR: z.SplitYr})
+		out = append(out, zoneResponse{ID: z.ID, Name: z.Name, X: z.X, Y: z.Y, W: z.W, H: z.H, Level: level, SplitDir: z.SplitDir, SplitX: z.SplitX, SplitYL: z.SplitYl, SplitYR: z.SplitYr, SplitY: z.SplitY, SplitXT: z.SplitXt, SplitXB: z.SplitXb})
 		ids = append(ids, z.ID)
 	}
 	if !acc.owner || len(ids) == 0 {
@@ -352,12 +356,12 @@ func zoneResponses(c echo.Context, acc boardAccess, zones []deskdb.Zone) []zoneR
 	return out
 }
 
-func zoneMembers(c echo.Context, zoneIDs []int64) map[int64][]deskdb.ListZoneMembersRow {
+func zoneMembers(c echo.Context, zoneIDs []int64) map[int64][]supervisordb.ListZoneMembersRow {
 	rows, err := TxQueries(c).ListZoneMembers(c.Request().Context(), zoneIDs)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	out := map[int64][]deskdb.ListZoneMembersRow{}
+	out := map[int64][]supervisordb.ListZoneMembersRow{}
 	for _, row := range rows {
 		out[row.ZoneID] = append(out[row.ZoneID], row)
 	}
@@ -365,7 +369,7 @@ func zoneMembers(c echo.Context, zoneIDs []int64) map[int64][]deskdb.ListZoneMem
 }
 
 // requireOwnZone: 구역은 탁자 주인만 고친다. 방문자 = 403, 그 밖 = 404
-func requireOwnZone(c echo.Context, userID, id int64) (deskdb.Zone, deskdb.Board) {
+func requireOwnZone(c echo.Context, userID, id int64) (supervisordb.Zone, supervisordb.Board) {
 	q, ctx := TxQueries(c), c.Request().Context()
 	z, err := q.GetZone(ctx, id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -383,7 +387,7 @@ func requireOwnZone(c echo.Context, userID, id int64) (deskdb.Zone, deskdb.Board
 }
 
 // requireOwner: 주인만 하는 일 — 그 탁자의 방문자면 403, 아무 자격도 없으면 없는 것과 같게 404
-func requireOwner(c echo.Context, userID int64, b deskdb.Board, notFound string) {
+func requireOwner(c echo.Context, userID int64, b supervisordb.Board, notFound string) {
 	acc, err := loadBoardAccess(c.Request().Context(), TxQueries(c), userID, b)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -398,7 +402,7 @@ func requireOwner(c echo.Context, userID int64, b deskdb.Board, notFound string)
 }
 
 // checkZoneRect: 크기·자리 한계 + 다른 구역과 안 겹침(구역-7(구역끼리 안 겹침), 라벨 띠 포함). self = 고치는 구역(자기와는 비교 안 함)
-func checkZoneRect(rect board.Rect, zones []deskdb.Zone, self int64) {
+func checkZoneRect(rect board.Rect, zones []supervisordb.Zone, self int64) {
 	if rect.W < board.ZoneMin || rect.H < board.ZoneMin || rect.W > zoneSizeMax || rect.H > zoneSizeMax {
 		panic(web.Err(400, "구역 크기는 %d ~ %d 사이여야 합니다", board.ZoneMin, zoneSizeMax))
 	}
@@ -421,7 +425,7 @@ func checkZoneName(name string) string {
 }
 
 // afterZoneChange: 구역이 바뀐 요청의 커밋 뒤 일 — 순서 의존: 신호(빠질 사람도 아직 구독 중) -> 구독 다시 맞추기 -> 터미널 카드 다시 맞추기
-func (r *supervisorRouter) afterZoneChange(c echo.Context, b deskdb.Board, zoneIDs []int64, moved []rezoned, users []int64) {
+func (r *supervisorRouter) afterZoneChange(c echo.Context, b supervisordb.Board, zoneIDs []int64, moved []rezoned, users []int64) {
 	by := c.Request().Header.Get(tabIDHeader)
 	ids := make([]int64, 0, len(moved))
 	var procs []procRef
@@ -466,7 +470,7 @@ func (r *supervisorRouter) createZone(c echo.Context) error {
 		panic(web.Err(400, "구역은 탁자마다 %d개까지 만들 수 있습니다", zoneMax))
 	}
 	checkZoneRect(rect, zones, 0)
-	z, err := TxQueries(c).CreateZone(c.Request().Context(), deskdb.CreateZoneParams{
+	z, err := TxQueries(c).CreateZone(c.Request().Context(), supervisordb.CreateZoneParams{
 		BoardID: b.ID, Name: name, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H),
 	})
 	if err != nil {
@@ -474,7 +478,7 @@ func (r *supervisorRouter) createZone(c echo.Context) error {
 	}
 	moved := rezoneCards(c, b.ID, pgtype.Int8{})
 	r.afterZoneChange(c, b, []int64{z.ID}, moved, nil)
-	return c.JSON(http.StatusCreated, zoneResponses(c, boardAccess{owner: true}, []deskdb.Zone{z})[0])
+	return c.JSON(http.StatusCreated, zoneResponses(c, boardAccess{owner: true}, []supervisordb.Zone{z})[0])
 }
 
 // PATCH /zones/:id {name?, x?, y?, w?, h?} — 자리·크기가 바뀌면 카드가 구역을 드나든다(구역-1(올리면 공유·꺼내면 풀림))
@@ -503,31 +507,35 @@ func (r *supervisorRouter) patchZone(c echo.Context) error {
 		}
 	}
 	if name == z.Name && rect == zoneRect(z) {
-		return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []deskdb.Zone{z})[0])
+		return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []supervisordb.Zone{z})[0])
 	}
 	checkZoneRect(rect, zones, z.ID)
 	// 순서 의존: 그 위 카드를 먼저 새 자리로(안 들어가면 여기서 400) -> 구역 -> 나머지 카드의 구역 다시 계산
 	fitZoneCards(c, b, z, rect)
-	z, err := q.UpdateZone(ctx, deskdb.UpdateZoneParams{ID: z.ID, Name: name, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H)})
+	z, err := q.UpdateZone(ctx, supervisordb.UpdateZoneParams{ID: z.ID, Name: name, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	moved := rezoneCards(c, b.ID, pgtype.Int8{})
 	r.afterZoneChange(c, b, []int64{z.ID}, moved, nil)
-	return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []deskdb.Zone{z})[0])
+	return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []supervisordb.Zone{z})[0])
 }
 
 // ===== 구역과 그 위 카드: 옮기기·크기·맞춤 — S5(서버 보강), REF-react-rework-f5.md =====
 // 여기서 자리가 바뀐 카드는 rev만 올리고 CARDS:CHANGE를 따로 안 보낸다: 그 카드를 보는 사람(주인 + 그 구역 사람)은
 // 같은 요청의 ZONES:CHANGE로 탁자를 통째로 다시 읽는다
 
-func zoneSplit(z deskdb.Zone) board.Split {
-	return board.Split{X: z.SplitX, YL: z.SplitYl, YR: z.SplitYr}
+func zoneSplit(z supervisordb.Zone) board.Split {
+	return board.Split{Dir: z.SplitDir, X: z.SplitX, YL: z.SplitYl, YR: z.SplitYr, Y: z.SplitY, XT: z.SplitXt, XB: z.SplitXb}
+}
+
+func splitParams(id int64, sp board.Split) supervisordb.SetZoneSplitParams {
+	return supervisordb.SetZoneSplitParams{ID: id, SplitDir: sp.Dir, SplitX: sp.X, SplitYl: sp.YL, SplitYr: sp.YR, SplitY: sp.Y, SplitXt: sp.XT, SplitXb: sp.XB}
 }
 
 // snappedIn: 그 구역에 맞춰 둔 카드(skip = 빼고 볼 카드)
-func snappedIn(cards []deskdb.Card, zoneID, skip int64) []deskdb.Card {
-	var out []deskdb.Card
+func snappedIn(cards []supervisordb.Card, zoneID, skip int64) []supervisordb.Card {
+	var out []supervisordb.Card
 	for _, card := range cards {
 		if card.SnapSlot.Valid && card.ZoneID.Valid && card.ZoneID.Int64 == zoneID && card.ID != skip {
 			out = append(out, card)
@@ -536,7 +544,7 @@ func snappedIn(cards []deskdb.Card, zoneID, skip int64) []deskdb.Card {
 	return out
 }
 
-func snappedList(cards []deskdb.Card) []board.Snapped {
+func snappedList(cards []supervisordb.Card) []board.Snapped {
 	out := make([]board.Snapped, 0, len(cards))
 	for _, card := range cards {
 		out = append(out, board.Snapped{Slot: card.SnapSlot.String, Min: cardKind(card).Min})
@@ -545,16 +553,17 @@ func snappedList(cards []deskdb.Card) []board.Snapped {
 }
 
 // moveCard: 카드의 자리·크기만 바꾼다(구역·맞춤은 그대로). 같으면 안 건드림
-func moveCard(c echo.Context, card deskdb.Card, rect board.Rect) {
+func moveCard(c echo.Context, card supervisordb.Card, rect board.Rect) {
 	if cardRect(card) == rect {
 		return
 	}
 	if !board.ValidPos(rect.X, rect.Y) {
 		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
 	}
-	if _, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), deskdb.UpdateCardPlaceParams{
+	if _, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), supervisordb.UpdateCardPlaceParams{
 		ID: card.ID, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H),
 		ZoneID: card.ZoneID, SnapSlot: card.SnapSlot, PreW: card.PreW, PreH: card.PreH,
+		AreaKey: card.AreaKey, AreaSlot: card.AreaSlot, AreaPreW: card.AreaPreW, AreaPreH: card.AreaPreH, // 영역 기억도 그대로(FL-C2)
 	}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -564,7 +573,7 @@ func moveCard(c echo.Context, card deskdb.Card, rect board.Rect) {
 //   - 자리만 바뀜(크기 같음) = 카드를 같은 양만큼 같이 옮김(F5-Q3(구역을 옮길 때 카드))
 //   - 크기가 바뀜 = 맞춘 카드는 칸을 다시 계산(종류 최소보다 작아지면 400), 맞추지 않은 카드는 크기 그대로 밀어 넣음(안 들어가면 400)
 //   - 경계선은 경계선 끌기와 같은 검사(Clamp)로 새 크기에 맞춰 다시 적는다: 줄인 뒤 경계선 끌기·다시 맞춤이 400에 막히지 않게(시험-S5-3(줄인 구역의 경계선이 막힘))
-func fitZoneCards(c echo.Context, b deskdb.Board, z deskdb.Zone, rect board.Rect) {
+func fitZoneCards(c echo.Context, b supervisordb.Board, z supervisordb.Zone, rect board.Rect) {
 	q, ctx := TxQueries(c), c.Request().Context()
 	old := zoneRect(z)
 	if rect == old {
@@ -572,7 +581,7 @@ func fitZoneCards(c echo.Context, b deskdb.Board, z deskdb.Zone, rect board.Rect
 	}
 	if rect.W == old.W && rect.H == old.H {
 		dx, dy := rect.X-old.X, rect.Y-old.Y
-		shifted, err := q.ShiftZoneCards(ctx, deskdb.ShiftZoneCardsParams{ZoneID: z.ID, Dx: int32(dx), Dy: int32(dy)})
+		shifted, err := q.ShiftZoneCards(ctx, supervisordb.ShiftZoneCardsParams{ZoneID: z.ID, Dx: int32(dx), Dy: int32(dy)})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -592,7 +601,7 @@ func fitZoneCards(c echo.Context, b deskdb.Board, z deskdb.Zone, rect board.Rect
 		panic(web.Err(400, "맞춘 카드가 더 줄어들 수 없어 구역을 이 크기로 줄일 수 없습니다"))
 	}
 	if split != zoneSplit(z) { // 신호는 부른 쪽의 ZONES:CHANGE
-		if _, err := q.SetZoneSplit(ctx, deskdb.SetZoneSplitParams{ID: z.ID, SplitX: split.X, SplitYl: split.YL, SplitYr: split.YR}); err != nil {
+		if _, err := q.SetZoneSplit(ctx, splitParams(z.ID, split)); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -613,8 +622,8 @@ func fitZoneCards(c echo.Context, b deskdb.Board, z deskdb.Zone, rect board.Rect
 }
 
 // setZoneSplit: 경계선 비율을 적고 맞춘 카드(snapped)를 칸에 다시 놓는다. 커밋 뒤 ZONES:CHANGE. 탁자 행을 잠근 뒤에 부를 것
-func (r *supervisorRouter) setZoneSplit(c echo.Context, b deskdb.Board, z deskdb.Zone, split board.Split, snapped []deskdb.Card, by string) deskdb.Zone {
-	z, err := TxQueries(c).SetZoneSplit(c.Request().Context(), deskdb.SetZoneSplitParams{ID: z.ID, SplitX: split.X, SplitYl: split.YL, SplitYr: split.YR})
+func (r *supervisorRouter) setZoneSplit(c echo.Context, b supervisordb.Board, z supervisordb.Zone, split board.Split, snapped []supervisordb.Card, by string) supervisordb.Zone {
+	z, err := TxQueries(c).SetZoneSplit(c.Request().Context(), splitParams(z.ID, split))
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -625,7 +634,7 @@ func (r *supervisorRouter) setZoneSplit(c echo.Context, b deskdb.Board, z deskdb
 	return z
 }
 
-// PATCH /zones/:id/split {x?, yl?, yr?} — 경계선 끌기(분할-7(맞춘 채 축 조절)): 맞춘 카드가 이웃과 같이 바뀐다.
+// PATCH /zones/:id/split {x?, yl?, yr?, y?, xt?, xb?} — 경계선 끌기(분할-7(맞춘 채 축 조절)): 맞춘 카드가 이웃과 같이 바뀐다.
 // 주인 + 그 구역의 조작 이상(분할-3(누가 쓸 수 있나)). 맞춘 카드가 들어가는 범위 밖 값은 범위 끝으로 맞춰 저장(거절 아님)
 func (r *supervisorRouter) splitZone(c echo.Context) error {
 	sess := r.requireSession(c)
@@ -647,11 +656,11 @@ func (r *supervisorRouter) splitZone(c echo.Context) error {
 	}
 	zoneLevel := func() int16 {
 		if acc.owner {
-			return deskdb.PermOwner
+			return supervisordb.PermOwner
 		}
 		return acc.zones[z.ID]
 	}
-	checkPerm(zoneLevel(), deskdb.PermOperate, "구역을 찾을 수 없습니다")
+	checkPerm(zoneLevel(), supervisordb.PermOperate, "구역을 찾을 수 없습니다")
 	body := bindBody[zoneSplitRequest](c)
 
 	lockBoard(c, b.ID)
@@ -663,12 +672,12 @@ func (r *supervisorRouter) splitZone(c echo.Context) error {
 	if acc, err = loadBoardAccess(ctx, q, sess.Data.ID, b); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	checkPerm(zoneLevel(), deskdb.PermOperate, "구역을 찾을 수 없습니다")
+	checkPerm(zoneLevel(), supervisordb.PermOperate, "구역을 찾을 수 없습니다")
 	split := zoneSplit(z)
 	for _, f := range []struct {
 		src *float64
 		dst *float64
-	}{{body.X, &split.X}, {body.YL, &split.YL}, {body.YR, &split.YR}} {
+	}{{body.X, &split.X}, {body.YL, &split.YL}, {body.YR, &split.YR}, {body.Y, &split.Y}, {body.XT, &split.XT}, {body.XB, &split.XB}} {
 		if f.src != nil {
 			*f.dst = *f.src
 		}
@@ -687,7 +696,7 @@ func (r *supervisorRouter) splitZone(c echo.Context) error {
 	if split != zoneSplit(z) {
 		z = r.setZoneSplit(c, b, z, split, snapped, c.Request().Header.Get(tabIDHeader))
 	}
-	return c.JSON(http.StatusOK, zoneResponses(c, acc, []deskdb.Zone{z})[0])
+	return c.JSON(http.StatusOK, zoneResponses(c, acc, []supervisordb.Zone{z})[0])
 }
 
 // PUT /zones/:id/members {members: [{userId | nickname, level}]} — 사람 목록을 통째로 바꾼다(구역-3(사람마다 단계))
@@ -702,7 +711,7 @@ func (r *supervisorRouter) putZoneMembers(c echo.Context) error {
 
 	next := map[int64]int16{}
 	for _, m := range body.Members {
-		if m.Level != deskdb.PermView && m.Level != deskdb.PermOperate && m.Level != deskdb.PermEdit {
+		if m.Level != supervisordb.PermView && m.Level != supervisordb.PermOperate && m.Level != supervisordb.PermEdit {
 			panic(web.Err(400, "단계는 10(보기)·20(조작)·30(편집) 중 하나입니다"))
 		}
 		id := int64(0)
@@ -753,7 +762,7 @@ func (r *supervisorRouter) putZoneMembers(c echo.Context) error {
 		panic(web.Err(500, "%v", err))
 	}
 	for id, level := range next {
-		if err := q.AddZoneMember(ctx, deskdb.AddZoneMemberParams{ZoneID: z.ID, UserID: id, Level: level}); err != nil {
+		if err := q.AddZoneMember(ctx, supervisordb.AddZoneMemberParams{ZoneID: z.ID, UserID: id, Level: level}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -775,7 +784,7 @@ func (r *supervisorRouter) putZoneMembers(c echo.Context) error {
 	AfterCommit(c, func() {
 		r.publishUsers(joined, msgZonesChange, zonesChangeEvent{Hash: b.Hash, By: by})
 	})
-	return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []deskdb.Zone{z})[0])
+	return c.JSON(http.StatusOK, zoneResponses(c, boardAccess{owner: true}, []supervisordb.Zone{z})[0])
 }
 
 // zoneProcCards: 그 구역 위의 터미널 카드 — 사람이 바뀌면 볼 수 있는 사람이 바뀐다(구역은 그대로라 rezoned.from = 지금 구역)
@@ -787,7 +796,7 @@ func zoneProcCards(c echo.Context, zoneID int64) []rezoned {
 	zone := pgtype.Int8{Int64: zoneID, Valid: true}
 	out := make([]rezoned, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, rezoned{card: deskdb.Card{ID: row.ID, ProcessUid: pgtype.Text{String: row.ProcessUid, Valid: true}, ZoneID: zone}, from: zone})
+		out = append(out, rezoned{card: supervisordb.Card{ID: row.ID, ProcessUid: pgtype.Text{String: row.ProcessUid, Valid: true}, ZoneID: zone}, from: zone})
 	}
 	return out
 }

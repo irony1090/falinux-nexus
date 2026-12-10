@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -28,50 +28,50 @@ const (
 // fakeDeviceDB: deviceQuerier의 가짜. calls = 부른 조회 이름(폴더 없는 길이 방문자 근거를 읽지 않는지 확인)
 type fakeDeviceDB struct {
 	devices map[string]int64 // 장비 이름 -> 주인
-	nodes   map[int64]deskdb.Node
+	nodes   map[int64]supervisordb.Node
 	keys    map[int64]string // 폴더 -> 적용되는 device_key
 	perms   map[[2]int64]int16
-	roots   map[[2]int64][]deskdb.ListDeviceCardRootsRow
+	roots   map[[2]int64][]supervisordb.ListDeviceCardRootsRow
 	failDev error
 	calls   []string
 }
 
-func (f *fakeDeviceDB) GetDevice(_ context.Context, mainKey string) (deskdb.Device, error) {
+func (f *fakeDeviceDB) GetDevice(_ context.Context, mainKey string) (supervisordb.Device, error) {
 	f.calls = append(f.calls, "GetDevice")
 	if f.failDev != nil {
-		return deskdb.Device{}, f.failDev
+		return supervisordb.Device{}, f.failDev
 	}
 	owner, ok := f.devices[mainKey]
 	if !ok {
-		return deskdb.Device{}, pgx.ErrNoRows
+		return supervisordb.Device{}, pgx.ErrNoRows
 	}
-	return deskdb.Device{MainKey: mainKey, OwnerUserID: owner}, nil
+	return supervisordb.Device{MainKey: mainKey, OwnerUserID: owner}, nil
 }
 
-func (f *fakeDeviceDB) GetNodeByID(_ context.Context, id int64) (deskdb.Node, error) {
+func (f *fakeDeviceDB) GetNodeByID(_ context.Context, id int64) (supervisordb.Node, error) {
 	f.calls = append(f.calls, "GetNodeByID")
 	n, ok := f.nodes[id]
 	if !ok {
-		return deskdb.Node{}, pgx.ErrNoRows
+		return supervisordb.Node{}, pgx.ErrNoRows
 	}
 	return n, nil
 }
 
-func (f *fakeDeviceDB) NodePermission(_ context.Context, arg deskdb.NodePermissionParams) (int16, error) {
+func (f *fakeDeviceDB) NodePermission(_ context.Context, arg supervisordb.NodePermissionParams) (int16, error) {
 	f.calls = append(f.calls, "NodePermission")
 	if n, ok := f.nodes[arg.NodeID]; ok && n.OwnerUserID == arg.UserID {
-		return deskdb.PermOwner, nil
+		return supervisordb.PermOwner, nil
 	}
 	return f.perms[[2]int64{arg.UserID, arg.NodeID}], nil
 }
 
-func (f *fakeDeviceDB) ResolveDeviceKey(_ context.Context, arg deskdb.ResolveDeviceKeyParams) (pgtype.Text, error) {
+func (f *fakeDeviceDB) ResolveDeviceKey(_ context.Context, arg supervisordb.ResolveDeviceKeyParams) (pgtype.Text, error) {
 	f.calls = append(f.calls, "ResolveDeviceKey")
 	key, ok := f.keys[arg.ID]
 	return pgtype.Text{String: key, Valid: ok}, nil
 }
 
-func (f *fakeDeviceDB) ListDeviceCardRoots(_ context.Context, arg deskdb.ListDeviceCardRootsParams) ([]deskdb.ListDeviceCardRootsRow, error) {
+func (f *fakeDeviceDB) ListDeviceCardRoots(_ context.Context, arg supervisordb.ListDeviceCardRootsParams) ([]supervisordb.ListDeviceCardRootsRow, error) {
 	f.calls = append(f.calls, "ListDeviceCardRoots")
 	return f.roots[[2]int64{arg.UserID, arg.NodeID}], nil
 }
@@ -79,18 +79,18 @@ func (f *fakeDeviceDB) ListDeviceCardRoots(_ context.Context, arg deskdb.ListDev
 func newFakeDeviceDB() *fakeDeviceDB {
 	return &fakeDeviceDB{
 		devices: map[string]int64{"d1": devOwner, "d2": stranger},
-		nodes: map[int64]deskdb.Node{
-			10: {ID: 10, OwnerUserID: devOwner, Kind: deskdb.NodeKindFolder}, // d1 지정
-			11: {ID: 11, OwnerUserID: devOwner, Kind: deskdb.NodeKindScript},
-			12: {ID: 12, OwnerUserID: devOwner, Kind: deskdb.NodeKindFolder}, // 장비 지정 없음
-			13: {ID: 13, OwnerUserID: devOwner, Kind: deskdb.NodeKindFolder}, // 남의 장비 d2가 지정됨(주인 바뀜)
+		nodes: map[int64]supervisordb.Node{
+			10: {ID: 10, OwnerUserID: devOwner, Kind: supervisordb.NodeKindFolder}, // d1 지정
+			11: {ID: 11, OwnerUserID: devOwner, Kind: supervisordb.NodeKindScript},
+			12: {ID: 12, OwnerUserID: devOwner, Kind: supervisordb.NodeKindFolder}, // 장비 지정 없음
+			13: {ID: 13, OwnerUserID: devOwner, Kind: supervisordb.NodeKindFolder}, // 남의 장비 d2가 지정됨(주인 바뀜)
 		},
 		keys:  map[int64]string{10: "d1", 11: "d1", 13: "d2"},
-		perms: map[[2]int64]int16{{visitor, 10}: deskdb.PermOperate},
-		roots: map[[2]int64][]deskdb.ListDeviceCardRootsRow{
+		perms: map[[2]int64]int16{{visitor, 10}: supervisordb.PermOperate},
+		roots: map[[2]int64][]supervisordb.ListDeviceCardRootsRow{
 			{visitor, 10}: {
-				{Kind: board.KindDevice, Instance: "d1#s1", RootPath: "/share", Level: deskdb.PermOperate},
-				{Kind: board.KindImage, Instance: "d1#s1", RootPath: "/pic/a.png", Level: deskdb.PermView},
+				{Kind: board.KindDevice, Instance: "d1#s1", RootPath: "/share", Level: supervisordb.PermOperate},
+				{Kind: board.KindImage, Instance: "d1#s1", RootPath: "/pic/a.png", Level: supervisordb.PermView},
 			},
 		},
 	}
@@ -143,7 +143,7 @@ func TestOwnerRoute(t *testing.T) {
 				if !grant.owner || grant.ownerID != c.user || len(grant.roots) != 0 {
 					t.Errorf("deviceAccess %s: grant = %+v", c.name, grant)
 				}
-				if grant.levelFor("/any", "/where") != deskdb.PermOwner || grant.rootFor("/any") != "" {
+				if grant.levelFor("/any", "/where") != supervisordb.PermOwner || grant.rootFor("/any") != "" {
 					t.Errorf("deviceAccess %s: 주인 단계·뿌리가 아님", c.name)
 				}
 			}
@@ -217,13 +217,13 @@ func TestDeviceAccessFolder(t *testing.T) {
 		want int16
 		root string
 	}{
-		{"/share", deskdb.PermOperate, "/share"},
-		{"/share/sub/f.txt", deskdb.PermOperate, "/share"},
-		{"/pic/a.png", deskdb.PermView, "/pic/a.png"},
-		{"/pic", deskdb.PermBlock, ""},
-		{"/pic/a.png/x", deskdb.PermBlock, ""},
-		{"/etc", deskdb.PermBlock, ""},
-		{"/share/../etc", deskdb.PermBlock, ""},
+		{"/share", supervisordb.PermOperate, "/share"},
+		{"/share/sub/f.txt", supervisordb.PermOperate, "/share"},
+		{"/pic/a.png", supervisordb.PermView, "/pic/a.png"},
+		{"/pic", supervisordb.PermBlock, ""},
+		{"/pic/a.png/x", supervisordb.PermBlock, ""},
+		{"/etc", supervisordb.PermBlock, ""},
+		{"/share/../etc", supervisordb.PermBlock, ""},
 	} {
 		if got, root := grant.levelFor(c.path), grant.rootFor(c.path); got != c.want || root != c.root {
 			t.Errorf("방문자 %s: 단계 %d 뿌리 %q, 기대 %d %q", c.path, got, root, c.want, c.root)
@@ -293,16 +293,16 @@ func TestSameFolderRoute(t *testing.T) {
 	node := pgtype.Int8{Int64: 10, Valid: true}
 	cases := []struct {
 		name     string
-		parent   deskdb.Card
+		parent   supervisordb.Card
 		folderID int64
 		want     bool
 	}{
-		{"폴더 있는 장비 카드 + folderId", deskdb.Card{Kind: board.KindDevice, NodeID: node}, 10, true},
-		{"폴더 있는 장비 카드 + folderId 0", deskdb.Card{Kind: board.KindDevice, NodeID: node}, 0, false},
-		{"폴더 없는 장비 카드 + folderId 0", deskdb.Card{Kind: board.KindDevice}, 0, true},
-		{"폴더 없는 장비 카드 + folderId", deskdb.Card{Kind: board.KindDevice}, 10, false},
-		{"모아 보기 카드는 안 봄", deskdb.Card{Kind: board.KindRoot}, 0, true},
-		{"폴더 카드는 안 봄", deskdb.Card{Kind: board.KindFolder, NodeID: node}, 0, true},
+		{"폴더 있는 장비 카드 + folderId", supervisordb.Card{Kind: board.KindDevice, NodeID: node}, 10, true},
+		{"폴더 있는 장비 카드 + folderId 0", supervisordb.Card{Kind: board.KindDevice, NodeID: node}, 0, false},
+		{"폴더 없는 장비 카드 + folderId 0", supervisordb.Card{Kind: board.KindDevice}, 0, true},
+		{"폴더 없는 장비 카드 + folderId", supervisordb.Card{Kind: board.KindDevice}, 10, false},
+		{"모아 보기 카드는 안 봄", supervisordb.Card{Kind: board.KindRoot}, 0, true},
+		{"폴더 카드는 안 봄", supervisordb.Card{Kind: board.KindFolder, NodeID: node}, 0, true},
 	}
 	for _, c := range cases {
 		if got := sameFolderRoute(c.folderID)(c.parent); got != c.want {
@@ -322,25 +322,25 @@ func TestVisibleToVisitorFolderless(t *testing.T) {
 	zone := pgtype.Int8{Int64: 7, Valid: true}
 	node := pgtype.Int8{Int64: 10, Valid: true}
 	text := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
-	acc := boardAccess{zones: map[int64]int16{7: deskdb.PermEdit}}
+	acc := boardAccess{zones: map[int64]int16{7: supervisordb.PermEdit}}
 	owner := boardAccess{owner: true}
 	cases := []struct {
 		name string
-		card deskdb.Card
+		card supervisordb.Card
 		want int16
 	}{
-		{"폴더 있는 장비", deskdb.Card{Kind: board.KindDevice, ZoneID: zone, NodeID: node, Instance: text("d1#s1"), RootPath: text("")}, deskdb.PermEdit},
-		{"폴더 없는 장비", deskdb.Card{Kind: board.KindDevice, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("")}, deskdb.PermBlock},
-		{"폴더 없는 이미지", deskdb.Card{Kind: board.KindImage, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("/a.png")}, deskdb.PermBlock},
-		{"폴더 없는 영상", deskdb.Card{Kind: board.KindVideo, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("/a.mp4")}, deskdb.PermBlock},
-		{"폴더 있는 영상", deskdb.Card{Kind: board.KindVideo, ZoneID: zone, NodeID: node, Instance: text("d1#s1"), RootPath: text("/a.mp4")}, deskdb.PermEdit},
-		{"터미널", deskdb.Card{Kind: board.KindTerminal, ZoneID: zone, ProcessUid: text("u1")}, deskdb.PermEdit},
+		{"폴더 있는 장비", supervisordb.Card{Kind: board.KindDevice, ZoneID: zone, NodeID: node, Instance: text("d1#s1"), RootPath: text("")}, supervisordb.PermEdit},
+		{"폴더 없는 장비", supervisordb.Card{Kind: board.KindDevice, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("")}, supervisordb.PermBlock},
+		{"폴더 없는 이미지", supervisordb.Card{Kind: board.KindImage, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("/a.png")}, supervisordb.PermBlock},
+		{"폴더 없는 영상", supervisordb.Card{Kind: board.KindVideo, ZoneID: zone, Instance: text("d1#s1"), RootPath: text("/a.mp4")}, supervisordb.PermBlock},
+		{"폴더 있는 영상", supervisordb.Card{Kind: board.KindVideo, ZoneID: zone, NodeID: node, Instance: text("d1#s1"), RootPath: text("/a.mp4")}, supervisordb.PermEdit},
+		{"터미널", supervisordb.Card{Kind: board.KindTerminal, ZoneID: zone, ProcessUid: text("u1")}, supervisordb.PermEdit},
 	}
 	for _, c := range cases {
 		if got := acc.cardLevel(c.card); got != c.want {
 			t.Errorf("%s: 방문자 단계 %d, 기대 %d", c.name, got, c.want)
 		}
-		if got := owner.cardLevel(c.card); got != deskdb.PermOwner {
+		if got := owner.cardLevel(c.card); got != supervisordb.PermOwner {
 			t.Errorf("%s: 주인 단계 %d", c.name, got)
 		}
 	}

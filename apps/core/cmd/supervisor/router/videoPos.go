@@ -4,7 +4,7 @@ import (
 	"errors"
 	"math"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -32,7 +32,7 @@ type videoPosRequest struct {
 // GET /viewers/video/position?instance&path
 func (r *supervisorRouter) getVideoPosition(c echo.Context) error {
 	sess := r.requireVisitor(c)
-	pos, err := TxQueries(c).GetVideoPosition(c.Request().Context(), deskdb.GetVideoPositionParams{
+	pos, err := TxQueries(c).GetVideoPosition(c.Request().Context(), supervisordb.GetVideoPositionParams{
 		UserID: sess.Data.ID, Instance: c.QueryParam("instance"), Path: c.QueryParam("path"),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -54,7 +54,7 @@ func (r *supervisorRouter) saveVideoPosition(c echo.Context) error {
 	if body.Pos < 0 || math.IsNaN(body.Pos) || math.IsInf(body.Pos, 0) {
 		panic(web.Err(400, "잘못된 위치입니다"))
 	}
-	n, err := TxQueries(c).SaveVideoPosition(c.Request().Context(), deskdb.SaveVideoPositionParams{
+	n, err := TxQueries(c).SaveVideoPosition(c.Request().Context(), supervisordb.SaveVideoPositionParams{
 		UserID: sess.Data.ID, Instance: body.Instance, Path: body.Path, Pos: body.Pos, Kinds: viewerKinds(),
 	})
 	if err != nil {

@@ -22,8 +22,8 @@ async function holdCardAt(page, id, target, wait = 800) {
   await sleep(wait)
 }
 // 끌어다 놓아 맞춤. 놓기 전 미리보기를 돌려줌
-async function snapTo(page, id, target) {
-  await holdCardAt(page, id, target)
+async function snapTo(page, id, target, wait) {
+  await holdCardAt(page, id, target, wait)
   const p = await preview(page)
   await page.mouse.up()
   await sleep(500)
@@ -61,7 +61,9 @@ export async function gSnap() {
   const AT = {
     l: { x: Z.x + 12, y: Z.y + 240 },
     r: { x: Z.x + Z.w - 12, y: Z.y + 240 },
-    full: { x: Z.x + 320, y: Z.y + 12 },
+    t: { x: Z.x + 320, y: Z.y + 12 },
+    full: { x: Z.x + 320, y: Z.y + 12 }, // 같은 자리에 더 머물면(1.2초) — FL-Q12
+    b: { x: Z.x + 320, y: Z.y + Z.h - 12 },
     tl: { x: Z.x + 12, y: Z.y + 30 },
     tr: { x: Z.x + Z.w - 12, y: Z.y + 30 },
     bl: { x: Z.x + 12, y: Z.y + Z.h - 30 },
@@ -107,10 +109,11 @@ export async function gSnap() {
     await home()
   })
 
-  await step('칸 일곱', async () => {
+  await step('칸 아홉', async () => {
     for (const [slot, at] of Object.entries(AT)) {
       await home()
-      const p = await snapTo(page, c1.id, at)
+      // 위 가운데: 벽 띠에 들어선 때부터 0.6초 = t, 1.2초 = full (끄는 걸음이 띠 안에서 0.3초까지 걸림)
+      const p = await snapTo(page, c1.id, at, slot === 'full' ? 1500 : slot === 't' ? 700 : 800)
       const want = slotRect(Z, HALF, slot)
       const got = await until(() => getCard(c1.id), (c) => c.snap?.slot === slot && same(pick(c), want), 4000)
       const k = got.v
@@ -121,12 +124,6 @@ export async function gSnap() {
     await home()
     let p = await snapTo(page, c1.id, { x: Z.x + 60, y: Z.y + 10 })
     check('위 벽의 왼쪽 끝(폭 1/4 안) = 왼쪽 위 귀', p?.slot === 'tl' && (await until(() => getCard(c1.id), (c) => c.snap?.slot === 'tl')).ok, p)
-    await home()
-    await holdCardAt(page, c1.id, { x: Z.x + 320, y: Z.y + Z.h - 12 })
-    p = await preview(page)
-    await page.mouse.up()
-    await sleep(700)
-    check('아래 벽 가운데 = 맞춤 없음', p === null && (await getCard(c1.id)).snap === null, p)
     await home()
     await holdCardAt(page, c1.id, { x: Z.x + 320, y: Z.y + 240 })
     p = await preview(page)

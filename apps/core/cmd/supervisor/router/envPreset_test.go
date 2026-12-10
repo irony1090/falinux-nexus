@@ -6,31 +6,31 @@ import (
 	"slices"
 	"testing"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 )
 
 // 실행 env 합치기(runEnv) 시험 — 기본/고른 프리셋, 위쪽이 이김, 꺼진 변수, 남의 프리셋 거절. REF-user-env.md
 
 type fakeEnvDB struct {
-	presets []deskdb.EnvPreset // 목록 순서(sort)대로
-	vars    []deskdb.EnvVar    // 프리셋 순서 -> 만든 순서
+	presets []supervisordb.EnvPreset // 목록 순서(sort)대로
+	vars    []supervisordb.EnvVar    // 프리셋 순서 -> 만든 순서
 }
 
-func (f fakeEnvDB) ListEnvPresets(context.Context, int64) ([]deskdb.EnvPreset, error) {
+func (f fakeEnvDB) ListEnvPresets(context.Context, int64) ([]supervisordb.EnvPreset, error) {
 	return f.presets, nil
 }
-func (f fakeEnvDB) ListEnvVarsOfUser(context.Context, int64) ([]deskdb.EnvVar, error) {
+func (f fakeEnvDB) ListEnvVarsOfUser(context.Context, int64) ([]supervisordb.EnvVar, error) {
 	return f.vars, nil
 }
 
 func envFixture() fakeEnvDB {
 	return fakeEnvDB{
-		presets: []deskdb.EnvPreset{
+		presets: []supervisordb.EnvPreset{
 			{ID: 1, Name: "claude", IsDefault: true, Sort: 1},
 			{ID: 2, Name: "업무", IsDefault: true, Sort: 2},
 			{ID: 3, Name: "실험", IsDefault: false, Sort: 3},
 		},
-		vars: []deskdb.EnvVar{
+		vars: []supervisordb.EnvVar{
 			{ID: 11, PresetID: 1, Name: "ANTHROPIC_MODEL", Value: "opus", Enabled: true},
 			{ID: 12, PresetID: 1, Name: "DEBUG", Value: "1", Enabled: false},
 			{ID: 21, PresetID: 2, Name: "EDITOR", Value: "vim", Enabled: true},

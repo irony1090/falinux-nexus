@@ -3,8 +3,8 @@ package router
 import (
 	"slices"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -32,10 +32,10 @@ func (router *supervisorRouter) orderNodes(c echo.Context) error {
 
 	owner, parent := sess.Data.ID, pgtype.Int8{}
 	if body.ParentID != nil {
-		p, _ := requireFolder(c, sess.Data.ID, *body.ParentID, deskdb.PermEdit)
+		p, _ := requireFolder(c, sess.Data.ID, *body.ParentID, supervisordb.PermEdit)
 		owner, parent = p.OwnerUserID, pgtype.Int8{Int64: p.ID, Valid: true}
 	}
-	rows, err := q.ListSiblingOrds(ctx, deskdb.ListSiblingOrdsParams{OwnerUserID: owner, ParentID: parent})
+	rows, err := q.ListSiblingOrds(ctx, supervisordb.ListSiblingOrdsParams{OwnerUserID: owner, ParentID: parent})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -57,7 +57,7 @@ func (router *supervisorRouter) orderNodes(c echo.Context) error {
 	if len(ids) == 0 {
 		return c.JSON(200, map[string]any{})
 	}
-	if err := q.SetNodeOrds(ctx, deskdb.SetNodeOrdsParams{Ids: ids, Ords: ords, OwnerUserID: owner}); err != nil {
+	if err := q.SetNodeOrds(ctx, supervisordb.SetNodeOrdsParams{Ids: ids, Ords: ords, OwnerUserID: owner}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	// 목록 다시 읽기 신호는 하나면 된다(받는 쪽은 parentId로 그 목록을 무효화)

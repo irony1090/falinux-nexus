@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,7 +26,7 @@ func bindBody[T any](c echo.Context) T {
 }
 
 // nodeName: 알림 문구용 — 권한 판정은 부르는 쪽에서 이미 끝남
-func nodeName(ctx context.Context, q *deskdb.Queries, nodeID int64) string {
+func nodeName(ctx context.Context, q *supervisordb.Queries, nodeID int64) string {
 	n, err := q.GetNodeByID(ctx, nodeID)
 	if err != nil {
 		return ""

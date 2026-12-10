@@ -1,5 +1,5 @@
-// F2 시험 환경: 임시 DB + desk(5051) + 두 번째 vite(5062)를 띄우고 끝나면 자기 프로세스만 정리한다. 개발 서버(8021·8022)·8013은 건드리지 않는다.
-// 같은 짜임 = scripts/check/desk/cards.py(임시 DB·desk 띄우기·계정 만들기). 환경변수: DESK_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김)
+// F2 시험 환경: 임시 DB + supervisor(5051) + 두 번째 vite(5062)를 띄우고 끝나면 자기 프로세스만 정리한다. 개발 서버(8021·8022)·8013은 건드리지 않는다.
+// 같은 짜임 = scripts/check/supervisor/cards.py(임시 DB·supervisor 띄우기·계정 만들기). 환경변수: SUPERVISOR_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김)
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const FRONT = join(HERE, '../..')
 export const CORE = join(FRONT, '../core')
-export const DESK_PORT = 5051
+export const SUPERVISOR_PORT = 5051
 // 5061은 브라우저·fetch가 막는 포트(SIP 예약, ERR_UNSAFE_PORT)라 못 씀 -> 5062
 export const WEB_PORT = Number(process.env.WEB_PORT) || 5062
-export const DESK_URL = `http://127.0.0.1:${DESK_PORT}`
+export const SUPERVISOR_URL = `http://127.0.0.1:${SUPERVISOR_PORT}`
 export const WEB_URL = `http://127.0.0.1:${WEB_PORT}`
 const DB = 'nexus_f2desk_tmp'
 export const PW = 'pw-1234-check' // 임시 DB의 시험 계정 공용(저장소 cards.py와 같은 값, 출력하지 않음)
@@ -61,7 +61,7 @@ export class Api {
     if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ')
     let res
     try {
-      res = await fetch(DESK_URL + '/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) })
+      res = await fetch(SUPERVISOR_URL + '/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) })
     } catch (e) {
       return { status: 0, body: String(e) }
     }
@@ -87,10 +87,10 @@ export class Api {
 }
 
 export async function startEnv(log = console.log) {
-  const env = { serverErrors: [], work: '', stopped: false, procs: [], viteLog: '', deskLog: '' }
+  const env = { serverErrors: [], work: '', stopped: false, procs: [], viteLog: '', supervisorLog: '' }
   const work = (env.work = mkdtempSync('/tmp/f2desk-')) // 보관 프로세스 소켓 경로(107바이트) 제한 때문에 짧은 /tmp 폴더
   for (const d of ['bin', 't', 'view-cache', 'update-store']) mkdirSync(join(work, d))
-  env.deskLog = join(work, 'desk.log')
+  env.supervisorLog = join(work, 'supervisor.log')
   env.viteLog = join(work, 'vite.log')
 
   const stop = async () => {
@@ -114,15 +114,15 @@ export async function startEnv(log = console.log) {
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => void stop().then(() => process.exit(130)))
 
   try {
-    for (const port of [DESK_PORT, WEB_PORT]) if (!(await portFree(port))) throw new Error(`포트 ${port} 사용 중 — 다른 시험이 돌고 있나? 끄지 않고 중단`)
+    for (const port of [SUPERVISOR_PORT, WEB_PORT]) if (!(await portFree(port))) throw new Error(`포트 ${port} 사용 중 — 다른 시험이 돌고 있나? 끄지 않고 중단`)
     if (spawnSync('docker', ['exec', 'postgres15', 'true']).status !== 0) throw new Error('postgres15 컨테이너가 없음')
 
-    // 1. desk 빌드(DESK_BIN으로 건너뜀)
-    let bin = process.env.DESK_BIN
+    // 1. supervisor 빌드(SUPERVISOR_BIN으로 건너뜀)
+    let bin = process.env.SUPERVISOR_BIN
     if (!bin) {
-      bin = join(work, 'bin/desk')
+      bin = join(work, 'bin/supervisor')
       const b = spawnSync('go', ['build', '-o', bin, './cmd/supervisor'], { cwd: CORE, encoding: 'utf8' })
-      if (b.status !== 0) throw new Error('desk 빌드 실패: ' + (b.stderr || '').slice(0, 400))
+      if (b.status !== 0) throw new Error('supervisor 빌드 실패: ' + (b.stderr || '').slice(0, 400))
     }
 
     // 2. 임시 DB + 환경 파일(개발 설정에서 DB·키만 가져오고 메일은 끔)
@@ -130,23 +130,23 @@ export async function startEnv(log = console.log) {
     psql(`CREATE DATABASE ${DB} OWNER irony`, 'workspace')
     const dev = readFileSync(join(CORE, 'cmd/supervisor/dev.env'), 'utf8').split('\n')
     const keep = dev.filter((l) => /^(DB_USER|DB_PASS|DB_HOST|DB_PORT|SESSION_KEY|KEY_SECRET|WORKER_PATH)=/.test(l))
-    keep.push(`PORT=${DESK_PORT}`, 'IP=127.0.0.1', `DB_NAME=${DB}`, `VIEW_CACHE_DIR="${work}/view-cache"`, `UPDATE_STORE_DIR="${work}/update-store"`, 'BREVO_API_KEY=', `PUBLIC_URL=${DESK_URL}`)
-    const envFile = join(work, 'desk.env')
+    keep.push(`PORT=${SUPERVISOR_PORT}`, 'IP=127.0.0.1', `DB_NAME=${DB}`, `VIEW_CACHE_DIR="${work}/view-cache"`, `UPDATE_STORE_DIR="${work}/update-store"`, 'BREVO_API_KEY=', `PUBLIC_URL=${SUPERVISOR_URL}`)
+    const envFile = join(work, 'supervisor.env')
     writeFileSync(envFile, keep.join('\n') + '\n')
     chmodSync(envFile, 0o600)
 
-    // 3. desk
-    const dlog = openSync(env.deskLog, 'a')
-    const desk = spawn(bin, ['-env', envFile], { cwd: work, env: { ...cleanEnv(), TMPDIR: join(work, 't') }, stdio: ['ignore', dlog, dlog] })
-    env.procs.push(desk)
-    env.deskPid = desk.pid
-    if (!(await waitHttp(DESK_URL + '/', 20000))) throw new Error('desk가 안 뜸: ' + readFileSync(env.deskLog, 'utf8').split('\n').slice(-6).join(' | '))
+    // 3. supervisor
+    const dlog = openSync(env.supervisorLog, 'a')
+    const supervisor = spawn(bin, ['-env', envFile], { cwd: work, env: { ...cleanEnv(), TMPDIR: join(work, 't') }, stdio: ['ignore', dlog, dlog] })
+    env.procs.push(supervisor)
+    env.supervisorPid = supervisor.pid
+    if (!(await waitHttp(SUPERVISOR_URL + '/', 20000))) throw new Error('supervisor가 안 뜸: ' + readFileSync(env.supervisorLog, 'utf8').split('\n').slice(-6).join(' | '))
 
-    // 4. 두 번째 vite(`PORT=5062 DESK_URL=... vite`, 개발 서버 8021과 따로)
+    // 4. 두 번째 vite(`PORT=5062 SUPERVISOR_URL=... vite`, 개발 서버 8021과 따로)
     const vbin = join(FRONT, 'node_modules/.bin/vite')
     if (!existsSync(vbin)) throw new Error('vite가 없음: npm install 필요')
     const vlog = openSync(env.viteLog, 'a')
-    const vite = spawn(vbin, ['--bypass-lock'], { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), DESK_URL }, stdio: ['ignore', vlog, vlog] })
+    const vite = spawn(vbin, ['--bypass-lock'], { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), SUPERVISOR_URL }, stdio: ['ignore', vlog, vlog] })
     env.procs.push(vite)
     env.vitePid = vite.pid
     if (!(await waitHttp(WEB_URL + '/', 30000))) throw new Error('vite가 안 뜸: ' + readFileSync(env.viteLog, 'utf8').split('\n').slice(-6).join(' | '))
@@ -166,8 +166,8 @@ export async function startEnv(log = console.log) {
     c.uid = s.body.id
     return c
   }
-  // desk 로그에서 패닉·5xx 흔적(비밀번호·키는 안 찍힘)
-  env.deskLogProblems = () => readFileSync(env.deskLog, 'utf8').split('\n').filter((l) => /panic|\b5\d\d\b.*(GET|POST|PATCH|PUT|DELETE)|(GET|POST|PATCH|PUT|DELETE).*\b5\d\d\b/i.test(l)).slice(0, 5)
+  // supervisor 로그에서 패닉·5xx 흔적(비밀번호·키는 안 찍힘)
+  env.supervisorLogProblems = () => readFileSync(env.supervisorLog, 'utf8').split('\n').filter((l) => /panic|\b5\d\d\b.*(GET|POST|PATCH|PUT|DELETE)|(GET|POST|PATCH|PUT|DELETE).*\b5\d\d\b/i.test(l)).slice(0, 5)
   env.viteLogText = () => readFileSync(env.viteLog, 'utf8')
   return env
 }

@@ -35,7 +35,7 @@
 | 지울 것 | 남는 것 |
 |---|---|
 | `cmd/supervisor` · `internal/supervisor/*`(bind·db·mail·store·updstore) · `apps/frontend`(Vue) · sqlc의 옛 PostgreSQL 대상 · 옛 시험 `scripts/check` 중 옛 화면용 | `internal/` 공용(transport·protocol·execute·transfer·subscribe·web·util 등) · `cmd/worker` · `cmd/supervisor` · `apps/frontend-react` |
-- **경계 규칙(개발 중 계속 지킴)**: `cmd/supervisor`·`internal/desk`는 `cmd/supervisor`·`internal/supervisor/*`를 import하지 않음(필요하면 복사) -> 지울 때 폴더 삭제만으로 끝남. 시험으로 검사(`go list -deps`). 12-01 확인 = 지금 공용 `internal/`은 `internal/supervisor`를 import하지 않음
+- **경계 규칙(개발 중 계속 지킴)**: `cmd/supervisor`·`internal/supervisor`는 `cmd/supervisor`·`internal/supervisor/*`를 import하지 않음(필요하면 복사) -> 지울 때 폴더 삭제만으로 끝남. 시험으로 검사(`go list -deps`). 12-01 확인 = 지금 공용 `internal/`은 `internal/supervisor`를 import하지 않음
 - 지우기 전 조건: 데이터 옮김(옛 `tile_trees`·공유 -> `boards`·`cards`·`zones`, 구역-20) · 관리·업데이트·계정·이메일·updater 화면과 API까지 옮김 · test3·집 서버가 desk로 갈아탐(worker는 desk에 붙임)
 - 지운 뒤 `cmd/supervisor`를 `cmd/supervisor`로 이름 바꿀지는 그때 정함
 

@@ -12,8 +12,8 @@ const hmrKeepAlive = (ms: number): Plugin => ({
   },
 })
 
-// 개발 서버 = 8021(strictPort). /api(소켓 /api/subscribe 포함)는 desk(8022)로 넘김 -> 같은 출처라 쿠키·CORS 문제 없음
-// 격리 시험은 env로 바꿈: PORT(개발 서버 포트)·DESK_URL(임시 DB에 붙은 desk, 예: 5051)
+// 개발 서버 = 8021(strictPort). /api(소켓 /api/subscribe 포함)는 supervisor(8022)로 넘김 -> 같은 출처라 쿠키·CORS 문제 없음
+// 격리 시험은 env로 바꿈: PORT(개발 서버 포트)·SUPERVISOR_URL(임시 DB에 붙은 supervisor, 예: 5051)
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), '')
@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
       port: Number(env.PORT) || 8021,
       strictPort: true,
       hmr: env.HMR_CLIENT_PORT ? { clientPort: Number(env.HMR_CLIENT_PORT) } : undefined,
-      proxy: { '/api': { target: env.DESK_URL || 'http://127.0.0.1:8022', ws: true } },
+      proxy: { '/api': { target: env.SUPERVISOR_URL || 'http://127.0.0.1:8022', ws: true } },
     },
   }
 })

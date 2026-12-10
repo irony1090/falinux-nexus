@@ -31,7 +31,7 @@
 | Ctrl+휠 | xterm `attachCustomWheelEventHandler`가 Ctrl+휠을 안 받음(스크롤 안 함) -> 보드가 확대·축소 |
 
 ## 손으로 써 보기 (F3-Q1(손으로 써 볼 입구))
-- `python3 scripts/check/desk/open-term.py [--cwd 폴더] [--cmd 실행파일] [--device desk-dev] [--board 탁자hash]` -> 개발 desk(8022)에 셸 터미널 카드 하나. 그 뒤 `http://127.0.0.1:8021`에서 그 탁자를 봄. 개발 계정 = `apps/frontend-react/.env.development.local`
+- `python3 scripts/check/supervisor/open-term.py [--cwd 폴더] [--cmd 실행파일] [--device desk-dev] [--board 탁자hash]` -> 개발 desk(8022)에 셸 터미널 카드 하나. 그 뒤 `http://127.0.0.1:8021`에서 그 탁자를 봄. 개발 계정 = `apps/frontend-react/.env.development.local`
 - 필요한 것: desk 8022 · desk worker(`desk-dev`) · vite 8021(띄우는 법 = `CURRENT.md` "떠 있는 것")
 
 ## 직접 확인 (12-02, 실제 desk + headless Chrome, 탁자 배율 55%)
@@ -46,7 +46,7 @@
 
 ## 시험 (F3-6(시험 스크립트))
 - `apps/frontend-react/scripts/check/f3-term.mjs`(1,199줄) + `f3-env.mjs`(임시 DB `nexus_f3term_tmp` · desk 5051 · vite 5062 · 시험용 worker 장비 `f3-chk`, `f2-env.mjs`를 import). herdr 칸 `f3-term`(Sonnet xhigh) 작성, 12-02 Claude가 다시 돌려 같은 결과 확인
-- 실행: `cd apps/frontend-react && node scripts/check/f3-term.mjs`(약 130 ~ 140초, `ONLY=<묶음>`·`KEEP=1`·`DESK_BIN`·`WORKER_BIN`). 실패 때만 `scripts/check/out/f3-<묶음>-N.png`
+- 실행: `cd apps/frontend-react && node scripts/check/f3-term.mjs`(약 130 ~ 140초, `ONLY=<묶음>`·`KEEP=1`·`SUPERVISOR_BIN`·`WORKER_BIN`). 실패 때만 `scripts/check/out/f3-<묶음>-N.png`
 - **결과(12-02 고친 뒤)**: 185항목 · 통과 184 · 실패 0 · 건너뜀 1(고치기 전 = 176 · 173 · 실패 2, 아래 표는 그때 항목 수. 고치며 `owner` +4(빈 자리 누름) · `copy` +5(모드 재전송 재현))
 
   | 묶음 | 항목 | 실패 | 묶음 | 항목 | 실패 |

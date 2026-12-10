@@ -13,9 +13,9 @@ import (
 	"unicode/utf8"
 
 	"nexus/cmd/supervisor/constants"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -80,7 +80,7 @@ func (l *pushLimiter) prune(now time.Time) {
 }
 
 // requirePushSender: 송신 키 -> 보내는 사람. 키 없음·틀림·정지된 회원은 구분 없이 401
-func (r *supervisorRouter) requirePushSender(c echo.Context) deskdb.FindPushSenderRow {
+func (r *supervisorRouter) requirePushSender(c echo.Context) supervisordb.FindPushSenderRow {
 	key, ok := strings.CutPrefix(c.Request().Header.Get("Authorization"), "Bearer ")
 	key = strings.TrimSpace(key)
 	if !ok || !validPushSendKey(key) {
@@ -192,7 +192,7 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 	}
 
 	ctx, q := c.Request().Context(), TxQueries(c)
-	allowed, err := q.ListPushAllowed(ctx, deskdb.ListPushAllowedParams{Keys: keys, Sender: sender.UserID})
+	allowed, err := q.ListPushAllowed(ctx, supervisordb.ListPushAllowedParams{Keys: keys, Sender: sender.UserID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -208,7 +208,7 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 			out.Rejected = append(out.Rejected, k)
 			continue
 		}
-		id, err := q.CreatePushInbox(ctx, deskdb.CreatePushInboxParams{
+		id, err := q.CreatePushInbox(ctx, supervisordb.CreatePushInboxParams{
 			UserID: userID, SenderID: pgtype.Int8{Int64: sender.UserID, Valid: true}, SenderName: sender.Nickname, Title: title, Body: text, Link: body.Link,
 		})
 		if err != nil {
@@ -281,7 +281,7 @@ func (r *supervisorRouter) deliverPush(list []pushDelivery) {
 		res.Body.Close()
 		switch {
 		case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
-			if err := q.DeletePushSubscriptionByID(ctx, deskdb.DeletePushSubscriptionByIDParams{ID: s.ID, Endpoint: s.Endpoint}); err != nil {
+			if err := q.DeletePushSubscriptionByID(ctx, supervisordb.DeletePushSubscriptionByIDParams{ID: s.ID, Endpoint: s.Endpoint}); err != nil {
 				log.Printf("[web-push] 없어진 구독 삭제 실패 sub=%d: %v", s.ID, err)
 			}
 		case res.StatusCode >= 300:

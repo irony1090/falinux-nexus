@@ -80,10 +80,10 @@
 ## 코드 위치
 | 쪽 | 파일 |
 |---|---|
-| DB | `internal/desk/db/migrations/00009_push.sql`(테이블 4 + `users.push_key`·`push_on` + 함수 `push_reach`·`push_allowed`) · `query/push.sql` |
+| DB | `internal/supervisor/db/migrations/00009_push.sql`(테이블 4 + `users.push_key`·`push_on` + 함수 `push_reach`·`push_allowed`) · `query/push.sql` |
 | 서버 | `cmd/supervisor/router/push.go`(세션 API) · `pushSend.go`(보내기·대상·전송·주기 정리·`pushURLEnv`) · `push_test.go` · `constants/env.go`(VAPID) · `main.go`(`-vapid`) · `protocol/messages.go`(`PUSH:CHANGE`) |
 | 프론트 | `public/sw.js`·`manifest.webmanifest`·아이콘 3개 · `src/feature/push/`(`push.api`·`push.util`·`pushDevice`·`push.store`) · `app/bootstrap.ts`(`bindPush`) |
-| 시험 | `scripts/check/desk/push.py`(+ `push_fake.py`) |
+| 시험 | `scripts/check/supervisor/push.py`(+ `push_fake.py`) |
 
 ## 보내기 예
 ```sh

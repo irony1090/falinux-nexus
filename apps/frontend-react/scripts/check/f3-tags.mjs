@@ -1,7 +1,7 @@
 // 진단: 폰 핀치 중 이름표(NameTags)·디렉토리 카드·공유 구역이 깜빡이는 원인(CDP LayerTree + 래스터 추적) + 변형 비교(src는 안 고침, 페이지에 CSS·JS 주입).
-// 환경 = f3-env(임시 DB + desk 5051 + 시험용 worker + vite 5062). f3-layers.mjs를 바탕으로 한 자체 완결 스크립트(f3-layers는 import하면 바로 실행돼서 공용 함수를 복사함)
+// 환경 = f3-env(임시 DB + supervisor 5051 + 시험용 worker + vite 5062). f3-layers.mjs를 바탕으로 한 자체 완결 스크립트(f3-layers는 import하면 바로 실행돼서 공용 함수를 복사함)
 // 실행: node scripts/check/f3-tags.mjs   결과: scripts/check/out/f3-tags/(run.log·result.json·shot-*.png)
-// 환경변수: DEV=phone,pc RANGE=R1,R2,R3 VAR=T0,T1,... (골라 실행) PROBE=1(구성만 보고 끝) SHOTS=0(스크린샷 끔) TAG=결과 꼬리표 FLAGS="크롬 인자" DESK_BIN·WORKER_BIN KEEP=1
+// 환경변수: DEV=phone,pc RANGE=R1,R2,R3 VAR=T0,T1,... (골라 실행) PROBE=1(구성만 보고 끝) SHOTS=0(스크린샷 끔) TAG=결과 꼬리표 FLAGS="크롬 인자" SUPERVISOR_BIN·WORKER_BIN KEEP=1
 // 주의: headless(소프트웨어 래스터)는 흰 칸(타일 지연) 자체를 재현하지 않는다. 여기서 재는 것은 레이어 구성과 래스터 작업량
 //
 // [작업I 2차, 12-07] RELEASE=1 = "핀치를 놓는 순간" 묶음(기존 동작은 그대로, 결과 꼬리표 기본 release -> run-release.log·result-release.json·shot-release-*.png)

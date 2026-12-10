@@ -7,14 +7,14 @@
 | 위치 | 내용 |
 |---|---|
 | `apps/core/cmd/supervisor/` | `main.go` · `constants/` · `process/` · `router/`(옛 70개에서 13개 뺌 + `helpers.go`) · `dev.env` · `env`(첫 줄 태그 `# DESK-DEV`) · `log/`·`view-cache/`·`update-store/`(gitignore) |
-| `apps/core/internal/desk/` | `bind`·`store`·`mail`·`updstore`(복사) · `db/migrations/00001_init.sql`(옛 24개를 하나로) · `db/query/`(`shares.sql`·`tileTrees.sql` 대신 `perm.sql`) · `db/gen`(패키지 `deskdb`) · `boundary_test.go` · `board/`(순수 규칙, S1) |
+| `apps/core/internal/supervisor/` | `bind`·`store`·`mail`·`updstore`(복사) · `db/migrations/00001_init.sql`(옛 24개를 하나로) · `db/query/`(`shares.sql`·`tileTrees.sql` 대신 `perm.sql`) · `db/gen`(패키지 `supervisordb`) · `boundary_test.go` · `board/`(순수 규칙, S1) |
 | 옛 쪽에서 바뀐 것 | `sqlc.yaml`(세 번째 대상)·`.gitignore`뿐 |
 
 - 뺀 router 파일: `share` `shareAccess` `tile` `tileDoc`(+시험) `tileKind` `tileNotice` `tileOrderMigrate` `tilePlace` `workspace` `videoTile` `viewerList` `active`
 - 판정 함수 `node_permission`·`process_permission`: S0 = "내 것만" -> S3(카드로 판정)에서 본문을 다시 씀(`00004_zone_share.sql`)
-- 경계 시험 `internal/desk/boundary_test.go` = `go list -deps nexus/cmd/supervisor`에 옛 supervisor 패키지가 있으면 실패
+- 경계 시험 `internal/supervisor/boundary_test.go` = `go list -deps nexus/cmd/supervisor`에 옛 supervisor 패키지가 있으면 실패
 
-## S0에서 꺼 둔 것 (`grep -rn "TODO(S\|TODO(F" cmd/supervisor internal/desk`)
+## S0에서 꺼 둔 것 (`grep -rn "TODO(S\|TODO(F" cmd/supervisor internal/supervisor`)
 | 꺼 둔 것 | 위치 | 되살릴 단계 |
 |---|---|---|
 | 실행 -> 터미널 카드, 강제 종료 판정, 끝난 process 정리, 보기 사본 정리, 실행 목록의 카드 위치, 크기 주인·보는 중의 "그 탁자를 보는 탭" | `procCard.go` 등 | **S2(프로세스 카드)에서 되살림(12-01)** → `REF-react-rework-s2.md` "구현" |
@@ -28,10 +28,10 @@
 ## 개발 실행
 | 대상 | 값 |
 |---|---|
-| desk | `apps/core/cmd/supervisor`에서 `go run . -env dev.env` -> `127.0.0.1:8022`, DB `nexus_desk`, 로그 `cmd/supervisor/log/desk.log` |
-| desk worker | `apps/core/cmd/worker`에서 `go run . -env desk.env`(gitignore, API 키 있음) -> 장비 `desk-dev`, sqlite `worker-desk.db`, 로그 `cmd/supervisor/log/desk-worker.log` |
+| desk | `apps/core/cmd/supervisor`에서 `go run . -env dev.env` -> `127.0.0.1:8022`, DB `nexus_desk`, 로그 `cmd/supervisor/log/supervisor.log` |
+| desk worker | `apps/core/cmd/worker`에서 `go run . -env local.env`(gitignore, API 키 있음) -> 장비 `desk-dev`, sqlite `worker-local.db`, 로그 `cmd/supervisor/log/worker.log` |
 | 계정 | `deskadmin` / `Desk!2026`(관리자, 첫 회원) |
-| 쿠키 | 이름 = 코드 상수 `desk_sid`(`supervisorRouter.go`). 옛 것은 `sid` — `SESSION_KEY`는 쿠키 이름이 아니라 **서명 키**(지시문이 틀렸던 곳) |
+| 쿠키 | 이름 = 코드 상수 `supervisor_sid`(`supervisorRouter.go`). 옛 것은 `sid` — `SESSION_KEY`는 쿠키 이름이 아니라 **서명 키**(지시문이 틀렸던 곳) |
 | 끄기 | `go run`은 부모(`go`)와 자식(바이너리)이 따로 뜸 -> 둘 다 PID로 `kill`. `pkill` 금지 |
 
 ## 함정 (S0에서 알게 된 것)

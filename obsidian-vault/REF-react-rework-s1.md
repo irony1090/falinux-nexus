@@ -87,7 +87,7 @@
   - 노드 삭제는 노드 행 -> 카드 행(FK로 지움), 카드 안 이동은 카드 행 -> 노드 행(FK 확인) 순서라 그대로 두면 서로 기다리다 멈춤 -> 둘 다 탁자 행 먼저. 노드 삭제는 **노드 주인의 탁자 행을 전부**(id 순서) 잠금 = 카드는 주인의 탁자에만 놓이므로. 잠근 뒤에 지워질 카드를 모으므로 신호에서 빠지는 카드가 없음
   - 열기의 노드 확인도 탁자 행을 잠근 뒤에 함(확인한 노드가 카드를 넣기 전에 지워지지 않게)
   - S2(프로세스 카드)에서 process가 지워져 카드가 사라지는 길도 같은 순서를 지킬 것
-- 구현 위치: `cmd/supervisor/router/board.go`·`card.go` · 순수 규칙 `internal/desk/board`(종류 표 `Kinds`·`Place`·`History`) · 표 `00002_boards.sql` · 쿼리 `boards.sql`·`cards.sql`
+- 구현 위치: `cmd/supervisor/router/board.go`·`card.go` · 순수 규칙 `internal/supervisor/board`(종류 표 `Kinds`·`Place`·`History`) · 표 `00002_boards.sql` · 쿼리 `boards.sql`·`cards.sql`
 - 인가(S1) = 탁자 주인만. S3에서 카드 판정으로 바꿈
 - 오류는 지금처럼 `panic(web.Err(...))`
 

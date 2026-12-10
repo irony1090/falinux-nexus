@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strconv"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/execute"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -54,7 +54,7 @@ func (r *supervisorRouter) adoptUnregistered(c echo.Context) error {
 		dirNodeID = dirNode(body.FolderID)
 	}
 	// 가져오기는 장비 주인만(requireDeviceDir) -> 카드도 주인 탁자에
-	spot := resolveExecPlace(c, sess.Data.ID, sess.Data.ID, body.Place, func(deskdb.Card) bool { return false }, sameFolderRoute(body.FolderID))
+	spot := resolveExecPlace(c, sess.Data.ID, sess.Data.ID, body.Place, func(supervisordb.Card) bool { return false }, sameFolderRoute(body.FolderID))
 	EndTx(c) // 인가 끝 — 아래는 process 등록(자체 연결)·worker 호출
 
 	// 꺼내기는 등록 직전에 — 가져오기가 둘 겹쳐도 하나만 통과
@@ -76,7 +76,7 @@ func (r *supervisorRouter) adoptUnregistered(c echo.Context) error {
 	if _, err := worker.Call(ctx, protocol.MsgScreenReq, protocol.ScreenRequest{UID: uid}); err != nil {
 		log.Printf("[adopt] 화면 다시 요청 실패 uid=%s: %v", uid, err) // 옛 worker = 가져온 뒤 출력만 보임
 	}
-	return c.JSON(200, r.execCard(c, sess.Data.ID, tabID, uid, deskdb.PermOwner, spot))
+	return c.JSON(200, r.execCard(c, sess.Data.ID, tabID, uid, supervisordb.PermOwner, spot))
 }
 
 // 스크립트 실행 경로 = {WORKER_BASE}/<node.ID>/<uid><확장자>(process/path.go) — worker 보관 목록의 명령에서 옛 node id를 읽는다
@@ -97,17 +97,17 @@ func adoptNode(c echo.Context, userID int64, mainKey string, e protocol.SyncEntr
 		return pgtype.Int8{}
 	}
 	q, ctx := TxQueries(c), c.Request().Context()
-	node, err := q.GetNode(ctx, deskdb.GetNodeParams{ID: id, OwnerUserID: userID})
+	node, err := q.GetNode(ctx, supervisordb.GetNodeParams{ID: id, OwnerUserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return pgtype.Int8{}
 	}
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	if node.Kind != deskdb.NodeKindScript || node.Name != e.Label || !node.ParentID.Valid {
+	if node.Kind != supervisordb.NodeKindScript || node.Name != e.Label || !node.ParentID.Valid {
 		return pgtype.Int8{}
 	}
-	key, err := q.ResolveDeviceKey(ctx, deskdb.ResolveDeviceKeyParams{ID: node.ParentID.Int64, OwnerUserID: userID})
+	key, err := q.ResolveDeviceKey(ctx, supervisordb.ResolveDeviceKeyParams{ID: node.ParentID.Int64, OwnerUserID: userID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
 	}
