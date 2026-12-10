@@ -5,3 +5,5 @@
 
 ## 2026-12-09 밤 웹 푸시·간이 이동 단추 묶음
 - `build/home-update/261209-push`(master `supervisor-261209-push`, 첫 마이그레이션 묶음 00009, VAPID env 없음) 만듦 — 업로드·배포는 사용자
+- 12-10 오전 사용자 배포 끝. Claude curl 확인: 공개 `index.html` = `index-Dubd1gA7.js`(새 js 200 `text/javascript`) · 직전 `index-v3H109O-.js` = `text/html`(갈아치우기) · `/sw.js`·`/manifest.webmanifest` 200 · `/api/push/config` = 401(로그인 필요라 VAPID는 curl로 못 봄 -> 폰 [받기]로 확인)
+- 12-10 사용자: 송신 키를 환경 변수 프리셋 `PUSH_KEY`에 넣고 새 터미널에서 `REF-web-push-api.md` 예시 curl로 푸시 확인 끝(이미 켜진 터미널엔 프리셋·`NEXUS_PUSH_URL` 없음 = 정상)

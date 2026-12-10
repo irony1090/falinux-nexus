@@ -57,7 +57,7 @@
 - supervisor PostgreSQL = docker 컨테이너 **`postgres15`**(`docker start postgres15` — `postgres`는 이미지명). user `irony` / pass `!Fa1289` / `5432`. 기본 DB `workspace`(구 PortBridge), `nexus` DB는 수동 생성(2026-06-26)
 - supervisor 띄우면 `init()`의 mountStore가 goose 마이그레이션 자동 적용(멱등)
 - **포트**: 개발 supervisor 127.0.0.1:8022(`cmd/supervisor/dev.env`) · 프론트 vite 8011 · test3 8013 (외부 접속 → `REF-external-access.md`)
-- **빌드본 = 사용용**: 8013(test3) = 서비스 `nexus-desk`(DB `nexus_build_desk`, 옛 `nexus-supervisor`·DB `nexus_build`는 꺼 둔 채 되돌리기용 보관) · 집 서버(`nexus.irony1090.app`) = DB `nexus_desk`. 지금 빌드 = `CURRENT.md` "운영 상태". 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 빌드·배포 방법 → `INDEX-deploy.md`
+- **빌드본 = 사용용**: 8013(test3) = 서비스 `nexus-supervisor`(`build/supervisor.env`·`CURR/supervisor`·DB `nexus_build_supervisor`, 12-10 desk 이름에서 되돌림·옛 supervisor 지움) · 집 서버(`nexus.irony1090.app`) = DB `nexus_desk`. 지금 빌드 = `CURRENT.md` "운영 상태". 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 빌드·배포 방법 → `INDEX-deploy.md`
 - **Windows VM `nexus-win` = 시험할 때만 켠다**(코드 작성 중엔 `docker stop`) (→ `REF-windows-vm.md`) / 포트 점유 함정(`bind: address already in use`) → `REF-test-env.md`
 
 ## apps/core 디렉토리
