@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FlingMotion } from './fling'
 import { attachGestures, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
 
 // GP1(판정 엔진) 상태 기계 검사. DOM 없이 가짜 요소로: closest는 쉼표 목록 중 `[속성]`·태그 이름 꼴만 본다
@@ -26,12 +27,12 @@ class FakeEl {
   }
 }
 
-type Ev = { pointerId: number; clientX: number; clientY: number; target: unknown; pointerType: string; button: number; altKey?: boolean; preventDefault(): void; stopPropagation(): void }
+type Ev = { pointerId: number; clientX: number; clientY: number; target: unknown; pointerType: string; button: number; altKey?: boolean; timeStamp?: number; preventDefault(): void; stopPropagation(): void }
 function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   const on = new Map<string, (e: Ev) => void>()
   // capture 리스너는 'k:c'로 따로 둔다(휠-C 거품·capture 둘 다 다는 휠)
   const host = { addEventListener: (k: string, f: (e: Ev) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 * q }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100 }
-  const log: string[] = [], zooms: number[] = [], ends: { x: number; y: number }[] = []
+  const log: string[] = [], zooms: number[] = [], ends: { x: number; y: number }[] = [], drops: (FlingMotion | undefined)[] = []
   const h: GestureHandlers = {
     down: (dbl) => log.push(dbl ? 'down2' : 'down'),
     release: () => log.push('release'),
@@ -42,7 +43,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
     holdEnd: (at, cancel) => log.push(`holdEnd:${at.x},${at.y}${cancel ? ':cancel' : ''}`),
     lift: (id) => log.push(`lift:${id}`),
     dragMove: () => log.push('dragMove'),
-    drop: () => log.push('drop'),
+    drop: (m) => (drops.push(m), log.push('drop')),
     tap: (id) => log.push(`tap:${id ?? '-'}`),
     dblTap: (id) => log.push(`dblTap:${id ?? '-'}`),
     pan: (dx, dy) => log.push(q === 1 ? 'pan' : `pan:${dx},${dy}`),
@@ -60,7 +61,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   const card = new FakeEl({ 'data-board-item': 'c1' })
   const bg = new FakeEl()
   return {
-    log, card, bg, zooms, ends, fire,
+    log, card, bg, zooms, ends, drops, fire,
     down: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerdown', ev(x, y, t, id)),
     move: (x: number, y: number, t: unknown = card, id = 1) => fire('pointermove', ev(x, y, t, id)),
     up: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerup', ev(x, y, t, id)),
@@ -172,6 +173,52 @@ describe('gesture GP1(판정 엔진)', () => {
     g.move(30, 10)
     g.up(30, 10)
     expect(g.log).toEqual(['down', 'pressStart:c1', 'pressEnd', 'lift:c1', 'dragMove', 'drop', 'release'])
+  })
+
+  it('FL-3: 끌기를 뗄 때 최근 구간 움직임을 drop에 넘김', () => {
+    const g = setup({ ...hold, carry: (id) => id === 'c1' })
+    g.down(10, 10)
+    g.move(30, 10) // 끌기 시작 = 기록 처음
+    for (let i = 1; i <= 5; i++) (vi.advanceTimersByTime(16), g.move(30 + i * 40, 10))
+    g.up(230, 10)
+    const m = g.drops[0]!
+    expect(m.v).toBeCloseTo(2.5) // 200px / 80ms
+    expect(m.dir).toEqual({ x: 1, y: 0 })
+    expect(m.turn).toBe(0)
+    expect(m.dist).toBe(220) // 누른 곳 10 -> 놓은 곳 230
+  })
+
+  it('FL-B3: 속도는 이벤트가 생긴 시각(timeStamp)으로 잼 — 몰려서·늦게 처리돼도 같음', () => {
+    const g = setup({ ...hold, carry: (id) => id === 'c1' })
+    const ev = (x: number, t: number) => ({ pointerId: 1, clientX: x, clientY: 10, target: g.card, pointerType: 'touch', button: 0, timeStamp: t, preventDefault: () => {}, stopPropagation: () => {} })
+    g.fire('pointerdown', ev(10, 1000))
+    g.fire('pointermove', ev(30, 1010))
+    for (let i = 1; i <= 5; i++) g.fire('pointermove', ev(30 + i * 40, 1010 + i * 16)) // 처리 시계는 그대로 = 한꺼번에 처리됨
+    vi.advanceTimersByTime(500) // 뗀 것을 한참 뒤에 처리 — 이벤트 시각으로는 마지막 움직임 바로 뒤
+    g.fire('pointerup', ev(230, 1092))
+    expect(g.drops[0]!.v).toBeCloseTo(2.5) // 200px / 80ms
+    // 이벤트 시각으로 60ms 멈췄다 뗌 = 속도 0(처리 시계와 무관)
+    g.fire('pointerdown', ev(10, 2000))
+    g.fire('pointermove', ev(30, 2010))
+    for (let i = 1; i <= 5; i++) g.fire('pointermove', ev(30 + i * 40, 2010 + i * 16))
+    g.fire('pointerup', ev(230, 2090 + 60))
+    expect(g.drops[1]!.v).toBe(0)
+  })
+
+  it('FL-3: 멈췄다 떼면 속도 0, 취소면 측정값 없음', () => {
+    const g = setup({ ...hold, carry: (id) => id === 'c1' })
+    g.down(10, 10)
+    g.move(30, 10)
+    for (let i = 1; i <= 5; i++) (vi.advanceTimersByTime(16), g.move(30 + i * 40, 10))
+    vi.advanceTimersByTime(60)
+    g.up(230, 10)
+    expect(g.drops[0]!.v).toBe(0)
+    g.down(10, 10)
+    g.move(30, 10)
+    for (let i = 1; i <= 5; i++) (vi.advanceTimersByTime(16), g.move(30 + i * 40, 10))
+    g.fire('pointercancel', { pointerId: 1, clientX: 230, clientY: 10, target: g.card, pointerType: 'touch', button: 0, preventDefault: () => {}, stopPropagation: () => {} })
+    expect(g.drops[1]).toBeUndefined()
+    expect(g.drops).toHaveLength(2)
   })
 
   it('C4 Q8: carry에 누른 요소를 넘김(다른 항목으로 넘길지 사용처가 자리로 판단)', () => {

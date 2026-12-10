@@ -184,7 +184,7 @@ func (q *Queries) ListBoards(ctx context.Context, ownerUserID int64) ([]Board, e
 }
 
 const listZones = `-- name: ListZones :many
-SELECT id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr FROM zones
+SELECT id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr, split_dir, split_y, split_xt, split_xb FROM zones
 WHERE board_id = $1
 ORDER BY id
 `
@@ -211,6 +211,10 @@ func (q *Queries) ListZones(ctx context.Context, boardID int64) ([]Zone, error) 
 			&i.SplitX,
 			&i.SplitYl,
 			&i.SplitYr,
+			&i.SplitDir,
+			&i.SplitY,
+			&i.SplitXt,
+			&i.SplitXb,
 		); err != nil {
 			return nil, err
 		}

@@ -21,7 +21,7 @@ export const createZone = (hash: string, body: ZoneRect & { name?: string }) => 
 export const patchZone = (id: number, body: Partial<ZoneRect> & { name?: string }) => BaseAxios.patch<Zone>(`/zones/${id}`, body).then(data).catch(throwCatch)
 export const deleteZone = (id: number) => BaseAxios.delete(`/zones/${id}`).then(data).catch(throwCatch)
 // 경계선 비율(주인 + 그 구역 조작 이상). 맞춘 카드가 들어가는 범위로 맞춰 저장됨
-export const splitZone = (id: number, body: { x?: number; yl?: number; yr?: number }) => BaseAxios.patch<Zone>(`/zones/${id}/split`, body).then(data).catch(throwCatch)
+export const splitZone = (id: number, body: { x?: number; yl?: number; yr?: number; y?: number; xt?: number; xb?: number }) => BaseAxios.patch<Zone>(`/zones/${id}/split`, body).then(data).catch(throwCatch)
 
 // ===== 사람(주인만) =====
 // 회원 목록을 통째로 바꿈(손님 행은 그대로). 손님 id를 넣으면 400. level = 10 보기 · 20 조작 · 30 편집

@@ -1,0 +1,718 @@
+[
+ {
+  "name": "빈 구역 오른쪽",
+  "dir": "col",
+  "others": [],
+  "side": "r",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "r",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "빈 구역 위(방향만 바뀜)",
+  "dir": "col",
+  "others": [],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "반대쪽만 참 = 빈 1/2",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   }
+  ],
+  "side": "r",
+  "tilt": 1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "r",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/2 참 + 기울기 없음 = 원래 카드가 위",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "r"
+   }
+  ],
+  "side": "r",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "tr"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/2 참 + 위로 기울임 = 던진 카드가 위",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "r"
+   }
+  ],
+  "side": "r",
+  "tilt": -1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "tr",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "br"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/2 참 + 아래로 기울임",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   }
+  ],
+  "side": "l",
+  "tilt": 1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "bl",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "tl"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "위 1/2 참 + 왼쪽 기울임 = 던진 카드가 왼쪽",
+  "dir": "row",
+  "others": [
+   {
+    "id": 1,
+    "slot": "t"
+   }
+  ],
+  "side": "t",
+  "tilt": -1,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "tl",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "tr"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "아래 1/2 참 + 기울기 없음 = 원래 카드가 왼쪽",
+  "dir": "row",
+  "others": [
+   {
+    "id": 1,
+    "slot": "b"
+   }
+  ],
+  "side": "b",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "br",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "bl"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4 하나 빔(위)",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": 1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "tr",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4 하나 빔(아래)",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   }
+  ],
+  "side": "r",
+  "tilt": -1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4 둘 다 참 + 자유 위치에서 = 밀려남",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": -1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "tr",
+   "moves": [],
+   "free": [],
+   "out": 1
+  }
+ },
+ {
+  "name": "1/4 둘 다 참 + 기울기 없음 = 뒤 칸",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [],
+   "free": [],
+   "out": 2
+  }
+ },
+ {
+  "name": "1/4 둘 다 참 + 같은 구역 칸에서 = 맞바꿈",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": 1,
+  "from": "l",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [
+    {
+     "id": 2,
+     "slot": "l"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4 둘 다 참 + 같은 쪽 다른 1/4에서(겹친 칸)",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": 1,
+  "from": "tr",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [
+    {
+     "id": 2,
+     "slot": "tr"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4 둘 다 참 + 제 칸으로",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": -1,
+  "from": "tr",
+  "want": {
+   "dir": "col",
+   "slot": "tr",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "겹친 칸 = 위에 그려진 카드와",
+  "dir": "col",
+  "others": [
+   {
+    "id": 3,
+    "slot": "br"
+   },
+   {
+    "id": 1,
+    "slot": "tr"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "r",
+  "tilt": 1,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "br",
+   "moves": [],
+   "free": [],
+   "out": 3
+  }
+ },
+ {
+  "name": "다시 나눔: 한 장",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "b"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 좌우 두 장 = 아래 1/4 둘",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "r"
+   },
+   {
+    "id": 2,
+    "slot": "l"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [
+    {
+     "id": 2,
+     "slot": "bl"
+    },
+    {
+     "id": 1,
+     "slot": "br"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 아래로 던짐 = 위 1/4 둘",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   },
+   {
+    "id": 2,
+    "slot": "r"
+   }
+  ],
+  "side": "b",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "b",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "tl"
+    },
+    {
+     "id": 2,
+     "slot": "tr"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 위아래 두 장에 왼쪽으로",
+  "dir": "row",
+  "others": [
+   {
+    "id": 1,
+    "slot": "b"
+   },
+   {
+    "id": 2,
+    "slot": "t"
+   }
+  ],
+  "side": "l",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "l",
+   "moves": [
+    {
+     "id": 2,
+     "slot": "tr"
+    },
+    {
+     "id": 1,
+     "slot": "br"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 이름이 같은 칸은 moves에 없음",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "bl"
+   },
+   {
+    "id": 2,
+    "slot": "br"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 세 장 = 한 장은 풀림",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   },
+   {
+    "id": 2,
+    "slot": "tr"
+   },
+   {
+    "id": 3,
+    "slot": "br"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "bl"
+    },
+    {
+     "id": 2,
+     "slot": "br"
+    }
+   ],
+   "free": [
+    3
+   ],
+   "out": 0
+  }
+ },
+ {
+  "name": "다시 나눔: 왼쪽 열 두 장",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "tl"
+   },
+   {
+    "id": 2,
+    "slot": "bl"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "bl"
+    },
+    {
+     "id": 2,
+     "slot": "br"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "꽉 찬 카드 = 반대쪽 1/2",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "full"
+   }
+  ],
+  "side": "l",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "l",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "r"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "꽉 찬 카드 + 위로",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "full"
+   }
+  ],
+  "side": "t",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "row",
+   "slot": "t",
+   "moves": [
+    {
+     "id": 1,
+     "slot": "b"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "꽉 + 1/2 = 반대쪽 1/4 둘",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "full"
+   },
+   {
+    "id": 2,
+    "slot": "l"
+   }
+  ],
+  "side": "l",
+  "tilt": 0,
+  "from": "",
+  "want": {
+   "dir": "col",
+   "slot": "l",
+   "moves": [
+    {
+     "id": 2,
+     "slot": "tr"
+    },
+    {
+     "id": 1,
+     "slot": "br"
+    }
+   ],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "제 1/2 쪽으로 다시 던짐 = 그대로",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   }
+  ],
+  "side": "r",
+  "tilt": 0,
+  "from": "r",
+  "want": {
+   "dir": "col",
+   "slot": "r",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ },
+ {
+  "name": "1/4에서 제 쪽으로 = 1/2로 넓어짐",
+  "dir": "col",
+  "others": [
+   {
+    "id": 1,
+    "slot": "l"
+   }
+  ],
+  "side": "r",
+  "tilt": 0,
+  "from": "tr",
+  "want": {
+   "dir": "col",
+   "slot": "r",
+   "moves": [],
+   "free": [],
+   "out": 0
+  }
+ }
+]

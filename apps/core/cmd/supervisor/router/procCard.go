@@ -497,6 +497,8 @@ func moveLiveProcCards(c echo.Context, from, def supervisordb.Board) []superviso
 		size := board.Size{W: int(card.W), H: int(card.H)}
 		if card.SnapSlot.Valid { // 맞춘 카드는 맞추기 전 크기로 옮겨진다(MoveCardToBoard)
 			size = board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
+		} else if card.AreaKey.Valid { // 위치 영역의 칸에 놓인 카드도 놓기 전 크기로
+			size = board.Size{W: int(card.AreaPreW.Int32), H: int(card.AreaPreH.Int32)}
 		}
 		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, nil, pgtype.Int8{})
 		if err == nil {

@@ -45,6 +45,10 @@ type Card struct {
 	SnapSlot   pgtype.Text
 	PreW       pgtype.Int4
 	PreH       pgtype.Int4
+	AreaKey    pgtype.Text
+	AreaSlot   pgtype.Text
+	AreaPreW   pgtype.Int4
+	AreaPreH   pgtype.Int4
 }
 
 type CardHide struct {
@@ -333,6 +337,10 @@ type Zone struct {
 	SplitX    float64
 	SplitYl   float64
 	SplitYr   float64
+	SplitDir  string
+	SplitY    float64
+	SplitXt   float64
+	SplitXb   float64
 }
 
 type ZoneInvite struct {

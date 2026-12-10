@@ -42,6 +42,7 @@ export interface Card {
   state: { back?: string[]; fwd?: string[] } & Record<string, unknown>
   name: string | null // 탁자 주인이 붙인 이름, null = 종류의 자동 제목
   snap: CardSnap | null // 구역(zoneId)의 칸에 맞춰 둔 카드 — 자리·크기 = 구역 + 비율 + 칸(zone/snap.ts slotRect)
+  area: CardArea | null // 위치 영역(이동 모드 위치)의 칸에 놓아 둔 카드(FL-6a(카드의 영역 기억)). snap과 같이 차지 않음
   createdBy: number | null
   updatedAt: string
   level: number // 이 카드에서 내 단계(주인 40, 보기 10·조작 20·편집 30)
@@ -49,14 +50,25 @@ export interface Card {
   watchers?: number // 터미널 카드·주인만: 아직 안 치운 다른 사람 수
 }
 
-// 맞춤 칸: 왼쪽·오른쪽 반, 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게
-export type SnapSlot = 'l' | 'r' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
+// 맞춤 칸: 반(l·r = 좌우로 나눈 구역, t·b = 위아래로 나눈 구역), 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게
+export type SnapSlot = 'l' | 'r' | 't' | 'b' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
+export type SplitDir = 'col' | 'row' // 구역을 먼저 나누는 방향: col = 좌우, row = 위아래(FL-1(칸 구조 확장))
 
 export interface CardSnap {
   slot: SnapSlot
   preW: number // 맞추기 전 크기(맞춤을 풀 때 이 크기로, 분할-2(빼면 원래 크기))
   preH: number
 }
+
+// 위치 영역의 칸에 놓인 카드의 기억(서버는 영역을 모름 -> 자리·크기는 카드 x·y·w·h 그대로). key = 이 브라우저가 위치마다 만든 값(camSpots id)
+export interface CardArea {
+  key: string
+  slot: SnapSlot
+  preW: number // 놓기 전 크기(끌어내면 서버가 이 크기로 되돌림)
+  preH: number
+}
+// 맞춤(구역)이든 영역이든 칸에 놓인 카드의 "놓기 전 크기". 없으면 undefined
+export const heldSize = (c: Pick<Card, 'snap' | 'area'>) => c.snap ?? c.area ?? undefined
 
 export interface ZoneMember {
   userId: number
@@ -74,9 +86,13 @@ export interface Zone {
   w: number
   h: number
   level: number // 내 단계(주인 40)
-  splitX: number // 경계선 비율(0 ~ 1): 세로 경계선
+  splitDir: SplitDir // 지금 방향의 경계선 셋만 칸 계산에 씀
+  splitX: number // col — 경계선 비율(0 ~ 1): 세로 경계선
   splitYl: number // 왼쪽 열의 가로 경계선
   splitYr: number // 오른쪽 열의 가로 경계선
+  splitY: number // row — 가로 경계선
+  splitXt: number // 위 행의 세로 경계선
+  splitXb: number // 아래 행의 세로 경계선
   members?: ZoneMember[] // 주인에게만
 }
 
@@ -125,9 +141,20 @@ export const openCard = (hash: string, body: OpenCardRequest) => BaseAxios.post<
 export const patchCard = (id: number, body: PatchCardRequest) => BaseAxios.patch<Card>(`/cards/${id}`, body).then(data).catch(throwCatch)
 // 여러 장을 한 번에 옮김(선택 모드): 하나라도 거절되면 전부 그대로(Q5(같이 옮기기 실패)). 응답 = 요청 순서대로
 // 구역 칸에 맞춘 두 카드의 칸 맞바꾸기(작업N). 409 = 그 사이 B가 그 칸 맨 위가 아님
+// 던져 맞추기(FL): 구역의 side 쪽 1/2로. tilt = 던진 방향 기울기(-1 위·왼쪽 / 0 / +1 아래·오른쪽). 응답 = 던진 카드 + 같이 바뀐 카드 + 나눔이 바뀐 구역
+export const flingCard = (id: number, body: { zoneId: number; side: 'l' | 'r' | 't' | 'b'; tilt: -1 | 0 | 1 }) =>
+  BaseAxios.post<{ cards: Card[]; zone: Zone }>(`/cards/${id}/fling`, body).then(data).catch(throwCatch)
 export const swapCards = (id: number, withId: number) => BaseAxios.post<{ cards: Card[] }>(`/cards/${id}/swap`, { with: withId }).then(data).catch(throwCatch)
 export const moveCards = (hash: string, moves: readonly { id: number; x: number; y: number }[]) =>
   BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/move`, { moves }).then(data).catch(throwCatch)
+// 위치 영역의 칸에 놓기(items)·칸에서 빼기(free, x·y 없으면 제자리에서 놓기 전 크기로) — 여러 장을 한 번에(FL-6a). 탁자 주인만. 응답 = 요청 순서(id 오름차순)
+export interface AreaCardsRequest {
+  key: string
+  items: readonly { id: number; x: number; y: number; w: number; h: number; slot: SnapSlot }[]
+  free: readonly { id: number; x?: number; y?: number }[]
+  front?: number
+}
+export const areaCards = (hash: string, body: AreaCardsRequest) => BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/area`, body).then(data).catch(throwCatch)
 export const goCard = (id: number, body: GoCardRequest) => BaseAxios.post<Card>(`/cards/${id}/go`, body).then(data).catch(throwCatch)
 // 닫기 = 부모가 올라간 자식 id. 터미널 카드는 내 화면에서만 치움(각자 닫음), all = 주인이 모두에게서 치움
 export const closeCard = (id: number, all = false) =>
