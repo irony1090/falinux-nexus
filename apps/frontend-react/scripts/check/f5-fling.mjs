@@ -1,5 +1,5 @@
 // F5 시험 묶음 fling: FL(던져 맞추기) — vault REF-fling.md. PC(1280x800) + 폰(390x844 터치).
-// 던지기 = 페이지 안에서 PointerEvent를 직접 쏨(playwright mouse는 걸음 간격이 50~100ms라 속도가 안 나옴) + 걸음 시계 고정. 머물러 맞추기는 playwright mouse 그대로.
+// 던지기 = 페이지 안에서 PointerEvent를 직접 쏨(playwright mouse는 걸음 간격이 50~100ms라 속도가 안 나옴) + 이벤트마다 timeStamp를 지정(FL-B3). 머물러 맞추기는 playwright mouse 그대로.
 // 값(간격·격자·식)은 앱 상수를 읽지 않고 약속 문서대로 여기에 직접 적었다. cam 0,0,1 = 탁자 좌표가 화면 좌표
 import { allow } from './f4-lib.mjs'
 import {
@@ -14,42 +14,41 @@ const HALF = { x: 0.5, yl: 0.5, yr: 0.5, y: 0.5, xt: 0.5, xb: 0.5 }
 const SIZE = { w: 256, h: 176 }
 
 // 누른 곳에서의 변위 목록(path)대로 움직이고 마지막 move 직후(hold ms 뒤) 뗌.
-// 속도가 화면 갱신 시간에 안 흔들리게, 이 동안만 performance.now를 걸음마다 정확히 ms씩 가는 시계로 바꿈(걸음 사이 화면 갱신은 그대로 일어남).
-// 반환 = 걸음 사이의 실제 시간(ms) — 갱신이 무거운 곳을 NOTE로 남기려고
+// 속도는 앱이 이벤트의 timeStamp로 잼(FL-B3) -> 합성 이벤트마다 시각을 직접 줌: 걸음 간격 ms. real = 실제로 기다리는 시간(처리 간격, 기본 ms).
+// 반환 = 걸음 사이의 실제 시간(ms)
 const GAPS = []
-async function pointer(page, from, path, { ms = 10, type = 'mouse', hold = 0 } = {}) {
-  GAPS.push(...(await page.evaluate(async ([x, y, path, ms, type, hold]) => {
+export async function pointer(page, from, path, { ms = 10, type = 'mouse', hold = 0, real = ms } = {}) {
+  GAPS.push(...(await page.evaluate(async ([x, y, path, ms, type, hold, real]) => {
     const el = document.elementFromPoint(x, y)
-    const fire = (t, px, py) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: type, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: px, clientY: py }))
-    const wait = (n) => new Promise((r) => setTimeout(r, n))
-    const real = performance.now.bind(performance), gaps = []
-    let clock = Math.ceil(real()), at = real() // 정수 시계 = 걸음 간격이 딱 떨어짐
-    performance.now = () => clock
-    try {
-      fire('pointerdown', x, y)
-      let last = [0, 0]
-      for (const p of path) {
-        await wait(ms)
-        clock += ms
-        gaps.push(real() - at)
-        at = real()
-        fire('pointermove', x + p[0], y + p[1])
-        last = p
-      }
-      if (hold) {
-        await wait(hold)
-        clock += hold
-      }
-      fire('pointerup', x + last[0], y + last[1])
-    } finally {
-      delete performance.now
+    const fire = (t, px, py, at) => {
+      const ev = new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: type, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: px, clientY: py })
+      Object.defineProperty(ev, 'timeStamp', { value: at })
+      el.dispatchEvent(ev)
     }
+    const wait = (n) => new Promise((r) => setTimeout(r, n))
+    const gaps = []
+    let clock = performance.now(), prev = clock
+    fire('pointerdown', x, y, clock)
+    let last = [0, 0]
+    for (const p of path) {
+      await wait(real)
+      clock += ms
+      gaps.push(performance.now() - prev)
+      prev = performance.now()
+      fire('pointermove', x + p[0], y + p[1], clock)
+      last = p
+    }
+    if (hold) {
+      await wait(hold)
+      clock += hold
+    }
+    fire('pointerup', x + last[0], y + last[1], clock)
     return gaps
-  }, [from.x, from.y, path, ms, type, hold])))
+  }, [from.x, from.y, path, ms, type, hold, real])))
 }
-const line = (dx, dy, steps) => Array.from({ length: steps }, (_, i) => [(dx * (i + 1)) / steps, (dy * (i + 1)) / steps])
+export const line = (dx, dy, steps) => Array.from({ length: steps }, (_, i) => [(dx * (i + 1)) / steps, (dy * (i + 1)) / steps])
 // 카드 머리 띠를 잡아 (dx, dy)만큼 던짐
-async function flick(page, id, dx, dy, o = {}) {
+export async function flick(page, id, dx, dy, o = {}) {
   await pointer(page, await headPoint(page, id), line(dx, dy, o.steps ?? 4), o)
 }
 const slow = async (page, id, dx, dy, o = {}) => pointer(page, await headPoint(page, id), line(dx, dy, 10), { ms: 40, ...o })
@@ -310,13 +309,43 @@ export async function gFling() {
     await landed(page, '일부 보이는 구역 = 그 구역 왼쪽 1/2', s2.cards[0].id, slotRect(PART, HALF, 'l'), 'l')
   })
 
-  await step('(약속 밖) 가운데는 밖·구역에 걸친 채 반대쪽으로 던짐', async () => {
+  await step('FL-B2: 구역에 걸치기만 하고 가운데는 밖 = 가운데가 들어가는 방향일 때만 그 구역', async () => {
     const { hash, zs: [z], cards: [c] } = await setup('straddle', [Z], [[700, 300]])
     await goBoard(page, hash, '0,0,1', [c.id])
+    // 놓는 순간 (460,300) = 오른쪽 76px 걸침, 가운데 x 588 < 640
     await flick(page, c.id, -240, 0)
-    await sleep(1500)
-    const k = await getCard(c.id)
-    info(`(약속 밖) 구역 안 카드(700,300)를 왼쪽으로 240 던짐(놓는 순간 가운데는 구역 밖, 오른쪽 76px 걸침) -> ${JSON.stringify(pick(k))} snap=${k.snap?.slot ?? null} zone=${k.zoneId === z.id ? '그 구역' : k.zoneId}`)
+    await landed(page, '걸친 채 반대쪽으로 던짐 = 지나가서 카메라 끝(왼쪽 16)', c.id, { x: 16, y: 304, ...SIZE }, null)
+    check('  구역 소속 없음', (await getCard(c.id)).zoneId === null, (await getCard(c.id)).zoneId)
+    await put(page, c.id, 460, 200)
+    await flick(page, c.id, 0, 160)
+    await landed(page, '걸친 채 벽을 따라 아래로 = 카메라 끝', c.id, { x: 464, y: 576, ...SIZE }, null)
+    await put(page, c.id, 400, 300) // 놓는 순간 (496,300): 가운데 624 < 640, 오른쪽 112px 걸침(걸음 24px/10ms = 2.4px/ms)
+    await flick(page, c.id, 96, 0)
+    await landed(page, '걸친 채 가운데가 들어가는 쪽으로 = 그 구역 왼쪽 1/2', c.id, slotRect(Z, HALF, 'l'), 'l')
+    check('  구역 소속 = 그 구역', (await getCard(c.id)).zoneId === z.id, (await getCard(c.id)).zoneId)
+  })
+
+  await step('FL-B3: 속도는 이벤트 시각으로 — 새 창의 첫 던지기 · 몰려 처리 · 늦게 처리', async () => {
+    const { hash, cards: [c] } = await setup('stamp', [], [[400, 304]])
+    const edge = { x: 1008, y: 304, ...SIZE }
+    for (let i = 1; i <= 4; i++) {
+      const pg = await open({ state: a.state, who: 'fling-first' })
+      await goBoard(pg, hash, '0,0,1', [c.id])
+      await flick(pg, c.id, 240, 0)
+      await landed(pg, `새 창 ${i}의 첫 던지기 = 던지기(그냥 놓기 아님)`, c.id, edge, null)
+      await pg.close()
+      await patchCard(c.id, { x: 400, y: 304 })
+    }
+    setFocus(page)
+    await goBoard(page, hash, '0,0,1', [c.id])
+    await flick(page, c.id, 240, 0, { real: 0 })
+    await landed(page, '걸음이 몰려 처리됨(실제 간격 0ms, 이벤트 시각 10ms) = 던지기', c.id, edge, null)
+    await put(page, c.id, 400, 304)
+    await flick(page, c.id, 128, 0, { ms: 60, real: 0 })
+    await landed(page, '이벤트 시각이 느림(60ms 간격)인데 몰려 처리 = 그냥 놓기', c.id, { x: 528, y: 304, ...SIZE }, null)
+    await put(page, c.id, 400, 304)
+    await flick(page, c.id, 240, 0, { real: 80 })
+    await landed(page, '처리가 늦음(실제 80ms 간격, 이벤트 시각 10ms) = 던지기', c.id, edge, null)
   })
 
   await step('방문자(조작): 자기 구역 안에서 던짐 = 됨 · 밖으로 = 제자리', async () => {
@@ -438,18 +467,20 @@ export async function gFling() {
     await landed(page, '  아래 카드 = 오른쪽 1/2', n.id, slotRect(S, HALF, 'r'), 'r')
   })
 
-  // ===== 위치 영역(FL-5) =====
+  // ===== 위치 영역(FL-5 던지기, FL-6부터 서버가 area를 기억) — 나머지 위치 영역 항목은 f5-area =====
   // 위치 = 이 브라우저 localStorage(x·y = 영역 가운데, 크기 = 화면 크기 ÷ s). s=2, (960,400) -> (640,200) 640x400
   const withSpots = async (hash, spots) => {
     const pg = await open({ state: a.state, who: 'fling-spot' })
-    await pg.addInitScript(([k, v]) => localStorage.setItem(k, v), ['nexus.user.desk.camSpots', JSON.stringify({ [hash]: spots })])
+    // 심기는 처음 한 번만: 새로고침 때 앱이 채운 id·sw·sh를 덮지 않게
+    await pg.addInitScript(([k, v]) => void (localStorage.getItem('__seeded') || (localStorage.setItem(k, v), localStorage.setItem('__seeded', '1'))), ['nexus.user.desk.camSpots', JSON.stringify({ [hash]: spots })])
     return pg
   }
+  const spotId = (pg, hash, l) => pg.evaluate(([h, l]) => JSON.parse(localStorage.getItem('nexus.user.desk.camSpots') ?? '{}')[h]?.[l]?.id, [hash, l])
   const AREA = { x: 640, y: 200, w: 640, h: 400 }
   const spotAt = { x: 960, y: 400, s: 2, t: 1 }
   const areaStyle = (pg, l) => pg.locator(`[data-spot-area="${l}"]`).evaluate((e) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height) }))
 
-  await step('위치 영역: 늘 그려짐 · 던지면 영역의 1/2 · 한 번 더 = 1/4 둘(저장 없는 배치)', async () => {
+  await step('위치 영역: 늘 그려짐 · 던지면 영역의 1/2 · 한 번 더 = 1/4 둘(서버가 area 기억)', async () => {
     const { hash, cards: [c1, c2] } = await setup('spot', [], [[96, 256], [96, 480]])
     const pg = await withSpots(hash, { A: spotAt, B: { x: 2400, y: 400, s: 2, t: 1 } })
     await goBoard(pg, hash, '0,0,1', [c1.id, c2.id])
@@ -458,11 +489,15 @@ export async function gFling() {
     await flick(pg, c1.id, 240, 0)
     await landed(pg, '위치 영역으로 던짐 = 영역 왼쪽 1/2', c1.id, slotRect(AREA, HALF, 'l'), null)
     check('  구역 소속 없음 · snap null', (await getCard(c1.id)).zoneId === null && (await getCard(c1.id)).snap === null)
+    const key = await spotId(pg, hash, 'A'), k1 = await getCard(c1.id)
+    check('  area = {key = 위치 A의 id, slot l, 놓기 전 256x176}', !!key && k1.area?.key === key && k1.area.slot === 'l' && k1.area.preW === 256 && k1.area.preH === 176, { key, area: k1.area })
     await flick(pg, c2.id, 240, 0)
     await landed(pg, '한 번 더 = 던진 카드 bl', c2.id, slotRect(AREA, HALF, 'bl'), null)
     await landed(pg, '  원래 카드 tl', c1.id, slotRect(AREA, HALF, 'tl'), null)
     await goBoard(pg, hash, '0,0,1', [c1.id, c2.id])
-    check('새로고침 뒤 자리 그대로(카드 x·y·w·h만 저장)', (await screenIs(pg, c1.id, slotRect(AREA, HALF, 'tl'))) && (await screenIs(pg, c2.id, slotRect(AREA, HALF, 'bl'))))
+    check('새로고침 뒤 자리 그대로', (await screenIs(pg, c1.id, slotRect(AREA, HALF, 'tl'))) && (await screenIs(pg, c2.id, slotRect(AREA, HALF, 'bl'))))
+    const after = [await getCard(c1.id), await getCard(c2.id)]
+    check('  area 칸 = tl · bl · key = 위치 A의 id 그대로', after[0].area?.slot === 'tl' && after[1].area?.slot === 'bl' && after.every((c) => c.area?.key === key) && (await spotId(pg, hash, 'A')) === key, after.map((c) => c.area))
     await pg.close()
     setFocus(page)
   })
@@ -480,6 +515,7 @@ export async function gFling() {
     await goBoard(pg2, s2.hash, '0,0,1', [s2.cards[0].id])
     await flick(pg2, s2.cards[0].id, 240, 0)
     await landed(pg2, '구역·영역이 같은 자리 = 구역에 맞춤', s2.cards[0].id, slotRect(ZS, HALF, 'l'), 'l')
+    check('  area 기억 없음(구역 우선)', (await getCard(s2.cards[0].id)).area === null, (await getCard(s2.cards[0].id)).area)
     await pg2.close()
     setFocus(page)
   })
@@ -529,6 +565,6 @@ export async function gFling() {
   })
 
   const g = [...GAPS].sort((p, q) => p - q)
-  info(`합성 던지기 걸음의 실제 간격(예약 10ms): 중앙 ${Math.round(g[g.length >> 1])}ms · 90% ${Math.round(g[Math.floor(g.length * 0.9)])}ms · 최대 ${Math.round(g[g.length - 1])}ms (${g.length}걸음)`)
+  info(`합성 던지기 걸음의 실제 간격(속도는 이벤트 timeStamp로 잼): 중앙 ${Math.round(g[g.length >> 1])}ms · 90% ${Math.round(g[Math.floor(g.length * 0.9)])}ms · 최대 ${Math.round(g[g.length - 1])}ms (${g.length}걸음)`)
   for (const h of hashes) await delBoard(h)
 }

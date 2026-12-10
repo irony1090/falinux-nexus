@@ -63,9 +63,17 @@ export function flingHit(i: FlingInput): FlingHit {
     const r = a.rect, ax = span(c.x, c.w, r.x, r.w, d.x), ay = span(c.y, c.h, r.y, r.h, d.y)
     if (!ax || !ay) continue
     if (r.x >= v.x + v.w || r.x + r.w <= v.x || r.y >= v.y + v.h || r.y + r.h <= v.y) continue // 화면에 안 보이는 영역(끝을 넘겨 끈 카드가 닿아 있어도, FL-Q5)
-    const en = Math.max(ax[0], ay[0]), ex = Math.min(ax[1], ay[1])
+    let en = Math.max(ax[0], ay[0]), wallX = ax[0] > ay[0]
+    const ex = Math.min(ax[1], ay[1])
     if (en > ex || ex <= 0 || en > sCam) continue
-    const side: FlingSide = ax[0] > ay[0] ? (d.x > 0 ? 'l' : 'r') : d.y > 0 ? 't' : 'b'
+    if (en < 0) {
+      // 이미 걸쳐 있는 영역(가운데는 밖): 카드 가운데가 그 영역으로 들어가는 방향일 때만 대상 — 반대쪽·벽을 따라 던지면 지나감(FL-B2)
+      const cx = span(c.x + c.w / 2, 0, r.x, r.w, d.x), cy = span(c.y + c.h / 2, 0, r.y, r.h, d.y)
+      if (!cx || !cy || Math.max(cx[0], cy[0]) > Math.min(cx[1], cy[1]) || Math.min(cx[1], cy[1]) <= 0) continue
+      wallX = cx[0] > cy[0] // 쪽 = 가운데가 넘는 벽
+      en = 0
+    }
+    const side: FlingSide = wallX ? (d.x > 0 ? 'l' : 'r') : d.y > 0 ? 't' : 'b'
     const rank = en + (a.kind === 'zone' ? 0 : SPOT_RANK_PX / s)
     if (!best || rank < best.rank) best = { a, side, rank }
   }

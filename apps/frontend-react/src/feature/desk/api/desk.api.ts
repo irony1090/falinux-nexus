@@ -42,6 +42,7 @@ export interface Card {
   state: { back?: string[]; fwd?: string[] } & Record<string, unknown>
   name: string | null // 탁자 주인이 붙인 이름, null = 종류의 자동 제목
   snap: CardSnap | null // 구역(zoneId)의 칸에 맞춰 둔 카드 — 자리·크기 = 구역 + 비율 + 칸(zone/snap.ts slotRect)
+  area: CardArea | null // 위치 영역(이동 모드 위치)의 칸에 놓아 둔 카드(FL-6a(카드의 영역 기억)). snap과 같이 차지 않음
   createdBy: number | null
   updatedAt: string
   level: number // 이 카드에서 내 단계(주인 40, 보기 10·조작 20·편집 30)
@@ -58,6 +59,16 @@ export interface CardSnap {
   preW: number // 맞추기 전 크기(맞춤을 풀 때 이 크기로, 분할-2(빼면 원래 크기))
   preH: number
 }
+
+// 위치 영역의 칸에 놓인 카드의 기억(서버는 영역을 모름 -> 자리·크기는 카드 x·y·w·h 그대로). key = 이 브라우저가 위치마다 만든 값(camSpots id)
+export interface CardArea {
+  key: string
+  slot: SnapSlot
+  preW: number // 놓기 전 크기(끌어내면 서버가 이 크기로 되돌림)
+  preH: number
+}
+// 맞춤(구역)이든 영역이든 칸에 놓인 카드의 "놓기 전 크기". 없으면 undefined
+export const heldSize = (c: Pick<Card, 'snap' | 'area'>) => c.snap ?? c.area ?? undefined
 
 export interface ZoneMember {
   userId: number
@@ -136,6 +147,14 @@ export const flingCard = (id: number, body: { zoneId: number; side: 'l' | 'r' | 
 export const swapCards = (id: number, withId: number) => BaseAxios.post<{ cards: Card[] }>(`/cards/${id}/swap`, { with: withId }).then(data).catch(throwCatch)
 export const moveCards = (hash: string, moves: readonly { id: number; x: number; y: number }[]) =>
   BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/move`, { moves }).then(data).catch(throwCatch)
+// 위치 영역의 칸에 놓기(items)·칸에서 빼기(free, x·y 없으면 제자리에서 놓기 전 크기로) — 여러 장을 한 번에(FL-6a). 탁자 주인만. 응답 = 요청 순서(id 오름차순)
+export interface AreaCardsRequest {
+  key: string
+  items: readonly { id: number; x: number; y: number; w: number; h: number; slot: SnapSlot }[]
+  free: readonly { id: number; x?: number; y?: number }[]
+  front?: number
+}
+export const areaCards = (hash: string, body: AreaCardsRequest) => BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/area`, body).then(data).catch(throwCatch)
 export const goCard = (id: number, body: GoCardRequest) => BaseAxios.post<Card>(`/cards/${id}/go`, body).then(data).catch(throwCatch)
 // 닫기 = 부모가 올라간 자식 id. 터미널 카드는 내 화면에서만 치움(각자 닫음), all = 주인이 모두에게서 치움
 export const closeCard = (id: number, all = false) =>

@@ -61,3 +61,10 @@ export function resplit<Id>(others: readonly Placed<Id>[], side: FlingSide): Fli
   })
   return plan
 }
+
+// 머물러 맞추기의 배치(서버 snapCard와 같은 규칙): 지금과 다른 방향의 반 칸이면 방향을 바꾸고, 새 방향에 없는 칸의 카드가 있을 때만 다시 나눔(FL-Q11)
+export function dwell<Id>(dir: SplitDir, others: readonly Placed<Id>[], slot: SnapSlot): FlingPlan<Id> {
+  const want = slotDir(slot)
+  if (want && want !== dir && others.some((o) => !slotIn(want, o.slot))) return resplit(others, slot as FlingSide)
+  return { dir: want ?? dir, slot, moves: [], free: [], out: null }
+}

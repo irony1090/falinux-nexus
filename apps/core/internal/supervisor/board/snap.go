@@ -219,3 +219,16 @@ func ZonesClash(a, b Rect) bool {
 	label := func(r Rect) Rect { return Rect{X: r.X, Y: r.Y - ZoneLabelH, W: r.W, H: r.H + ZoneLabelH} }
 	return label(a).overlaps(b) || label(b).overlaps(a)
 }
+
+// ValidAreaKey: 위치 영역 열쇠(브라우저가 위치마다 만든 값, FL-6a(카드의 영역 기억)) — 영숫자·-·_ 1~64자(마이그레이션 00011의 CHECK와 같음)
+func ValidAreaKey(k string) bool {
+	if len(k) < 1 || len(k) > 64 {
+		return false
+	}
+	for _, r := range k {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}

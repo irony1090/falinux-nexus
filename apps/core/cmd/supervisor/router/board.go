@@ -52,6 +52,7 @@ func (r *supervisorRouter) mountBoards(e *echo.Group) {
 	g.DELETE("/:hash", r.deleteBoard)
 	g.POST("/:hash/cards", r.openCard)
 	g.POST("/:hash/cards/move", r.moveCards)
+	g.POST("/:hash/cards/area", r.areaCards)
 
 	c := e.Group("/cards")
 	c.GET("/:id", r.readCard)

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { useNavigate, useParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type SizeTagSpec, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type Cam, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
 import { useStore, useStoreSel } from '../common/util/useStore'
-import type { Card, CardKind } from '../feature/desk/api/desk.api'
+import { heldSize, type Card, type CardKind } from '../feature/desk/api/desk.api'
 import type { CardBodyProps } from '../feature/desk/cardBody'
 import { revealStore } from '../feature/desk/cardActs'
 import { InstancePick } from '../feature/desk/component/InstancePick'
@@ -43,7 +43,7 @@ import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
 import { PILL_BAND } from '../feature/desk/zone/zoneCam'
 import { flingIntoZone } from '../feature/desk/zone/flingZone'
-import { flingIntoSpot, spotAreas } from '../feature/desk/flingSpot'
+import { flingIntoSpot, spotAreas } from '../feature/desk/spotSnap'
 import { SpotAreas } from '../feature/desk/component/SpotAreas'
 import { flingHit, isFling, type FlingArea } from '../feature/desk/fling'
 import { SHARE_AT, shareIn, type Rect } from '../feature/desk/zone/snap'
@@ -173,12 +173,13 @@ function Desk() {
   const items = useMemo<BoardItem[]>(
     () =>
       shown.map((c) => {
-        const to = live.draft?.cards.get(c.id)
-        // 맞춤에서 끌어낸 카드는 끄는 동안 맞추기 전 크기(분할-2(빼면 원래 크기))
-        const pre = live.lifted === c.id && c.snap ? { w: c.snap.preW, h: c.snap.preH } : undefined
+        const to = live.draft?.cards.get(c.id) ?? live.spotDraft?.cards.get(c.id)
+        // 맞춤(구역·위치 영역의 칸)에서 끌어낸 카드는 끄는 동안 맞추기 전 크기(분할-2(빼면 원래 크기))
+        const held = live.lifted === c.id ? heldSize(c) : undefined
+        const pre = held ? { w: held.preW, h: held.preH } : undefined
         return { id: String(c.id), x: c.x, y: c.y, w: c.w, h: c.h, z: c.z, limit: sizeLimit(c.kind), ...(to && { ...to, instant: true }), ...pre }
       }),
-    [shown, live.draft, live.lifted],
+    [shown, live.draft, live.spotDraft, live.lifted],
   )
   // 작업M: 구역 손잡이를 끄는 동안 크기 라벨(카드 크기 조절과 같은 보드 라벨, 구역 색)
   const zr = live.resizing && live.draft?.id === live.resizing.id ? live.draft.rect : undefined
@@ -334,6 +335,7 @@ function Desk() {
   )
 
   const card = (id: string) => desk.cards.get(Number(id))
+  const held = (id: string) => { const c = card(id); return c && heldSize(c) } // 구역·위치 영역의 칸에 놓인 카드
   const onItemsChange = (ps: ItemPatch[]) => {
     // 고른 카드 여러 장을 같이 옮김 = 한 요청(맞춤 없음 S3(같이 옮길 때 맞춤), 전부 되거나 전부 안 됨 Q5(같이 옮기기 실패))
     const moves = ps.flatMap((p) => (p.x !== undefined && p.y !== undefined && p.w === undefined && p.h === undefined ? [{ id: Number(p.id), x: p.x, y: p.y }] : []))
@@ -344,8 +346,8 @@ function Desk() {
     for (const p of ps) {
       const { id, z, ...rect } = p
       const c = card(id)
-      // 맞춘 카드를 끌어내 놓음 = 맞춤이 풀리고 맞추기 전 크기로
-      if (c?.snap && rect.x !== undefined && rect.y !== undefined) void unsnapCard(c.id, rect.x, rect.y)
+      // 맞춘 카드를 끌어내 놓음 = 맞춤이 풀리고 맞추기 전 크기로. 변을 끌어 크기를 바꾼 것(w·h 있음)은 준 크기 그대로(FL-C3)
+      if (c && heldSize(c) && rect.x !== undefined && rect.y !== undefined && rect.w === undefined && rect.h === undefined) void unsnapCard(c.id, rect.x, rect.y)
       else if (Object.keys(rect).length) void moveCard(Number(id), rect)
       else if (z !== undefined) void frontCard(Number(id)) // z는 서버가 매김(맨 앞으로)
     }
@@ -387,7 +389,7 @@ function Desk() {
       notify('구역 밖으로는 주인만 꺼낼 수 있습니다')
       return true // 자리 저장 안 함 = 제자리로
     }
-    if (!done && !card(d.id)?.snap) setLifted(null) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
+    if (!done && !held(d.id)) setLifted(null) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
     return done
   }
   // FL-3(던지기, vault REF-fling.md): 빠르게 놓으면 길에 먼저 닿는 구역·위치 영역 칸, 없으면 카메라 끝. 처리했으면 true(못 하면 그냥 놓기로)
@@ -414,7 +416,7 @@ function Desk() {
     }
     h.fly(d.id) // 놓은 자리 -> 끝까지 날아가 보이게(보드 move.ms 미끄러짐)
     onItemsChange([{ id: d.id, x: hit.x, y: hit.y }]) // 맞춘 카드 = unsnapCard, 아니면 moveCard(그냥 놓기와 같은 길)
-    if (!c.snap) setLifted(null)
+    if (!heldSize(c)) setLifted(null)
     if (!selMode.on && d.id !== sel) onSelect(d.id)
     return true
   }
@@ -435,9 +437,10 @@ function Desk() {
     setOut(null)
     setDragging(id)
     const c = card(id)
-    if (!c?.snap) return
+    const pre = c && heldSize(c)
+    if (!c || !pre) return
     setLifted(c.id)
-    return { w: c.snap.preW, h: c.snap.preH }
+    return { w: pre.preW, h: pre.preH }
   }
 
   // 탁자 바탕을 길게 누르면(마우스는 오른쪽 클릭도) 메뉴: 누른 채 밀어서 고름(그리기-1(바탕 길게 누름 메뉴))
@@ -491,7 +494,7 @@ function Desk() {
         onDoubleTap={onDoubleTap}
         canDrag={(id) => !!card(id) && canOperate(card(id)!)}
         canResize={(id) => !!card(id) && canOperate(card(id)!) && !card(id)!.snap} // 맞춘 카드의 크기 = 경계선 끌기(F5-Q10)
-        grabSlop={(id) => (card(id)?.snap ? SNAP_KEEP : undefined)}
+        grabSlop={(id) => (held(id) ? SNAP_KEEP : undefined)}
         onLift={onLift}
         onDragOver={onDragOver}
         edgeHold={() => !!zoneLiveStore.get().snap}
@@ -524,7 +527,7 @@ function Desk() {
         pressHint={(id) => (id ? undefined : { tap: selMode.on, dbl: false, hold: '탁자' })}
         under={() => (
           <>
-            <SpotAreas board={board} />
+            <SpotAreas />
             <ZoneUnder />
           </>
         )}

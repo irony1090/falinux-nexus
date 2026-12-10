@@ -31,10 +31,11 @@ RETURNING *;
 
 -- name: UpdateCardPlace :one
 -- 자리·크기를 그 값으로 덮어씀(나중에 놓은 쪽이 이김, 구역-Q15(동시에 옮기기)). zone_id = 새 자리가 덮는 구역(호출자가 계산)
--- 맞춤(snap_slot·pre_w·pre_h)도 통째로 덮어쓴다: 안 주면 맞춤이 풀림(S5(서버 보강))
+-- 맞춤(snap_slot·pre_w·pre_h)·영역 기억(area_*)도 통째로 덮어쓴다: 안 주면 풀림(S5(서버 보강) · FL-6a(카드의 영역 기억))
 UPDATE cards
 SET x = sqlc.arg(x), y = sqlc.arg(y), w = sqlc.arg(w), h = sqlc.arg(h), zone_id = sqlc.narg(zone_id),
     snap_slot = sqlc.narg(snap_slot), pre_w = sqlc.narg(pre_w), pre_h = sqlc.narg(pre_h),
+    area_key = sqlc.narg(area_key), area_slot = sqlc.narg(area_slot), area_pre_w = sqlc.narg(area_pre_w), area_pre_h = sqlc.narg(area_pre_h),
     rev = rev + 1, updated_at = NOW()
 WHERE id = sqlc.arg(id)
 RETURNING *;
@@ -168,7 +169,8 @@ ORDER BY c.id;
 -- 카드를 다른 탁자로(부모·구역 없이, 맨 앞). 두 탁자 행을 잠근 뒤에 부를 것
 UPDATE cards
 SET board_id = sqlc.arg(board_id), parent_id = NULL, zone_id = sqlc.narg(zone_id), x = sqlc.arg(x), y = sqlc.arg(y),
-    w = COALESCE(pre_w, w), h = COALESCE(pre_h, h), snap_slot = NULL, pre_w = NULL, pre_h = NULL, -- 맞춤을 풀고 맞추기 전 크기로
+    w = COALESCE(pre_w, area_pre_w, w), h = COALESCE(pre_h, area_pre_h, h), snap_slot = NULL, pre_w = NULL, pre_h = NULL, -- 맞춤을 풀고 맞추기 전 크기로
+    area_key = NULL, area_slot = NULL, area_pre_w = NULL, area_pre_h = NULL,
     z = (SELECT COALESCE(MAX(c.z), 0) + 1 FROM cards c WHERE c.board_id = sqlc.arg(board_id)),
     rev = rev + 1, updated_at = NOW()
 WHERE cards.id = sqlc.arg(id)

@@ -70,6 +70,14 @@ describe('flingHit(닿는 곳)', () => {
   it('뒤에 있는 구역은 안 감', () => {
     expect(hit({ dir: { x: -1, y: 0 }, areas: [zone('z', 400, 100, 200, 200)] })).toMatchObject({ kind: 'edge' })
   })
+  it('FL-B2: 걸쳐만 있는 구역(가운데는 밖) = 가운데가 그쪽으로 갈 때만', () => {
+    const areas = [zone('z', 250, 0, 400, 400)] // 카드 100~300이 구역 왼쪽 벽(250)에 걸침, 가운데 200은 밖
+    expect(hit({ areas, dir: { x: -1, y: 0 } })).toMatchObject({ kind: 'edge' }) // 반대쪽으로 = 지나감
+    expect(hit({ areas, dir: { x: 0, y: 1 } })).toMatchObject({ kind: 'edge' }) // 벽을 따라 = 지나감
+    expect(hit({ areas, dir: { x: 1, y: 0 } })).toEqual({ kind: 'area', id: 'z', areaKind: 'zone', side: 'l', tilt: 0, inside: false }) // 구역 쪽으로 = 넘는 벽
+    expect(hit({ areas, dir: unit(0.1, -0.995) })).toMatchObject({ kind: 'edge' }) // 거의 위로: 가운데가 왼쪽 벽에 닿기 전에 구역 위로 벗어남
+    expect(hit({ areas, dir: unit(0.3, -0.954) })).toMatchObject({ kind: 'area', id: 'z', side: 'l' }) // 비스듬히 위로: 가운데가 왼쪽 벽을 넘어 들어감
+  })
   it('안에서 던짐 = 가운데 점이 든 구역, 쪽 = 방향의 큰 축', () => {
     expect(hit({ dir: unit(0.6, -0.8), areas: [zone('z', 50, 50, 400, 400)] })).toEqual({ kind: 'area', id: 'z', areaKind: 'zone', side: 't', tilt: 1, inside: true })
   })

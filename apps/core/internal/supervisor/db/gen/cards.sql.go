@@ -22,7 +22,7 @@ VALUES (
     $13, $14,
     $15, $16
 )
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type CreateCardParams struct {
@@ -91,6 +91,10 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -106,7 +110,7 @@ VALUES (
     $9::text, $10, $11
 )
 ON CONFLICT (process_uid) DO NOTHING
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type CreateProcCardParams struct {
@@ -166,6 +170,10 @@ func (q *Queries) CreateProcCard(ctx context.Context, arg CreateProcCardParams) 
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -191,7 +199,7 @@ func (q *Queries) DeleteCardHides(ctx context.Context, cardID int64) error {
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
 WHERE id = $1
 `
 
@@ -224,12 +232,16 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
 
 const getCardByProcess = `-- name: GetCardByProcess :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
 WHERE process_uid = $1::text
 `
 
@@ -262,6 +274,10 @@ func (q *Queries) GetCardByProcess(ctx context.Context, processUid string) (Card
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -361,7 +377,7 @@ func (q *Queries) ListCardZones(ctx context.Context, cardIds []int64) ([]int64, 
 
 const listCards = `-- name: ListCards :many
 
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
 WHERE board_id = $1
 ORDER BY id
 `
@@ -403,6 +419,10 @@ func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) 
 			&i.SnapSlot,
 			&i.PreW,
 			&i.PreH,
+			&i.AreaKey,
+			&i.AreaSlot,
+			&i.AreaPreW,
+			&i.AreaPreH,
 		); err != nil {
 			return nil, err
 		}
@@ -504,7 +524,7 @@ func (q *Queries) ListDeviceCardRoots(ctx context.Context, arg ListDeviceCardRoo
 }
 
 const listLiveProcCards = `-- name: ListLiveProcCards :many
-SELECT c.id, c.board_id, c.kind, c.parent_id, c.x, c.y, c.w, c.h, c.z, c.rev, c.zone_id, c.node_id, c.process_uid, c.instance, c.path, c.state, c.created_by, c.created_at, c.updated_at, c.root_node_id, c.root_path, c.name, c.snap_slot, c.pre_w, c.pre_h FROM cards c
+SELECT c.id, c.board_id, c.kind, c.parent_id, c.x, c.y, c.w, c.h, c.z, c.rev, c.zone_id, c.node_id, c.process_uid, c.instance, c.path, c.state, c.created_by, c.created_at, c.updated_at, c.root_node_id, c.root_path, c.name, c.snap_slot, c.pre_w, c.pre_h, c.area_key, c.area_slot, c.area_pre_w, c.area_pre_h FROM cards c
 JOIN processes p ON p.uid = c.process_uid
 WHERE c.board_id = $1 AND p.status IN ('PENDING','PROCESS')
 ORDER BY c.id
@@ -546,6 +566,10 @@ func (q *Queries) ListLiveProcCards(ctx context.Context, boardID int64) ([]Card,
 			&i.SnapSlot,
 			&i.PreW,
 			&i.PreH,
+			&i.AreaKey,
+			&i.AreaSlot,
+			&i.AreaPreW,
+			&i.AreaPreH,
 		); err != nil {
 			return nil, err
 		}
@@ -629,7 +653,7 @@ func (q *Queries) ListViewerCards(ctx context.Context, kinds []string) ([]ListVi
 }
 
 const lockCard = `-- name: LockCard :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
 WHERE id = $1
 FOR UPDATE
 `
@@ -663,6 +687,10 @@ func (q *Queries) LockCard(ctx context.Context, id int64) (Card, error) {
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -682,11 +710,12 @@ func (q *Queries) MaxCardZ(ctx context.Context, boardID int64) (int64, error) {
 const moveCardToBoard = `-- name: MoveCardToBoard :one
 UPDATE cards
 SET board_id = $1, parent_id = NULL, zone_id = $2, x = $3, y = $4,
-    w = COALESCE(pre_w, w), h = COALESCE(pre_h, h), snap_slot = NULL, pre_w = NULL, pre_h = NULL, -- 맞춤을 풀고 맞추기 전 크기로
+    w = COALESCE(pre_w, area_pre_w, w), h = COALESCE(pre_h, area_pre_h, h), snap_slot = NULL, pre_w = NULL, pre_h = NULL, -- 맞춤을 풀고 맞추기 전 크기로
+    area_key = NULL, area_slot = NULL, area_pre_w = NULL, area_pre_h = NULL,
     z = (SELECT COALESCE(MAX(c.z), 0) + 1 FROM cards c WHERE c.board_id = $1),
     rev = rev + 1, updated_at = NOW()
 WHERE cards.id = $5
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type MoveCardToBoardParams struct {
@@ -733,6 +762,10 @@ func (q *Queries) MoveCardToBoard(ctx context.Context, arg MoveCardToBoardParams
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -795,7 +828,7 @@ UPDATE cards
 SET z = (SELECT COALESCE(MAX(c.z), 0) + 1 FROM cards c WHERE c.board_id = cards.board_id),
     rev = rev + 1, updated_at = NOW()
 WHERE cards.id = $1
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 // 맨 앞으로. 탁자 행을 잠근 뒤에 부를 것
@@ -828,6 +861,10 @@ func (q *Queries) RaiseCard(ctx context.Context, id int64) (Card, error) {
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -869,7 +906,7 @@ const setCardDevInfo = `-- name: SetCardDevInfo :one
 UPDATE cards
 SET kind = 'devinfo', instance = $1::text, state = '{}', rev = rev + 1, updated_at = NOW()
 WHERE id = $2 AND kind = 'devnew'
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type SetCardDevInfoParams struct {
@@ -907,6 +944,10 @@ func (q *Queries) SetCardDevInfo(ctx context.Context, arg SetCardDevInfoParams) 
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -914,7 +955,7 @@ func (q *Queries) SetCardDevInfo(ctx context.Context, arg SetCardDevInfoParams) 
 const setCardName = `-- name: SetCardName :one
 UPDATE cards SET name = $1, rev = rev + 1, updated_at = NOW()
 WHERE id = $2
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type SetCardNameParams struct {
@@ -952,6 +993,10 @@ func (q *Queries) SetCardName(ctx context.Context, arg SetCardNameParams) (Card,
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -960,7 +1005,7 @@ const setCardZone = `-- name: SetCardZone :one
 UPDATE cards
 SET zone_id = $1, snap_slot = NULL, pre_w = NULL, pre_h = NULL, rev = rev + 1, updated_at = NOW()
 WHERE id = $2
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type SetCardZoneParams struct {
@@ -998,6 +1043,10 @@ func (q *Queries) SetCardZone(ctx context.Context, arg SetCardZoneParams) (Card,
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -1006,7 +1055,7 @@ const shiftZoneCards = `-- name: ShiftZoneCards :many
 UPDATE cards
 SET x = x + $1::int, y = y + $2::int, rev = rev + 1, updated_at = NOW()
 WHERE zone_id = $3::bigint
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type ShiftZoneCardsParams struct {
@@ -1051,6 +1100,10 @@ func (q *Queries) ShiftZoneCards(ctx context.Context, arg ShiftZoneCardsParams) 
 			&i.SnapSlot,
 			&i.PreW,
 			&i.PreH,
+			&i.AreaKey,
+			&i.AreaSlot,
+			&i.AreaPreW,
+			&i.AreaPreH,
 		); err != nil {
 			return nil, err
 		}
@@ -1085,7 +1138,7 @@ UPDATE cards
 SET node_id = $1, path = $2, root_node_id = $3, root_path = $4,
     state = $5, rev = rev + 1, updated_at = NOW()
 WHERE id = $6
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type UpdateCardNavParams struct {
@@ -1134,6 +1187,10 @@ func (q *Queries) UpdateCardNav(ctx context.Context, arg UpdateCardNavParams) (C
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }
@@ -1142,9 +1199,10 @@ const updateCardPlace = `-- name: UpdateCardPlace :one
 UPDATE cards
 SET x = $1, y = $2, w = $3, h = $4, zone_id = $5,
     snap_slot = $6, pre_w = $7, pre_h = $8,
+    area_key = $9, area_slot = $10, area_pre_w = $11, area_pre_h = $12,
     rev = rev + 1, updated_at = NOW()
-WHERE id = $9
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h
+WHERE id = $13
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
 `
 
 type UpdateCardPlaceParams struct {
@@ -1156,11 +1214,15 @@ type UpdateCardPlaceParams struct {
 	SnapSlot pgtype.Text
 	PreW     pgtype.Int4
 	PreH     pgtype.Int4
+	AreaKey  pgtype.Text
+	AreaSlot pgtype.Text
+	AreaPreW pgtype.Int4
+	AreaPreH pgtype.Int4
 	ID       int64
 }
 
 // 자리·크기를 그 값으로 덮어씀(나중에 놓은 쪽이 이김, 구역-Q15(동시에 옮기기)). zone_id = 새 자리가 덮는 구역(호출자가 계산)
-// 맞춤(snap_slot·pre_w·pre_h)도 통째로 덮어쓴다: 안 주면 맞춤이 풀림(S5(서버 보강))
+// 맞춤(snap_slot·pre_w·pre_h)·영역 기억(area_*)도 통째로 덮어쓴다: 안 주면 풀림(S5(서버 보강) · FL-6a(카드의 영역 기억))
 func (q *Queries) UpdateCardPlace(ctx context.Context, arg UpdateCardPlaceParams) (Card, error) {
 	row := q.db.QueryRow(ctx, updateCardPlace,
 		arg.X,
@@ -1171,6 +1233,10 @@ func (q *Queries) UpdateCardPlace(ctx context.Context, arg UpdateCardPlaceParams
 		arg.SnapSlot,
 		arg.PreW,
 		arg.PreH,
+		arg.AreaKey,
+		arg.AreaSlot,
+		arg.AreaPreW,
+		arg.AreaPreH,
 		arg.ID,
 	)
 	var i Card
@@ -1200,6 +1266,10 @@ func (q *Queries) UpdateCardPlace(ctx context.Context, arg UpdateCardPlaceParams
 		&i.SnapSlot,
 		&i.PreW,
 		&i.PreH,
+		&i.AreaKey,
+		&i.AreaSlot,
+		&i.AreaPreW,
+		&i.AreaPreH,
 	)
 	return i, err
 }

@@ -143,7 +143,8 @@ export async function moveCards(moves: readonly { id: number; x: number; y: numb
   const next = new Map(cards)
   for (const m of moves) {
     const c = next.get(m.id)
-    if (c) next.set(m.id, c.snap ? { ...c, x: m.x, y: m.y, w: c.snap.preW, h: c.snap.preH, snap: null } : { ...c, x: m.x, y: m.y })
+    const pre = c && api.heldSize(c)
+    if (c) next.set(m.id, pre ? { ...c, x: m.x, y: m.y, w: pre.preW, h: pre.preH, snap: null, area: null } : { ...c, x: m.x, y: m.y })
   }
   patch({ cards: next })
   try {

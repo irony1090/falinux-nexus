@@ -2,14 +2,14 @@
 # supervisor 구역·방문자·판정(S3) 확인 — 약속 문서(obsidian-vault/REF-react-rework-s3.md)대로 도는지, 막혀야 할 것이 막히는지(새는 곳이 없는지).
 # 임시 DB·supervisor 5051(·시험용 worker)을 직접 띄워 항목별 PASS/FAIL을 낸다
 # 실행: python3 scripts/check/supervisor/zones.py   (필요: docker postgres15, python websockets, go)
-# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,swap,fling,race,device,proc(골라 실행)
-#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move · swap / worker가 필요한 묶음 = device · proc · fling(터미널 항목),
+# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,swap,fling,area,race,device,proc(골라 실행)
+#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move · swap / worker가 필요한 묶음 = device · proc · fling·area(터미널 항목),
 #          그리고 perm(실행·종료 줄)·race(사람 빼기 대 실행)는 그 항목을 만날 때만 worker를 띄움(go build ./cmd/worker + 시험용 worker 한 개)
 #          SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀 — 변이 빌드로 시험이 결함을 잡는지 볼 때도 씀) KEEP=1(작업 폴더 남김) RACE_ROUNDS=20(동시 묶음 반복 수)
-# 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속" · fling 묶음 = REF-fling.md). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
+# 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속" · fling 묶음 = REF-fling.md · area 묶음 = REF-fling-area.md "API"). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
 # 문서에 없는 동작은 "(약속 밖)" 표시 + 끝의 NOTE로 따로 모은다. 막혀야 할 것이 되면 항목 이름에 [새는 곳]을 붙여 실패로 센다
 # 계정: A = 탁자 주인 · B = 구역의 보기(10) · C = 조작(20) · D = 편집(30) · X = 어느 구역에도 없는 사람
-import base64, http.cookiejar, itertools, json, math, os, random, re, shutil, signal, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.parse, urllib.request
+import base64, contextlib, http.cookiejar, itertools, json, math, os, random, re, shutil, signal, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -4737,7 +4737,7 @@ def fling_race():
 
 
 def fling_migration():
-    # 00010 Down 한 단계 -> up. 서버가 쓰는 임시 DB는 두고 복사본에서만
+    # 00010까지 Down(00011도 같이) -> up. 서버가 쓰는 임시 DB는 두고 복사본에서만
     goose = shutil.which("goose") or os.path.expanduser("~/go/bin/goose")
     if not os.access(goose, os.X_OK):
         return skip("마이그레이션 00010 down·up", "goose 실행 파일 없음")
@@ -4760,20 +4760,20 @@ def fling_migration():
         assert r.returncode == 0, ("DB 복사", r.stderr[-400:])
         cfg = {k: v.strip().strip('"') for k, v in (l.split("=", 1) for l in (CORE / "cmd/supervisor/dev.env").read_text().splitlines() if l.startswith("DB_"))}
         env = {**os.environ, "GOOSE_DRIVER": "postgres", "GOOSE_DBSTRING": f"host={cfg['DB_HOST']} port={cfg['DB_PORT']} user={cfg['DB_USER']} password={cfg['DB_PASS']} dbname={mig} sslmode=disable"}
-        run = lambda cmd: subprocess.run([goose, "-dir", str(CORE / "internal/supervisor/db/migrations"), cmd], env=env, capture_output=True, text=True, timeout=60)
+        run = lambda *cmd: subprocess.run([goose, "-dir", str(CORE / "internal/supervisor/db/migrations"), *cmd], env=env, capture_output=True, text=True, timeout=60)
         q_ = lambda sql: psql(sql, mig)
         ver = lambda: q_("SELECT max(version_id) FROM goose_db_version WHERE is_applied")
         one = lambda cid: q_(f"SELECT COALESCE(snap_slot,''), COALESCE(pre_w::text,''), COALESCE(pre_h::text,''), w, h FROM cards WHERE id = {cid}")
         cols = lambda: q_("SELECT count(*) FROM information_schema.columns WHERE table_name = 'zones' AND column_name IN ('split_dir','split_y','split_xt','split_xb')")
-        assert ver() == "10" and cols() == "4", ("전제", ver(), cols())
-        r = run("down")
-        chk("마이그레이션 down 한 단계 = 성공 · 버전 9 · 새 칸 넷 없음", r.returncode == 0 and ver() == "9" and cols() == "0", (r.returncode, r.stderr[-300:], ver(), cols()))
+        assert ver() == "11" and cols() == "4", ("전제", ver(), cols())
+        r = run("down-to", "9")
+        chk("마이그레이션 00010까지 down = 성공 · 버전 9 · 새 칸 넷 없음", r.returncode == 0 and ver() == "9" and cols() == "0", (r.returncode, r.stderr[-300:], ver(), cols()))
         chk("  t·b로 맞춘 카드 = 맞춤 풀림 · 맞추기 전 크기", one(a) == "|||320|210" and one(b) == "|||330|220", (one(a), one(b)))
         chk("  다른 칸(tl·br·row의 tr)은 맞춤 그대로", one(ids[1]).startswith("tl|") and one(ids[2]).startswith("br|") and one(q).startswith("tr|"), (one(ids[1]), one(ids[2]), one(q), keep))
         bad = subprocess.run(["docker", "exec", "postgres15", "psql", "-U", "irony", "-d", mig, "-c", f"UPDATE cards SET snap_slot = 't', pre_w = 1, pre_h = 1 WHERE id = {a}"], capture_output=True, text=True)
         chk("  옛 제약: snap_slot 't'는 거절", bad.returncode != 0, bad.stdout + bad.stderr)
         r = run("up")
-        chk("  다시 up = 성공 · 버전 10 · 구역은 col·0.5", r.returncode == 0 and ver() == "10" and q_("SELECT DISTINCT split_dir, split_y, split_xt, split_xb FROM zones") == "col|0.5|0.5|0.5", (r.returncode, r.stderr[-300:], ver()))
+        chk("  다시 up = 성공 · 버전 11 · 구역은 col·0.5", r.returncode == 0 and ver() == "11" and q_("SELECT DISTINCT split_dir, split_y, split_xt, split_xb FROM zones") == "col|0.5|0.5|0.5", (r.returncode, r.stderr[-300:], ver()))
         note("마이그레이션 down+up 뒤 row 구역이던 구역은 col이 되고, 남은 네 귀 카드의 저장 자리는 row 식 그대로(다음 구역 변경 때 맞춰짐 — 파일 주석과 같음)")
     finally:
         psql(f"DROP DATABASE IF EXISTS {mig} WITH (FORCE)", "workspace")
@@ -4816,6 +4816,658 @@ def fling_proc():
     A.call("POST", f"/processes/kill/{uid}", {"force": True}, tab=E.T["A"].tab_id)
 
 
+# ============================================================ 위치 영역(FL-6a(카드의 영역 기억)) — POST /boards/:hash/cards/area
+# 기준 = REF-fling-area.md "API". 영역은 브라우저에만 있으므로 key·자리·크기는 시험이 아무 값이나 준다
+def areac(h, items=(), free=(), key="spotA", front=None, c=None, tab=""):
+    body = {"items": list(items), "free": list(free)}
+    if key is not None:
+        body["key"] = key
+    if front is not None:
+        body["front"] = front
+    return (c or E.A).call("POST", f"/boards/{h}/cards/area", body, tab=tab)
+
+
+def ai(cid, x, y, w, hh, slot="l"):
+    return {"id": cid, "x": x, "y": y, "w": w, "h": hh, "slot": slot}
+
+
+def af(cid, x=None, y=None):
+    return {"id": cid} if x is None else {"id": cid, "x": x, "y": y}
+
+
+def must_area(h, items=(), free=(), **kw):
+    s, b = areac(h, items, free, **kw)
+    assert ok(s), ("영역 요청 실패", items, free, kw, s, b)
+    return b["cards"]
+
+
+def area_of(c):
+    a = D(c).get("area")
+    return None if a is None else (a.get("key"), a.get("slot"), a.get("preW"), a.get("preH"))
+
+
+def db_area(cid):
+    return psql(f"SELECT COALESCE(area_key,''), COALESCE(area_slot,''), COALESCE(area_pre_w::text,''), COALESCE(area_pre_h::text,'') FROM cards WHERE id = {cid}")
+
+
+def astate(h):
+    # state(h) + 영역 기억·z
+    cards, zones = state(h)
+    return {c["id"]: (cards[c["id"]], area_of(c), c["z"]) for c in board_of(E.A, h)["cards"]}, zones
+
+
+def adeny(label, want, h, act, extra=False):
+    before = astate(h)
+    s, b = act()
+    after = astate(h)
+    tag = "[새는 곳] " if want in (401, 403, 404) and ok(s) else ""
+    chk(f"{tag}{label} = {want} · 카드·구역·영역 기억 그대로", s == want and after == before, (s, b, diff(before, after)), extra=extra)
+
+
+def area_problems(h):
+    n = psql(f"SELECT count(*) FROM cards c JOIN boards b ON b.id = c.board_id WHERE b.hash = '{h}' AND (num_nonnulls(c.area_key, c.area_slot, c.area_pre_w, c.area_pre_h) NOT IN (0, 4) OR (c.area_key IS NOT NULL AND c.snap_slot IS NOT NULL))")
+    bad = [] if n == "0" else [("DB의 영역 기억이 어긋난 행(넷이 같이 안 참 또는 snap과 같이 참)", n)]
+    for c in board_of(E.A, h)["cards"]:
+        if "area" not in c:
+            bad.append((c["id"], "area 키 없음"))
+        elif c["area"] and c["snap"]:
+            bad.append((c["id"], "area·snap 같이 참", c["area"], c["snap"]))
+    return bad
+
+
+def area_inv(h, label):
+    bad = area_problems(h) + snap_problems(h)
+    zbad, over, n = inv_bad(h)
+    chk(f"불변식 [{label}]: 카드 {n}장 — area 넷이 같이 차고 빔 · snap과 같이 안 참 · 맞춘 카드 = 식 · zoneId = 계산한 값", not bad and not zbad and not over, f"{bad[:3]} zoneId {zbad[:3]} 겹침 {over[:3]}")
+
+
+def area_place():
+    A = E.A
+    h = new_board(A, "area-place")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 100, 6000, 300, 200)
+    before = card(a)
+    s, r = areac(h, [ai(a, 5000, 6000, 640, 480, "r")])
+    got, rc = card(a), D(r).get("cards") or []
+    chk("주인이 items로 놓음 = 200 · x·y·w·h = 준 값 · area = {key, slot, preW·preH = 놓기 직전 크기} · snap null",
+        s == 200 and rect(got) == (5000, 6000, 640, 480) and area_of(got) == ("spotA", "r", 300, 200) and got["snap"] is None, (s, r, rect(got), area_of(got), got["snap"]))
+    chk("DB의 area 네 칸이 같이 참", db_area(a) == "spotA|r|300|200", db_area(a))
+    keys = ("zoneId", "rev", "z", "snap", "area")
+    chk("응답 cards = 저장된 값(자리·크기·area·snap·zoneId·rev·z) · level 40 · 키 = GET /cards/:id와 같음",
+        len(rc) == 1 and set(rc[0]) == set(got) and rect(rc[0]) == rect(got) and all(rc[0][k] == got[k] for k in keys) and rc[0]["level"] == 40, (rc, got))
+    chk("rev +1 · 구역 밖이면 zoneId null · front를 안 주면 z 그대로", got["rev"] == before["rev"] + 1 and got["zoneId"] is None and got["z"] == before["z"], (before, got))
+    for label, rc_, want in (("구역 안", (2100, 2100, 600, 400), z.id), ("정확히 절반", (1700, 2100, 600, 400), z.id), ("절반 바로 밑", (1699, 2100, 600, 400), None)):
+        must_area(h, [ai(a, *rc_)])
+        g = card(a)
+        chk(f"zoneId = 그 자리가 덮는 구역(50% 규칙) — {label}", g["zoneId"] == want and rect(g) == rc_ and area_of(g) == ("spotA", "l", 300, 200), (g["zoneId"], rect(g), area_of(g)))
+    for label, send, want in (("폴더 최소보다 작게", (50, 40), (240, 160)), ("0", (0, 0), (240, 160)), ("음수", (-100, -100), (240, 160)), ("4000 넘게", (5000, 9000), (4000, 4000))):
+        s, r = areac(h, [ai(a, 100, 7000, *send, "full")])
+        chk(f"크기를 {label}({send[0]}x{send[1]}) 줌 = 200 · {want[0]}x{want[1]}로 맞춰짐", s == 200 and rect(card(a))[2:] == want, (s, r, rect(card(a))))
+    im = put(h, 100, 9000, 200, 150, kind="image")
+    s, r = areac(h, [ai(im, 600, 9000, 10, 10, "tl")])
+    chk("이미지 카드는 최소 160x120으로 맞춰짐 · pre = 200x150", s == 200 and rect(card(im)) == (600, 9000, 160, 120) and area_of(card(im)) == ("spotA", "tl", 200, 150), (s, r))
+    bad = []
+    for slot in sorted(set(SLOTS) | set(SLOTS_ROW)):
+        s, r = areac(h, [ai(a, 3000, 7000, 400, 300, slot)])
+        if s != 200 or area_of(card(a)) != ("spotA", slot, 300, 200):
+            bad.append((slot, s, r))
+    chk("칸 9가지(l·r·t·b·full·tl·tr·bl·br) 모두 받아 그대로 기억", not bad, bad[:3])
+    s, r = areac(h, [ai(a, -1000000, 1000000, 400, 300)])
+    chk("자리 범위 끝(±1,000,000) = 200", s == 200 and pos(card(a)) == (-1000000, 1000000), (s, r), extra=True)
+    must_area(h, [ai(a, 3000, 7000, 400, 300)])
+    area_inv(h, "영역에 놓은 뒤")
+
+
+def area_pre():
+    A = E.A
+    h = new_board(A, "area-pre")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    a = put(h, 100, 6000, 320, 210)
+    must_area(h, [ai(a, 5000, 6000, 640, 480, "l")])
+    must_area(h, [ai(a, 5650, 6000, 640, 480, "r")])
+    chk("영역 칸 -> 다른 칸(items 다시): preW·preH = 처음 것(320x210)", area_of(card(a)) == ("spotA", "r", 320, 210), area_of(card(a)))
+    must_area(h, [ai(a, 100, 100, 700, 500, "tl")], key="spotB")
+    chk("다른 영역(key)의 칸으로: pre = 처음 것 · key는 새 것", area_of(card(a)) == ("spotB", "tl", 320, 210), area_of(card(a)))
+    r0 = card(a)
+    s, r = areac(h, [ai(a, 100, 100, 700, 500, "tl")], key="spotB")
+    chk("같은 key·칸·자리·크기로 다시 = 200 · rev 그대로 · 응답에는 그 카드", s == 200 and card(a)["rev"] == r0["rev"] and [c["id"] for c in D(r).get("cards") or []] == [a], (s, r, r0["rev"]))
+    s, r = areac(h, [ai(a, 100, 100, 700, 500, "bl")], key="spotB")
+    chk("자리 같고 칸만 다름 = 칸이 바뀜 · rev +1", s == 200 and area_of(card(a)) == ("spotB", "bl", 320, 210) and card(a)["rev"] == r0["rev"] + 1, (area_of(card(a)), card(a)["rev"]))
+    s, r = areac(h, [ai(a, 100, 100, 700, 500, "bl")], key="spotC")
+    chk("자리·칸 같고 key만 다름 = key가 바뀜", s == 200 and area_of(card(a)) == ("spotC", "bl", 320, 210), area_of(card(a)))
+
+    b = put(h, 2100, 2100, 330, 220)
+    c2 = put(h, 2500, 2100, 340, 230)
+    must_snap(b, z.id, "l")
+    must_snap(c2, z.id, "r")
+    other = (rect(card(c2)), snap_of(card(c2)), card(c2)["rev"])
+    s, r = areac(h, [ai(b, 5000, 100, 600, 400, "l")])
+    g = card(b)
+    chk("구역에 맞춘 카드를 items로 놓음 = snap 풀림 · pre = 구역 맞춤의 pre(330x220) · 자리 = 준 값",
+        s == 200 and g["snap"] is None and db_snap(b) == "||" and area_of(g) == ("spotA", "l", 330, 220) and rect(g) == (5000, 100, 600, 400) and g["zoneId"] is None, (s, r, g))
+    chk("  그 구역의 다른 맞춘 카드(c2)는 그대로", (rect(card(c2)), snap_of(card(c2)), card(c2)["rev"]) == other, (rect(card(c2)), snap_of(card(c2))))
+    d = put(h, 2100, 2500, 300, 200)
+    must_snap(d, z.id, "bl")
+    s, r = areac(h, [ai(d, 2200, 2200, 400, 300, "full")])
+    g = card(d)
+    chk("맞춘 카드를 같은 구역 위의 영역 자리로 = snap 풀림 · zoneId = 구역 · pre = 구역의 pre(300x200)",
+        s == 200 and g["snap"] is None and g["zoneId"] == z.id and rect(g) == (2200, 2200, 400, 300) and area_of(g) == ("spotA", "full", 300, 200), (s, r, g))
+    area_inv(h, "놓기 전 크기 시험 뒤")
+
+
+def area_free():
+    A = E.A
+    h = new_board(A, "area-free")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 100, 6000, 320, 210)
+    b = put(h, 600, 6000, 330, 220)
+    n = put(h, 1100, 6000, 340, 230)
+    must_area(h, [ai(a, 5000, 6000, 640, 480), ai(b, 5700, 6000, 640, 480, "r")])
+    rev = card(a)["rev"]
+    s, r = areac(h, free=[af(a)])
+    g = card(a)
+    chk("free(x·y 없음) = 제자리에서 놓기 전 크기(320x210) · area null · DB 비움 · rev +1",
+        s == 200 and rect(g) == (5000, 6000, 320, 210) and area_of(g) is None and db_area(a) == "|||" and g["rev"] == rev + 1, (s, r, rect(g), area_of(g)))
+    s, r = areac(h, free=[af(b, 123, 457)])
+    chk("free(x·y) = 그 자리(격자에 안 맞춤) · 놓기 전 크기 · area null", s == 200 and rect(card(b)) == (123, 457, 330, 220) and area_of(card(b)) is None, (s, r, rect(card(b))))
+    before = card(n)
+    s, r = areac(h, free=[af(n)])
+    chk("기억 없는 카드를 free = 200 · 그대로(rev·자리·크기·z)", s == 200 and (rect(card(n)), card(n)["rev"], card(n)["z"]) == (rect(before), before["rev"], before["z"]), (s, r, card(n)))
+    s, r = areac(h, free=[af(n, 5000, 5000)])
+    chk("기억 없는 카드를 free(x·y) = 그대로(옮기지 않음)", s == 200 and (rect(card(n)), card(n)["rev"]) == (rect(before), before["rev"]), (s, r, rect(card(n))))
+    must_area(h, [ai(a, 5000, 6000, 640, 480)])
+    s, r = areac(h, free=[af(a)], key="spotZ")
+    chk("free는 요청 key가 카드의 key와 달라도 뺌", s == 200 and area_of(card(a)) is None, (s, r, area_of(card(a))), extra=True)
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    s, r = areac(h, free=[af(a, 100, 100)])
+    chk("free로 구역 밖으로 = zoneId null · 놓기 전 크기", s == 200 and card(a)["zoneId"] is None and rect(card(a)) == (100, 100, 320, 210), (s, card(a)))
+    must_area(h, [ai(a, 100, 100, 600, 400)])
+    s, r = areac(h, free=[af(a, 2100, 2100)])
+    chk("free로 구역 안으로 = zoneId 구역", s == 200 and card(a)["zoneId"] == z.id and rect(card(a)) == (2100, 2100, 320, 210), (s, card(a)))
+    must_area(h, [ai(a, 5000, 6000, 640, 480)])
+    s, r = (A.call("POST", f"/boards/{h}/cards/area", {"key": "spotA", "free": [{"id": a, "x": 7000}]}))
+    chk("free에 x만 줌(y 없음) = 제자리에서 풀림(x 무시)", s == 200 and rect(card(a)) == (5000, 6000, 320, 210) and area_of(card(a)) is None, (s, r, rect(card(a))), extra=True)
+    patchc(a, w=900, h=700)
+    must_area(h, [ai(a, 5000, 6000, 300, 200)])
+    areac(h, free=[af(a)])
+    chk("놓기 전 크기가 칸보다 커도(900x700) free = 그 크기", rect(card(a)) == (5000, 6000, 900, 700), rect(card(a)))
+    area_inv(h, "빼기 뒤")
+
+
+def area_release():
+    A = E.A
+    h = new_board(A, "area-rel")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    a = put(h, 100, 6000, 320, 210)
+
+    def reset():
+        must_area(h, [ai(a, 100, 6000, 320, 210)])  # 지금 크기 = pre가 되게
+        patchc(a, x=100, y=6000, w=320, h=210)
+        areac(h, free=[af(a)])
+        patchc(a, x=100, y=6000, w=320, h=210)
+        must_area(h, [ai(a, 5000, 6000, 640, 480)])
+        assert area_of(card(a)) == ("spotA", "l", 320, 210) and rect(card(a)) == (5000, 6000, 640, 480), ("전제", card(a))
+
+    for label, body, want in (
+        ("PATCH {x, y}", dict(x=5100, y=6100), (5100, 6100, 320, 210)),
+        ("PATCH {x}만", dict(x=5100), (5100, 6000, 320, 210)),
+        ("PATCH {y}만", dict(y=6100), (5000, 6100, 320, 210)),
+        ("PATCH {w, h}", dict(w=500, h=400), (5000, 6000, 500, 400)),
+        ("PATCH {w}만", dict(w=500), (5000, 6000, 500, 480)),
+        ("PATCH {x, y, w, h}", dict(x=5100, y=6100, w=500, h=400), (5100, 6100, 500, 400)),
+        ("PATCH {x, y, w, h}에서 크기는 지금 값(자리만 다름)", dict(x=5100, y=6100, w=640, h=480), (5100, 6100, 640, 480)),
+    ):
+        reset()
+        s, r = patchc(a, **body)
+        g = card(a)
+        chk(f"{label} = {'x'.join(map(str, want[2:]))} · area null · DB 비움 · 응답 = 저장",
+            s == 200 and rect(g) == want and area_of(g) is None and db_area(a) == "|||" and rect(r) == want and D(r).get("area") is None, (s, rect(g), area_of(g)))
+
+    for label, body in (("지금과 같은 x·y", dict(x=5000, y=6000)), ("지금과 같은 w·h", dict(w=640, h=480)), ("넷 다 지금 값", dict(x=5000, y=6000, w=640, h=480)),
+                        ("빈 몸", {}), ("{front: true}만(이미 맨 앞)", dict(front=True))):
+        reset()
+        patchc(a, front=True)
+        before = card(a)
+        s, r = patchc(a, **body)
+        g = card(a)
+        chk(f"PATCH {label} = 그대로(area 유지 · 자리·크기·rev 같음)", s == 200 and area_of(g) == ("spotA", "l", 320, 210) and rect(g) == rect(before) and g["rev"] == before["rev"], (s, rect(g), area_of(g), g["rev"], before["rev"]))
+    reset()
+    over = put(h, 5000, 6000, 300, 200)
+    before = card(a)
+    s, r = patchc(a, front=True)
+    g = card(a)
+    chk("PATCH {front: true}(맨 앞 아님) = z만 올라감 · area 유지", s == 200 and g["z"] > card(over)["z"] and g["z"] > before["z"] and area_of(g) == ("spotA", "l", 320, 210) and rect(g) == rect(before), (before["z"], g["z"], area_of(g)))
+    reset()
+    s, r = A.call("PUT", f"/cards/{a}/name", {"name": "영역 카드"})
+    chk("카드 이름 바꾸기 = area 유지", s == 200 and area_of(card(a)) == ("spotA", "l", 320, 210), (s, area_of(card(a))), extra=True)
+
+    reset()
+    s, r = movec(h, [mv(a, 5200, 6200)])
+    g = card(a)
+    rc = (D(r).get("cards") or [{}])[0]
+    chk("POST /cards/move(새 자리) = 놓기 전 크기 · area null · 응답 = 저장", s == 200 and rect(g) == (5200, 6200, 320, 210) and area_of(g) is None and db_area(a) == "|||" and rect(rc) == rect(g) and rc.get("area") is None, (s, r))
+    reset()
+    before = card(a)
+    s, r = movec(h, [mv(a, 5000, 6000)])
+    g = card(a)
+    chk("POST /cards/move(같은 자리) = area 유지 · 크기·rev 같음", s == 200 and area_of(g) == ("spotA", "l", 320, 210) and rect(g) == rect(before) and g["rev"] == before["rev"], (s, g))
+    b = put(h, 600, 7000, 330, 220)
+    c2 = put(h, 1100, 7000, 340, 230)
+    d = put(h, 2100, 2100, 350, 240)
+    must_snap(d, z.id, "l")
+    must_area(h, [ai(b, 6000, 7000, 500, 500, "r")])
+    reset()
+    s, r = movec(h, [mv(a, 5300, 6300), mv(b, 6300, 7300), mv(c2, 1200, 7100), mv(d, card(d)["x"] + 16, card(d)["y"])])
+    chk("여러 장 /cards/move: 영역 두 장 = 각자 놓기 전 크기 · 일반 카드 크기 그대로 · 맞춘 카드 = 맞추기 전 크기 · 모두 area·snap null",
+        s == 200 and rect(card(a))[2:] == (320, 210) and rect(card(b))[2:] == (330, 220) and rect(card(c2))[2:] == (340, 230) and rect(card(d))[2:] == (350, 240)
+        and all(area_of(card(i)) is None and card(i)["snap"] is None for i in (a, b, c2, d)), (s, [rect(card(i)) for i in (a, b, c2, d)]))
+    patchc(a, w=500, h=400)
+    must_area(h, [ai(a, 5000, 6000, 640, 480)])
+    chk("풀린 뒤 다시 놓으면 pre = 풀린 뒤의 크기(500x400)", area_of(card(a)) == ("spotA", "l", 500, 400), area_of(card(a)))
+    area_inv(h, "영역 표시 없이 옮긴 뒤")
+
+
+def area_to_zone():
+    A, C = E.A, U("C")
+    h = new_board(A, "area-zone")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 100, 6000, 320, 210)
+
+    def reset(rc=(5000, 6000, 640, 480)):
+        areac(h, free=[af(a)])
+        patchc(a, x=100, y=6000, w=320, h=210)
+        must_area(h, [ai(a, *rc)])
+        assert area_of(card(a)) == ("spotA", "l", 320, 210), ("전제", card(a))
+
+    for label, who, act, slot in (
+        ("PATCH snap(주인)", A, lambda: snapc(a, z.id, "r"), "r"),
+        ("POST fling(주인)", A, lambda: flingc(a, z.id, "l"), "l"),
+    ):
+        reset()
+        s, r = act()
+        g = card(a)
+        chk(f"영역 카드를 {label} = snap.preW·preH = 영역의 놓기 전 크기(320x210) · area null · DB 비움",
+            s == 200 and snap_of(g) == (slot, 320, 210) and area_of(g) is None and db_area(a) == "|||" and rect(g) == slot_rect(getz(h, z.id), slot), (s, r, snap_of(g), area_of(g), db_area(a)))
+        s, r = patchc(a, x=100, y=6000)
+        chk(f"  거기서 끌어내면 처음 크기(320x210)", rect(card(a)) == (100, 6000, 320, 210), rect(card(a)))
+    # 구역 안 영역 카드 -> 방문자의 맞춤·던지기
+    for label, act, slot in (("PATCH snap(방문자 C)", lambda: snapc(a, z.id, "r", c=C), "r"), ("POST fling(방문자 C)", lambda: flingc(a, z.id, "l", c=C), "l")):
+        patchc(a, x=100, y=6000)
+        reset((2100, 2100, 600, 400))
+        s, r = act()
+        g = card(a)
+        chk(f"구역 안 영역 카드를 {label} = snap pre = 320x210 · area null", s == 200 and snap_of(g) == (slot, 320, 210) and area_of(g) is None, (s, r, snap_of(g), area_of(g)))
+    area_inv(h, "구역으로 간 뒤")
+
+    h2 = new_board(A, "area-zone-swap")
+    z2 = mkzone(h2, 2000, 2000, 1200, 900)
+    p = put(h2, 100, 5000, 320, 200)
+    q = put(h2, 600, 5000, 330, 220)
+    must_snap(p, z2.id, "tr")
+    must_snap(q, z2.id, "br")
+    t = put(h2, 100, 8000, 340, 230)
+    must_area(h2, [ai(t, 5000, 6000, 640, 480)])
+    s, r = flingc(t, z2.id, "r", -1)
+    g, o = card(t), card(p)
+    chk("영역 카드를 던져 맞바꿈: 던진 카드 = tr · snap pre = 영역의 놓기 전 크기(340x230) · area null",
+        s == 200 and snap_of(g) == ("tr", 340, 230) and area_of(g) is None, (s, r, snap_of(g), area_of(g)))
+    chk("  밀려난 카드 = 던진 카드가 있던 자리 + 자기 맞추기 전 크기(320x200) · snap·area 없음", rect(o) == (5000, 6000, 320, 200) and o["snap"] is None and area_of(o) is None, (rect(o), o["snap"], area_of(o)))
+    area_inv(h2, "던져 맞바꿈 뒤")
+
+
+def area_multi():
+    A = E.A
+    h = new_board(A, "area-multi")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    mkzone(h, 5000, 2000, 1200, 900, [("D", 20)])
+    ids = [put(h, 100 + 400 * i, 6000, 300, 200) for i in range(5)]
+    a, b, c3, d, e = ids
+    must_area(h, [ai(d, 7000, 100, 400, 300)])
+    tab = {k: view_tab(U(k), h) for k in "ABCDX"}
+
+    res, got = sig_check("items 셋 + free + front를 한 번에", lambda: areac(h, [ai(c3, 5100, 2100, 600, 400), ai(b, 7000, 6000, 640, 480), ai(a, 2100, 2100, 600, 400)], [af(d)], front=a, tab="area-A"), tab, h, cards="ABCD")
+    chk("  200 · 응답 cards = 요청한 카드 넷 · id 오름차순", res[0] == 200 and [x["id"] for x in D(res[1]).get("cards") or []] == sorted([a, b, c3, d]), res)
+    seen = {k: sorted(ids_of(got["CARDS:CHANGE"][k])) for k in "ABCD"}
+    chk("  주인 신호의 ids = 바뀐 넷 · 방문자 신호에는 그 구역 카드 id가 있음", seen["A"] == sorted([a, b, c3, d]) and a in seen["B"] and a in seen["C"] and c3 in seen["D"], seen)
+    note(f"한 신호에 담긴 ids(받는 사람마다 같음, 못 보는 카드의 id도 들어감 — /cards/move와 같은 모양): {seen}")
+    after = {i: card(i) for i in ids}
+    chk("  저장: a = 구역1·c = 구역2·b = 밖 · d = 놓기 전 크기 · front한 a가 맨 앞",
+        (after[a]["zoneId"], after[c3]["zoneId"] is not None, after[b]["zoneId"]) == (z.id, True, None) and rect(after[d]) == (7000, 100, 300, 200) and after[a]["z"] == max_z(h), (after[a], after[d]))
+
+    res, _ = sig_check("바뀐 게 없는 요청(같은 items + 기억 없는 free + 이미 맨 앞)", lambda: areac(h, [ai(a, 2100, 2100, 600, 400), ai(b, 7000, 6000, 640, 480)], [af(e)], front=a), tab, h)
+    chk("  200 · 응답 = 요청한 카드 셋 id 오름차순", res[0] == 200 and [x["id"] for x in D(res[1]).get("cards") or []] == sorted([a, b, e]), res)
+    res, got = sig_check("같은 items + 새 items 하나 = 바뀐 것만", lambda: areac(h, [ai(a, 2100, 2100, 600, 400), ai(e, 8000, 100, 400, 300)]), tab, h, cards="ABC")
+    chk("  ids = 바뀐 e만", sorted(ids_of(got["CARDS:CHANGE"]["A"])) == [e], got["CARDS:CHANGE"]["A"])
+    # 요청에 든 구역 카드(a)는 안 바뀌어도 그 구역이 받는 쪽에 들어간다(board.go "이 요청이 건드린 카드가 있던 구역") -> B·C도 b의 id만 받음
+    res, got = sig_check("front만 바뀜(items는 같음, 구역 밖 b를 맨 앞으로) — 안 바뀐 구역 카드 a가 같이 든 요청", lambda: areac(h, [ai(a, 2100, 2100, 600, 400), ai(b, 7000, 6000, 640, 480)], front=b), tab, h, cards="ABC", extra=True)
+    chk("  b가 맨 앞 · ids = [b] · 응답 b의 z = 저장 · B는 b를 못 읽음", card(b)["z"] == max_z(h) and sorted(ids_of(got["CARDS:CHANGE"]["A"])) == [b] and getc(b, U("B"))[0] == 404, (card(b)["z"], max_z(h), got["CARDS:CHANGE"]["A"]))
+    _, got = sig_check("(대조) /cards/move에 안 바뀐 구역 카드 a + 옮기는 밖 카드 b — 영역 요청과 같은 모양", lambda: movec(h, [mv(a, 2100, 2100), mv(b, 7008, 6000)]), tab, h, cards="ABC", extra=True)
+    note(f"요청에 안 바뀐 구역 카드가 섞이면 그 구역 방문자도 바뀐(못 보는) 카드의 id만 담긴 CARDS:CHANGE를 받음 — /cards/move도 같음: B가 받은 ids = {sorted(ids_of(got['CARDS:CHANGE']['B']))}, 못 보는 b = {b}")
+    sig_check("구역 밖 카드만 놓음 = 방문자는 신호 없음", lambda: areac(h, [ai(e, 8100, 100, 400, 300)]), tab, h, cards="A")
+    sig_check("구역에서 영역 자리로 나감 = 옛 구역 사람도 받음", lambda: areac(h, [ai(a, 100, 9000, 600, 400)]), tab, h, cards="ABC")
+    sig_check("거절된 영역 요청(400·403·404)", lambda: (areac(h, [ai(a, 100, 9000, 600, 400, "x")]), areac(h, [ai(a, 200, 9000, 600, 400)], c=U("C")), areac(h, [ai(999999999, 1, 1, 400, 300)])), tab, h)
+    area_inv(h, "여러 장 뒤")
+
+    h64 = new_board(A, "area-64")
+    many = [must_open(h64, kind="folder", nodeId=snap_node(), at={"x": 3000 + 40 * i, "y": 8000})["id"] for i in range(64)]
+    s, r = areac(h64, [ai(i, 100 + 500 * (k % 8), 100 + 400 * (k // 8), 480, 380) for k, i in enumerate(many[:32])], [af(i) for i in many[32:]])
+    chk("64장(items 32 + free 32) = 200 · 응답 64장 id 오름차순", s == 200 and [x["id"] for x in D(r).get("cards") or []] == sorted(many), (s, str(r)[:200]))
+    s, r = areac(h64, [ai(i, 100 + 500 * (k % 8), 100 + 400 * (k // 8), 480, 380) for k, i in enumerate(many)])
+    chk("items 64장 = 200 · 모두 기억됨", s == 200 and all(c["area"] for c in board_of(A, h64)["cards"] if c["id"] in many), (s, str(r)[:200]))
+
+
+def area_perm():
+    A, X = E.A, U("X")
+    h = new_board(A, "area-perm")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20), ("D", 30)])
+    a = put(h, 2100, 2100, 300, 200)
+    b = put(h, 100, 6000, 300, 200)
+    h2 = new_board(A, "area-other")
+    oc = put(h2, 100, 100, 300, 200)
+    must_area(h, [ai(a, 2200, 2200, 400, 300)])
+    guest = guest_of(z.id)
+    for u in "BCD":
+        adeny(f"{u}({LV[u]})가 구역 안 카드에 영역 items", 403, h, lambda u=u: areac(h, [ai(a, 2300, 2300, 400, 300)], c=U(u)))
+        adeny(f"{u}({LV[u]})가 free", 403, h, lambda u=u: areac(h, free=[af(a)], c=U(u)))
+    adeny("손님(링크로 들어온 보기)", 403, h, lambda: areac(h, [ai(a, 2300, 2300, 400, 300)], c=guest))
+    adeny("X(탁자를 못 봄)", 404, h, lambda: areac(h, [ai(a, 2300, 2300, 400, 300)], c=X))
+    adeny("로그인 안 함", 401, h, lambda: areac(h, [ai(a, 2300, 2300, 400, 300)], c=Client()), extra=True)
+    s, _ = areac("nosuchboard00", [ai(a, 1, 1, 400, 300)])
+    chk("없는 탁자 = 404", s == 404, s)
+
+    good = [ai(b, 5000, 6000, 400, 300)]
+    for label, key in (("빈 값", ""), ("공백 하나", " "), ("가운데 공백", "a b"), ("65자", "k" * 65), ("한글", "영역"), ("빗금", "a/b"), ("마침표", "a.b"), ("줄바꿈 끝", "abc\n"), ("key 없음", None)):
+        adeny(f"key {label}", 400, h, lambda key=key: areac(h, good, key=key))
+    for label, key in (("64자", "k" * 64), ("-와 _와 영숫자", "A-z_09"), ("1자", "k")):
+        s, r = areac(h, good, key=key)
+        chk(f"key {label} = 200 · 그대로 기억", s == 200 and area_of(card(b))[0] == key, (s, r))
+    areac(h, free=[af(b, 100, 6000)])
+    for label, slot in (("x", "x"), ("빈 값", ""), ("대문자 L", "L"), ("null", None)):
+        adeny(f"slot {label}", 400, h, lambda slot=slot: areac(h, [ai(b, 5000, 6000, 400, 300, slot)]))
+    adeny("slot 없음", 400, h, lambda: areac(h, [{"id": b, "x": 5000, "y": 6000, "w": 400, "h": 300}]))
+    for k in "xywh":
+        adeny(f"items에 {k} 없음", 400, h, lambda k=k: areac(h, [{kk: v for kk, v in good[0].items() if kk != k}]))
+    adeny("같은 id 두 번(items 둘)", 400, h, lambda: areac(h, [good[0], ai(b, 5500, 6000, 400, 300)]))
+    adeny("같은 id 두 번(free 둘)", 400, h, lambda: areac(h, free=[af(a), af(a)]))
+    adeny("같은 id 두 번(items + free)", 400, h, lambda: areac(h, [ai(a, 5500, 6000, 400, 300)], [af(a)]))
+    adeny("0장(items·free 빈 배열)", 400, h, lambda: areac(h))
+    adeny("0장(key만)", 400, h, lambda: A.call("POST", f"/boards/{h}/cards/area", {"key": "k"}))
+    fake = [b + 100000 + i for i in range(65)]
+    adeny("65장(items)", 400, h, lambda: areac(h, [ai(i, 0, 0, 400, 300) for i in fake]))
+    adeny("65장(items 33 + free 32)", 400, h, lambda: areac(h, [ai(i, 0, 0, 400, 300) for i in fake[:33]], [af(i) for i in fake[33:]]))
+    adeny("다른 탁자의 카드(items)", 404, h, lambda: areac(h, [good[0], ai(oc, 5000, 6000, 400, 300)]))
+    adeny("다른 탁자의 카드(free)", 404, h, lambda: areac(h, good, [af(oc)]))
+    adeny("없는 카드", 404, h, lambda: areac(h, [ai(b + 9_000_000, 0, 0, 400, 300)]))
+    adeny("front가 목록에 없음(같은 탁자의 다른 카드)", 400, h, lambda: areac(h, good, front=a))
+    adeny("front가 없는 id", 400, h, lambda: areac(h, good, front=b + 9_000_000))
+    g = card(oc)
+    chk("다른 탁자의 카드는 자리·기억 그대로", rect(g) == (100, 100, 300, 200) and area_of(g) is None, g)
+    for label, items, free in (
+        ("items x = 2,000,000", [ai(b, 2_000_000, 0, 400, 300)], []),
+        ("items y = -2,000,000", [ai(b, 0, -2_000_000, 400, 300)], []),
+        ("free x = 2,000,000(기억 있는 카드)", [], [af(a, 2_000_000, 0)]),
+        ("items x = 2^32 + 100(int32를 넘는 값)", [ai(b, 2**32 + 100, 6000, 400, 300)], []),
+        ("items y = -(2^32) + 100", [ai(b, 5000, -(2**32) + 100, 400, 300)], []),
+        ("free x = 2^32 + 100", [], [af(a, 2**32 + 100, 100)]),
+    ):
+        adeny(f"자리가 탁자 범위 밖: {label}", 400, h, lambda items=items, free=free: areac(h, items, free))
+    s, r = areac(h, [ai(b, 5000, 6000, 2**32 + 500, 2**32 + 400)])
+    chk("크기 = 2^32 + 500(int32를 넘는 값) = 4000으로 맞춰지거나 400", (s == 200 and rect(card(b))[2:] == (4000, 4000)) or s == 400, (s, rect(card(b))))
+    areac(h, free=[af(b, 100, 6000)])
+    patchc(b, w=300, h=200)
+    adeny("x가 문자열", 400, h, lambda: areac(h, [{**good[0], "x": "10"}]))
+    adeny("id가 문자열", 400, h, lambda: areac(h, [{**good[0], "id": "1"}]))
+    adeny("x가 소수", 400, h, lambda: areac(h, [{**good[0], "x": 10.5}]), extra=True)
+    adeny("앞 카드는 되고 뒤 카드의 자리가 범위 밖 = 전부 안 됨", 400, h, lambda: areac(h, [ai(a, 5000, 100, 400, 300), ai(b, 2_000_000, 0, 400, 300)]))
+    must_area(h, [ai(a, 2200, 2200, 400, 300)])  # a에 기억이 있어야 free 자리를 검사함
+    adeny("items는 되고 free 자리가 범위 밖 = 전부 안 됨", 400, h, lambda: areac(h, good, [af(a, 2_000_000, 0)], front=b))
+    adeny("items는 되고 뒤 카드의 칸이 잘못 = 전부 안 됨", 400, h, lambda: areac(h, [ai(a, 5000, 100, 400, 300), ai(b, 5000, 6000, 400, 300, "x")]))
+    area_inv(h, "자격·검증 뒤")
+
+
+def area_visitor():
+    A, B, C, Dd, X = E.A, U("B"), U("C"), U("D"), U("X")
+    h = new_board(A, "area-visit")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    mkzone(h, 8000, 2000, 1200, 900, [("D", 20)])
+    a = put(h, 100, 6000, 320, 210)
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    note(f"구역 안 영역 카드를 방문자(C)가 읽으면 area = {area_of(getc(a, C)[1])} (영역 열쇠·놓기 전 크기가 방문자에게도 실림)")
+    s, r = patchc(a, c=C, x=2150, y=2150)
+    chk("방문자 C(조작)가 영역 카드를 PATCH {x, y} = 놓기 전 크기(320x210) · area null · 응답 level 20",
+        s == 200 and rect(card(a)) == (2150, 2150, 320, 210) and area_of(card(a)) is None and D(r).get("area") is None and D(r).get("level") == 20, (s, r, rect(card(a))))
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    s, r = movec(h, [mv(a, 2160, 2160)], c=C)
+    chk("방문자 C의 /cards/move도 놓기 전 크기 · area null", s == 200 and rect(card(a)) == (2160, 2160, 320, 210) and area_of(card(a)) is None, (s, r, rect(card(a))))
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    s, r = patchc(a, c=C, w=500, h=300)
+    chk("방문자 C가 영역 카드의 크기를 바꿈 = 준 크기 · area null", s == 200 and rect(card(a)) == (2100, 2100, 500, 300) and area_of(card(a)) is None, (s, r, rect(card(a))))
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    s, r = patchc(a, c=C, x=2100, y=2100)
+    chk("방문자 C가 같은 자리로 = 그대로(area 유지)", s == 200 and area_of(card(a)) is not None and rect(card(a)) == (2100, 2100, 600, 400), (s, area_of(card(a))))
+    adeny("B(보기)가 영역 카드를 옮김", 403, h, lambda: patchc(a, c=B, x=2150, y=2150))
+    adeny("D(다른 구역)가 옮김", 404, h, lambda: patchc(a, c=Dd, x=2150, y=2150))
+    adeny("X가 옮김", 404, h, lambda: patchc(a, c=X, x=2150, y=2150))
+
+    patchc(a, x=100, y=6000, w=1000, h=800)
+    must_area(h, [ai(a, 2900, 2100, 300, 400)])
+    assert card(a)["zoneId"] == z.id and area_of(card(a)) == ("spotA", "l", 1000, 800), card(a)
+    adeny("풀린 크기(1000x800)로 구역에 절반이 못 남는 자리 = PATCH 400", 400, h, lambda: patchc(a, c=C, x=2910, y=2100))
+    adeny("  /cards/move도 400", 400, h, lambda: movec(h, [mv(a, 2910, 2100)], c=C))
+    s, r = patchc(a, c=C, x=2100, y=2100)
+    chk("  절반 넘게 남는 자리면 200 · 1000x800 · area null", s == 200 and rect(card(a)) == (2100, 2100, 1000, 800) and area_of(card(a)) is None, (s, r, rect(card(a))))
+
+    # 신호·응답에 못 보는 카드가 새지 않는지
+    d = snap_node()
+    hidden = must_open(h, kind="folder", nodeId=d, at={"x": 100, "y": 9000})["id"]
+    out = put(h, 4000, 9000, 300, 200)
+    patchc(a, x=100, y=6000, w=320, h=210)
+    tab = {k: view_tab(U(k), h) for k in "ABCDX"}
+    res, got = sig_check("주인이 구역 밖 카드 둘을 영역에 놓음 = 방문자는 신호 없음", lambda: areac(h, [ai(hidden, 100, 9500, 600, 400), ai(out, 4000, 9500, 600, 400)]), tab, h, cards="A")
+    res, got = sig_check("주인이 구역 안(a)과 밖(hidden)을 한 번에", lambda: areac(h, [ai(a, 2100, 2100, 600, 400), ai(hidden, 100, 9900, 600, 400)]), tab, h, cards="ABC", ids=[a])
+    note(f"한 요청에 구역 안·밖 카드를 같이 놓았을 때 방문자 B가 받은 ids = {sorted(ids_of(got['CARDS:CHANGE']['B']))} (hidden = {hidden}) — /cards/move와 같은 모양(id만, 읽으면 404)")
+    for k in "BC":
+        s, vb = U(k).call("GET", f"/boards/{h}")
+        ids = {c["id"] for c in D(vb).get("cards", [])}
+        chk(f"[새는 곳] {k}의 탁자 읽기에 구역 밖 영역 카드가 없음 · GET = 404", a in ids and hidden not in ids and out not in ids and getc(hidden, U(k))[0] == 404, (sorted(ids), getc(hidden, U(k))[0]))
+    leak_check(h, "영역에 놓은 뒤")
+    sig_check("영역 free로 구역 밖으로 = 옛 구역 사람이 신호를 받음", lambda: areac(h, free=[af(a, 100, 100)]), tab, h, cards="ABC")
+    chk("  뒤 B는 404", getc(a, B)[0] == 404, getc(a, B)[0])
+    must_area(h, [ai(a, 100, 100, 600, 400)])
+    sig_check("영역 free로 구역 안으로 = 새 구역 사람이 신호를 받음", lambda: areac(h, free=[af(a, 2100, 2100)]), tab, h, cards="ABC")
+    leak_check(h, "영역에서 뺀 뒤")
+    area_inv(h, "방문자 뒤")
+
+
+def area_zone_push():
+    A = E.A
+    h = new_board(A, "area-push")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 100, 6000, 320, 210)
+    must_area(h, [ai(a, 2100, 2100, 600, 400)])
+    s, r = zpatch(z.id, x=2200, y=2100)
+    g = card(a)
+    chk("구역을 옮기면 영역 카드가 같이 밀림(+200, +100) · area 유지(FL-E5(구역이 영역 카드를 밀 때))", s == 200 and rect(g) == (2300, 2200, 600, 400) and area_of(g) == ("spotA", "l", 320, 210), (s, rect(g), area_of(g)), extra=True)
+    patchc(a, x=2320, y=2220)
+    chk("  밀린 뒤 끌면 놓기 전 크기(320x210)", rect(card(a)) == (2320, 2220, 320, 210) and area_of(card(a)) is None, rect(card(a)), extra=True)
+    patchc(a, x=100, y=6000)
+    must_area(h, [ai(a, 2790, 2200, 600, 400)])
+    s, r = zpatch(z.id, h=1000)
+    chk("구역을 키움(카드가 안 밀림) = 자리·크기·area 그대로", s == 200 and rect(card(a)) == (2790, 2200, 600, 400) and area_of(card(a)) == ("spotA", "l", 320, 210), (s, rect(card(a)), area_of(card(a))), extra=True)
+    s, r = zpatch(z.id, w=900)
+    g = card(a)
+    chk("구역 폭을 줄여 영역 카드가 밀려 들어감 = 크기 600x400 그대로 · 자리만 바뀜", s == 200 and rect(g)[2:] == (600, 400) and rect(g)[0] < 2790 and g["zoneId"] == z.id, (s, r, rect(g)), extra=True)
+    chk("  기억(area)은 남음(FL-E5(구역이 영역 카드를 밀 때) · REF '지킬 것': UpdateCardPlace를 부를 때 남길 값을 넘길 것)", area_of(g) == ("spotA", "l", 320, 210), (area_of(g), db_area(a)))
+    patchc(a, x=rect(g)[0] - 10, y=rect(g)[1])
+    chk("  그 뒤 끌면 놓기 전 크기(320x210)", rect(card(a))[2:] == (320, 210), rect(card(a)))
+    patchc(a, x=100, y=6000, w=320, h=210)
+    must_area(h, [ai(a, 2300, 2200, 400, 300)])
+    s, r = zsplit(z.id, x=0.4)
+    chk("경계선 이동 = 맞추지 않은 영역 카드는 그대로", s == 200 and rect(card(a)) == (2300, 2200, 400, 300) and area_of(card(a)) is not None, (s, rect(card(a))), extra=True)
+    s, r = zdel(z.id)
+    chk("구역 지우기 = 영역 카드의 기억·자리 그대로 · zoneId null", ok(s) and area_of(card(a)) == ("spotA", "l", 320, 210) and rect(card(a)) == (2300, 2200, 400, 300) and card(a)["zoneId"] is None, (s, card(a)), extra=True)
+    z2 = mkzone(h, 2000, 2000, 1200, 900)
+    chk("영역 카드 위에 구역을 만듦 = area 그대로 · zoneId = 새 구역", area_of(card(a)) == ("spotA", "l", 320, 210) and card(a)["zoneId"] == z2.id, card(a), extra=True)
+    area_inv(h, "구역이 민 뒤")
+
+
+def area_proc():
+    ensure_worker()
+    A = E.A
+    h = new_board(A, "area-proc")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    tabB, tabC = view_tab(U("B"), h), view_tab(U("C"), h)
+    uid, cd = proc_run(h, E.s_tick, (7000, 2100))
+    cid, pre = cd["id"], (cd["w"], cd["h"])
+
+    def got():
+        time.sleep(0.6)
+        mB, mC = tabB.mark(), tabC.mark()
+        time.sleep(1.5)
+        return len(frames_data(tabB, mB, uid)), len(frames_data(tabC, mC, uid))
+
+    n = got()
+    chk("전제: 구역 밖 터미널 카드의 출력은 B·C에 안 옴", not any(n), n)
+    must_area(h, [ai(cid, 2100, 2100, 600, 400)])
+    n = got()
+    chk("터미널 카드를 구역 안 영역 자리로 = B·C가 출력(DATA)을 받음", all(n) and card(cid)["zoneId"] == z.id, n)
+    must_area(h, [ai(cid, 7000, 2100, 600, 400)])
+    n = got()
+    chk(f"{'[새는 곳] ' if any(n) else ''}구역 밖 영역 자리로 = B·C의 출력 끊김 · 카드 404", not any(n) and getc(cid, U("B"))[0] == 404, (n, getc(cid, U("B"))[0]))
+    areac(h, free=[af(cid, 2100, 2100)])
+    n = got()
+    chk("free로 구역 안에 = 다시 받음 · 놓기 전 크기", all(n) and rect(card(cid)) == (2100, 2100, *pre) and area_of(card(cid)) is None, (n, rect(card(cid)), pre))
+    must_area(h, [ai(cid, 2100, 2100, 600, 400)])
+    patchc(cid, x=7000, y=2100)
+    n = got()
+    chk(f"{'[새는 곳] ' if any(n) else ''}영역 카드를 PATCH {{x, y}}로 구역 밖에 = 출력 끊김", not any(n) and rect(card(cid))[2:] == pre, (n, rect(card(cid))))
+    h2 = new_board(A, "area-proc2")
+    uid2, cd2 = proc_run(h2, E.s_tick, (100, 100))
+    cid2, pre2 = cd2["id"], (cd2["w"], cd2["h"])
+    must_area(h2, [ai(cid2, 5000, 100, 900, 700)])
+    s, r = A.call("DELETE", f"/boards/{h2}")
+    g = card(cid2)
+    chk("영역에 놓인 살아 있는 터미널 카드의 탁자를 지움 = 기본 탁자로 · 놓기 전 크기 · area null · DB 비움",
+        ok(s) and rect(g)[2:] == pre2 and area_of(g) is None and db_area(cid2) == "|||", (s, r, rect(g), pre2, area_of(g)))
+    for u in (uid, uid2):
+        A.call("POST", f"/processes/kill/{u}", {"force": True}, tab=E.T["A"].tab_id)
+
+
+def area_race():
+    A, C = E.A, U("C")
+    h = new_board(A, "area-race")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    cards = [put(h, 2050 + 30 * i, 2050, 300, 200) for i in range(5)]
+    rounds, rng = max(20, RACE_ROUNDS), RACE_RNG
+
+    def back():
+        zz = getz(h, z.id)
+        for cid in cards:
+            if card(cid)["zoneId"] != z.id:
+                areac(h, free=[af(cid)])
+                patchc(cid, x=zz["x"] + 20, y=zz["y"] + 20, w=300, h=200)
+
+    recs = []
+    for r in range(rounds):
+        back()
+        k0, k1 = rng.sample(cards, 2)
+        who = C if r % 2 else A
+        zz = getz(h, z.id)
+        rx, ry = zz["x"] + rng.randrange(10, 300), zz["y"] + rng.randrange(10, 200)
+        side, slot = rng.choice("lrtb"), rng.choice(["l", "r", "full", "tl", "br"])
+        fns = [lambda: areac(h, [ai(k0, rx, ry, 500, 400, "l"), ai(k1, rx + 40, ry + 40, 500, 400, "r")]),
+               lambda: areac(h, [ai(k1, rx + 10, ry + 10, 600, 400, "t")], [af(k0)], key="spotB", front=k1),
+               lambda: patchc(k0, c=who, x=rx + 20, y=ry + 30),
+               lambda: movec(h, [mv(k1, rx + 40, ry + 40), mv(k0, rx + 60, ry + 60)], c=who),
+               lambda: flingc(k0, z.id, side),
+               lambda: snapc(k1, z.id, slot)]
+        res = race(fns)
+        zbad, over, _ = inv_bad(h)
+        recs.append(dict(codes=[x[0] for x in res], dt=max(x[2] for x in res), bad=area_problems(h) + snap_problems(h) + zbad + over))
+    allowed = [(200,), (200,), (200, 400, 404), (200, 400, 404), (200, 400), (200, 400)]
+    odd = [(i, x["codes"]) for i, x in enumerate(recs) if any(c not in a for c, a in zip(x["codes"], allowed))]
+    chk(f"area 둘 + PATCH + move + fling + snap을 같은 카드에 {rounds}판 동시: 정해진 코드뿐(5xx·시간 초과 없음)", not odd, odd[:4])
+    slow = max(x["dt"] for x in recs)
+    chk(f"  가장 느린 요청 {slow:.2f}초 ≤ {SLOW}초(교착 없음)", slow <= SLOW, f"{slow:.2f}")
+    badr = [(i, x["bad"][:2]) for i, x in enumerate(recs) if x["bad"]]
+    chk("  매 판 끝 불변식(area 넷 같이 · snap과 같이 안 참 · 맞춘 카드 = 식 · zoneId)", not badr, f"어긋난 판 {len(badr)}개 {badr[:2]}")
+    both = {n: sum(x["codes"][i] == 200 for x in recs) for i, n in enumerate(("area1", "area2", "patch", "move", "fling", "snap"))}
+    chk("  여섯 요청 모두 성공한 판이 있음(실제로 섞여 돌았음)", all(both.values()), both)
+    note(f"area 동시 {rounds}판 성공 수: {both}")
+    leak_check(h, "area 동시 뒤")
+
+    # 카드 순서를 거꾸로 준 area 둘 + move + 구역 옮기기·크기
+    recs = []
+    for r in range(rounds):
+        back()
+        k0, k1, k2 = rng.sample(cards, 3)
+        zz = getz(h, z.id)
+        rx, ry = zz["x"] + rng.randrange(10, 200), zz["y"] + rng.randrange(10, 150)
+        newx = 2000 if r % 2 else 2300
+        size = rng.choice([700, 1200])
+        res = race([lambda: areac(h, [ai(k0, rx, ry, 400, 300), ai(k1, rx + 20, ry + 20, 400, 300), ai(k2, rx + 40, ry + 40, 400, 300)]),
+                    lambda: areac(h, [ai(k2, rx + 5, ry + 5, 400, 300, "r"), ai(k1, rx + 25, ry + 25, 400, 300, "r"), ai(k0, rx + 45, ry + 45, 400, 300, "r")]),
+                    lambda: movec(h, [mv(k2, rx + 8, ry + 8), mv(k0, rx + 48, ry + 48)]),
+                    lambda: zpatch(z.id, x=newx),
+                    lambda: zpatch(z.id, w=size)])
+        zbad, over, _ = inv_bad(h)
+        recs.append(dict(codes=[x[0] for x in res], dt=max(x[2] for x in res), bad=area_problems(h) + zbad + over))
+    odd = [(i, x["codes"]) for i, x in enumerate(recs) if any(c not in (200, 400) for c in x["codes"])]
+    chk(f"카드 순서 거꾸로인 area 둘 + move + 구역 옮기기·크기 {rounds}판 동시: 200·400뿐", not odd, odd[:4])
+    slow = max(x["dt"] for x in recs)
+    chk(f"  가장 느린 요청 {slow:.2f}초 ≤ {SLOW}초(교착 없음)", slow <= SLOW, f"{slow:.2f}")
+    badr = [(i, x["bad"][:2]) for i, x in enumerate(recs) if x["bad"]]
+    chk("  매 판 끝 불변식", not badr, f"어긋난 판 {len(badr)}개 {badr[:2]}")
+
+
+def area_migration():
+    # 00011 Down 한 단계 -> up. 서버가 쓰는 임시 DB는 두고 복사본에서만
+    goose = shutil.which("goose") or os.path.expanduser("~/go/bin/goose")
+    if not os.access(goose, os.X_OK):
+        return skip("마이그레이션 00011 down·up", "goose 실행 파일 없음")
+    h = new_board(E.A, "area-mig")
+    z = mkzone(h, 2000, 2000, 1200, 900)
+    a = put(h, 100, 6000, 320, 210)
+    must_area(h, [ai(a, 2100, 2100, 600, 400, "r")])
+    s_ = put(h, 600, 6000, 330, 220)
+    must_snap(s_, z.id, "l")
+    snapped = (db_snap(s_), rect(card(s_)))
+    with migration_copy("area") as (q_, run):
+        ver = lambda: q_("SELECT max(version_id) FROM goose_db_version WHERE is_applied")
+        cols = lambda: q_("SELECT count(*) FROM information_schema.columns WHERE table_name = 'cards' AND column_name IN ('area_key','area_slot','area_pre_w','area_pre_h')")
+        assert ver() == "11" and cols() == "4", ("전제", ver(), cols())
+        r = run("down")
+        chk("마이그레이션 down 한 단계 = 성공 · 버전 10 · area 칸 넷 없음", r.returncode == 0 and ver() == "10" and cols() == "0", (r.returncode, r.stderr[-300:], ver(), cols()))
+        chk("  영역에 놓았던 카드는 칸 자리·크기 그대로 · 맞춘 카드의 맞춤 그대로",
+            q_(f"SELECT x, y, w, h FROM cards WHERE id = {a}") == "2100|2100|600|400" and q_(f"SELECT COALESCE(snap_slot,''), COALESCE(pre_w::text,''), COALESCE(pre_h::text,'') FROM cards WHERE id = {s_}") == snapped[0], q_(f"SELECT x, y, w, h FROM cards WHERE id = {a}"))
+        r = run("up")
+        chk("  다시 up = 성공 · 버전 11 · 칸 넷 · 모두 비어 있음", r.returncode == 0 and ver() == "11" and cols() == "4" and q_("SELECT count(*) FROM cards WHERE area_key IS NOT NULL OR area_slot IS NOT NULL OR area_pre_w IS NOT NULL OR area_pre_h IS NOT NULL") == "0", (r.returncode, r.stderr[-300:], ver()))
+        for label, sql in (("area 넷 중 일부만", f"UPDATE cards SET area_key = 'k' WHERE id = {a}"),
+                           ("snap과 area 같이", f"UPDATE cards SET area_key = 'k', area_slot = 'l', area_pre_w = 1, area_pre_h = 1 WHERE id = {s_}"),
+                           ("key에 공백", f"UPDATE cards SET area_key = 'a b', area_slot = 'l', area_pre_w = 1, area_pre_h = 1 WHERE id = {a}"),
+                           ("slot이 칸 이름 아님", f"UPDATE cards SET area_key = 'k', area_slot = 'x', area_pre_w = 1, area_pre_h = 1 WHERE id = {a}")):
+            bad = subprocess.run(["docker", "exec", "postgres15", "psql", "-U", "irony", "-d", DB + "_area", "-c", sql], capture_output=True, text=True)
+            chk(f"  DB 제약: {label}는 거절", bad.returncode != 0, bad.stdout + bad.stderr)
+
+
+@contextlib.contextmanager
+def migration_copy(suffix):
+    # 임시 DB의 복사본을 만들어 (psql 함수, goose 실행 함수)를 줌. 끝나면 지움
+    goose = shutil.which("goose") or os.path.expanduser("~/go/bin/goose")
+    mig = f"{DB}_{suffix}"
+    psql(f"DROP DATABASE IF EXISTS {mig} WITH (FORCE)", "workspace")
+    psql(f"CREATE DATABASE {mig} OWNER irony", "workspace")
+    try:
+        r = subprocess.run(["docker", "exec", "postgres15", "sh", "-c", f"pg_dump -U irony {DB} | psql -q -v ON_ERROR_STOP=1 -U irony -d {mig}"], capture_output=True, text=True)
+        assert r.returncode == 0, ("DB 복사", r.stderr[-400:])
+        cfg = {k: v.strip().strip('"') for k, v in (l.split("=", 1) for l in (CORE / "cmd/supervisor/dev.env").read_text().splitlines() if l.startswith("DB_"))}
+        env = {**os.environ, "GOOSE_DRIVER": "postgres", "GOOSE_DBSTRING": f"host={cfg['DB_HOST']} port={cfg['DB_PORT']} user={cfg['DB_USER']} password={cfg['DB_PASS']} dbname={mig} sslmode=disable"}
+        run = lambda *cmd: subprocess.run([goose, "-dir", str(CORE / "internal/supervisor/db/migrations"), *cmd], env=env, capture_output=True, text=True, timeout=60)
+        yield (lambda sql: psql(sql, mig)), run
+    finally:
+        psql(f"DROP DATABASE IF EXISTS {mig} WITH (FORCE)", "workspace")
+
+
 # ============================================================ 실행
 GROUPS = [
     ("api", "구역 API", [api_basic, api_limits, api_members, api_auth]),
@@ -4830,6 +5482,7 @@ GROUPS = [
     ("move", "같이 옮기기(작업E)", [move_owner, move_snapped, move_visitor, move_bad, move_signal, move_race]),
     ("swap", "맞춘 카드끼리 칸 바꾸기(작업N)", [swap_basic, swap_quarter, swap_split, swap_bad, swap_perm, swap_signal, swap_race]),
     ("fling", "던져 맞추기(FL)", [fling_shape, fling_rules, fling_out, fling_narrow, fling_stay, fling_perm, fling_leak, fling_signal, fling_row, fling_race, fling_migration, fling_proc]),
+    ("area", "위치 영역(FL-6a)", [area_place, area_pre, area_free, area_release, area_to_zone, area_multi, area_perm, area_visitor, area_zone_push, area_proc, area_race, area_migration]),
     ("race", "동시", [race_zone_card, race_zone_zone, race_member, race_open_zone, race_member_exec]),
     ("device", "장비(worker)", [device_main, device_image]),
     ("proc", "프로세스 카드(worker)", [proc_visibility, proc_input, proc_hide, proc_kill]),

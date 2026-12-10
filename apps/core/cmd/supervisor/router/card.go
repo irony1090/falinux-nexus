@@ -45,6 +45,7 @@ type cardResponse struct {
 	State      json.RawMessage `json:"state"`
 	Name       *string         `json:"name"` // 탁자 주인이 붙인 이름, null = 종류의 자동 제목
 	Snap       *cardSnap       `json:"snap"` // 구역에 맞춰 둔 카드(구역 = zoneId), null = 안 맞춤
+	Area       *cardArea       `json:"area"` // 위치 영역의 칸에 놓아 둔 카드(FL-6a(카드의 영역 기억)), null = 아님. snap과 같이 차지 않음
 	CreatedBy  *int64          `json:"createdBy"`
 	UpdatedAt  time.Time       `json:"updatedAt"`
 	// 요청한 사람 기준 값(procCard.go cardViews). level = 이 카드에서의 단계(주인 40)
@@ -56,6 +57,15 @@ type cardResponse struct {
 
 // cardSnap: 맞춘 칸과 맞추기 전 크기(맞춤을 풀 때 프론트가 이 크기로 되돌림, 분할-2(빼면 원래 크기))
 type cardSnap struct {
+	Slot string `json:"slot"`
+	PreW int32  `json:"preW"`
+	PreH int32  `json:"preH"`
+}
+
+// cardArea: 위치 영역(브라우저의 이동 모드 위치)의 칸에 놓인 카드의 기억. key = 그 브라우저가 위치마다 만든 값(서버는 뜻을 모름),
+// preW·preH = 놓기 전 크기(영역 표시 없이 옮기면 서버가 이 크기로 되돌림)
+type cardArea struct {
+	Key  string `json:"key"`
 	Slot string `json:"slot"`
 	PreW int32  `json:"preW"`
 	PreH int32  `json:"preH"`
@@ -73,9 +83,13 @@ func newCardResponse(c supervisordb.Card) cardResponse {
 	if c.SnapSlot.Valid {
 		snap = &cardSnap{Slot: c.SnapSlot.String, PreW: c.PreW.Int32, PreH: c.PreH.Int32}
 	}
+	var area *cardArea
+	if c.AreaKey.Valid {
+		area = &cardArea{Key: c.AreaKey.String, Slot: c.AreaSlot.String, PreW: c.AreaPreW.Int32, PreH: c.AreaPreH.Int32}
+	}
 	return cardResponse{
-		Snap: snap,
-		ID:   c.ID, BoardID: c.BoardID, Kind: c.Kind, ParentID: nullID(c.ParentID),
+		Snap: snap, Area: area,
+		ID: c.ID, BoardID: c.BoardID, Kind: c.Kind, ParentID: nullID(c.ParentID),
 		X: c.X, Y: c.Y, W: c.W, H: c.H, Z: c.Z, Rev: c.Rev, ZoneID: nullID(c.ZoneID),
 		NodeID: nullID(c.NodeID), ProcessUID: nullText(c.ProcessUid), Instance: nullText(c.Instance), Path: nullText(c.Path),
 		RootNodeID: nullID(c.RootNodeID), RootPath: nullText(c.RootPath),
@@ -512,6 +526,9 @@ func placeAt(c echo.Context, acc boardAccess, zones func() []supervisordb.Zone, 
 	if card.SnapSlot.Valid && !sized && (x != int(card.X) || y != int(card.Y)) {
 		w, h = int(card.PreW.Int32), int(card.PreH.Int32) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
 	}
+	if card.AreaKey.Valid && !sized && (x != int(card.X) || y != int(card.Y)) {
+		w, h = int(card.AreaPreW.Int32), int(card.AreaPreH.Int32) // 영역의 칸에서 끌어냄 = 놓기 전 크기로(FL-6a). 옛 프론트·다른 기기도 같은 길
+	}
 	if !board.ValidPos(x, y) {
 		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
 	}
@@ -527,7 +544,7 @@ func placeAt(c echo.Context, acc boardAccess, zones func() []supervisordb.Zone, 
 	if !acc.owner && zone != card.ZoneID {
 		panic(web.Err(400, "카드를 구역 밖으로 옮길 수 없습니다"))
 	}
-	// 맞춤 칸은 안 줌 = 자리·크기를 직접 바꾸면 맞춤이 풀린다(분할-4(맞춤 유지 여유)는 프론트가 48px까지 요청을 안 보냄)
+	// 맞춤 칸·영역 기억은 안 줌 = 자리·크기를 직접 바꾸면 풀린다(분할-4(맞춤 유지 여유)는 프론트가 48px까지 요청을 안 보냄)
 	card, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), supervisordb.UpdateCardPlaceParams{ID: card.ID, X: int32(x), Y: int32(y), W: int32(size.W), H: int32(size.H), ZoneID: zone})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -624,6 +641,175 @@ func (r *supervisorRouter) moveCards(c echo.Context) error {
 			procs = append(procs, procRef{cardID: card.ID, uid: card.ProcessUid.String})
 		}
 		out = append(out, card)
+	}
+	if len(changedIDs) > 0 {
+		r.publishCardsAfterCommit(c, b.Hash, changedIDs...)
+	}
+	if len(procs) > 0 {
+		AfterCommit(c, func() { r.reconcileProcCards(procs) })
+	}
+	return c.JSON(http.StatusOK, cardMoveResponse{Cards: cardViews(c, sess.Data.ID, b, acc, out)})
+}
+
+type cardAreaRequest struct {
+	Key   string         `json:"key"`
+	Items []cardAreaItem `json:"items"`
+	Free  []cardAreaFree `json:"free"`
+	Front *int64         `json:"front"` // 맨 앞으로 올릴 카드(items·free 중 하나)
+}
+
+type cardAreaItem struct {
+	ID   int64  `json:"id"`
+	X    *int   `json:"x"`
+	Y    *int   `json:"y"`
+	W    *int   `json:"w"`
+	H    *int   `json:"h"`
+	Slot string `json:"slot"`
+}
+
+type cardAreaFree struct {
+	ID int64 `json:"id"`
+	X  *int  `json:"x"`
+	Y  *int  `json:"y"`
+}
+
+// POST /boards/:hash/cards/area {key, items: [{id, x, y, w, h, slot}], free: [{id, x?, y?}], front?} — 위치 영역의 칸에 카드를 놓거나(items) 칸에서 뺌(free).
+// FL-6a(카드의 영역 기억, vault REF-fling.md "FL-6"): 위치 영역은 브라우저에만 있다 -> 자리·크기는 프론트가 계산해 주고 서버는 영역 열쇠·칸·놓기 전 크기만 기억한다
+// (구역 맞춤과 달리 칸 자리를 계산하지 않음). 탁자 주인만. 여러 장을 한 트랜잭션·한 신호로(던지기 한 번 = 던진 카드 + 비킨 이웃).
+// items = 그 자리·크기로 놓고 기억(놓기 전 크기는 처음 것 유지, 구역 맞춤이 있었으면 그 맞추기 전 크기) / free = 기억을 지우고 놓기 전 크기로(x·y 없으면 제자리)
+func (r *supervisorRouter) areaCards(c echo.Context) error {
+	sess := r.requireSession(c)
+	b, acc := requireBoard(c, sess.Data.ID, c.Param("hash"))
+	if !acc.owner {
+		panic(web.Err(403, "탁자 주인만 위치 영역에 맞출 수 있습니다"))
+	}
+	body := bindBody[cardAreaRequest](c)
+	if !board.ValidAreaKey(body.Key) {
+		panic(web.Err(400, "영역 열쇠가 올바르지 않습니다"))
+	}
+	if n := len(body.Items) + len(body.Free); n == 0 || n > cardMoveMax {
+		panic(web.Err(400, "옮길 카드는 1~%d장입니다", cardMoveMax))
+	}
+	ids := make([]int64, 0, len(body.Items)+len(body.Free))
+	seen := map[int64]bool{}
+	add := func(id int64) {
+		if seen[id] {
+			panic(web.Err(400, "같은 카드가 두 번 있습니다"))
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	for _, m := range body.Items {
+		if m.X == nil || m.Y == nil || m.W == nil || m.H == nil {
+			panic(web.Err(400, "놓을 자리·크기(x·y·w·h)가 없습니다"))
+		}
+		if !board.ValidSlot(m.Slot) {
+			panic(web.Err(400, "맞춤 칸이 올바르지 않습니다"))
+		}
+		if !board.ValidPos(*m.X, *m.Y) { // int32로 줄이기 전에 본다(FL-C1: 2^32 + 100이 100으로 접힘)
+			panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+		}
+		add(m.ID)
+	}
+	for _, m := range body.Free {
+		if m.X != nil && m.Y != nil && !board.ValidPos(*m.X, *m.Y) {
+			panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))
+		}
+		add(m.ID)
+	}
+	if body.Front != nil && !seen[*body.Front] {
+		panic(web.Err(400, "맨 앞으로 올릴 카드가 목록에 없습니다"))
+	}
+	q, ctx := TxQueries(c), c.Request().Context()
+	onBoard, err := q.ListCards(ctx, b.ID)
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	here := map[int64]bool{}
+	for _, card := range onBoard {
+		here[card.ID] = true
+	}
+	for _, id := range ids {
+		if !here[id] { // 다른 탁자의 카드 행은 잠그지 않는다
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+	}
+
+	// 순서 의존: 탁자 행 -> 카드 행, 카드 행은 id 오름차순(moveCards와 같음 — 다른 순서로 잠그면 교착)
+	lockBoard(c, b.ID)
+	slices.Sort(ids)
+	cards := make(map[int64]supervisordb.Card, len(ids))
+	for _, id := range ids {
+		card := lockCard(c, id)
+		if card.BoardID != b.ID {
+			panic(web.Err(404, "카드를 찾을 수 없습니다"))
+		}
+		cards[id] = card
+	}
+
+	zones := loadZones(c, b.ID)
+	out := make([]supervisordb.Card, 0, len(ids))
+	var changedIDs []int64
+	var procs []procRef
+	// 자리는 위에서 범위를 본 값, 크기는 int로 받아 종류 한계로 맞춘 뒤 int32로(FL-C1)
+	place := func(card supervisordb.Card, w, h int, p supervisordb.UpdateCardPlaceParams) {
+		size := cardKind(card).Fit(w, h)
+		p.ID, p.W, p.H = card.ID, int32(size.W), int32(size.H)
+		p.ZoneID = zoneOf(zones, board.Rect{X: int(p.X), Y: int(p.Y), W: size.W, H: size.H})
+		n, err := q.UpdateCardPlace(ctx, p)
+		if err != nil {
+			panic(web.Err(500, "%v", err))
+		}
+		if n.ZoneID != card.ZoneID && n.ProcessUid.Valid { // 터미널 카드가 구역을 드나듦 -> 볼 수 있는 사람이 바뀜
+			procs = append(procs, procRef{cardID: n.ID, uid: n.ProcessUid.String})
+		}
+		cards[n.ID] = n
+		changedIDs = append(changedIDs, n.ID)
+	}
+	for _, m := range body.Items {
+		card := cards[m.ID]
+		pre := board.Size{W: int(card.W), H: int(card.H)}
+		if card.AreaKey.Valid { // 영역의 칸에서 다른 칸으로: 놓기 전 크기는 처음 것
+			pre = board.Size{W: int(card.AreaPreW.Int32), H: int(card.AreaPreH.Int32)}
+		} else if card.SnapSlot.Valid {
+			pre = board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
+		}
+		size := cardKind(card).Fit(*m.W, *m.H)
+		if card.AreaKey.String == body.Key && card.AreaSlot.String == m.Slot && cardRect(card) == (board.Rect{X: *m.X, Y: *m.Y, W: size.W, H: size.H}) {
+			continue
+		}
+		place(card, *m.W, *m.H, supervisordb.UpdateCardPlaceParams{X: int32(*m.X), Y: int32(*m.Y),
+			AreaKey: pgtype.Text{String: body.Key, Valid: true}, AreaSlot: pgtype.Text{String: m.Slot, Valid: true},
+			AreaPreW: pgtype.Int4{Int32: int32(pre.W), Valid: true}, AreaPreH: pgtype.Int4{Int32: int32(pre.H), Valid: true}})
+	}
+	for _, m := range body.Free {
+		card := cards[m.ID]
+		if !card.AreaKey.Valid { // 영역에 놓인 카드가 아님(다른 탭이 먼저 뺌) = 그대로
+			continue
+		}
+		x, y := card.X, card.Y
+		if m.X != nil && m.Y != nil {
+			x, y = int32(*m.X), int32(*m.Y)
+		}
+		place(card, int(card.AreaPreW.Int32), int(card.AreaPreH.Int32), supervisordb.UpdateCardPlaceParams{X: x, Y: y})
+	}
+	if body.Front != nil {
+		top, err := q.MaxCardZ(ctx, b.ID)
+		if err != nil {
+			panic(web.Err(500, "%v", err))
+		}
+		if card := cards[*body.Front]; card.Z < top {
+			if card, err = q.RaiseCard(ctx, card.ID); err != nil {
+				panic(web.Err(500, "%v", err))
+			}
+			cards[card.ID] = card
+			if !slices.Contains(changedIDs, card.ID) {
+				changedIDs = append(changedIDs, card.ID)
+			}
+		}
+	}
+	for _, id := range ids {
+		out = append(out, cards[id])
 	}
 	if len(changedIDs) > 0 {
 		r.publishCardsAfterCommit(c, b.Hash, changedIDs...)
@@ -785,6 +971,8 @@ func (r *supervisorRouter) arrangeZone(c echo.Context, b supervisordb.Board, acc
 	pre := board.Size{W: int(card.W), H: int(card.H)}
 	if card.SnapSlot.Valid { // 맞춘 채 다른 칸으로: 맞추기 전 크기는 처음 것
 		pre = board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
+	} else if card.AreaKey.Valid { // 위치 영역의 칸에서 구역으로: 영역에 놓기 전 크기를 넘겨받음(FL-6a)
+		pre = board.Size{W: int(card.AreaPreW.Int32), H: int(card.AreaPreH.Int32)}
 	}
 	card, err := q.UpdateCardPlace(ctx, supervisordb.UpdateCardPlaceParams{
 		ID: card.ID, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H), ZoneID: zone,

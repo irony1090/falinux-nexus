@@ -563,6 +563,7 @@ func moveCard(c echo.Context, card supervisordb.Card, rect board.Rect) {
 	if _, err := TxQueries(c).UpdateCardPlace(c.Request().Context(), supervisordb.UpdateCardPlaceParams{
 		ID: card.ID, X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H),
 		ZoneID: card.ZoneID, SnapSlot: card.SnapSlot, PreW: card.PreW, PreH: card.PreH,
+		AreaKey: card.AreaKey, AreaSlot: card.AreaSlot, AreaPreW: card.AreaPreW, AreaPreH: card.AreaPreH, // 영역 기억도 그대로(FL-C2)
 	}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}

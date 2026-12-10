@@ -45,6 +45,10 @@ type Card struct {
 	SnapSlot   pgtype.Text
 	PreW       pgtype.Int4
 	PreH       pgtype.Int4
+	AreaKey    pgtype.Text
+	AreaSlot   pgtype.Text
+	AreaPreW   pgtype.Int4
+	AreaPreH   pgtype.Int4
 }
 
 type CardHide struct {

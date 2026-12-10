@@ -202,13 +202,17 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     uneat = () => (clearTimeout(t), el.removeEventListener('click', on, { capture: true }), el.removeEventListener('pointerdown', next, { capture: true }), (uneat = () => {}))
   }
   let samples: { t: number; p: Pt }[] = []
+  // 속도 표본의 시각 = 이벤트가 생긴 시각(e.timeStamp). 처리한 때(performance.now)로 재면 화면이 바빠 이벤트가 몰려 처리될 때
+  // 간격이 틀어져 던지기·관성이 안 걸린다(FL-B3). 표본·놓기 판정은 전부 이 값만 쓴다(시각 기준을 섞지 않음). 없으면 처리한 때
+  let evT = 0
+  const stamp = (e: { timeStamp?: number }) => void (evT = typeof e.timeStamp === 'number' && Number.isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now())
   const sample = (p: Pt) => {
-    const t = performance.now()
+    const t = evT
     samples.push({ t, p })
     while (samples.length > 2 && t - samples[0].t > VEL_WINDOW) samples.shift()
   }
   const velocity = (): Pt => {
-    const t = performance.now(), a = samples[0], b = samples[samples.length - 1]
+    const t = evT, a = samples[0], b = samples[samples.length - 1]
     if (!a || !b || a === b || t - b.t > STILL_MS || b.t - a.t < MIN_VEL_MS) return { x: 0, y: 0 }
     const dt = (b.t - a.t) / 1000
     return { x: (b.p.x - a.p.x) / dt, y: (b.p.y - a.p.y) / dt }
@@ -225,7 +229,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     pinch = two()
     pinchKind = 'wait'
     pinchMoved.clear()
-    samples = [{ t: performance.now(), p: pinch.m }]
+    samples = [{ t: evT, p: pinch.m }]
   }
   const two = () => {
     const [a, b] = [...pts.values()]
@@ -259,7 +263,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     h.down(false)
     pts.set(e.pointerId, p)
     start = last = p
-    samples = [{ t: performance.now(), p }]
+    samples = [{ t: evT, p }]
     itemId = undefined
     target = null
     scroller = null
@@ -277,6 +281,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
 
   const onDown = (e0: PointerEvent) => {
     if (foreign(el, e0.target)) return // 안쪽 창 보드의 입력
+    stamp(e0)
     const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: touchTarget(e0) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
     if (pts.size === 0) camPress = selPress = false
@@ -315,7 +320,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     }
     if (pts.size > 2) return
     start = last = p
-    samples = [{ t: performance.now(), p }]
+    samples = [{ t: evT, p }]
     dtCandidate = dbl
     const rid = attr(e.target, 'data-board-resize')
     zone = rid && attr(e.target, 'data-board-zone') !== undefined ? { id: rid, corner: attr(e.target, 'data-board-corner') } : undefined
@@ -359,7 +364,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     h.down(dbl)
     pts.set(e.pointerId, p)
     start = last = p
-    samples = [{ t: performance.now(), p }]
+    samples = [{ t: evT, p }]
     itemId = cam ? undefined : attr(sel, 'data-board-item')
     target = sel instanceof Element ? sel : null
     scroller = null
@@ -391,6 +396,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const onMove = (e: PointerEvent) => {
     if (spare.has(e.pointerId)) spare.set(e.pointerId, local(e))
     if (!pts.has(e.pointerId)) return
+    stamp(e)
     const p = local(e)
     pts.set(e.pointerId, p)
     if (mode === 'pinch') {
@@ -447,7 +453,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       }
       if (lifts && itemId) {
         mode = 'drag'
-        samples = [{ t: performance.now(), p }]
+        samples = [{ t: evT, p }]
         h.lift(itemId, start, target)
         h.dragMove(p)
         return
@@ -475,6 +481,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const end = (e: PointerEvent, cancel: boolean) => {
     spare.delete(e.pointerId)
     if (!pts.has(e.pointerId)) return
+    stamp(e)
     pts.delete(e.pointerId)
     if (mode === 'pinch') {
       if (pts.size === 1) {
@@ -483,7 +490,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
         pinchLeft = performance.now()
         scroller = null
         last = [...pts.values()][0]
-        samples = [{ t: performance.now(), p: last }]
+        samples = [{ t: evT, p: last }]
       } else if (pts.size === 0) {
         mode = 'idle'
         pinchLeft = 0
@@ -515,7 +522,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       h.panEnd(cancel || scrolled || (scroller && isolate()) ? { x: 0, y: 0 } : early ? pinchV : v)
       if (scroller && isolate() && !cancel) coastScroll(scroller, v.y, scrollK)
     }
-    else if (mode === 'drag') h.drop(cancel ? undefined : measureFling(samples, performance.now(), start, last, { win: VEL_WINDOW, minMs: MIN_VEL_MS, stillMs: STILL_MS }))
+    else if (mode === 'drag') h.drop(cancel ? undefined : measureFling(samples, evT, start, last, { win: VEL_WINDOW, minMs: MIN_VEL_MS, stillMs: STILL_MS }))
     else if (mode === 'rect') h.rectEnd?.(start, last, cancel, rectPick)
     else if (mode === 'resize') h.resizeEnd()
     mode = 'idle'

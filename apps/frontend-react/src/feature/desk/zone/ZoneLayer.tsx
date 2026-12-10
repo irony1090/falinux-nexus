@@ -13,10 +13,12 @@ import { camModeStore, keyHoldStore } from '../deskMode'
 import type { Zone } from '../api/desk.api'
 import type { PresenceUser } from '../api/zone.api'
 import { GRID, LEVEL } from '../kinds'
+import { spotStore } from '../camSpots'
+import { commitSpotDraft, draftSpotSplit, spotAreas, spotSlotsOf } from '../spotSnap'
 import { boardsStore, deskStore } from '../store/desk.store'
 import { presenceStore, presentIn } from './presence.store'
 import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
-import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
+import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, setSpotDraft, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
 import { CAM_PAD_BOTTOM, fitCam, LABEL_HANG, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
 
@@ -63,7 +65,7 @@ export function ZoneUnder() {
 
 // ===== 포인터로 끌기(보드 좌표 차이) =====
 interface DragState<T> { t: T; x: number; y: number; s: number; id: number }
-function useWorldDrag<T>(board: RefObject<BoardHandle | null>, on: { start(e: ReactPointerEvent<HTMLElement>): T | null; move(t: T, dx: number, dy: number): void; end(t: T): void }) {
+function useWorldDrag<T>(board: RefObject<BoardHandle | null>, on: { start(e: ReactPointerEvent<HTMLElement>): T | null; move(t: T, dx: number, dy: number): void; end(t: T): void; cancel?(): void }) {
   const st = useRef<DragState<T> | null>(null)
   const fin = (e: ReactPointerEvent<HTMLElement>) => {
     const c = st.current
@@ -90,7 +92,7 @@ function useWorldDrag<T>(board: RefObject<BoardHandle | null>, on: { start(e: Re
     onLostPointerCapture: (e: ReactPointerEvent<HTMLElement>) => {
       if (st.current?.id !== e.pointerId) return
       st.current = null
-      cancelDraft()
+      ;(on.cancel ?? cancelDraft)()
     },
   }
 }
@@ -98,8 +100,9 @@ function useWorldDrag<T>(board: RefObject<BoardHandle | null>, on: { start(e: Re
 // ===== 카드 위: 이름표 탭 + 크기 손잡이 =====
 export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
   const { zones, owner, cards, hash } = useStore(deskStore)
-  const { draft, draw, snap, out } = useStore(zoneLiveStore)
+  const { draft, draw, snap, out, spotDraft } = useStore(zoneLiveStore)
   const t = useTheme()
+  useStore(spotStore) // 위치 영역(자리·비율)이 바뀌면 띠를 다시 그림
   const { users } = useStore(presenceStore)
   const me = useStore(authStore).auth?.id
   const ownerName = useStore(boardsStore).shared.find((b) => b.hash === hash)?.ownerNickname
@@ -116,9 +119,14 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
           <div key={z.id}>
             <ZoneLabel board={board} zone={z} rect={r} owner={owner} movable={owner && !moving} ownerName={ownerName} present={presentIn(users, z.id, me)} />
             {owner && !moving && HANDLES.map((h) => <ZoneHandle key={h} board={board} zone={z} rect={r} at={h} />)}
-            {!moving && slots && slots.size > 0 && <ZoneSplits board={board} zone={z} rect={r} split={d?.split ?? splitOf(z)} slots={slots} />}
+            {!moving && slots && slots.size > 0 && <ZoneSplits board={board} host={{ mark: (axis) => ({ 'data-zone-split': `${z.id}-${axis}` }), w: z.w, h: z.h, start: () => splitOf(z), draft: (sp) => draftSplit(z, sp), commit: () => void commitDraft(), cancel: cancelDraft }} rect={r} split={d?.split ?? splitOf(z)} slots={slots} />}
           </div>
         )
+      })}
+      {/* FL-6d(경계선 끌기): 위치 영역의 칸에 놓인 카드가 있으면 구역과 같은 띠(주인만) */}
+      {owner && !moving && spotAreas().map((a) => {
+        const slots = spotSlotsOf(a)
+        return slots.size > 0 && <ZoneSplits key={a.id} board={board} host={{ mark: (axis) => ({ 'data-spot-split': `${a.letter}-${axis}` }), w: a.rect.w, h: a.rect.h, start: () => a.split, draft: (sp) => draftSpotSplit(a, sp), commit: commitSpotDraft, cancel: () => setSpotDraft(null) }} rect={a.rect} split={spotDraft?.key === a.id ? spotDraft.split : a.split} slots={slots} />
       })}
       {snap && <SnapMark snap={snap} />}
       {draw && <DrawSize rect={draw.rect} bad={draw.bad} why={draw.why} />}
@@ -131,6 +139,8 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
 // 좌우로 나눈 구역(col): x·yl·yr, xyl·xyr = 세로·가로 경계선이 만나는 곳(둘을 같이) / 위아래로 나눈 구역(row, FL-1(칸 구조 확장)): y·xt·xb, yxt·yxb
 type SplitAxis = 'x' | 'yl' | 'yr' | 'xyl' | 'xyr' | 'y' | 'xt' | 'xb' | 'yxt' | 'yxb'
 type SplitKey = 'x' | 'yl' | 'yr' | 'y' | 'xt' | 'xb'
+// 띠가 붙는 곳(구역 또는 위치 영역): 크기·지금 나눔·끄는 동안과 놓을 때 할 일
+interface SplitHost { mark(axis: SplitAxis): Record<string, string>; w: number; h: number; start(): Split; draft(sp: Split): void; commit(): void; cancel(): void }
 // 그 띠를 끌 때 dx·dy가 바꾸는 비율. vert = 세로 띠(좌우로 끎)
 const AXES: Record<SplitAxis, { dx?: SplitKey; dy?: SplitKey; vert?: boolean }> = {
   x: { dx: 'x', vert: true }, yl: { dy: 'yl' }, yr: { dy: 'yr' }, xyl: { dx: 'x', dy: 'yl' }, xyr: { dx: 'x', dy: 'yr' },
@@ -138,18 +148,18 @@ const AXES: Record<SplitAxis, { dx?: SplitKey; dy?: SplitKey; vert?: boolean }> 
 }
 const HIT = 14 // 잡히는 폭(화면 px)
 
-function ZoneSplits({ board, zone, rect, split, slots }: { board: RefObject<BoardHandle | null>; zone: Zone; rect: Rect; split: Split; slots: ReadonlySet<string> }) {
+function ZoneSplits({ board, host, rect, split, slots }: { board: RefObject<BoardHandle | null>; host: SplitHost; rect: Rect; split: Split; slots: ReadonlySet<string> }) {
   const g = SNAP_GAP, halves = [...slots].some((k) => k !== 'full')
   if (split.dir === 'row') {
     const sy = rect.y + Math.round(rect.h * split.y), xt = rect.x + Math.round(rect.w * split.xt), xb = rect.x + Math.round(rect.w * split.xb)
     const top = slots.has('tl') || slots.has('tr'), bot = slots.has('bl') || slots.has('br')
     return (
       <>
-        {halves && <SplitBar board={board} zone={zone} axis="y" x={rect.x + g} y={sy} len={rect.w - 2 * g} />}
-        {top && <SplitBar board={board} zone={zone} axis="xt" x={xt} y={rect.y + g} len={sy - g / 2 - rect.y - g} />}
-        {bot && <SplitBar board={board} zone={zone} axis="xb" x={xb} y={sy + g / 2} len={rect.y + rect.h - g - sy - g / 2} />}
-        {top && <SplitBar board={board} zone={zone} axis="yxt" x={xt} y={sy} len={0} />}
-        {bot && <SplitBar board={board} zone={zone} axis="yxb" x={xb} y={sy} len={0} />}
+        {halves && <SplitBar board={board} host={host} axis="y" x={rect.x + g} y={sy} len={rect.w - 2 * g} />}
+        {top && <SplitBar board={board} host={host} axis="xt" x={xt} y={rect.y + g} len={sy - g / 2 - rect.y - g} />}
+        {bot && <SplitBar board={board} host={host} axis="xb" x={xb} y={sy + g / 2} len={rect.y + rect.h - g - sy - g / 2} />}
+        {top && <SplitBar board={board} host={host} axis="yxt" x={xt} y={sy} len={0} />}
+        {bot && <SplitBar board={board} host={host} axis="yxb" x={xb} y={sy} len={0} />}
       </>
     )
   }
@@ -158,21 +168,22 @@ function ZoneSplits({ board, zone, rect, split, slots }: { board: RefObject<Boar
   const cols = halves
   return (
     <>
-      {cols && <SplitBar board={board} zone={zone} axis="x" x={sx} y={rect.y + g} len={rect.h - 2 * g} />}
-      {left && <SplitBar board={board} zone={zone} axis="yl" x={rect.x + g} y={yl} len={sx - g / 2 - rect.x - g} />}
-      {right && <SplitBar board={board} zone={zone} axis="yr" x={sx + g / 2} y={yr} len={rect.x + rect.w - g - sx - g / 2} />}
-      {left && <SplitBar board={board} zone={zone} axis="xyl" x={sx} y={yl} len={0} />}
-      {right && <SplitBar board={board} zone={zone} axis="xyr" x={sx} y={yr} len={0} />}
+      {cols && <SplitBar board={board} host={host} axis="x" x={sx} y={rect.y + g} len={rect.h - 2 * g} />}
+      {left && <SplitBar board={board} host={host} axis="yl" x={rect.x + g} y={yl} len={sx - g / 2 - rect.x - g} />}
+      {right && <SplitBar board={board} host={host} axis="yr" x={sx + g / 2} y={yr} len={rect.x + rect.w - g - sx - g / 2} />}
+      {left && <SplitBar board={board} host={host} axis="xyl" x={sx} y={yl} len={0} />}
+      {right && <SplitBar board={board} host={host} axis="xyr" x={sx} y={yr} len={0} />}
     </>
   )
 }
 
-function SplitBar({ board, zone, axis, x, y, len }: { board: RefObject<BoardHandle | null>; zone: Zone; axis: SplitAxis; x: number; y: number; len: number }) {
+function SplitBar({ board, host, axis, x, y, len }: { board: RefObject<BoardHandle | null>; host: SplitHost; axis: SplitAxis; x: number; y: number; len: number }) {
   const t = useTheme(), a = AXES[axis]
   const drag = useWorldDrag<Split>(board, {
-    start: () => splitOf(zone),
-    move: (s, dx, dy) => draftSplit(zone, { ...s, ...(a.dx && { [a.dx]: s[a.dx] + dx / zone.w }), ...(a.dy && { [a.dy]: s[a.dy] + dy / zone.h }) }),
-    end: () => void commitDraft(),
+    start: () => host.start(),
+    move: (s, dx, dy) => host.draft({ ...s, ...(a.dx && { [a.dx]: s[a.dx] + dx / host.w }), ...(a.dy && { [a.dy]: s[a.dy] + dy / host.h }) }),
+    end: () => host.commit(),
+    cancel: () => host.cancel(),
   })
   const knot = !!a.dx && !!a.dy, vert = !!a.vert, c = t.color.share
   // 띠 = 보드 좌표 길이 x 화면 px 폭. 만나는 곳은 화면 px 정사각형
@@ -184,7 +195,7 @@ function SplitBar({ board, zone, axis, x, y, len }: { board: RefObject<BoardHand
   return (
     <Box
       data-board-ui=""
-      data-zone-split={`${zone.id}-${axis}`}
+      {...host.mark(axis)}
       {...drag}
       style={{ left: x, top: y }}
       sx={{

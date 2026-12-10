@@ -27,7 +27,7 @@ class FakeEl {
   }
 }
 
-type Ev = { pointerId: number; clientX: number; clientY: number; target: unknown; pointerType: string; button: number; altKey?: boolean; preventDefault(): void; stopPropagation(): void }
+type Ev = { pointerId: number; clientX: number; clientY: number; target: unknown; pointerType: string; button: number; altKey?: boolean; timeStamp?: number; preventDefault(): void; stopPropagation(): void }
 function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   const on = new Map<string, (e: Ev) => void>()
   // capture 리스너는 'k:c'로 따로 둔다(휠-C 거품·capture 둘 다 다는 휠)
@@ -186,6 +186,23 @@ describe('gesture GP1(판정 엔진)', () => {
     expect(m.dir).toEqual({ x: 1, y: 0 })
     expect(m.turn).toBe(0)
     expect(m.dist).toBe(220) // 누른 곳 10 -> 놓은 곳 230
+  })
+
+  it('FL-B3: 속도는 이벤트가 생긴 시각(timeStamp)으로 잼 — 몰려서·늦게 처리돼도 같음', () => {
+    const g = setup({ ...hold, carry: (id) => id === 'c1' })
+    const ev = (x: number, t: number) => ({ pointerId: 1, clientX: x, clientY: 10, target: g.card, pointerType: 'touch', button: 0, timeStamp: t, preventDefault: () => {}, stopPropagation: () => {} })
+    g.fire('pointerdown', ev(10, 1000))
+    g.fire('pointermove', ev(30, 1010))
+    for (let i = 1; i <= 5; i++) g.fire('pointermove', ev(30 + i * 40, 1010 + i * 16)) // 처리 시계는 그대로 = 한꺼번에 처리됨
+    vi.advanceTimersByTime(500) // 뗀 것을 한참 뒤에 처리 — 이벤트 시각으로는 마지막 움직임 바로 뒤
+    g.fire('pointerup', ev(230, 1092))
+    expect(g.drops[0]!.v).toBeCloseTo(2.5) // 200px / 80ms
+    // 이벤트 시각으로 60ms 멈췄다 뗌 = 속도 0(처리 시계와 무관)
+    g.fire('pointerdown', ev(10, 2000))
+    g.fire('pointermove', ev(30, 2010))
+    for (let i = 1; i <= 5; i++) g.fire('pointermove', ev(30 + i * 40, 2010 + i * 16))
+    g.fire('pointerup', ev(230, 2090 + 60))
+    expect(g.drops[1]!.v).toBe(0)
   })
 
   it('FL-3: 멈췄다 떼면 속도 0, 취소면 측정값 없음', () => {
