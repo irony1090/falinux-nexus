@@ -62,6 +62,8 @@ function remove(id: number) {
 
 // 신호를 받은 카드 다시 읽기: 404 = 지움(닫힘·구역을 나감·권한이 없어짐)
 export const applyCard = (c: Card) => upsert(c) // 다른 API 응답에 실려 온 카드(실행 -> 터미널 카드 등)
+// 응답에 실려 온 구역(던져 맞추기로 나눔이 바뀜). 내 단계·사람 목록은 지금 것을 유지
+export const applyZone = (z: Pick<Zone, 'id'> & Partial<Zone>) => patch({ zones: store.get().zones.map((x) => (x.id === z.id ? { ...x, ...z, level: x.level, members: x.members } : x)) })
 
 async function refetch(ids: readonly number[]) {
   const seq = loadSeq

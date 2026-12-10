@@ -17,9 +17,10 @@ WHERE id = $1
 RETURNING *;
 
 -- name: SetZoneSplit :one
--- 경계선 비율(맞춘 카드의 자리·크기는 호출자가 다시 계산해 적는다)
+-- 나누는 방향·경계선 비율(맞춘 카드의 자리·크기는 호출자가 다시 계산해 적는다)
 UPDATE zones
-SET split_x = sqlc.arg(split_x), split_yl = sqlc.arg(split_yl), split_yr = sqlc.arg(split_yr), updated_at = NOW()
+SET split_dir = sqlc.arg(split_dir), split_x = sqlc.arg(split_x), split_yl = sqlc.arg(split_yl), split_yr = sqlc.arg(split_yr),
+    split_y = sqlc.arg(split_y), split_xt = sqlc.arg(split_xt), split_xb = sqlc.arg(split_xb), updated_at = NOW()
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

@@ -1,3 +1,4 @@
+import { measureFling, type FlingMotion } from './fling'
 import { flingStart, flingStep, type Inertia } from './motion'
 import { closestIn, foreign, screenScale } from './scale'
 import type { Pt } from './types'
@@ -22,7 +23,7 @@ export interface GestureHandlers {
   holdEnd(at: Pt, cancel: boolean): void
   lift(id: string, at: Pt, target: Element | null): void // 끌기 시작(carry 항목만)
   dragMove(at: Pt): void
-  drop(): void
+  drop(m?: FlingMotion): void // m = 놓기 직전 움직임(던지기 판정은 사용처)
   tap(id: string | undefined, target: Element | null, at: Pt, client?: Pt): void // client = 브라우저 화면 좌표(뗀 자리)
   dblTap?(id: string | undefined, target: Element | null, at: Pt, client: Pt): void // DE2: 두 번째 누름을 끌지 않고 뗌(client = 브라우저 화면 좌표)
   pan(dx: number, dy: number): void
@@ -55,7 +56,7 @@ export const HOLD_MS = 400 // E3(드래그 유지) N(2026-11-15 사용자 600 ->
 export const DBL_MS = 300 // 두 번 탭 판정
 const DBL_TOL = 40 // 두 번째 누름이 첫 탭에서 이 안이면 두 번 탭 후보(px)
 const DTZOOM_GAIN = 0.01 // 두 번 탭 끌기: 1px당 log 배율
-const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이상 멈췄다 떼면 0
+export const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이상 멈췄다 떼면 0
 // 관성 튕김 막기(2026-12-04): 기록이 MIN_VEL_MS보다 짧으면 속도 0(몇 ms에 몇 px = 수천 px/s로 부풂).
 // 두 손가락 동작에서 한 손가락이 남은 끌기는 AFTER_PINCH_MS 넘게 끌어야 그 손가락 속도로 관성(남은 손가락의 핀치 움직임이 관성으로 가지 않게).
 // 그 전에 다 떼면 = 두 손가락 동작을 뗀 것 -> 이동으로 정해졌으면 첫 손가락을 떼기 직전의 가운데 점 속도로 관성, 확대·축소면 0(Q6·Q7)
@@ -446,6 +447,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       }
       if (lifts && itemId) {
         mode = 'drag'
+        samples = [{ t: performance.now(), p }]
         h.lift(itemId, start, target)
         h.dragMove(p)
         return
@@ -460,7 +462,10 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       sample(p)
       panBy(p.x - last.x, p.y - last.y)
     }
-    else if (mode === 'drag') h.dragMove(p)
+    else if (mode === 'drag') {
+      sample(p)
+      h.dragMove(p)
+    }
     else if (mode === 'rect') h.rectMove?.(start, p, rectPick)
     else if (mode === 'hold') h.holdMove(p)
     else if (mode === 'resize') h.resizeMove(p.x - start.x, p.y - start.y)
@@ -510,7 +515,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       h.panEnd(cancel || scrolled || (scroller && isolate()) ? { x: 0, y: 0 } : early ? pinchV : v)
       if (scroller && isolate() && !cancel) coastScroll(scroller, v.y, scrollK)
     }
-    else if (mode === 'drag') h.drop()
+    else if (mode === 'drag') h.drop(cancel ? undefined : measureFling(samples, performance.now(), start, last, { win: VEL_WINDOW, minMs: MIN_VEL_MS, stillMs: STILL_MS }))
     else if (mode === 'rect') h.rectEnd?.(start, last, cancel, rectPick)
     else if (mode === 'resize') h.resizeEnd()
     mode = 'idle'

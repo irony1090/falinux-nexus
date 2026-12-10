@@ -2,11 +2,11 @@
 # supervisor 구역·방문자·판정(S3) 확인 — 약속 문서(obsidian-vault/REF-react-rework-s3.md)대로 도는지, 막혀야 할 것이 막히는지(새는 곳이 없는지).
 # 임시 DB·supervisor 5051(·시험용 worker)을 직접 띄워 항목별 PASS/FAIL을 낸다
 # 실행: python3 scripts/check/supervisor/zones.py   (필요: docker postgres15, python websockets, go)
-# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,swap,race,device,proc(골라 실행)
-#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move · swap / worker가 필요한 묶음 = device · proc,
+# 환경변수: ONLY=api,cards,read,perm,root,open,signal,name,snap,move,swap,fling,race,device,proc(골라 실행)
+#          worker 없이 도는 묶음 = api · cards · read · root · open · signal · name · snap · move · swap / worker가 필요한 묶음 = device · proc · fling(터미널 항목),
 #          그리고 perm(실행·종료 줄)·race(사람 빼기 대 실행)는 그 항목을 만날 때만 worker를 띄움(go build ./cmd/worker + 시험용 worker 한 개)
 #          SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀 — 변이 빌드로 시험이 결함을 잡는지 볼 때도 씀) KEEP=1(작업 폴더 남김) RACE_ROUNDS=20(동시 묶음 반복 수)
-# 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속"). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
+# 기준 = 약속 문서(REF-react-rework-s3.md·wants.md·s1·s2 · snap 묶음 = f5.md "S5(서버 보강) 약속" · fling 묶음 = REF-fling.md). 값(크기·한계·칸 식)은 서버 상수를 읽지 않고 이 파일에 직접 적었다.
 # 문서에 없는 동작은 "(약속 밖)" 표시 + 끝의 NOTE로 따로 모은다. 막혀야 할 것이 되면 항목 이름에 [새는 곳]을 붙여 실패로 센다
 # 계정: A = 탁자 주인 · B = 구역의 보기(10) · C = 조작(20) · D = 편집(30) · X = 어느 구역에도 없는 사람
 import base64, http.cookiejar, itertools, json, math, os, random, re, shutil, signal, subprocess, sys, tempfile, threading, time, traceback, urllib.error, urllib.parse, urllib.request
@@ -2712,6 +2712,7 @@ def race_open_zone():
 # 아래 값·칸 식은 약속 표를 따로 옮긴 것(서버 board/snap.go를 부르거나 읽지 않음)
 SNAP_GAP, SPLIT_SHARE, LABEL_H = 8, 0.15, 40
 SLOTS = {"l": (1, 0), "r": (2, 0), "full": (0, 0), "tl": (1, 1), "tr": (2, 1), "bl": (1, 2), "br": (2, 2)}  # 칸 -> (열, 행), 0 = 전체
+SLOTS_ROW = {"t": (1, 0), "b": (2, 0), "full": (0, 0), "tl": (1, 1), "tr": (1, 2), "bl": (2, 1), "br": (2, 2)}  # 위아래 먼저 나눈 구역: 칸 -> (행, 열)
 KMIN = {**MINSIZE, "root": (240, 160)}
 SNAP_NODE = [None]
 
@@ -2723,8 +2724,22 @@ def cut(length, ratio):
 
 def slot_rect(z, slot):
     # 벽에서 8, 경계선 양옆 4씩. 가로 경계선 = 왼쪽 열 splitYl · 오른쪽 열 splitYr
-    col, row = SLOTS[slot]
     half = SNAP_GAP // 2
+    if z.get("splitDir") == "row":  # FL: 가로 경계선 = splitY(높이), 세로 경계선 = 위 행 splitXt · 아래 행 splitXb(폭)
+        row, col = SLOTS_ROW[slot]
+        x0, x1 = z["x"] + SNAP_GAP, z["x"] + z["w"] - SNAP_GAP
+        y0, y1 = z["y"] + SNAP_GAP, z["y"] + z["h"] - SNAP_GAP
+        if row == 1:
+            y1 = z["y"] + cut(z["h"], z["splitY"]) - half
+        if row == 2:
+            y0 = z["y"] + cut(z["h"], z["splitY"]) + half
+        rx = z["splitXb"] if row == 2 else z["splitXt"]
+        if col == 1:
+            x1 = z["x"] + cut(z["w"], rx) - half
+        if col == 2:
+            x0 = z["x"] + cut(z["w"], rx) + half
+        return (x0, y0, x1 - x0, y1 - y0)
+    col, row = SLOTS[slot]
     x0, x1 = z["x"] + SNAP_GAP, z["x"] + z["w"] - SNAP_GAP
     if col == 1:
         x1 = z["x"] + cut(z["w"], z["splitX"]) - half
@@ -2807,10 +2822,10 @@ def near(a, b):
 
 
 def state(h):
-    # 저장된 값 전체: 카드(자리·크기·구역·맞춤·rev) + 구역(자리·크기·비율)
+    # 저장된 값 전체: 카드(자리·크기·구역·맞춤·rev) + 구역(자리·크기·방향·비율)
     b = board_of(E.A, h)
     cards = {c["id"]: (rect(c), c["zoneId"], snap_of(c), c["rev"]) for c in b["cards"]}
-    zones = {z["id"]: (rect(z), splits(z)) for z in b["zones"]}
+    zones = {z["id"]: (rect(z), splits(z), nsplit(z)) for z in b["zones"]}
     return cards, zones
 
 
@@ -2842,6 +2857,9 @@ def snap_problems(h):
         z = zs.get(c["zoneId"])
         if z is None:
             bad.append((c["id"], "맞춤인데 zoneId", c["zoneId"]))
+            continue
+        if sn["slot"] not in (SLOTS_ROW if z.get("splitDir") == "row" else SLOTS):
+            bad.append((c["id"], "구역 방향에 없는 칸", sn["slot"], z.get("splitDir")))
             continue
         want = slot_rect(z, sn["slot"])
         if rect(c) != want:
@@ -4066,6 +4084,738 @@ def swap_race():
     snap_inv(h, "바꾸기 동시 뒤")
 
 
+# ============================================================ 던져 맞추기 — FL(던져 맞추기), vault REF-fling.md · POST /cards/:id/fling
+# 칸 식(SLOTS_ROW·slot_rect)과 규칙의 기대값은 약속 표를 따로 옮긴 것. 값 표(board/testdata/fling.json)는 Go·vitest와 같이 쓰는 시험 값
+def flingc(cid, zid, side, tilt=0, c=None, tab=""):
+    return (c or E.A).call("POST", f"/cards/{cid}/fling", {"zoneId": zid, "side": side, "tilt": tilt}, tab=tab)
+
+
+def nsplit(z):
+    return (D(z).get("splitDir"), D(z).get("splitY"), D(z).get("splitXt"), D(z).get("splitXb"))
+
+
+def push_in(x, y, w, hh, z):
+    # 다시 나눔에서 맞춤이 풀린 카드: 제자리에서 맞추기 전 크기로, 구역 안(벽 8)으로 밀어 넣음. 구역보다 큰 축은 그대로
+    def axis(pos, size, lo, length):
+        return pos if size > length - 2 * SNAP_GAP else max(lo + SNAP_GAP, min(pos, lo + length - SNAP_GAP - size))
+
+    return (axis(x, w, z["x"], z["w"]), axis(y, hh, z["y"], z["h"]), w, hh)
+
+
+def arranged(h, zid, cid, before, after, d, slot, moves, free, out):
+    # 배치 뒤 저장된 값이 규칙대로인지 -> 어긋난 것 목록. before·after = state(h)
+    zones = board_of(E.A, h)["zones"]
+    zz = next(z for z in zones if z["id"] == zid)
+    bad = []
+    if zz.get("splitDir") != d:
+        bad.append(("splitDir", zz.get("splitDir"), "기대", d))
+        return bad
+    for i, (rc, zone, sn, rev) in before[0].items():
+        pw, ph = (sn[1], sn[2]) if sn else (rc[2], rc[3])
+        if i == cid:
+            want = (slot_rect(zz, slot), zid, (slot, pw, ph))
+        elif i in moves:
+            want = (slot_rect(zz, moves[i]), zid, (moves[i], pw, ph))
+        elif i in free:
+            p = push_in(rc[0], rc[1], pw, ph, zz)
+            want = (p, expected_zone(p, zones), None)
+        elif i == out:
+            src = before[0][cid][0]
+            p = (src[0], src[1], pw, ph)
+            want = (p, expected_zone(p, zones), None)
+        elif sn and zone == zid:
+            want = (slot_rect(zz, sn[0]), zid, sn)
+        else:
+            want = (rc, zone, sn)
+        got = after[0].get(i, (None,) * 4)
+        if got[:3] != want:
+            bad.append((i, "던진 카드" if i == cid else "", "기대", want, "실제", got[:3]))
+        elif (want != (rc, zone, sn) and got[3] <= rev) or (i != cid and want == (rc, zone, sn) and got[3] != rev):
+            bad.append((i, "rev", rev, "->", got[3]))
+    return bad
+
+
+def fling_check(label, h, zid, cid, side, tilt, d, slot, moves=None, free=(), out=None, c=None, extra=False):
+    # 던지기 하나: 200 · 저장된 모든 카드 = 규칙대로 · 던진 카드 맨 앞 · 응답(cards·zone) = 저장
+    moves = moves or {}
+    before = state(h)
+    s, r = flingc(cid, zid, side, tilt, c=c)
+    after = state(h)
+    name = f"{label}: 200 · 칸 = {slot}({d}) · 이웃·밀려난·풀린 카드까지 규칙대로 · 응답 = 저장"
+    if s != 200:
+        chk(name, False, (s, r), extra=extra)
+        return None
+    bad = arranged(h, zid, cid, before, after, d, slot, moves, free, out)
+    full, zones = cards_of(E.A, h), zones_of(E.A, h)
+    if full[cid]["z"] != max(x["z"] for x in full.values()):
+        bad.append(("던진 카드가 맨 앞이 아님", full[cid]["z"], max(x["z"] for x in full.values())))
+    rc = L(D(r).get("cards"))
+    changed = {i for i in before[0] if i != cid and after[0][i][:3] != before[0][i][:3]}
+    ids = [x["id"] for x in rc]
+    if not ids or ids[0] != cid or set(ids[1:]) != changed or len(ids) != len(set(ids)):
+        bad.append(("응답 cards의 id", ids, "기대: 던진 카드 먼저 + 바뀐 카드", cid, sorted(changed)))
+    lv = 40 if c is None else None
+    for x in rc:
+        g = full.get(x["id"])
+        if g is None or (rect(x), x["zoneId"], snap_of(x), x["z"], x["rev"]) != (rect(g), g["zoneId"], snap_of(g), g["z"], g["rev"]) or set(x) != set(g):
+            bad.append(("응답 카드 != 저장", x, g))
+        if lv and x["level"] != lv:
+            bad.append(("level", x["id"], x["level"]))
+    rz, z = D(r).get("zone"), zones[zid]
+    if (D(rz).get("id"), splits(rz), nsplit(rz)) != (zid, splits(z), nsplit(z)) or rect(rz) != rect(z):
+        bad.append(("응답 zone != 저장", rz, z))
+    bad += snap_problems(h)
+    chk(name, not bad, bad[:4], extra=extra)
+    return r
+
+
+def stay_check(label, h, zid, cid, to, d, moves=None, free=(), c=None, extra=False):
+    # 머물러 맞추기(PATCH snap): 방향이 바뀌는 경우 — 저장된 모든 카드 = 규칙대로
+    moves = moves or {}
+    before = state(h)
+    s, r = snapc(cid, zid, to, c=c)
+    after = state(h)
+    bad = [(s, r)] if s != 200 else arranged(h, zid, cid, before, after, d, to, moves, free, None)
+    if s == 200:
+        g = card(cid)
+        if (rect(r), snap_of(r), r["rev"]) != (rect(g), snap_of(g), g["rev"]):
+            bad.append(("응답 != 저장", r, g))
+        bad += snap_problems(h)
+    chk(f"{label}: 200 · 방향 {d} · 칸 {to} · 이웃 규칙대로", not bad, bad[:4], extra=extra)
+
+
+def scene(name, d, others, frm="", mem=(), zw=1200, zh=900, tat=None):
+    # 구역 하나 + 던질 카드(z 맨 아래) + others = [(표의 id, 칸)] — 표의 순서 = 위에 그려진 것 먼저라 뒤에서부터 연다
+    h = new_board(E.A, name)
+    z = mkzone(h, 2000, 2000, zw, zh, mem)
+    if d == "row":
+        psql(f"UPDATE zones SET split_dir = 'row' WHERE id = {z.id}")
+    t = put(h, *(tat or (100, 6000)), 300, 200)
+    ids = {}
+    for k, (oid, slot) in enumerate(reversed(others)):
+        ids[oid] = put(h, 100 + 500 * k, 5000, 320 + 10 * k, 200 + 10 * k)
+        must_snap(ids[oid], z.id, slot)
+    if frm:
+        must_snap(t, z.id, frm)
+    return h, z, t, ids
+
+
+def drop(h):
+    E.A.call("DELETE", f"/boards/{h}")  # 탁자 50개 한도
+
+
+def row_split_step(h, zid, label, body, want, c=None, extra=False):
+    # row 구역의 경계선 요청: 200 · 저장 (y, xt, xb) = want · 맞춘 카드 = 식 · 바뀐 카드만 rev + 1
+    before = state(h)
+    s, r = zsplit(zid, c=c, **body)
+    after = state(h)
+    zz = getz(h, zid)
+    bad = []
+    for i, (rc, zone, sn, rev) in before[0].items():
+        wrc = slot_rect(zz, sn[0]) if sn and zone == zid else rc
+        wrev = rev + 1 if wrc != rc else rev
+        if after[0][i] != (wrc, zone, sn, wrev):
+            bad.append((i, "기대", (wrc, zone, sn, wrev), "실제", after[0][i]))
+    chk(f"row 경계선 {label}: 200 · y·xt·xb = {tuple(round(v, 4) for v in want)}(응답 = 저장) · 맞춘 카드 = 식",
+        s == 200 and near(nsplit(r)[1:], want) and near(nsplit(zz)[1:], want) and nsplit(zz)[0] == "row" and not bad, (s, r if s != 200 else nsplit(r), nsplit(zz), bad[:3]), extra=extra)
+
+
+def fling_shape():
+    A, B, C, X = E.A, U("B"), U("C"), U("X")
+    h = new_board(A, "fl-shape")
+    s, z = zpost(h, 2000, 2000, 1200, 900, "모양")
+    zid = D(z)["id"]
+    dflt = ("col", 0.5, 0.5, 0.5)
+    chk("구역 만들기 응답: splitDir col · splitY·Xt·Xb 0.5", s == 201 and nsplit(z) == dflt, (s, z))
+    chk("탁자 읽기·DB도 col·0.5", nsplit(getz(h, zid)) == dflt and psql(f"SELECT split_dir, split_y, split_xt, split_xb FROM zones WHERE id = {zid}") == "col|0.5|0.5|0.5", nsplit(getz(h, zid)))
+    s, p = zpatch(zid, name="모양 2")
+    chk("PATCH /zones/:id 응답에도 새 칸", s == 200 and nsplit(p) == dflt, (s, p))
+    zput(zid, [("B", 10), ("C", 20)])
+    s, vb = B.call("GET", f"/boards/{h}")
+    chk("방문자 탁자 읽기의 구역에도 새 칸 · members 없음", s == 200 and len(vb["zones"]) == 1 and nsplit(vb["zones"][0]) == dflt and "members" not in vb["zones"][0], (s, vb))
+
+    # col 구역에 다른 방향 값: 지금 방향의 셋만 맞춘다 = y·xt·xb는 준 그대로 저장
+    cl = put(h, 2100, 2100, 300, 200)
+    must_snap(cl, zid, "l")
+    g0 = card(cl)
+    s, r = zsplit(zid, y=0.99, xt=0.01, xb=0.97)
+    chk("col 구역의 y·xt·xb = 200 · 준 그대로 저장(지금 방향이 아니라 안 맞춤) · 맞춘 카드 그대로", s == 200 and nsplit(r) == ("col", 0.99, 0.01, 0.97) == nsplit(getz(h, zid)) and (rect(card(cl)), card(cl)["rev"]) == (rect(g0), g0["rev"]), (s, nsplit(r), card(cl)))
+    for why, body in [("y 0", {"y": 0}), ("y 1", {"y": 1}), ("xt 음수", {"xt": -0.1}), ("xb 1.5", {"xb": 1.5}), ("y 글자", {"y": "0.4"}), ("xt 참", {"xt": True}), ("x는 맞고 xb가 틀림", {"x": 0.4, "xb": 2})]:
+        deny(f"경계선 잘못된 값: {why}", 400, h, lambda body=body: zsplit(zid, **body))
+    s, r = zsplit(zid, splitDir="row", dir="row")
+    chk("PATCH split으로는 방향을 못 바꿈(모르는 칸은 무시)", getz(h, zid)["splitDir"] == "col", (s, r), extra=True)
+    # 그 값이 남은 채 방향이 바뀌면 새 방향의 셋을 맞춘 카드에 맞춰 저장
+    s, r = snapc(cl, zid, "t")
+    zz = getz(h, zid)
+    chk("  이어서 t로 맞춤: row · 남아 있던 y 0.99 -> 15% 끝(맞춘 카드 t = 폴더 160) · 카드 = 식", s == 200 and zz["splitDir"] == "row" and near((zz["splitY"],), (end_hi(900, 0),)) and rect(card(cl)) == slot_rect(zz, "t"), (s, nsplit(zz), rect(card(cl))))
+    drop(h)
+
+    # row 구역의 칸 자리
+    h = new_board(A, "fl-row")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    psql(f"UPDATE zones SET split_dir = 'row' WHERE id = {z.id}")
+    zz = getz(h, z.id)
+    hand = {"t": (2008, 2008, 1184, 438), "b": (2008, 2454, 1184, 438), "tl": (2008, 2008, 588, 438), "tr": (2604, 2008, 588, 438), "bl": (2008, 2454, 588, 438), "br": (2604, 2454, 588, 438), "full": (2008, 2008, 1184, 884)}
+    chk("스크립트의 row 칸 식 = 손으로 계산한 값(일곱 칸)", all(slot_rect(zz, k) == v for k, v in hand.items()), {k: slot_rect(zz, k) for k in hand})
+    cid = put(h, 2100, 2100, 480, 420)
+    for slot, want in hand.items():
+        s, r = snapc(cid, z.id, slot)
+        chk(f"row 구역 맞춤 {slot} = {want} · 방향 그대로 · pre 480x420", s == 200 and rect(r) == want == rect(card(cid)) and snap_of(card(cid)) == (slot, 480, 420) and getz(h, z.id)["splitDir"] == "row", (s, rect(card(cid)), snap_of(card(cid))))
+    drop(h)
+
+    # row 구역의 경계선: t 폴더(240x160) · bl 이미지(160x120) · br 영상(240x160)
+    h = new_board(A, "fl-row-split")
+    z = mkzone(h, 2000, 2000, 1000, 800, [("B", 10), ("C", 20)])
+    psql(f"UPDATE zones SET split_dir = 'row' WHERE id = {z.id}")
+    fo = put(h, 2100, 2100, 300, 200)
+    im = put(h, 2300, 2100, 200, 150, kind="image")
+    vd = put(h, 2300, 2400, 300, 200, kind="video")
+    must_snap(fo, z.id, "t")
+    must_snap(im, z.id, "bl")
+    must_snap(vd, z.id, "br")
+    row_split_step(h, z.id, "y만", {"y": 0.4}, (0.4, 0.5, 0.5))
+    row_split_step(h, z.id, "xb만(아래 행만)", {"xb": 0.3}, (0.4, 0.5, 0.3))
+    row_split_step(h, z.id, "xt만(위 행에 좌우 칸 없음)", {"xt": 0.7}, (0.4, 0.7, 0.3))
+    row_split_step(h, z.id, "셋 한꺼번에", {"y": 0.6, "xt": 0.4, "xb": 0.6}, (0.6, 0.4, 0.6))
+    row_split_step(h, z.id, "y 0.01 -> 위 끝(폴더 160)", {"y": 0.01}, (end_lo(800, 160), 0.4, 0.6))
+    row_split_step(h, z.id, "y 0.99 -> 아래 끝(영상 160)", {"y": 0.99}, (end_hi(800, 160), 0.4, 0.6))
+    y1 = end_hi(800, 160)
+    row_split_step(h, z.id, "xb 0.01 -> 왼쪽 끝(이미지 160)", {"xb": 0.01}, (y1, 0.4, end_lo(1000, 160)))
+    row_split_step(h, z.id, "xb 0.99 -> 오른쪽 끝(영상 240)", {"xb": 0.99}, (y1, 0.4, end_hi(1000, 240)))
+    x2 = end_hi(1000, 240)
+    row_split_step(h, z.id, "xt 0.01 -> 카드 없는 행은 15%", {"xt": 0.01}, (y1, end_lo(1000, 0), x2))
+    row_split_step(h, z.id, "xt 0.99 -> 15%", {"xt": 0.99}, (y1, end_hi(1000, 0), x2))
+    s, r = zsplit(z.id, x=0.99, yl=0.01)
+    chk("row 구역의 x·yl = 200 · 준 그대로 저장(맞춘 카드와 상관없음)", s == 200 and splits(getz(h, z.id)) == (0.99, 0.01, 0.5), (s, splits(getz(h, z.id))))
+    s, r = zsplit(z.id, c=C, y=0.5)
+    chk("row 경계선: 조작(C) = 200 · level 20 · members 없음", s == 200 and r["level"] == 20 and "members" not in r and getz(h, z.id)["splitY"] == 0.5, (s, r))
+    deny("row 경계선: 보기(B)", 403, h, lambda: zsplit(z.id, c=B, y=0.4))
+    deny("row 경계선: X", 404, h, lambda: zsplit(z.id, c=X, y=0.4))
+    snap_inv(h, "row 경계선")
+    drop(h)
+
+
+def fling_rules():
+    # (가) 지시문의 약속 표를 손으로 옮긴 것: (이름, 처음 방향, others, side, tilt, from, 방향, 칸, moves, out)
+    Q = {"l": ("tl", "bl"), "r": ("tr", "br"), "t": ("tl", "tr"), "b": ("bl", "br")}  # 쪽 -> (앞 칸, 뒤 칸)
+    for side in "lrtb":
+        d = "col" if side in "lr" else "row"
+        h, z, t, ids = scene(f"fl-e{side}", d, [])
+        fling_check(f"약속 표 [빈 구역 {side}]", h, z.id, t, side, 0, d, side)
+        drop(h)
+        front, back = Q[side]
+        for tilt in (-1, 0, 1):
+            h, z, t, ids = scene(f"fl-h{side}", d, [(1, side)])
+            mine, theirs = (front, back) if tilt < 0 else (back, front)
+            fling_check(f"약속 표 [{side} 1/2 참 · tilt {tilt} = 둘 다 1/4]", h, z.id, t, side, tilt, d, mine, {ids[1]: theirs})
+            drop(h)
+            h, z, t, ids = scene(f"fl-q{side}", d, [(1, front), (2, back)])
+            mine, y = (front, 1) if tilt < 0 else (back, 2)
+            fling_check(f"약속 표 [{side} 1/4 둘 다 참 · tilt {tilt} = {mine}와 맞바꿈, 자유 위치에서]", h, z.id, t, side, tilt, d, mine, out=ids[y])
+            drop(h)
+        for slot, other in ((front, back), (back, front)):
+            h, z, t, ids = scene(f"fl-o{side}", d, [(1, slot)])
+            fling_check(f"약속 표 [{side} 1/4 하나({slot})만 참 = 빈 {other}]", h, z.id, t, side, -1 if other == back else 1, d, other)
+            drop(h)
+    # (나) 값 표 전부를 API로
+    cases = json.loads((CORE / "internal/supervisor/board/testdata/fling.json").read_text())
+    for n, case in enumerate(cases):
+        h, z, t, ids = scene(f"fl-j{n}", case["dir"], [(o["id"], o["slot"]) for o in case["others"]], case["from"])
+        w = case["want"]
+        fling_check(f"값 표 [{case['name']}]", h, z.id, t, case["side"], case["tilt"], w["dir"], w["slot"],
+                    {ids[m["id"]]: m["slot"] for m in w["moves"]}, [ids[i] for i in w["free"]], ids[w["out"]] if w["out"] else None)
+        drop(h)
+
+
+def fling_out():
+    # 맞바꿈으로 밀려난 카드가 갈 곳 — FL-Q14(맞바꿀 때 밀려난 카드)
+    A = E.A
+
+    def prepare(name, tw=1000, th=800, tkind="folder", tslot="bl", extra_slot=None):
+        h = new_board(A, name)
+        z1 = mkzone(h, 2000, 2000, 1200, 900)
+        z2 = mkzone(h, 5000, 2000, tw, th)
+        t = put(h, 5100, 2100, *((200, 150) if tkind == "image" else (300, 200)), kind=tkind)
+        must_snap(t, z2.id, tslot)
+        a = put(h, 100, 5000, 320, 210)
+        must_snap(a, z1.id, "tr")
+        b = put(h, 600, 5000, 330, 220)
+        must_snap(b, z1.id, "br")
+        e = None
+        if extra_slot:
+            e = put(h, 5150, 2300, 300, 200)
+            must_snap(e, z2.id, extra_slot)
+        return h, z1, z2, t, a, b, e
+
+    def run(label, h, z1, z2, t, a, b, e, want_a, want_split, extra=False):
+        t0, b0 = card(t), card(b)
+        s, r = flingc(t, z1.id, "r", -1)
+        g, ga, zz1, zz2 = card(t), card(a), getz(h, z1.id), getz(h, z2.id)
+        wa = want_a(zz2, t0)
+        good = (s == 200 and rect(g) == slot_rect(zz1, "tr") and g["zoneId"] == z1.id and snap_of(g) == ("tr", *(t0["snap"][k] for k in ("preW", "preH")))
+                and (rect(ga), ga["zoneId"], snap_of(ga)) == wa and (rect(card(b)), card(b)["rev"]) == (rect(b0), b0["rev"])
+                and near((zz2["splitX"],), (want_split,)) and [x["id"] for x in L(D(r).get("cards"))] == [t, a] and not snap_problems(h))
+        chk(label, good, (s, "던진", rect(g), snap_of(g), "밀려난", rect(ga), ga["zoneId"], snap_of(ga), "기대", wa, "구역2 splitX", zz2["splitX"], snap_problems(h)[:2]), extra=extra)
+
+    def in_zone2(slot, h_):
+        return lambda z, t0: (slot_rect(z, slot), z["id"], (slot, 320, 210))
+
+    h, z1, z2, t, a, b, e = prepare("fl-out-a")
+    run("다른 구역 칸(bl)에 맞춰 둔 카드를 던짐 -> 밀려난 카드 = 그 구역 bl(pre는 자기 것)", h, z1, z2, t, a, b, e, in_zone2("bl", h), 0.5)
+    drop(h)
+    h, z1, z2, t, a, b, e = prepare("fl-out-b", tw=500, th=600, tkind="image", tslot="l")
+    run("  그 칸이 밀려난 카드 최소보다 좁으면 그 구역 경계선을 옮겨(252/500) 맞춤", h, z1, z2, t, a, b, e, in_zone2("l", h), 252 / 500)
+    drop(h)
+    h, z1, z2, t, a, b, e = prepare("fl-out-c", tw=480, th=600, tkind="image", tslot="l", extra_slot="r")
+    ex0 = card(e)
+    def aside(z, t0):
+        p = (t0["x"], t0["y"], 320, 210)
+        return (p, expected_zone(p, [z]), None)
+    run("  경계선을 옮겨도 안 들어가면 = 던진 카드가 있던 자리에 맞추기 전 크기(맞춤 풀림)", h, z1, z2, t, a, b, e, aside, 228 / 480)
+    chk("  그 구역의 다른 맞춘 카드는 그대로", (rect(card(e)), card(e)["rev"]) == (rect(ex0), ex0["rev"]), (card(e), ex0))
+    drop(h)
+
+    # 던진 카드가 대상 구역 안의 자유 위치에서 -> 밀려난 카드는 그 자리(구역 안)
+    h, z, t, ids = scene("fl-out-in", "col", [(1, "tr"), (2, "br")], tat=(2100, 2100))
+    fling_check("구역 안 자유 위치에서 던짐 -> 밀려난 카드 = 그 자리 · zoneId 그대로", h, z.id, t, "r", -1, "col", "tr", out=ids[1])
+    drop(h)
+    # 다른 구역 칸 -> 빈 1/2: 옛 구역의 다른 카드는 그대로, pre 유지
+    h = new_board(A, "fl-move")
+    z1 = mkzone(h, 2000, 2000, 1200, 900)
+    z2 = mkzone(h, 5000, 2000, 1000, 800)
+    t = put(h, 5100, 2100, 300, 200)
+    o = put(h, 5150, 2300, 320, 210)
+    must_snap(t, z2.id, "l")
+    must_snap(o, z2.id, "r")
+    fling_check("다른 구역 칸에서 빈 1/2로 던짐 = pre 유지 · 옛 구역의 이웃 그대로", h, z1.id, t, "l", 0, "col", "l")
+    drop(h)
+
+    # (약속 밖) 방문자가 맞바꿀 때 밀려난 카드의 맞추기 전 크기가 그 자리에서 구역 밖으로 나가면
+    h = new_board(A, "fl-out-v")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    a = put(h, 100, 5000, 900, 700)
+    must_snap(a, z.id, "tr")
+    b = put(h, 1500, 5000, 320, 200)
+    must_snap(b, z.id, "br")
+    t = put(h, 2890, 2690, 300, 200)  # 구역 오른쪽 아래 구석
+    before = state(h)
+    s, r = flingc(t, z.id, "r", -1, c=U("C"))
+    note(f"방문자 던지기의 밀려난 카드가 그 자리에서 구역 밖이 되는 경우 = {s} {D(r).get('message', '')} (저장 {'그대로' if state(h) == before else '바뀜'})")
+    chk("  방문자 요청으로 카드가 구역 밖으로 나가지 않음", card(a)["zoneId"] == z.id, card(a), extra=True)
+    s, r = flingc(t, z.id, "r", -1)
+    chk("  같은 던지기를 주인이 하면 = 200 · 밀려난 카드는 구역 밖(맞춤 풀림)", s == 200 and card(a)["zoneId"] is None and snap_of(card(a)) is None and rect(card(a)) == (2890, 2690, 900, 700), (s, card(a)), extra=True)
+    drop(h)
+
+
+def fling_narrow():
+    A = E.A
+    h = new_board(A, "fl-narrow")
+    z = mkzone(h, 2000, 2000, 500, 600, [("C", 20)])
+    img = put(h, 2100, 2100, 200, 150, kind="image")
+    fld = put(h, 100, 6000, 300, 200)
+    must_snap(img, z.id, "r")
+    fling_check("좁은 구역(500): 폴더를 l로 던짐 = 경계선 252/500(필요한 만큼) · 이웃 이미지도 다시", h, z.id, fld, "l", 0, "col", "l")
+    chk("  경계선 = 252/500 · 폴더 폭 240", near((getz(h, z.id)["splitX"],), (252 / 500,)) and rect(card(fld))[2] == 240, (splits(getz(h, z.id)), rect(card(fld))))
+    z2 = mkzone(h, 5000, 2000, 480, 600)
+    fa = put(h, 100, 7000, 300, 200)
+    fb = put(h, 600, 7000, 300, 200)
+    must_snap(fa, z2.id, "r")
+    deny("구역 480: 두 번째 폴더를 l로(양쪽 240이 안 들어감)", 400, h, lambda: flingc(fb, z2.id, "l"))
+    z3 = mkzone(h, 8000, 2000, 600, 340)
+    f1 = put(h, 100, 8000, 300, 200)
+    f2 = put(h, 600, 8000, 300, 200)
+    fling_check("높이 340: 폴더를 t로 = row · 가로 경계선 172/340 · 높이 160", h, z3.id, f1, "t", 0, "row", "t")
+    chk("  splitY = 172/340", near((getz(h, z3.id)["splitY"],), (172 / 340,)), nsplit(getz(h, z3.id)))
+    # 다시 나눔이 안 들어가면 방향까지 그대로(전부 되돌림)
+    z4 = mkzone(h, 11000, 2000, 600, 320)
+    g1 = put(h, 100, 9000, 300, 200)
+    g2 = put(h, 600, 9000, 300, 200)
+    must_snap(g1, z4.id, "l")
+    deny("높이 320: 좌우 구역에 위로 던짐(위아래 160 둘 = 344 필요) = 방향·칸 그대로", 400, h, lambda: flingc(g2, z4.id, "t"))
+    # 1/2이 차 있는데 1/4로 나누면 좁음
+    z5 = mkzone(h, 14000, 2000, 600, 340)
+    k1 = put(h, 100, 10000, 300, 200)
+    k2 = put(h, 600, 10000, 300, 200)
+    must_snap(k1, z5.id, "r")
+    deny("높이 340: r 1/2에 던짐(1/4 둘 = 344 필요)", 400, h, lambda: flingc(k2, z5.id, "r"))
+    deny("  머물러 맞추기로 방향이 바뀌어 안 들어가는 칸(t, 높이 320)도 400 · 전부 그대로", 400, h, lambda: snapc(g2, z4.id, "t"))
+    snap_inv(h, "좁은 구역 던지기")
+    drop(h)
+
+
+def fling_stay():
+    # 머물러 맞추기 — 구역과 다른 방향의 반 칸: 새 방향에 없는 칸이 있을 때만 다시 나눔
+    cases = [
+        ("빈 구역 t", "col", [], "t", "row", {}, []),
+        ("빈 구역 b", "col", [], "b", "row", {}, []),
+        ("tl·bl만 + t = 방향만", "col", ["tl", "bl"], "t", "row", {}, []),
+        ("네 귀 + b = 방향만", "col", ["tl", "tr", "bl", "br"], "b", "row", {}, []),
+        ("꽉 + t = 방향만(꽉 그대로)", "col", ["full"], "t", "row", {}, []),
+        ("l + t = l은 b로", "col", ["l"], "t", "row", {0: "b"}, []),
+        ("l + b = l은 t로", "col", ["l"], "b", "row", {0: "t"}, []),
+        ("l·r + t = 아래 1/4 둘", "col", ["l", "r"], "t", "row", {0: "bl", 1: "br"}, []),
+        ("l·tr·br + t = 둘만 남고 br은 풀림", "col", ["l", "tr", "br"], "t", "row", {0: "bl", 1: "br"}, [2]),
+        ("r·tl + b = 위 1/4 둘", "col", ["r", "tl"], "b", "row", {0: "tr"}, []),
+        ("row의 t + l = t는 r로", "row", ["t"], "l", "col", {0: "r"}, []),
+        ("row의 t·b + r = 왼쪽 1/4 둘", "row", ["t", "b"], "r", "col", {0: "tl", 1: "bl"}, []),
+        ("row의 tl·br + l = 방향만", "row", ["tl", "br"], "l", "col", {}, []),
+        ("row 구역에 tl = 방향 그대로", "row", ["b"], "tl", "row", {}, []),
+        ("row 구역에 full = 방향 그대로", "row", ["t"], "full", "row", {}, []),
+        ("col 구역에 l(tl 있음) = 그대로", "col", ["tl"], "l", "col", {}, []),
+    ]
+    for n, (label, d0, slots, to, d1, moves, free) in enumerate(cases):
+        h, z, t, ids = scene(f"fl-s{n}", d0, list(enumerate(slots)))
+        stay_check(f"머물러 [{label}]", h, z.id, t, to, d1, {ids[k]: v for k, v in moves.items()}, [ids[k] for k in free])
+        drop(h)
+    h, z, t, ids = scene("fl-s-self", "col", [], frm="l")
+    stay_check("머물러 [자기만 l로 맞춰 둔 채 t로] = row · pre 유지", h, z.id, t, "t", "row")
+    drop(h)
+    h, z, t, ids = scene("fl-s-v", "col", [(1, "l")], mem=[("C", 20)], tat=(2800, 2100))
+    stay_check("머물러 [방문자 조작(C)의 t] = row · 주인이 맞춘 l 카드는 b로", h, z.id, t, "t", "row", {ids[1]: "b"}, c=U("C"))
+    drop(h)
+
+    # (약속 밖) 방향을 바꿨다 돌아오면 처음 방향의 경계선 값이 남아 있음
+    h, z, t, ids = scene("fl-s-keep", "col", [])
+    zsplit(z.id, x=0.4, yl=0.3, yr=0.6)
+    snapc(t, z.id, "t")
+    zsplit(z.id, y=0.45)
+    snapc(t, z.id, "l")
+    zz = getz(h, z.id)
+    chk("col -> row -> col: x·yl·yr(0.4·0.3·0.6)와 y(0.45)가 각각 남아 있음", splits(zz) == (0.4, 0.3, 0.6) and nsplit(zz)[:2] == ("col", 0.45), (splits(zz), nsplit(zz)), extra=True)
+    drop(h)
+
+
+def fling_perm():
+    A, B, C, D_, X = E.A, U("B"), U("C"), U("D"), U("X")
+    h = new_board(A, "fl-perm")
+    z1 = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20), ("D", 30)])
+    z2 = mkzone(h, 4000, 2000, 1200, 900, [("C", 20)])
+    z3 = mkzone(h, 6000, 2000, 1200, 900, [("B", 10)])
+    ho = new_board(A, "fl-perm-other")
+    zo = mkzone(ho, 2000, 2000, 800, 800)
+    c1 = put(h, 2100, 2100, 300, 200)
+    c3 = put(h, 6100, 2100, 300, 200)
+    cout = put(h, 100, 6000, 300, 200)
+    for label, want, who, cid, zid in [
+        ("보기(B)가 자기 구역 카드를 던짐", 403, B, c1, z1.id),
+        ("X(어느 구역에도 없음)", 404, X, c1, z1.id),
+        ("조작(C)이 구역 카드를 자기가 든 다른 구역으로(카드를 구역 밖으로)", 400, C, c1, z2.id),
+        ("편집(D)이 자기가 안 든 구역으로", 404, D_, c1, z2.id),
+        ("조작(C)이 자기가 안 든 구역으로", 404, C, c1, z3.id),
+        ("조작(C)이 없는 구역으로", 404, C, c1, 99999999),
+        ("조작(C)이 구역 밖 카드를(안 보이는 카드)", 404, C, cout, z1.id),
+        ("편집(D)이 구역 밖 카드를", 404, D_, cout, z1.id),
+        ("조작(C)이 안 든 구역의 카드를", 404, C, c3, z1.id),
+        ("보기(B)가 보기로 든 구역의 카드를", 403, B, c3, z3.id),
+        ("주인이 없는 구역으로", 404, None, c1, 99999999),
+        ("주인이 다른 탁자의 구역으로", 404, None, c1, zo.id),
+    ]:
+        deny(f"던지기 자격: {label}", want, h, lambda who=who, cid=cid, zid=zid: flingc(cid, zid, "l", c=who))
+    g = guest_of(z1.id)
+    deny("던지기 자격: 손님(보기)", 403, h, lambda: flingc(c1, z1.id, "l", c=g))
+    deny("던지기: 없는 카드", 404, h, lambda: flingc(99999999, z1.id, "l"))
+    base = {"zoneId": z1.id, "side": "l", "tilt": 0}
+    for why, body, want, extra in [
+        ("side 'x'", {**base, "side": "x"}, 400, False), ("side 빈 글자", {**base, "side": ""}, 400, False), ("side full", {**base, "side": "full"}, 400, False),
+        ("side tl", {**base, "side": "tl"}, 400, False), ("side 대문자 L", {**base, "side": "L"}, 400, False), ("side 빠짐", {"zoneId": z1.id, "tilt": 0}, 400, False),
+        ("tilt 2", {**base, "tilt": 2}, 400, False), ("tilt -2", {**base, "tilt": -2}, 400, False), ("tilt 0.5", {**base, "tilt": 0.5}, 400, False),
+        ("tilt 글자", {**base, "tilt": "1"}, 400, False), ("tilt 참", {**base, "tilt": True}, 400, False), ("zoneId 글자", {**base, "zoneId": str(z1.id)}, 400, True),
+        ("zoneId 빠짐", {"side": "l", "tilt": 0}, 404, True),
+    ]:
+        deny(f"던지기 본문: {why}", want, h, lambda body=body: A.call("POST", f"/cards/{c1}/fling", body), extra=extra)
+    s, r = A.call("POST", f"/cards/{c1}/fling", {"zoneId": z1.id, "side": "l"})
+    chk("tilt 빠짐 = 200(0으로)", s == 200 and snap_of(card(c1))[0] == "l", (s, r), extra=True)
+
+    for who, k, level in ((C, "C", 20), (D_, "D", 30)):
+        s, r = flingc(c1, z1.id, "r" if k == "C" else "l", c=who)
+        rz = D(D(r).get("zone"))
+        chk(f"자기 구역 안에서 던짐: {k} = 200 · level {level} · 응답 구역에 members 없음 · 저장 = 식",
+            s == 200 and r["cards"][0]["level"] == level and rz.get("level") == level and "members" not in rz and rect(card(c1)) == slot_rect(getz(h, z1.id), "r" if k == "C" else "l"), (s, r))
+    c1b = put(h, 2500, 2500, 320, 210)
+    must_snap(c1b, z1.id, "r")
+    fling_check("방문자(C)가 위로 던져 다시 나눔(주인이 맞춘 이웃이 아래로)", h, z1.id, c1, "t", 0, "row", "t", {c1b: "b"}, c=C)
+    leak_check(h, "던지기 자격 뒤")
+
+    # 잠금을 기다리는 사이 자격이 바뀜
+    who = f"zone_id = {z1.id} AND user_id = {uid_of('C')}"
+    for why, sql, want in [("구역에서 빠짐", f"DELETE FROM zone_members WHERE {who}", 404), ("보기로 낮아짐", f"UPDATE zone_members SET level = 10 WHERE {who}", 403)]:
+        zput(z1.id, [("B", 10), ("C", 20)])
+        before = state(h)
+        waited, (s, b) = held(h, sql, lambda: flingc(c1, z1.id, "l", c=C))
+        tag = "[새는 곳] " if ok(s) else ""
+        chk(f"{tag}잠금을 기다리는 사이 {why} -> 던지기 = {want} · 저장 그대로", waited and s == want and state(h) == before, ("기다림", waited, s, b))
+    zput(z1.id, [("B", 10), ("C", 20)])
+    waited, (s, b) = held(h, "SELECT 1", lambda: flingc(c1, z1.id, "l", c=C))
+    chk("대조: 잠금을 기다렸지만 자격 그대로 = 200", waited and s == 200, ("기다림", waited, s, b))
+    snap_inv(h, "던지기 자격")
+    drop(h)
+    drop(ho)
+
+
+def fling_leak():
+    # 방문자의 던지기 응답에 방문자가 못 보는 카드(같이 밀린 이웃)가 담기면 안 됨
+    A, C = E.A, U("C")
+
+    def hidden_card(h, kind):
+        if kind == "root":
+            return root_of(h)["id"]
+        return must_open(h, kind="image", instance=MAIN + "#fake0001", path="/s5/secret.png", at={"x": 100, "y": 9000})["id"]
+
+    for kind, label in (("root", "모아 보기 카드"), ("image", "폴더 없는 이미지 카드")):
+        for how, slots, side in (("1/4로 나눔", ["r"], "r"), ("다시 나눔", ["l"], "t"), ("맞바꿈", ["tr", "br"], "r")):
+            h = new_board(A, f"fl-leak-{kind}")
+            z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+            hid = hidden_card(h, kind)
+            if how == "맞바꿈":
+                must_snap(put(h, 100, 5000, 320, 200), z.id, "br")
+                must_snap(hid, z.id, "tr")
+            else:
+                must_snap(hid, z.id, slots[0])
+            t = put(h, 2100, 2100, 300, 200)
+            visible = set(cards_of(C, h))
+            assert hid not in visible and getc(hid, C)[0] == 404, ("전제: 방문자에게 안 보이는 카드", hid, visible)
+            s, r = flingc(t, z.id, side, -1 if how == "맞바꿈" else 0, c=C)
+            leaked = [{k: x.get(k) for k in ("id", "kind", "level", "instance", "path", "nodeId")} for x in L(D(r).get("cards")) if x["id"] not in visible]
+            tag = "[새는 곳] " if leaked else ""
+            chk(f"{tag}방문자(C)의 던지기 응답({how})에 못 보는 {label}가 없음", s == 200 and not leaked, (s, leaked))
+            drop(h)
+
+
+def fling_signal():
+    A, C = E.A, U("C")
+    h = new_board(A, "fl-sig")
+    z1 = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    z2 = mkzone(h, 5000, 2000, 1200, 900, [("D", 20)])
+    c = [put(h, 2050 + 20 * i, 2100, 300, 200) for i in range(4)]
+    tab = {k: view_tab(U(k), h) for k in "ABCDX"}
+    mine = {k: f"fltab-{k}" for k in "ABC"}
+    sig_check("빈 1/2로 던짐(경계선 안 옮김) = CARDS만", lambda: flingc(c[0], z1.id, "r", tab=mine["A"]), tab, h, cards="ABC", ids=[c[0]])
+    sig_check("1/2이 찬 곳에 = 던진 카드 + 이웃이 한 신호", lambda: flingc(c[1], z1.id, "r"), tab, h, cards="ABC", ids=[c[0], c[1]])
+    sig_check("맞바꿈 = 던진 + 밀려난이 한 신호", lambda: flingc(c[2], z1.id, "r", -1), tab, h, cards="ABC", ids=[c[0], c[2]])
+    sig_check("방문자(C)의 던지기", lambda: flingc(c[3], z1.id, "l", c=C, tab=mine["C"]), tab, h, cards="ABC", ids=[c[3]])
+    sig_check("같은 칸으로 다시(이미 맨 앞) = 아무 신호 없음", lambda: flingc(c[3], z1.id, "l"), tab, h, extra=True)
+    sig_check("거절(400·403·404) = 아무 신호 없음", lambda: (flingc(c[3], z1.id, "x"), flingc(c[3], z1.id, "r", c=U("B")), flingc(c[3], 99999999, "r")), tab, h)
+    must_snap(c[0], z1.id, "bl")  # 구역 1 = bl·br·tr + 던질 카드(l) -> 다시 나눌 때 한 장이 풀림(c0은 bl 그대로라 안 바뀜)
+    res, got = sig_check("다시 나눔(풀린 카드까지) = CARDS 한 번 + ZONES", lambda: flingc(c[3], z1.id, "t", tab=mine["A"]), tab, h, cards="ABC", zones="ABC", ids=c[1:])
+    changed = [x["id"] for x in res[1]["cards"]]
+    chk("  전제: 던진 카드 + 바뀐 이웃 둘(하나는 칸 바뀜·하나는 풀림)", sorted(changed) == sorted(c[1:]) and sum(card(x)["snap"] is None for x in c) == 1, (changed, [snap_of(card(x)) for x in c]))
+    frames = [f for k in "ABC" for f in got["ZONES:CHANGE"][k]]
+    chk("  이때 ZONES:CHANGE에는 by가 없음(던진 탭도 다시 읽게)", bool(frames) and all(not f.get("by") for f in frames), frames)
+    sig_check("구역 2로 던짐(구역 1에서 나감) = 두 구역 사람 + 주인", lambda: flingc(c[3], z2.id, "l"), tab, h, cards="ABCD", ids=[c[3]])
+    sig_check("구역 2에 위로 던짐 = 방향만 = CARDS + ZONES(구역 2 사람 + 주인)", lambda: flingc(c[3], z2.id, "t"), tab, h, cards="AD", zones="AD", ids=[c[3]])
+    sig_check("머물러 맞추기로 방향만 바뀜 = CARDS + ZONES", lambda: snapc(c[3], z2.id, "l"), tab, h, cards="AD", zones="AD", ids=[c[3]])
+    # 두 구역의 나눔이 한 번에 바뀌는 맞바꿈
+    h2 = new_board(A, "fl-sig2")
+    y1 = mkzone(h2, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    y2 = mkzone(h2, 5000, 2000, 500, 600, [("D", 20)])
+    t = put(h2, 5100, 2100, 200, 150, kind="image")
+    must_snap(t, y2.id, "l")
+    must_snap(put(h2, 100, 5000, 320, 210), y1.id, "tr")
+    must_snap(put(h2, 600, 5000, 330, 220), y1.id, "br")
+    for k in tab:
+        tab[k].view(h2)
+    marks = {k: x.mark() for k, x in tab.items()}
+    s, r = flingc(t, y1.id, "r", -1)
+    time.sleep(1.0)
+    ncards = {k: len(sigs(x, marks[k], "CARDS:CHANGE", h2)) for k, x in tab.items()}
+    nzones = {k: len(sigs(x, marks[k], "ZONES:CHANGE", h2)) for k, x in tab.items()}
+    chk("다른 구역 칸으로 밀려나며 그 구역 경계선이 옮겨짐: CARDS 한 번씩(A·B·C·D)", s == 200 and ncards == {"A": 1, "B": 1, "C": 1, "D": 1, "X": 0}, (s, ncards))
+    chk("  ZONES:CHANGE는 나눔이 바뀐 구역 사람(D)과 주인 · X는 없음", nzones["D"] >= 1 and nzones["A"] >= 1 and nzones["X"] == 0, nzones)
+    note(f"위 경우 ZONES:CHANGE 횟수 = {nzones}")
+    chk("[새는 곳] X의 탭은 내내 카드·구역 신호 없음", not sigs(tab["X"], 0, "CARDS:CHANGE", h) and not sigs(tab["X"], 0, "ZONES:CHANGE", h), "")
+    drop(h)
+    drop(h2)
+
+
+def fling_row():
+    # 위아래로 나눈 구역에서도 기존 약속(풀기·크기·옮기기·바꾸기·지우기)이 그대로인지
+    A = E.A
+    h = new_board(A, "fl-rowold")
+    z = mkzone(h, 2000, 2000, 1000, 800, [("C", 20)])
+    fo = put(h, 2100, 2100, 300, 200)
+    im = put(h, 2300, 2100, 200, 150, kind="image")
+    vd = put(h, 2300, 2400, 300, 200, kind="video")
+    for cid, slot in ((fo, "t"), (im, "bl"), (vd, "br")):
+        s, r = flingc(cid, z.id, {"t": "t", "bl": "b", "br": "b"}[slot], 1 if slot == "br" else 0)
+        assert s == 200, ("던지기", slot, s, r)
+    slots = {x: snap_of(card(x))[0] for x in (fo, im, vd)}
+    chk("전제: row 구역에 t · bl · br", slots == {fo: "t", im: "bl", vd: "br"} and getz(h, z.id)["splitDir"] == "row", (slots, getz(h, z.id)["splitDir"]))
+    s, r = zpatch(z.id, x=2100, y=2100)
+    chk("row 구역 옮기기 = 맞춘 카드가 같은 양만큼", s == 200 and rect(card(fo)) == slot_rect(getz(h, z.id), "t") and not snap_problems(h), (s, snap_problems(h)[:3]))
+    zsplit(z.id, xb=0.99)
+    deny("row 구역 폭 423으로(이미지 160 + 영상 240 + 간격이 안 들어감)", 400, h, lambda: zpatch(z.id, w=423))
+    s, r = zpatch(z.id, w=424)
+    chk("  폭 424 = 200 · 아래 세로 경계선 172/424 · 카드 = 식", s == 200 and near((getz(h, z.id)["splitXb"],), (172 / 424,)) and not snap_problems(h), (s, nsplit(getz(h, z.id)), snap_problems(h)[:3]))
+    deny("row 구역 높이 343으로(위 160 + 아래 160 + 간격)", 400, h, lambda: zpatch(z.id, h=343))
+    s, r = zpatch(z.id, h=344)
+    chk("  높이 344 = 200 · 가로 경계선 172/344", s == 200 and near((getz(h, z.id)["splitY"],), (172 / 344,)) and not snap_problems(h), (s, nsplit(getz(h, z.id))))
+    zpatch(z.id, w=1000, h=800)
+    s, r = swapc(fo, im)
+    chk("row 구역의 두 카드 칸 바꾸기 = 200 · t <-> bl · 식", s == 200 and snap_of(card(fo))[0] == "bl" and snap_of(card(im))[0] == "t" and not snap_problems(h), (s, r, snap_problems(h)[:3]))
+    pre = card(vd)["snap"]
+    s, r = patchc(vd, x=card(vd)["x"] + 8)
+    chk("row 구역의 맞춘 카드 자리 바꿈 = 맞춤 풀림 · 맞추기 전 크기", s == 200 and card(vd)["snap"] is None and rect(card(vd))[2:] == (pre["preW"], pre["preH"]), (s, card(vd)))
+    s, r = movec(h, [mv(fo, 2200, 2300)])
+    chk("같이 옮기기 = 맞춤 풀림", s == 200 and card(fo)["snap"] is None, (s, card(fo)))
+    s, r = zdel(z.id)
+    chk("row 구역 지우기 = 맞춤 풀림(DB pre 없음)", ok(s) and db_snap(im) == "||", (s, db_snap(im)))
+    drop(h)
+
+
+def fling_race():
+    A, C = E.A, U("C")
+    h = new_board(A, "fl-race")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("C", 20)])
+    cards = [put(h, 2050 + 30 * i, 2050, 300, 200) for i in range(5)]
+    rounds, rng = max(20, RACE_ROUNDS), RACE_RNG
+
+    def back():
+        zz = getz(h, z.id)
+        for cid in cards:
+            if card(cid)["zoneId"] != z.id:
+                patchc(cid, x=zz["x"] + 20, y=zz["y"] + 20, w=300, h=200)
+
+    recs, dirs = [], set()
+    for r in range(rounds):
+        back()
+        a, b = rng.sample(cards, 2)
+        sa, sb, ta, tb = rng.choice("lrtb"), rng.choice("lrtb"), rng.choice((-1, 0, 1)), rng.choice((-1, 0, 1))
+        res = race([lambda: flingc(a, z.id, sa, ta), lambda: flingc(b, z.id, sb, tb, c=C)])
+        dirs.add(getz(h, z.id)["splitDir"])
+        zbad, over, _ = inv_bad(h)
+        recs.append(dict(codes=(res[0][0], res[1][0]), dt=max(x[2] for x in res), bad=snap_problems(h) + zbad + over, what=(sa, sb, ta, tb)))
+    odd = [(i, x["codes"], x["what"]) for i, x in enumerate(recs) if x["codes"][0] not in (200, 400) or x["codes"][1] not in (200, 400, 404)]
+    chk(f"두 사람(주인·조작)이 같은 구역에 동시에 던짐 {rounds}판: 응답이 정해진 코드뿐(5xx 없음)", not odd, odd[:4])
+    slow = max(x["dt"] for x in recs)
+    chk(f"  가장 느린 요청 {slow:.2f}초 ≤ {SLOW}초(교착 없음)", slow <= SLOW, f"{slow:.2f}")
+    badr = [(i, x["what"], x["bad"][:2]) for i, x in enumerate(recs) if x["bad"]]
+    chk(f"  매 판 끝: 맞춘 카드의 칸이 구역 방향의 칸 · 자리 = 식 · zoneId 맞음", not badr, f"어긋난 판 {len(badr)}개 {badr[:2]}")
+    both = sum(x["codes"] == (200, 200) for x in recs)
+    chk("  둘 다 성공한 판이 있고 두 방향을 다 거침", both > 0 and dirs == {"col", "row"}, (both, dirs))
+
+    recs = []
+    for r in range(rounds):
+        back()
+        k = rng.sample(cards, 4)
+        who = C if r % 2 else A
+        sa, sb = rng.choice("lrtb"), rng.choice("lrtb")
+        slot = rng.choice(["l", "r", "t", "b", "full", "tl", "br"])
+        ratio = {n: rng.uniform(0.05, 0.95) for n in ("x", "yl", "yr", "y", "xt", "xb")}
+        size = dict(w=rng.choice([520, 700, 1200]), h=rng.choice([360, 600, 900]))
+        zz = getz(h, z.id)
+        px, py = zz["x"] + rng.randrange(10, 200), zz["y"] + rng.randrange(10, 150)
+        res = race([lambda: flingc(k[0], z.id, sa, rng.choice((-1, 0, 1))), lambda: flingc(k[1], z.id, sb, 1, c=C), lambda: snapc(k[2], z.id, slot),
+                    lambda: zsplit(z.id, c=who, **ratio), lambda: zpatch(z.id, **size), lambda: patchc(k[3], x=px, y=py, w=300, h=200)])
+        zbad, over, _ = inv_bad(h)
+        recs.append(dict(codes=[x[0] for x in res], dt=max(x[2] for x in res), bad=snap_problems(h) + zbad + over))
+    allowed = [(200, 400), (200, 400, 404), (200, 400), (200, 400), (200, 400), (200,)]
+    odd = [(i, x["codes"]) for i, x in enumerate(recs) if any(c not in a for c, a in zip(x["codes"], allowed))]
+    chk(f"던지기 둘 + 맞춤·경계선·구역 크기·카드 자리 {rounds}판 동시: 정해진 코드뿐", not odd, odd[:4])
+    slow = max(x["dt"] for x in recs)
+    chk(f"  가장 느린 요청 {slow:.2f}초 ≤ {SLOW}초", slow <= SLOW, f"{slow:.2f}")
+    badr = [(i, x["bad"][:2]) for i, x in enumerate(recs) if x["bad"]]
+    chk("  매 판 끝 불변식(칸 방향·식·zoneId·겹침)", not badr, f"어긋난 판 {len(badr)}개 {badr[:2]}")
+    leak_check(h, "던지기 동시 뒤")
+    drop(h)
+
+    # 두 구역을 서로 엇갈려 던짐 + 칸 바꾸기
+    h = new_board(A, "fl-race2")
+    z1 = mkzone(h, 2000, 2000, 1200, 900)
+    z2 = mkzone(h, 5000, 2000, 1200, 900)
+    cs = [put(h, 100 + 400 * i, 6000, 300, 200) for i in range(4)]
+    odd, slow, bad = [], 0.0, []
+    for r in range(rounds):
+        for i, cid in enumerate(cs):
+            flingc(cid, (z1 if i < 2 else z2).id, "r")
+        res = race([lambda: flingc(cs[0], z2.id, rng.choice("lrtb")), lambda: flingc(cs[2], z1.id, rng.choice("lrtb")), lambda: swapc(cs[1], cs[3])])
+        odd += [(r, i, x[0]) for i, x in enumerate(res) if x[0] not in (200, 400)]
+        slow = max(slow, *(x[2] for x in res))
+        zbad, over, _ = inv_bad(h)
+        bad += [(r, p) for p in (snap_problems(h) + zbad + over)[:2]]
+    chk(f"두 구역을 엇갈려 던짐 + 칸 바꾸기 {rounds}판: 200·400뿐 · 가장 느린 {slow:.2f}초 · 매 판 불변식", not odd and slow <= SLOW and not bad, (odd[:4], slow, bad[:3]))
+    drop(h)
+
+
+def fling_migration():
+    # 00010 Down 한 단계 -> up. 서버가 쓰는 임시 DB는 두고 복사본에서만
+    goose = shutil.which("goose") or os.path.expanduser("~/go/bin/goose")
+    if not os.access(goose, os.X_OK):
+        return skip("마이그레이션 00010 down·up", "goose 실행 파일 없음")
+    h, z, t, ids = scene("fl-mig", "col", [(1, "tl"), (2, "br")])
+    zr = mkzone(h, 4000, 2000, 1200, 900)
+    a = put(h, 100, 7000, 320, 210)
+    b = put(h, 600, 7000, 330, 220)
+    must_snap(a, zr.id, "t")
+    must_snap(b, zr.id, "b")
+    zq = mkzone(h, 6000, 2000, 1200, 900)
+    psql(f"UPDATE zones SET split_dir = 'row' WHERE id = {zq.id}")
+    q = put(h, 100, 8000, 340, 230)
+    must_snap(q, zq.id, "tr")
+    keep = db_snap(ids[1])
+    mig = DB + "_mig"
+    psql(f"DROP DATABASE IF EXISTS {mig} WITH (FORCE)", "workspace")
+    psql(f"CREATE DATABASE {mig} OWNER irony", "workspace")
+    try:
+        r = subprocess.run(["docker", "exec", "postgres15", "sh", "-c", f"pg_dump -U irony {DB} | psql -q -v ON_ERROR_STOP=1 -U irony -d {mig}"], capture_output=True, text=True)
+        assert r.returncode == 0, ("DB 복사", r.stderr[-400:])
+        cfg = {k: v.strip().strip('"') for k, v in (l.split("=", 1) for l in (CORE / "cmd/supervisor/dev.env").read_text().splitlines() if l.startswith("DB_"))}
+        env = {**os.environ, "GOOSE_DRIVER": "postgres", "GOOSE_DBSTRING": f"host={cfg['DB_HOST']} port={cfg['DB_PORT']} user={cfg['DB_USER']} password={cfg['DB_PASS']} dbname={mig} sslmode=disable"}
+        run = lambda cmd: subprocess.run([goose, "-dir", str(CORE / "internal/supervisor/db/migrations"), cmd], env=env, capture_output=True, text=True, timeout=60)
+        q_ = lambda sql: psql(sql, mig)
+        ver = lambda: q_("SELECT max(version_id) FROM goose_db_version WHERE is_applied")
+        one = lambda cid: q_(f"SELECT COALESCE(snap_slot,''), COALESCE(pre_w::text,''), COALESCE(pre_h::text,''), w, h FROM cards WHERE id = {cid}")
+        cols = lambda: q_("SELECT count(*) FROM information_schema.columns WHERE table_name = 'zones' AND column_name IN ('split_dir','split_y','split_xt','split_xb')")
+        assert ver() == "10" and cols() == "4", ("전제", ver(), cols())
+        r = run("down")
+        chk("마이그레이션 down 한 단계 = 성공 · 버전 9 · 새 칸 넷 없음", r.returncode == 0 and ver() == "9" and cols() == "0", (r.returncode, r.stderr[-300:], ver(), cols()))
+        chk("  t·b로 맞춘 카드 = 맞춤 풀림 · 맞추기 전 크기", one(a) == "|||320|210" and one(b) == "|||330|220", (one(a), one(b)))
+        chk("  다른 칸(tl·br·row의 tr)은 맞춤 그대로", one(ids[1]).startswith("tl|") and one(ids[2]).startswith("br|") and one(q).startswith("tr|"), (one(ids[1]), one(ids[2]), one(q), keep))
+        bad = subprocess.run(["docker", "exec", "postgres15", "psql", "-U", "irony", "-d", mig, "-c", f"UPDATE cards SET snap_slot = 't', pre_w = 1, pre_h = 1 WHERE id = {a}"], capture_output=True, text=True)
+        chk("  옛 제약: snap_slot 't'는 거절", bad.returncode != 0, bad.stdout + bad.stderr)
+        r = run("up")
+        chk("  다시 up = 성공 · 버전 10 · 구역은 col·0.5", r.returncode == 0 and ver() == "10" and q_("SELECT DISTINCT split_dir, split_y, split_xt, split_xb FROM zones") == "col|0.5|0.5|0.5", (r.returncode, r.stderr[-300:], ver()))
+        note("마이그레이션 down+up 뒤 row 구역이던 구역은 col이 되고, 남은 네 귀 카드의 저장 자리는 row 식 그대로(다음 구역 변경 때 맞춰짐 — 파일 주석과 같음)")
+    finally:
+        psql(f"DROP DATABASE IF EXISTS {mig} WITH (FORCE)", "workspace")
+    drop(h)
+
+
+def fling_proc():
+    # 던지기·맞바꿈으로 터미널 카드가 구역을 드나들면 방문자의 출력 구독도 같이 바뀌는지
+    ensure_worker()
+    A = E.A
+    h = new_board(A, "fl-proc")
+    z = mkzone(h, 2000, 2000, 1200, 900, [("B", 10), ("C", 20)])
+    tabB, tabC = view_tab(U("B"), h), view_tab(U("C"), h)
+    uid, cd = proc_run(h, E.s_tick, (2100, 2100))
+    cid = cd["id"]
+    must_snap(cid, z.id, "tr")
+    must_snap(put(h, 100, 5000, 320, 200), z.id, "br")
+    out = put(h, 7000, 2100, 300, 200)
+
+    def got():
+        time.sleep(0.6)
+        mB, mC = tabB.mark(), tabC.mark()
+        time.sleep(1.5)
+        return len(frames_data(tabB, mB, uid)), len(frames_data(tabC, mC, uid))
+
+    n = got()
+    chk("전제: 구역에 맞춘 터미널 카드의 출력이 B·C에 옴", all(n), n)
+    s, r = flingc(out, z.id, "r", -1)
+    n = got()
+    tag = "[새는 곳] " if any(n) else ""
+    chk(f"{tag}맞바꿈으로 터미널 카드가 구역 밖으로 밀려남 -> B·C의 출력(DATA)이 끊김 · 카드 404", s == 200 and card(cid)["zoneId"] is None and not any(n) and getc(cid, U("B"))[0] == 404, (s, card(cid)["zoneId"], n))
+    s, r = flingc(cid, z.id, "l")
+    n = got()
+    chk("터미널 카드를 구역으로 던져 넣음 -> B·C가 출력을 다시 받음", s == 200 and card(cid)["zoneId"] == z.id and all(n), (s, n))
+    z2 = mkzone(h, 5000, 2000, 1200, 900)
+    s, r = flingc(cid, z2.id, "l")
+    n = got()
+    tag = "[새는 곳] " if any(n) else ""
+    chk(f"{tag}터미널 카드를 B·C가 없는 구역으로 던짐 -> 출력 끊김", s == 200 and not any(n), (s, n))
+    A.call("POST", f"/processes/kill/{uid}", {"force": True}, tab=E.T["A"].tab_id)
+
+
 # ============================================================ 실행
 GROUPS = [
     ("api", "구역 API", [api_basic, api_limits, api_members, api_auth]),
@@ -4079,6 +4829,7 @@ GROUPS = [
     ("snap", "맞춤·경계선·구역 옮기기(S5)", [snap_shape, snap_fit, snap_perm, snap_narrow, snap_release, snap_split, snap_move, snap_resize, snap_resplit, snap_overlap, snap_delete, snap_signal, snap_recheck, snap_race]),
     ("move", "같이 옮기기(작업E)", [move_owner, move_snapped, move_visitor, move_bad, move_signal, move_race]),
     ("swap", "맞춘 카드끼리 칸 바꾸기(작업N)", [swap_basic, swap_quarter, swap_split, swap_bad, swap_perm, swap_signal, swap_race]),
+    ("fling", "던져 맞추기(FL)", [fling_shape, fling_rules, fling_out, fling_narrow, fling_stay, fling_perm, fling_leak, fling_signal, fling_row, fling_race, fling_migration, fling_proc]),
     ("race", "동시", [race_zone_card, race_zone_zone, race_member, race_open_zone, race_member_exec]),
     ("device", "장비(worker)", [device_main, device_image]),
     ("proc", "프로세스 카드(worker)", [proc_visibility, proc_input, proc_hide, proc_kill]),

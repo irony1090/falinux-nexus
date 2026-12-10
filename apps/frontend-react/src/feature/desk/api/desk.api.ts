@@ -49,8 +49,9 @@ export interface Card {
   watchers?: number // 터미널 카드·주인만: 아직 안 치운 다른 사람 수
 }
 
-// 맞춤 칸: 왼쪽·오른쪽 반, 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게
-export type SnapSlot = 'l' | 'r' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
+// 맞춤 칸: 반(l·r = 좌우로 나눈 구역, t·b = 위아래로 나눈 구역), 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게
+export type SnapSlot = 'l' | 'r' | 't' | 'b' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
+export type SplitDir = 'col' | 'row' // 구역을 먼저 나누는 방향: col = 좌우, row = 위아래(FL-1(칸 구조 확장))
 
 export interface CardSnap {
   slot: SnapSlot
@@ -74,9 +75,13 @@ export interface Zone {
   w: number
   h: number
   level: number // 내 단계(주인 40)
-  splitX: number // 경계선 비율(0 ~ 1): 세로 경계선
+  splitDir: SplitDir // 지금 방향의 경계선 셋만 칸 계산에 씀
+  splitX: number // col — 경계선 비율(0 ~ 1): 세로 경계선
   splitYl: number // 왼쪽 열의 가로 경계선
   splitYr: number // 오른쪽 열의 가로 경계선
+  splitY: number // row — 가로 경계선
+  splitXt: number // 위 행의 세로 경계선
+  splitXb: number // 아래 행의 세로 경계선
   members?: ZoneMember[] // 주인에게만
 }
 
@@ -125,6 +130,9 @@ export const openCard = (hash: string, body: OpenCardRequest) => BaseAxios.post<
 export const patchCard = (id: number, body: PatchCardRequest) => BaseAxios.patch<Card>(`/cards/${id}`, body).then(data).catch(throwCatch)
 // 여러 장을 한 번에 옮김(선택 모드): 하나라도 거절되면 전부 그대로(Q5(같이 옮기기 실패)). 응답 = 요청 순서대로
 // 구역 칸에 맞춘 두 카드의 칸 맞바꾸기(작업N). 409 = 그 사이 B가 그 칸 맨 위가 아님
+// 던져 맞추기(FL): 구역의 side 쪽 1/2로. tilt = 던진 방향 기울기(-1 위·왼쪽 / 0 / +1 아래·오른쪽). 응답 = 던진 카드 + 같이 바뀐 카드 + 나눔이 바뀐 구역
+export const flingCard = (id: number, body: { zoneId: number; side: 'l' | 'r' | 't' | 'b'; tilt: -1 | 0 | 1 }) =>
+  BaseAxios.post<{ cards: Card[]; zone: Zone }>(`/cards/${id}/fling`, body).then(data).catch(throwCatch)
 export const swapCards = (id: number, withId: number) => BaseAxios.post<{ cards: Card[] }>(`/cards/${id}/swap`, { with: withId }).then(data).catch(throwCatch)
 export const moveCards = (hash: string, moves: readonly { id: number; x: number; y: number }[]) =>
   BaseAxios.post<{ cards: Card[] }>(`/boards/${hash}/cards/move`, { moves }).then(data).catch(throwCatch)

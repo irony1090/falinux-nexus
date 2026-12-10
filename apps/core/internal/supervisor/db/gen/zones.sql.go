@@ -30,7 +30,7 @@ func (q *Queries) AddZoneMember(ctx context.Context, arg AddZoneMemberParams) er
 const createZone = `-- name: CreateZone :one
 INSERT INTO zones (board_id, name, x, y, w, h)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr
+RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr, split_dir, split_y, split_xt, split_xb
 `
 
 type CreateZoneParams struct {
@@ -65,6 +65,10 @@ func (q *Queries) CreateZone(ctx context.Context, arg CreateZoneParams) (Zone, e
 		&i.SplitX,
 		&i.SplitYl,
 		&i.SplitYr,
+		&i.SplitDir,
+		&i.SplitY,
+		&i.SplitXt,
+		&i.SplitXb,
 	)
 	return i, err
 }
@@ -92,7 +96,7 @@ func (q *Queries) DeleteZoneMembers(ctx context.Context, zoneID int64) error {
 
 const getZone = `-- name: GetZone :one
 
-SELECT id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr FROM zones
+SELECT id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr, split_dir, split_y, split_xt, split_xb FROM zones
 WHERE id = $1
 `
 
@@ -114,6 +118,10 @@ func (q *Queries) GetZone(ctx context.Context, id int64) (Zone, error) {
 		&i.SplitX,
 		&i.SplitYl,
 		&i.SplitYr,
+		&i.SplitDir,
+		&i.SplitY,
+		&i.SplitXt,
+		&i.SplitXb,
 	)
 	return i, err
 }
@@ -310,24 +318,33 @@ func (q *Queries) ListZoneTargets(ctx context.Context, ownerUserID int64) ([]int
 
 const setZoneSplit = `-- name: SetZoneSplit :one
 UPDATE zones
-SET split_x = $1, split_yl = $2, split_yr = $3, updated_at = NOW()
-WHERE id = $4
-RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr
+SET split_dir = $1, split_x = $2, split_yl = $3, split_yr = $4,
+    split_y = $5, split_xt = $6, split_xb = $7, updated_at = NOW()
+WHERE id = $8
+RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr, split_dir, split_y, split_xt, split_xb
 `
 
 type SetZoneSplitParams struct {
-	SplitX  float64
-	SplitYl float64
-	SplitYr float64
-	ID      int64
+	SplitDir string
+	SplitX   float64
+	SplitYl  float64
+	SplitYr  float64
+	SplitY   float64
+	SplitXt  float64
+	SplitXb  float64
+	ID       int64
 }
 
-// 경계선 비율(맞춘 카드의 자리·크기는 호출자가 다시 계산해 적는다)
+// 나누는 방향·경계선 비율(맞춘 카드의 자리·크기는 호출자가 다시 계산해 적는다)
 func (q *Queries) SetZoneSplit(ctx context.Context, arg SetZoneSplitParams) (Zone, error) {
 	row := q.db.QueryRow(ctx, setZoneSplit,
+		arg.SplitDir,
 		arg.SplitX,
 		arg.SplitYl,
 		arg.SplitYr,
+		arg.SplitY,
+		arg.SplitXt,
+		arg.SplitXb,
 		arg.ID,
 	)
 	var i Zone
@@ -344,6 +361,10 @@ func (q *Queries) SetZoneSplit(ctx context.Context, arg SetZoneSplitParams) (Zon
 		&i.SplitX,
 		&i.SplitYl,
 		&i.SplitYr,
+		&i.SplitDir,
+		&i.SplitY,
+		&i.SplitXt,
+		&i.SplitXb,
 	)
 	return i, err
 }
@@ -352,7 +373,7 @@ const updateZone = `-- name: UpdateZone :one
 UPDATE zones
 SET name = $2, x = $3, y = $4, w = $5, h = $6, updated_at = NOW()
 WHERE id = $1
-RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr
+RETURNING id, board_id, name, x, y, w, h, created_at, updated_at, split_x, split_yl, split_yr, split_dir, split_y, split_xt, split_xb
 `
 
 type UpdateZoneParams struct {
@@ -387,6 +408,10 @@ func (q *Queries) UpdateZone(ctx context.Context, arg UpdateZoneParams) (Zone, e
 		&i.SplitX,
 		&i.SplitYl,
 		&i.SplitYr,
+		&i.SplitDir,
+		&i.SplitY,
+		&i.SplitXt,
+		&i.SplitXb,
 	)
 	return i, err
 }

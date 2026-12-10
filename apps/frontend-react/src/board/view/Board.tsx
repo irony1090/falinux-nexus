@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { clampToContent, DEFAULT_ZOOM, expandCam, fit, lerpCam, reveal, toScreen, toWorld, zoomAt, type ExpandInset, type Viewport, type Zoom } from '../core/camera'
 import { DEFAULT_DROP, dropTargetAt, type DropTargetOptions } from '../core/drop'
 import { edgePush } from '../core/edgePush'
+import type { FlingMotion } from '../core/fling'
 import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
 import { closestIn, foreign, screenScale } from '../core/scale'
@@ -31,7 +32,7 @@ export type GestureTune = PressTune
 export const DEFAULT_TUNE: GestureTune = { holdMs: HOLD_MS, resultMs: 600, dblMs: DBL_MS, gauge: 0, ...RING_TUNE }
 
 /** 끄는 중·놓을 때 알림(A4-6a). client·rect = 브라우저 화면 좌표(보드 밖 다른 영역과 비교용) */
-export interface DragInfo { id: string; client: Pt; rect: Rect; target?: string; armed: boolean; group: readonly string[] } // group = 같이 끌리는 고른 항목(GP9, 끄는 항목 제외)
+export interface DragInfo { id: string; client: Pt; rect: Rect; target?: string; armed: boolean; group: readonly string[]; motion?: FlingMotion } // group = 같이 끌리는 고른 항목(GP9, 끄는 항목 제외) · motion = 놓기 직전 움직임(onDrop에만)
 
 // 사용처가 카메라를 직접 움직일 때(ref). 카메라 조작 객체(B1의 (B) 안)의 첫 부분
 export interface BoardHandle {
@@ -48,6 +49,7 @@ export interface BoardHandle {
   nudge(dx: number, dy: number): void // 화면 px만큼 바로 옮김(애니메이션 없음) — 카드 안 칸을 끌다 가장자리에서 매 프레임
   view(): Rect | undefined // 지금 보이는 영역(보드 좌표). 탁자 위 창을 열 자리 고를 때(GT1)
   jump(k: Cam): void // 그 카메라로 바로(애니메이션 없음) — 배율 칸을 끄는 동안 매 움직임
+  fly(id: string): void // onDrop 안에서: 놓은 항목의 다음 자리 바뀜을 바로 대신 부드럽게(던지기 FL-3)
 }
 
 /** N7: 키보드 위 보이는 영역(보드 화면 px). 세로 = top ~ h */
@@ -675,6 +677,7 @@ export function Board(p: BoardProps) {
       stopMotion()
       setCam(k)
     },
+    fly: (id) => void landed.current.delete(id),
     showLanding: (r) => {
       const n = !r ? [] : 'x' in r ? [r] : r
       setExtLanding((o) => (o.length === n.length && o.every((a, i) => a.x === n[i].x && a.y === n[i].y && a.w === n[i].w && a.h === n[i].h) ? o : n))
@@ -914,14 +917,14 @@ export function Board(p: BoardProps) {
         press.current?.grabMove(at)
         edgeAt(at, () => H.dragMove(at), !!s.p.edgeHold?.())
       },
-      drop: () => {
+      drop: (motion) => {
         edgeOff()
         press.current?.grabEnd()
         const s = S.current, d = s.drag
         s.drag = null
         setDrag(null)
         if (!d) return endOver()
-        const info = dragInfo(d)
+        const info = { ...dragInfo(d), motion }
         endOver()
         land([d.id, ...s.p.items.filter((x) => carriedBy(d, x)).map((x) => x.id)])
         if (s.p.onDrop?.(info)) return

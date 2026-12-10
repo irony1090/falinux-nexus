@@ -42,6 +42,10 @@ import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
 import { PILL_BAND } from '../feature/desk/zone/zoneCam'
+import { flingIntoZone } from '../feature/desk/zone/flingZone'
+import { flingIntoSpot, spotAreas } from '../feature/desk/flingSpot'
+import { SpotAreas } from '../feature/desk/component/SpotAreas'
+import { flingHit, isFling, type FlingArea } from '../feature/desk/fling'
 import { SHARE_AT, shareIn, type Rect } from '../feature/desk/zone/snap'
 import { openZoneSettings, setZoneDrawing } from '../feature/desk/zone/zoneUi.store'
 import { MdiIcon } from '../components/MdiIcon'
@@ -376,6 +380,7 @@ function Desk() {
   const onDrop = (d: DragInfo) => {
     setDragging(null)
     const done = dropSnap(Number(d.id))
+    if (!done && flingDrop(d)) return setOut(null), true
     if (!done && zoneLiveStore.get().out) {
       setOut(null)
       setLifted(null)
@@ -384,6 +389,34 @@ function Desk() {
     }
     if (!done && !card(d.id)?.snap) setLifted(null) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
     return done
+  }
+  // FL-3(던지기, vault REF-fling.md): 빠르게 놓으면 길에 먼저 닿는 구역·위치 영역 칸, 없으면 카메라 끝. 처리했으면 true(못 하면 그냥 놓기로)
+  const flingDrop = (d: DragInfo): boolean => {
+    const h = board.current, k = h?.cam(), view = h?.view(), c = card(d.id)
+    if (!isFling(d.motion) || d.group.length || !c || !canOperate(c) || !h || !k || !view) return false
+    const p = h.clientToWorld({ x: d.rect.x, y: d.rect.y }), q = h.clientToWorld({ x: d.rect.x + d.rect.w, y: d.rect.y + d.rect.h })
+    if (!p || !q) return false
+    const at = { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }
+    const zones = desk.zones.filter((z) => z.level >= 20 && (desk.owner || z.id === c.zoneId)) // hoverSnap과 같은 조건
+    const spots = desk.owner ? spotAreas() : []
+    const areas: FlingArea[] = [...zones.map((z) => ({ id: String(z.id), kind: 'zone' as const, rect: z })), ...spots.map((x) => ({ id: x.id, kind: 'spot' as const, rect: x.rect }))]
+    // 아래 끝 = 배율 알약 띠 위(띠 밑으로 들어가면 카드 아래쪽이 가려짐)
+    const hit = flingHit({ card: at, dir: d.motion.dir, view: { ...view, h: view.h - PILL_BAND / k.s }, s: k.s, areas, grid: GRID })
+    if (hit.kind === 'area') {
+      const spot = spots.find((x) => x.id === hit.id)
+      const ok = hit.areaKind === 'zone' ? flingIntoZone(c.id, Number(hit.id), hit.side, hit.tilt) : !!spot && flingIntoSpot(c.id, spot, hit.side, hit.tilt)
+      if (ok) h.fly(d.id)
+      return ok
+    }
+    if (!desk.owner) {
+      const z = desk.zones.find((z) => z.id === c.zoneId) // 구역-10: 도착 자리도 제 구역에 절반 남아야
+      if (!z || shareIn({ ...at, x: hit.x, y: hit.y }, z) < SHARE_AT) return false
+    }
+    h.fly(d.id) // 놓은 자리 -> 끝까지 날아가 보이게(보드 move.ms 미끄러짐)
+    onItemsChange([{ id: d.id, x: hit.x, y: hit.y }]) // 맞춘 카드 = unsnapCard, 아니면 moveCard(그냥 놓기와 같은 길)
+    if (!c.snap) setLifted(null)
+    if (!selMode.on && d.id !== sel) onSelect(d.id)
+    return true
   }
   // 방문자는 카드를 구역 밖으로 못 꺼냄(구역-10(방문자는 구역 안에서만)): 끄는 카드(같이 끌리는 카드 포함)가 제 구역에 절반 못 남으면 그 자리(보드 좌표)
   const outOfZone = (d: DragInfo): Rect | null => {
@@ -489,7 +522,12 @@ function Desk() {
           addPicks(ids)
         }}
         pressHint={(id) => (id ? undefined : { tap: selMode.on, dbl: false, hold: '탁자' })}
-        under={() => <ZoneUnder />}
+        under={() => (
+          <>
+            <SpotAreas board={board} />
+            <ZoneUnder />
+          </>
+        )}
         over={(s) => floatBox ? null : ( // 띄운 터미널 위로 구역 손잡이·이름표가 올라오지 않게
           <>
             <CardOverlaps cards={overlaps} />

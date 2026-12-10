@@ -333,6 +333,10 @@ type Zone struct {
 	SplitX    float64
 	SplitYl   float64
 	SplitYr   float64
+	SplitDir  string
+	SplitY    float64
+	SplitXt   float64
+	SplitXb   float64
 }
 
 type ZoneInvite struct {

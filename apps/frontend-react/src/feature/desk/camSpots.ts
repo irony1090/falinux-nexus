@@ -47,6 +47,11 @@ const persist = (spots: Spots) => {
   patch({ spots })
 }
 
+// 지금 탁자 화면의 크기(화면 px) — 위치 영역의 크기 계산용(FL-5(위치 영역)). 보드가 아직 없으면 null
+export function spotScreen(h: BoardHandle | null = hooks.board()) {
+  const k = h?.cam(), v = h?.view()
+  return k && v ? { sw: v.w * k.s, sh: v.h * k.s } : null
+}
 export const hasSpot = (l: string) => !!spotStore.get().spots[l]
 
 export function saveSpot(l: string, h: BoardHandle | null) {

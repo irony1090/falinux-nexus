@@ -2,8 +2,8 @@ package board
 
 import "math"
 
-// 구역 안 맞춤(가장자리 스냅) — S5(서버 보강), REF-react-rework-f5.md
-// 맞춘 카드의 자리·크기는 저장한 값이 아니라 구역 자리 + 비율(Split) + 칸에서 계산한다. 프론트(snap.ts)와 식이 같아야 한다
+// 구역 안 맞춤(가장자리 스냅) — S5(서버 보강), REF-react-rework-f5.md · 위아래 나눔 = FL-1(칸 구조 확장), REF-fling.md
+// 맞춘 카드의 자리·크기는 저장한 값이 아니라 구역 자리 + 나눔(Split) + 칸에서 계산한다. 프론트(snap.ts)와 식이 같아야 한다
 
 const (
 	SnapGap    = 8    // 구역 벽·경계선과 카드 사이 간격
@@ -11,59 +11,128 @@ const (
 	ZoneLabelH = 40   // 구역 위 변 바깥의 라벨 탭 높이 — 다른 구역이 이 띠를 덮지 못한다(라벨-1(구역 머리 라벨))
 )
 
-// 맞춤 칸: 왼쪽·오른쪽 반(l·r), 꽉(full), 네 귀(tl·tr·bl·br)
+// 구역을 먼저 나누는 방향
 const (
-	SlotLeft  = "l"
-	SlotRight = "r"
-	SlotFull  = "full"
+	DirCol = "col" // 좌우 먼저: 세로 경계선 X + 열마다 가로 경계선 YL·YR
+	DirRow = "row" // 위아래 먼저: 가로 경계선 Y + 행마다 세로 경계선 XT·XB — FL-Q6(위·아래로 던짐)
 )
 
-type slot struct {
-	col int // 0 = 구역 폭 전체, 1 = 왼쪽 열, 2 = 오른쪽 열
-	row int // 0 = 구역 높이 전체, 1 = 위, 2 = 아래
+// 맞춤 칸: 반(l·r = col에서만, t·b = row에서만), 꽉(full), 네 귀(tl·tr·bl·br — 자리는 같고 식만 방향을 따름)
+const (
+	SlotLeft   = "l"
+	SlotRight  = "r"
+	SlotTop    = "t"
+	SlotBottom = "b"
+	SlotFull   = "full"
+)
+
+// slot: 먼저 나눈 축(main)과 그 안에서 다시 나눈 축(sub)에서의 자리. 0 = 전체, 1 = 앞(왼쪽·위), 2 = 뒤
+type slot struct{ main, sub int }
+
+var (
+	colSlots = map[string]slot{SlotLeft: {1, 0}, SlotRight: {2, 0}, SlotFull: {0, 0}, "tl": {1, 1}, "bl": {1, 2}, "tr": {2, 1}, "br": {2, 2}}
+	rowSlots = map[string]slot{SlotTop: {1, 0}, SlotBottom: {2, 0}, SlotFull: {0, 0}, "tl": {1, 1}, "tr": {1, 2}, "bl": {2, 1}, "br": {2, 2}}
+)
+
+func slotsOf(dir string) map[string]slot {
+	if dir == DirRow {
+		return rowSlots
+	}
+	return colSlots
 }
 
-var slots = map[string]slot{
-	SlotLeft: {1, 0}, SlotRight: {2, 0}, SlotFull: {0, 0},
-	"tl": {1, 1}, "tr": {2, 1}, "bl": {1, 2}, "br": {2, 2},
+func ValidDir(dir string) bool { return dir == DirCol || dir == DirRow }
+
+// ValidSlot: 어느 방향에서든 있는 칸 이름인지
+func ValidSlot(name string) bool { return SlotIn(DirCol, name) || SlotIn(DirRow, name) }
+
+// SlotIn: 그 방향으로 나눈 구역에 있는 칸인지
+func SlotIn(dir, name string) bool { _, ok := slotsOf(dir)[name]; return ok }
+
+// SlotDir: 그 칸이 요구하는 방향(l·r = col, t·b = row). "" = 어느 방향이든(꽉·네 귀)
+func SlotDir(name string) string {
+	switch name {
+	case SlotLeft, SlotRight:
+		return DirCol
+	case SlotTop, SlotBottom:
+		return DirRow
+	}
+	return ""
 }
 
-func ValidSlot(name string) bool { _, ok := slots[name]; return ok }
+// Split: 구역의 나눔. Dir 방향의 경계선 셋만 칸 계산에 쓰고, 다른 방향의 셋은 그 방향으로 돌아올 때를 위해 그대로 둔다.
+// 비율 = 구역 폭(세로 경계선)·높이(가로 경계선)에서 경계선이 놓인 곳(0 ~ 1)
+type Split struct {
+	Dir       string
+	X, YL, YR float64 // col: 세로 경계선, 왼쪽·오른쪽 열의 가로 경계선
+	Y, XT, XB float64 // row: 가로 경계선, 위·아래 행의 세로 경계선
+}
 
-// Split: 구역의 경계선 비율. X = 세로 경계선(폭에서), YL·YR = 왼쪽·오른쪽 열의 가로 경계선(높이에서)
-type Split struct{ X, YL, YR float64 }
+func (s Split) row() bool { return s.Dir == DirRow }
+
+// lines: 지금 방향의 경계선 셋(먼저 나눈 선, 앞 칸의 선, 뒤 칸의 선)
+func (s Split) lines() (main, a, b float64) {
+	if s.row() {
+		return s.Y, s.XT, s.XB
+	}
+	return s.X, s.YL, s.YR
+}
+
+func (s Split) withLines(main, a, b float64) Split {
+	if s.row() {
+		s.Y, s.XT, s.XB = main, a, b
+	} else {
+		s.X, s.YL, s.YR = main, a, b
+	}
+	return s
+}
+
+// Turned: 방향만 바꾼 나눔(비율은 그대로)
+func (s Split) Turned(dir string) Split { s.Dir = dir; return s }
 
 func (s Split) Valid() bool {
-	for _, v := range []float64{s.X, s.YL, s.YR} {
+	for _, v := range []float64{s.X, s.YL, s.YR, s.Y, s.XT, s.XB} {
 		if !(v > 0 && v < 1) { // NaN도 거름
 			return false
 		}
 	}
-	return true
+	return ValidDir(s.Dir)
 }
+
+// turn: x·y를 맞바꾼 사각형·크기. row 구역은 맞바꿔서 col 식 하나로 계산한 뒤 되돌린다(식을 두 벌 두지 않음)
+func (r Rect) turn() Rect { return Rect{X: r.Y, Y: r.X, W: r.H, H: r.W} }
+func (s Size) turn() Size { return Size{W: s.H, H: s.W} }
 
 // cut: 구역의 한 변(length)에서 비율이 가리키는 경계선 자리(px, 그 변의 시작에서)
 func cut(length int, ratio float64) int { return int(math.Round(float64(length) * ratio)) }
 
-// SlotRect: 그 칸의 자리·크기. 벽에서는 SnapGap, 경계선에서는 SnapGap / 2씩 띄운다
+// SlotRect: 그 칸의 자리·크기. 벽에서는 SnapGap, 경계선에서는 SnapGap / 2씩 띄운다. 그 방향에 없는 칸 이름은 꽉으로 본다(서버는 저장하지 않음)
 func SlotRect(zone Rect, sp Split, name string) Rect {
-	s := slots[name]
-	x0, x1 := zone.X+SnapGap, zone.X+zone.W-SnapGap
-	ry := sp.YL
-	switch s.col {
-	case 1:
-		x1 = zone.X + cut(zone.W, sp.X) - SnapGap/2
-	case 2:
-		x0, ry = zone.X+cut(zone.W, sp.X)+SnapGap/2, sp.YR
+	s := slotsOf(sp.Dir)[name]
+	z := zone
+	if sp.row() {
+		z = zone.turn()
 	}
-	y0, y1 := zone.Y+SnapGap, zone.Y+zone.H-SnapGap
-	switch s.row {
+	main, a, b := sp.lines()
+	x0, x1, sub := z.X+SnapGap, z.X+z.W-SnapGap, a
+	switch s.main {
 	case 1:
-		y1 = zone.Y + cut(zone.H, ry) - SnapGap/2
+		x1 = z.X + cut(z.W, main) - SnapGap/2
 	case 2:
-		y0 = zone.Y + cut(zone.H, ry) + SnapGap/2
+		x0, sub = z.X+cut(z.W, main)+SnapGap/2, b
 	}
-	return Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+	y0, y1 := z.Y+SnapGap, z.Y+z.H-SnapGap
+	switch s.sub {
+	case 1:
+		y1 = z.Y + cut(z.H, sub) - SnapGap/2
+	case 2:
+		y0 = z.Y + cut(z.H, sub) + SnapGap/2
+	}
+	out := Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+	if sp.row() {
+		return out.turn()
+	}
+	return out
 }
 
 // Snapped: 구역에 맞춰 둔 카드 하나(칸 + 그 종류의 최소 크기)
@@ -82,18 +151,25 @@ func SlotsFit(zone Rect, sp Split, cards []Snapped) bool {
 	return true
 }
 
-// Clamp: 경계선을 맞춘 카드가 모두 들어가는 범위 안으로 옮긴다(범위 안이면 그대로). 양쪽 칸 = 종류 최소 이상 + 구역의 SplitShare 이상.
+// Clamp: 지금 방향의 경계선을 맞춘 카드가 모두 들어가는 범위 안으로 옮긴다(범위 안이면 그대로). 양쪽 칸 = 종류 최소 이상 + 구역의 SplitShare 이상.
 // false = 어떻게 놓아도 안 들어감(구역이 좁음)
 func (s Split) Clamp(zone Rect, cards []Snapped) (Split, bool) {
-	need := func(col, row int, w bool) int { // 그 열(행)에 놓인 카드의 최소 폭(높이) 중 가장 큰 값
+	z, table := zone, slotsOf(s.Dir)
+	if s.row() {
+		z = zone.turn()
+	}
+	need := func(main, sub int, w bool) int { // 그 열(행)에 놓인 카드의 최소 폭(높이) 중 가장 큰 값 — 맞바꾼 축 기준
 		n := 0
 		for _, c := range cards {
-			sl := slots[c.Slot]
+			sl, least := table[c.Slot], c.Min
+			if s.row() {
+				least = least.turn()
+			}
 			switch {
-			case w && sl.col == col:
-				n = max(n, c.Min.W)
-			case !w && sl.col == col && sl.row == row:
-				n = max(n, c.Min.H)
+			case w && sl.main == main:
+				n = max(n, least.W)
+			case !w && sl.main == main && sl.sub == sub:
+				n = max(n, least.H)
 			}
 		}
 		return n
@@ -114,11 +190,12 @@ func (s Split) Clamp(zone Rect, cards []Snapped) (Split, bool) {
 		}
 		return ratio
 	}
-	out := Split{
-		X:  fit(zone.W, s.X, need(1, 0, true), need(2, 0, true)),
-		YL: fit(zone.H, s.YL, need(1, 1, false), need(1, 2, false)),
-		YR: fit(zone.H, s.YR, need(2, 1, false), need(2, 2, false)),
-	}
+	main, a, b := s.lines()
+	out := s.withLines(
+		fit(z.W, main, need(1, 0, true), need(2, 0, true)),
+		fit(z.H, a, need(1, 1, false), need(1, 2, false)),
+		fit(z.H, b, need(2, 1, false), need(2, 2, false)),
+	)
 	return out, ok && SlotsFit(zone, out, cards) // 열 전체·꽉 칸의 높이와 꽉 칸의 폭은 경계선으로 못 맞춤
 }
 

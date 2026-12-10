@@ -59,6 +59,7 @@ func (r *supervisorRouter) mountBoards(e *echo.Group) {
 	c.PUT("/:id/name", r.nameCard)
 	c.POST("/:id/go", r.goCard)
 	c.POST("/:id/swap", r.swapCards)
+	c.POST("/:id/fling", r.flingCard)
 	c.POST("/:id/show", r.showCard)
 	c.POST("/:id/registered", r.registeredCard)
 	c.DELETE("/:id", r.closeCard)
@@ -80,17 +81,21 @@ type boardReadResponse struct {
 
 // zoneResponse: level = 요청한 사람의 단계(주인 40), members = 주인에게만(zone.go zoneResponses)
 type zoneResponse struct {
-	ID      int64                `json:"id"`
-	Name    string               `json:"name"`
-	X       int32                `json:"x"`
-	Y       int32                `json:"y"`
-	W       int32                `json:"w"`
-	H       int32                `json:"h"`
-	Level   int16                `json:"level"`
-	SplitX  float64              `json:"splitX"` // 경계선 비율(맞춘 카드의 칸 계산, board.SlotRect)
-	SplitYL float64              `json:"splitYl"`
-	SplitYR float64              `json:"splitYr"`
-	Members []zoneMemberResponse `json:"members,omitzero"` // nil(방문자)만 뺌, 빈 목록은 []
+	ID       int64                `json:"id"`
+	Name     string               `json:"name"`
+	X        int32                `json:"x"`
+	Y        int32                `json:"y"`
+	W        int32                `json:"w"`
+	H        int32                `json:"h"`
+	Level    int16                `json:"level"`
+	SplitDir string               `json:"splitDir"` // 먼저 나누는 방향: col = 좌우(splitX·Yl·Yr), row = 위아래(splitY·Xt·Xb) — FL-1(칸 구조 확장)
+	SplitX   float64              `json:"splitX"`   // 경계선 비율(맞춘 카드의 칸 계산, board.SlotRect)
+	SplitYL  float64              `json:"splitYl"`
+	SplitYR  float64              `json:"splitYr"`
+	SplitY   float64              `json:"splitY"`
+	SplitXT  float64              `json:"splitXt"`
+	SplitXB  float64              `json:"splitXb"`
+	Members  []zoneMemberResponse `json:"members,omitzero"` // nil(방문자)만 뺌, 빈 목록은 []
 }
 
 // sharedBoardResponse: 나를 넣은 탁자(구역-2(상대방이 내 탁자로 옴))

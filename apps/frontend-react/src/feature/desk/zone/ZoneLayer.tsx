@@ -128,14 +128,34 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
 }
 
 // ===== 경계선: 끌면 양쪽 맞춘 카드가 같이 바뀐다. 맞춘 카드의 이웃 쪽 변도 이 띠 안이라 카드 변을 끄는 것과 같다(F5-Q10) =====
-type SplitAxis = 'x' | 'yl' | 'yr' | 'xyl' | 'xyr' // xyl·xyr = 세로·가로 경계선이 만나는 곳(둘을 같이)
+// 좌우로 나눈 구역(col): x·yl·yr, xyl·xyr = 세로·가로 경계선이 만나는 곳(둘을 같이) / 위아래로 나눈 구역(row, FL-1(칸 구조 확장)): y·xt·xb, yxt·yxb
+type SplitAxis = 'x' | 'yl' | 'yr' | 'xyl' | 'xyr' | 'y' | 'xt' | 'xb' | 'yxt' | 'yxb'
+type SplitKey = 'x' | 'yl' | 'yr' | 'y' | 'xt' | 'xb'
+// 그 띠를 끌 때 dx·dy가 바꾸는 비율. vert = 세로 띠(좌우로 끎)
+const AXES: Record<SplitAxis, { dx?: SplitKey; dy?: SplitKey; vert?: boolean }> = {
+  x: { dx: 'x', vert: true }, yl: { dy: 'yl' }, yr: { dy: 'yr' }, xyl: { dx: 'x', dy: 'yl' }, xyr: { dx: 'x', dy: 'yr' },
+  y: { dy: 'y' }, xt: { dx: 'xt', vert: true }, xb: { dx: 'xb', vert: true }, yxt: { dx: 'xt', dy: 'y' }, yxb: { dx: 'xb', dy: 'y' },
+}
 const HIT = 14 // 잡히는 폭(화면 px)
 
 function ZoneSplits({ board, zone, rect, split, slots }: { board: RefObject<BoardHandle | null>; zone: Zone; rect: Rect; split: Split; slots: ReadonlySet<string> }) {
+  const g = SNAP_GAP, halves = [...slots].some((k) => k !== 'full')
+  if (split.dir === 'row') {
+    const sy = rect.y + Math.round(rect.h * split.y), xt = rect.x + Math.round(rect.w * split.xt), xb = rect.x + Math.round(rect.w * split.xb)
+    const top = slots.has('tl') || slots.has('tr'), bot = slots.has('bl') || slots.has('br')
+    return (
+      <>
+        {halves && <SplitBar board={board} zone={zone} axis="y" x={rect.x + g} y={sy} len={rect.w - 2 * g} />}
+        {top && <SplitBar board={board} zone={zone} axis="xt" x={xt} y={rect.y + g} len={sy - g / 2 - rect.y - g} />}
+        {bot && <SplitBar board={board} zone={zone} axis="xb" x={xb} y={sy + g / 2} len={rect.y + rect.h - g - sy - g / 2} />}
+        {top && <SplitBar board={board} zone={zone} axis="yxt" x={xt} y={sy} len={0} />}
+        {bot && <SplitBar board={board} zone={zone} axis="yxb" x={xb} y={sy} len={0} />}
+      </>
+    )
+  }
   const sx = rect.x + Math.round(rect.w * split.x), yl = rect.y + Math.round(rect.h * split.yl), yr = rect.y + Math.round(rect.h * split.yr)
   const left = slots.has('tl') || slots.has('bl'), right = slots.has('tr') || slots.has('br')
-  const cols = [...slots].some((k) => k !== 'full')
-  const g = SNAP_GAP
+  const cols = halves
   return (
     <>
       {cols && <SplitBar board={board} zone={zone} axis="x" x={sx} y={rect.y + g} len={rect.h - 2 * g} />}
@@ -148,17 +168,13 @@ function ZoneSplits({ board, zone, rect, split, slots }: { board: RefObject<Boar
 }
 
 function SplitBar({ board, zone, axis, x, y, len }: { board: RefObject<BoardHandle | null>; zone: Zone; axis: SplitAxis; x: number; y: number; len: number }) {
-  const t = useTheme()
+  const t = useTheme(), a = AXES[axis]
   const drag = useWorldDrag<Split>(board, {
     start: () => splitOf(zone),
-    move: (s, dx, dy) => {
-      const nx = axis.includes('x') ? s.x + dx / zone.w : s.x
-      const side = axis.endsWith('l') ? 'yl' : axis.endsWith('r') ? 'yr' : null
-      draftSplit(zone, { ...s, x: nx, ...(side && { [side]: s[side] + dy / zone.h }) })
-    },
+    move: (s, dx, dy) => draftSplit(zone, { ...s, ...(a.dx && { [a.dx]: s[a.dx] + dx / zone.w }), ...(a.dy && { [a.dy]: s[a.dy] + dy / zone.h }) }),
     end: () => void commitDraft(),
   })
-  const knot = axis.length === 3, vert = axis === 'x', c = t.color.share
+  const knot = !!a.dx && !!a.dy, vert = !!a.vert, c = t.color.share
   // 띠 = 보드 좌표 길이 x 화면 px 폭. 만나는 곳은 화면 px 정사각형
   const box = knot
     ? { width: HIT + 4, height: HIT + 4, transform: `translate(-50%, -50%) scale(${KEEP})`, cursor: 'move' }
@@ -189,7 +205,7 @@ function SplitBar({ board, zone, axis, x, y, len }: { board: RefObject<BoardHand
 function SnapMark({ snap }: { snap: SnapPreview }) {
   const t = useTheme(), c = snap.bad ? t.palette.error.main : t.color.share, r = snap.rect, o = snap.swap?.rect
   // 작업N: 맞바꾸기 = 끄는 카드가 갈 칸(채움) + 그 칸 카드가 갈 칸(점선). 못 바꾸면 빨강, 채움 막대 없음
-  const label = snap.swap ? (snap.bad ? '좁아서 못 바꿈' : '바꾸기') : SLOT_LABEL[snap.slot]
+  const label = snap.swap ? (snap.bad ? '좁아서 못 바꿈' : '바꾸기') : SLOT_LABEL[snap.slot] + (snap.next ? ' · 더 머물면 꽉' : '') // FL-Q12: 위 1/2에서 더 머물면 꽉
   return (
     <>
       {o && <Box data-zone-swap-to="" style={{ left: o.x, top: o.y, width: o.w, height: o.h }} sx={{ position: 'absolute', boxSizing: 'border-box', borderRadius: 2, border: `2px dashed ${c}`, bgcolor: alpha(c, 0.06) }} />}
@@ -203,7 +219,7 @@ function SnapMark({ snap }: { snap: SnapPreview }) {
           '@keyframes zone-snap-fill': { from: { width: 0 }, to: { width: '100%' } },
         }}
       >
-        {!snap.bad && <Box key={`${snap.zoneId}-${snap.slot}-${snap.swap?.withId ?? ''}`} sx={{ position: 'absolute', left: 0, bottom: 0, height: 4, bgcolor: c, animation: `zone-snap-fill ${SNAP_MS}ms linear both` }} />}
+        {!snap.bad && (snap.hover ?? snap.slot) === snap.slot && <Box key={`${snap.zoneId}-${snap.slot}-${snap.swap?.withId ?? ''}-${snap.next ?? ''}`} sx={{ position: 'absolute', left: 0, bottom: 0, height: 4, bgcolor: c, animation: `zone-snap-fill ${SNAP_MS}ms linear both` }} />}
         <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) scale(${KEEP})`, px: 1.5, height: 22, borderRadius: 999, bgcolor: c, color: t.palette.getContrastText(c), font: `600 13px/22px ${t.mono}`, whiteSpace: 'nowrap' }}>
           {label}
         </Box>

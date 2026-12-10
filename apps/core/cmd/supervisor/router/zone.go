@@ -293,11 +293,15 @@ type zoneRequest struct {
 	H    *int    `json:"h"`
 }
 
-// zoneSplitRequest: 경계선 비율(0 ~ 1) — 준 것만 바꾼다
+// zoneSplitRequest: 경계선 비율(0 ~ 1) — 준 것만 바꾼다. x·yl·yr = 좌우 먼저 나눈 구역, y·xt·xb = 위아래 먼저 나눈 구역(FL-1(칸 구조 확장))
+// 나누는 방향은 여기서 못 바꾼다(카드를 반 칸에 맞추거나 던질 때 서버가 정함)
 type zoneSplitRequest struct {
 	X  *float64 `json:"x"`
 	YL *float64 `json:"yl"`
 	YR *float64 `json:"yr"`
+	Y  *float64 `json:"y"`
+	XT *float64 `json:"xt"`
+	XB *float64 `json:"xb"`
 }
 
 type zoneMembersRequest struct {
@@ -332,7 +336,7 @@ func zoneResponses(c echo.Context, acc boardAccess, zones []supervisordb.Zone) [
 		if !ok {
 			continue
 		}
-		out = append(out, zoneResponse{ID: z.ID, Name: z.Name, X: z.X, Y: z.Y, W: z.W, H: z.H, Level: level, SplitX: z.SplitX, SplitYL: z.SplitYl, SplitYR: z.SplitYr})
+		out = append(out, zoneResponse{ID: z.ID, Name: z.Name, X: z.X, Y: z.Y, W: z.W, H: z.H, Level: level, SplitDir: z.SplitDir, SplitX: z.SplitX, SplitYL: z.SplitYl, SplitYR: z.SplitYr, SplitY: z.SplitY, SplitXT: z.SplitXt, SplitXB: z.SplitXb})
 		ids = append(ids, z.ID)
 	}
 	if !acc.owner || len(ids) == 0 {
@@ -522,7 +526,11 @@ func (r *supervisorRouter) patchZone(c echo.Context) error {
 // 같은 요청의 ZONES:CHANGE로 탁자를 통째로 다시 읽는다
 
 func zoneSplit(z supervisordb.Zone) board.Split {
-	return board.Split{X: z.SplitX, YL: z.SplitYl, YR: z.SplitYr}
+	return board.Split{Dir: z.SplitDir, X: z.SplitX, YL: z.SplitYl, YR: z.SplitYr, Y: z.SplitY, XT: z.SplitXt, XB: z.SplitXb}
+}
+
+func splitParams(id int64, sp board.Split) supervisordb.SetZoneSplitParams {
+	return supervisordb.SetZoneSplitParams{ID: id, SplitDir: sp.Dir, SplitX: sp.X, SplitYl: sp.YL, SplitYr: sp.YR, SplitY: sp.Y, SplitXt: sp.XT, SplitXb: sp.XB}
 }
 
 // snappedIn: 그 구역에 맞춰 둔 카드(skip = 빼고 볼 카드)
@@ -592,7 +600,7 @@ func fitZoneCards(c echo.Context, b supervisordb.Board, z supervisordb.Zone, rec
 		panic(web.Err(400, "맞춘 카드가 더 줄어들 수 없어 구역을 이 크기로 줄일 수 없습니다"))
 	}
 	if split != zoneSplit(z) { // 신호는 부른 쪽의 ZONES:CHANGE
-		if _, err := q.SetZoneSplit(ctx, supervisordb.SetZoneSplitParams{ID: z.ID, SplitX: split.X, SplitYl: split.YL, SplitYr: split.YR}); err != nil {
+		if _, err := q.SetZoneSplit(ctx, splitParams(z.ID, split)); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -614,7 +622,7 @@ func fitZoneCards(c echo.Context, b supervisordb.Board, z supervisordb.Zone, rec
 
 // setZoneSplit: 경계선 비율을 적고 맞춘 카드(snapped)를 칸에 다시 놓는다. 커밋 뒤 ZONES:CHANGE. 탁자 행을 잠근 뒤에 부를 것
 func (r *supervisorRouter) setZoneSplit(c echo.Context, b supervisordb.Board, z supervisordb.Zone, split board.Split, snapped []supervisordb.Card, by string) supervisordb.Zone {
-	z, err := TxQueries(c).SetZoneSplit(c.Request().Context(), supervisordb.SetZoneSplitParams{ID: z.ID, SplitX: split.X, SplitYl: split.YL, SplitYr: split.YR})
+	z, err := TxQueries(c).SetZoneSplit(c.Request().Context(), splitParams(z.ID, split))
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -625,7 +633,7 @@ func (r *supervisorRouter) setZoneSplit(c echo.Context, b supervisordb.Board, z 
 	return z
 }
 
-// PATCH /zones/:id/split {x?, yl?, yr?} — 경계선 끌기(분할-7(맞춘 채 축 조절)): 맞춘 카드가 이웃과 같이 바뀐다.
+// PATCH /zones/:id/split {x?, yl?, yr?, y?, xt?, xb?} — 경계선 끌기(분할-7(맞춘 채 축 조절)): 맞춘 카드가 이웃과 같이 바뀐다.
 // 주인 + 그 구역의 조작 이상(분할-3(누가 쓸 수 있나)). 맞춘 카드가 들어가는 범위 밖 값은 범위 끝으로 맞춰 저장(거절 아님)
 func (r *supervisorRouter) splitZone(c echo.Context) error {
 	sess := r.requireSession(c)
@@ -668,7 +676,7 @@ func (r *supervisorRouter) splitZone(c echo.Context) error {
 	for _, f := range []struct {
 		src *float64
 		dst *float64
-	}{{body.X, &split.X}, {body.YL, &split.YL}, {body.YR, &split.YR}} {
+	}{{body.X, &split.X}, {body.YL, &split.YL}, {body.YR, &split.YR}, {body.Y, &split.Y}, {body.XT, &split.XT}, {body.XB, &split.XB}} {
 		if f.src != nil {
 			*f.dst = *f.src
 		}
