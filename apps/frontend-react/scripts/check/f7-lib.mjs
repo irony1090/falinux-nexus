@@ -125,7 +125,7 @@ export async function ensureDevices(ownerId, mainKeys) {
 }
 export const fakeInstance = (mainKey, subKey, label = '') =>
   sql(`INSERT INTO worker_instances (main_key, sub_key, os, label) VALUES ('${mainKey}', '${subKey}', 'linux', '${label}') ON CONFLICT DO NOTHING`)
-export const deskLog = () => readFileSync(T.env.deskLog, 'utf8')
+export const supervisorLog = () => readFileSync(T.env.supervisorLog, 'utf8')
 
 // ===== 주소(?t= = 키@x_y_w_h[@부모키], 쉼표) =====
 export const encodeT = (cards) =>

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -129,7 +129,7 @@ func userIDParam(c echo.Context) int64 {
 	return id
 }
 
-func requireUser(c echo.Context, id int64) deskdb.User {
+func requireUser(c echo.Context, id int64) supervisordb.User {
 	u, err := TxQueries(c).GetUser(c.Request().Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "회원을 찾을 수 없습니다"))
@@ -218,7 +218,7 @@ func (r *supervisorRouter) adminPatchUser(c echo.Context) error {
 	if perms == nil {
 		perms = []string{}
 	}
-	if _, err := TxQueries(c).UpdateUserMember(c.Request().Context(), deskdb.UpdateUserMemberParams{ID: id, WorkerLimit: limit, Perms: perms}); err != nil {
+	if _, err := TxQueries(c).UpdateUserMember(c.Request().Context(), supervisordb.UpdateUserMemberParams{ID: id, WorkerLimit: limit, Perms: perms}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(200, map[string]any{})
@@ -290,7 +290,7 @@ func (r *supervisorRouter) adminSuspendUser(c echo.Context) error {
 		panic(web.Err(400, "자기 자신은 정지할 수 없습니다"))
 	}
 	requireUser(c, id)
-	if _, err := TxQueries(c).SetUserSuspended(c.Request().Context(), deskdb.SetUserSuspendedParams{ID: id, Suspend: body.Suspended}); err != nil {
+	if _, err := TxQueries(c).SetUserSuspended(c.Request().Context(), supervisordb.SetUserSuspendedParams{ID: id, Suspend: body.Suspended}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	keys := ownedMainKeys(c, id)
@@ -368,7 +368,7 @@ func (r *supervisorRouter) allAdminDevices(c echo.Context, ownerID int64) []devi
 		if ownerID > 0 && d.OwnerUserID != ownerID {
 			continue
 		}
-		res := r.newDeviceResponse(deskdb.Device{
+		res := r.newDeviceResponse(supervisordb.Device{
 			MainKey: d.MainKey, OwnerUserID: d.OwnerUserID, CreatedAt: d.CreatedAt, KeyIssuedAt: d.KeyIssuedAt,
 		}, rows)
 		res.OwnerNickname = d.OwnerNickname
@@ -398,7 +398,7 @@ func (r *supervisorRouter) adminGetDevice(c echo.Context) error {
 }
 
 // requireDevice: 관리자용 — 주인 상관없이
-func requireDevice(c echo.Context, mainKey string) deskdb.Device {
+func requireDevice(c echo.Context, mainKey string) supervisordb.Device {
 	d, err := TxQueries(c).GetDevice(c.Request().Context(), mainKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "장비를 찾을 수 없습니다"))
@@ -430,7 +430,7 @@ func (r *supervisorRouter) adminChangeOwner(c echo.Context) error {
 	}
 	d := requireDevice(c, pathParam(c, "mainKey"))
 	requireUser(c, body.OwnerID)
-	if _, err := TxQueries(c).UpdateDeviceOwner(c.Request().Context(), deskdb.UpdateDeviceOwnerParams{MainKey: d.MainKey, OwnerUserID: body.OwnerID}); err != nil {
+	if _, err := TxQueries(c).UpdateDeviceOwner(c.Request().Context(), supervisordb.UpdateDeviceOwnerParams{MainKey: d.MainKey, OwnerUserID: body.OwnerID}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	AfterCommit(c, func() { r.publishDevice(d.MainKey, d.OwnerUserID) }) // 옛 주인 목록에서도 빠지게

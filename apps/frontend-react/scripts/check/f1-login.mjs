@@ -1,11 +1,11 @@
 // F1 시험: 로그인 -> `/` 탁자 -> 새로고침해도 유지 -> 로그아웃 -> `/`가 `/login`으로, 소켓 연결·돌아갈 주소 유지.
-// 기본 = 실제 desk(8022, 개발 서버 8021이 프록시). `--mock` = 가짜 세션·소켓(desk 없이 화면 흐름만)
-// 실행: node scripts/check/f1-login.mjs [--mock]   (계정 = DESK_ID / DESK_PW, 기본 deskadmin / Desk!2026)
+// 기본 = 실제 supervisor(8022, 개발 서버 8021이 프록시). `--mock` = 가짜 세션·소켓(supervisor 없이 화면 흐름만)
+// 실행: node scripts/check/f1-login.mjs [--mock]   (계정 = SUPERVISOR_ID / SUPERVISOR_PW, 기본 deskadmin / Desk!2026)
 import { BASE, OUT, finish, mockServer, open, sleep } from './lib.mjs'
 
 const MOCK = process.argv.includes('--mock')
-const ID = process.env.DESK_ID ?? 'deskadmin'
-const PW = process.env.DESK_PW ?? 'Desk!2026'
+const ID = process.env.SUPERVISOR_ID ?? 'deskadmin'
+const PW = process.env.SUPERVISOR_PW ?? 'Desk!2026'
 
 const { browser, page, errors } = await open()
 setTimeout(() => { console.log('시간 초과(60초)'); process.exit(2) }, 60_000).unref()
@@ -42,7 +42,7 @@ const waitPath = async (p, ms = 5000) => {
 }
 
 if (MOCK) mock = await mockServer(page, { authed: false })
-console.log(MOCK ? '모드: mock(가짜 서버)' : '모드: 실제 desk')
+console.log(MOCK ? '모드: mock(가짜 서버)' : '모드: 실제 supervisor')
 
 // 1. 로그인 전: `/` -> `/login`
 await page.goto(BASE + '/')

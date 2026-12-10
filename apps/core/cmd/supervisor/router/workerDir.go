@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strconv"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -81,10 +81,10 @@ func (r *supervisorRouter) listWorkerDir(c echo.Context) error {
 	grant, conn := r.requireDeviceConn(c, sess.Data.ID, folderID, mainKey, subKey)
 	root := "" // 다음 페이지는 worker가 목록에 남긴 Root를 씀
 	if c.QueryParam("cursor") == "" {
-		grant.require(deskdb.PermView, c.QueryParam("path"))
+		grant.require(supervisordb.PermView, c.QueryParam("path"))
 		root = grant.rootFor(c.QueryParam("path"))
 	} else {
-		grant.require(deskdb.PermView) // 다음 페이지 = worker가 준 표식(경로는 응답을 받은 뒤 확인)
+		grant.require(supervisordb.PermView) // 다음 페이지 = worker가 준 표식(경로는 응답을 받은 뒤 확인)
 	}
 	EndTx(c) // 인가 끝 — worker 응답(최대 10초)을 기다리는 동안 DB 연결을 잡지 않게
 
@@ -110,7 +110,7 @@ func (r *supervisorRouter) listWorkerDir(c echo.Context) error {
 		panicDirErr(body.Err, body.Reason)
 	}
 	// worker가 정리한 실제 경로로 다시 확인(다음 페이지 표식·경로 정리로 뿌리 밖이 될 수 있음)
-	if grant.levelFor(body.Path) < deskdb.PermView {
+	if grant.levelFor(body.Path) < supervisordb.PermView {
 		panic(web.Err(403, "공유된 범위 밖입니다"))
 	}
 	return c.JSON(200, body)
@@ -129,7 +129,7 @@ func (r *supervisorRouter) suggestWorkerDir(c echo.Context) error {
 		}
 	}
 	grant, conn := r.requireDeviceConn(c, sess.Data.ID, folderID, mainKey, subKey)
-	grant.require(deskdb.PermView, c.QueryParam("dir"))
+	grant.require(supervisordb.PermView, c.QueryParam("dir"))
 	root := grant.rootFor(c.QueryParam("dir"))
 	EndTx(c)
 
@@ -154,7 +154,7 @@ func (r *supervisorRouter) suggestWorkerDir(c echo.Context) error {
 	if out.Err != "" {
 		panicDirErr(out.Err, out.Reason)
 	}
-	if grant.levelFor(out.Dir) < deskdb.PermView {
+	if grant.levelFor(out.Dir) < supervisordb.PermView {
 		panic(web.Err(403, "공유된 범위 밖입니다"))
 	}
 	return c.JSON(200, out)
@@ -178,7 +178,7 @@ func (r *supervisorRouter) workerDirExists(c echo.Context) error {
 		panic(web.Err(400, "%v", err))
 	}
 	grant, conn := r.requireDeviceConn(c, sess.Data.ID, body.FolderID, mainKey, subKey)
-	grant.require(deskdb.PermView, body.Path)
+	grant.require(supervisordb.PermView, body.Path)
 	root := grant.rootFor(body.Path)
 	EndTx(c)
 
@@ -203,12 +203,12 @@ func (r *supervisorRouter) workerDirExists(c echo.Context) error {
 
 // ===== 장비 인가 — 판정은 requireDeviceAccess 한 곳(S3(카드로 판정), REF-react-rework-s3.md) =====
 
-// deviceQuerier: 장비 판정이 읽는 것 — *deskdb.Queries가 채운다(시험은 가짜로, workerDir_test.go)
+// deviceQuerier: 장비 판정이 읽는 것 — *supervisordb.Queries가 채운다(시험은 가짜로, workerDir_test.go)
 type deviceQuerier interface {
 	deviceGetter
 	nodeQuerier
-	ResolveDeviceKey(ctx context.Context, arg deskdb.ResolveDeviceKeyParams) (pgtype.Text, error)
-	ListDeviceCardRoots(ctx context.Context, arg deskdb.ListDeviceCardRootsParams) ([]deskdb.ListDeviceCardRootsRow, error)
+	ResolveDeviceKey(ctx context.Context, arg supervisordb.ResolveDeviceKeyParams) (pgtype.Text, error)
+	ListDeviceCardRoots(ctx context.Context, arg supervisordb.ListDeviceCardRootsParams) ([]supervisordb.ListDeviceCardRootsRow, error)
 }
 
 // deviceGrant: 한 사람이 한 폴더의 장비에서 갖는 자격. 주인이 아니면 roots = 닿을 수 있는 카드의 공유 뿌리들.
@@ -243,9 +243,9 @@ func (g deviceGrant) rootFor(paths ...string) string {
 // 안쪽 카드의 뿌리로 확인하면 링크 원본이 통째로 허락된다
 func (g deviceGrant) pick(paths ...string) (int16, string) {
 	if g.owner {
-		return deskdb.PermOwner, ""
+		return supervisordb.PermOwner, ""
 	}
-	level, best := deskdb.PermBlock, ""
+	level, best := supervisordb.PermBlock, ""
 	for _, root := range g.roots {
 		ok := true
 		for _, p := range paths {
@@ -254,7 +254,7 @@ func (g deviceGrant) pick(paths ...string) (int16, string) {
 				break
 			}
 		}
-		if ok && (root.level > level || (root.level == level && level > deskdb.PermBlock && board.PathUnder(root.path, best))) {
+		if ok && (root.level > level || (root.level == level && level > supervisordb.PermBlock && board.PathUnder(root.path, best))) {
 			level, best = root.level, root.path
 		}
 	}
@@ -310,7 +310,7 @@ func deviceAccess(ctx context.Context, q deviceQuerier, userID, folderID int64, 
 	}
 	grant := deviceGrant{owner: folder.OwnerUserID == userID, ownerID: folder.OwnerUserID}
 	if !grant.owner {
-		rows, err := q.ListDeviceCardRoots(ctx, deskdb.ListDeviceCardRootsParams{UserID: userID, NodeID: folderID})
+		rows, err := q.ListDeviceCardRoots(ctx, supervisordb.ListDeviceCardRootsParams{UserID: userID, NodeID: folderID})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -325,10 +325,10 @@ func deviceAccess(ctx context.Context, q deviceQuerier, userID, folderID int64, 
 			panic(web.Err(404, "노드를 찾을 수 없습니다"))
 		}
 	}
-	if folder.Kind != deskdb.NodeKindFolder {
+	if folder.Kind != supervisordb.NodeKindFolder {
 		panic(web.Err(400, "폴더가 아닙니다"))
 	}
-	key, err := q.ResolveDeviceKey(ctx, deskdb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
+	key, err := q.ResolveDeviceKey(ctx, supervisordb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
 	}
@@ -371,11 +371,11 @@ func deviceFolder(ctx context.Context, q deviceQuerier, userID, folderID int64, 
 	if ownerRoute(ctx, q, userID, folderID, mainKey) {
 		return
 	}
-	folder, _ := nodeWithPerm(ctx, q, userID, folderID, deskdb.PermOwner)
-	if folder.Kind != deskdb.NodeKindFolder {
+	folder, _ := nodeWithPerm(ctx, q, userID, folderID, supervisordb.PermOwner)
+	if folder.Kind != supervisordb.NodeKindFolder {
 		panic(web.Err(400, "폴더가 아닙니다"))
 	}
-	key, err := q.ResolveDeviceKey(ctx, deskdb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
+	key, err := q.ResolveDeviceKey(ctx, supervisordb.ResolveDeviceKeyParams{ID: folder.ID, OwnerUserID: folder.OwnerUserID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(500, "%v", err))
 	}

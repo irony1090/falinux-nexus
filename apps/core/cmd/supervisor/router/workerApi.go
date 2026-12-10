@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transport"
 	"nexus/internal/web"
 
@@ -67,8 +67,8 @@ func splitInstanceKey(key string) (string, string) {
 
 // resolveMainKey: 스크립트 node의 실행 대상 main_key(가장 가까운 폴더의 device_key 상속).
 // ownerID = 노드 소유자(판정 뒤 호출). 귀속 폴더가 없으면 404
-func resolveMainKey(ctx context.Context, q *deskdb.Queries, nodeID, ownerID int64) string {
-	key, err := q.ResolveDeviceKey(ctx, deskdb.ResolveDeviceKeyParams{ID: nodeID, OwnerUserID: ownerID})
+func resolveMainKey(ctx context.Context, q *supervisordb.Queries, nodeID, ownerID int64) string {
+	key, err := q.ResolveDeviceKey(ctx, supervisordb.ResolveDeviceKeyParams{ID: nodeID, OwnerUserID: ownerID})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !key.Valid) {
 		panic(web.Err(404, "실행 대상 장비(device_key)가 지정된 폴더가 없습니다"))
 	}
@@ -89,7 +89,7 @@ func (r *supervisorRouter) listWorkers(c echo.Context) error {
 		if err != nil {
 			panic(web.Err(400, "잘못된 nodeId입니다"))
 		}
-		node, _ := requireNode(c, sess.Data.ID, nodeID, deskdb.PermOperate)
+		node, _ := requireNode(c, sess.Data.ID, nodeID, supervisordb.PermOperate)
 		mainKey = resolveMainKey(c.Request().Context(), TxQueries(c), nodeID, node.OwnerUserID)
 	}
 
@@ -122,7 +122,7 @@ func (r *supervisorRouter) listWorkers(c echo.Context) error {
 // instanceLabels: InstanceKey -> 라벨(회원-Q11). mainKey 없음 = 내 장비 전부
 func instanceLabels(c echo.Context, userID int64, mainKey string) map[string]string {
 	q, ctx := TxQueries(c), c.Request().Context()
-	var rows []deskdb.WorkerInstance
+	var rows []supervisordb.WorkerInstance
 	var err error
 	if mainKey == "" {
 		rows, err = q.ListOwnedWorkerInstances(ctx, userID)
@@ -144,7 +144,7 @@ func instanceLabels(c echo.Context, userID int64, mainKey string) map[string]str
 // listWorkerInstances: 명부(?mainKey= 면 그 장비만). 보이는 범위 = 내 장비 + 볼 수 있는 폴더의 장비 — 회원-6(실행 권한), 옛 RS3(로그인만) 대체
 func (r *supervisorRouter) listWorkerInstances(c echo.Context) error {
 	sess := r.requireVisitor(c) // 손님에게도 엶: 구역의 장비 카드가 켜짐·꺼짐을 그림(범위는 쿼리가 거름, 찾음-F5-2(손님에게 403인 요청))
-	rows, err := TxQueries(c).ListVisibleWorkerInstances(c.Request().Context(), deskdb.ListVisibleWorkerInstancesParams{
+	rows, err := TxQueries(c).ListVisibleWorkerInstances(c.Request().Context(), supervisordb.ListVisibleWorkerInstancesParams{
 		MainKey: c.QueryParam("mainKey"), UserID: sess.Data.ID,
 	})
 	if err != nil {
@@ -165,7 +165,7 @@ func (r *supervisorRouter) deleteWorkerInstance(c echo.Context) error {
 	if _, online := r.workers.Get(mainKey + "#" + subKey); online {
 		panic(web.Err(409, "접속 중인 인스턴스는 지울 수 없습니다"))
 	}
-	n, err := TxQueries(c).DeleteWorkerInstance(c.Request().Context(), deskdb.DeleteWorkerInstanceParams{MainKey: mainKey, SubKey: subKey})
+	n, err := TxQueries(c).DeleteWorkerInstance(c.Request().Context(), supervisordb.DeleteWorkerInstanceParams{MainKey: mainKey, SubKey: subKey})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

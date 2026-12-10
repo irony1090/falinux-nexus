@@ -1,6 +1,6 @@
 // F12 시험: 묶음 B(탁자 이름 바꾸기·지우기, 2026-12-08). B1 메뉴 보임 · B2 이름 바꾸기 · B3 다른 탭 · B4 지우기 취소 · B5 지우기 · B6 실행 중 터미널 옮김 · B7 방문자 · B8 창 안 키
-// 임시 DB(nexus_f4cards_tmp) + desk(5051, 작업 트리 서버 코드) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). worker(장비 f4-chk)는 B6에서만. 다른 f 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f12-boards.mjs   환경변수: B_STEPS=B2,B6(그 단계만) DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1   결과 스크린샷: out/f12/(눈으로 볼 것), out/f5/fail-B*-n.png(실패)
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051, 작업 트리 서버 코드) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). worker(장비 f4-chk)는 B6에서만. 다른 f 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f12-boards.mjs   환경변수: B_STEPS=B2,B6(그 단계만) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1   결과 스크린샷: out/f12/(눈으로 볼 것), out/f5/fail-B*-n.png(실패)
 // 판정은 앱 상수를 읽지 않고 화면(data-* 속성·글자)·URL·API 응답으로만 한다. 헤드리스로 못 보는 것: 실제 한글 IME(CDP 조합 이벤트로 흉내)
 import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -649,7 +649,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
@@ -681,8 +681,8 @@ try {
   const bad = unexpectedErrors()
   check('콘솔 오류 없음(일부러 낸 404 제외)', bad.length === 0, bad.slice(0, 8).map((e) => `[${e.group}/${e.who}] ${e.text.slice(0, 160)} ${e.url}`).join(' | '))
   check('서버 5xx 없음', FIVE.length === 0, FIVE.slice(0, 5).map((e) => `[${e.group}] ${e.text}`).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   info(`거른 콘솔 오류 ${ERR.length - bad.length}건`)
 } catch (e) {
   setGroup('setup')

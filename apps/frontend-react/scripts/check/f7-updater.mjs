@@ -3,7 +3,7 @@
 // 접속한 updater가 없어 "붙어 있는 인스턴스"는 GET 응답을 브라우저에서 바꿔 보여 줌(mockOnline), 배포 기록은 DB에 직접 넣음
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DESK_URL } from './f4-env.mjs'
+import { SUPERVISOR_URL } from './f4-env.mjs'
 import {
   A, APPDLG, LIST, T, WEB_URL, account, allowStatus, answer, attr, card, cardAt, check, clipboard, dialogText, dragBy, edges, expect, fit, go, headPoint, info, keysOn, layout, look, newCtx, open,
   parentOf, rawT, rs, selectedKey, settle, sleep, sql, step, textOf, waitFor,
@@ -19,7 +19,7 @@ const bundle = (path = BUNDLE) => A().must('GET', path)
 const paths = async (path = BUNDLE) => (await bundle(path)).files.map((f) => f.path).sort()
 // 원문 글자 그대로(Api.call은 JSON 파일을 객체로 풀어 버림)
 const fileText = async (p, path = BUNDLE) =>
-  (await fetch(`${DESK_URL}/api${path}/file?path=${encodeURIComponent(p)}&scope=main&sub=`, { headers: { Cookie: [...A().cookies].map(([k, v]) => `${k}=${v}`).join('; ') } })).text()
+  (await fetch(`${SUPERVISOR_URL}/api${path}/file?path=${encodeURIComponent(p)}&scope=main&sub=`, { headers: { Cookie: [...A().cookies].map(([k, v]) => `${k}=${v}`).join('; ') } })).text()
 const fileOf = async (p) => (await bundle()).files.find((f) => f.path === p)
 
 const row = (page, key, r) => card(page, key).locator(`[data-row="${r}"]`)

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/manager/session"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/util"
 	"nexus/internal/web"
 
@@ -22,7 +22,7 @@ import (
 const sessionNonceKey = "_nonce" // 로그인마다 새 값 → sid(쿠키 원본값)가 로그인마다 달라짐 + user_sessions 행 id(loginSessions.go)
 
 // sessionLogin: 쿠키의 로그인 세션 id(옛 쿠키면 "")
-func sessionLogin(sess *session.SessionElement[deskdb.User]) string {
+func sessionLogin(sess *session.SessionElement[supervisordb.User]) string {
 	id, _ := sess.Session.Values[sessionNonceKey].(string)
 	return id
 }
@@ -58,7 +58,7 @@ type userResponse struct {
 	Guest          bool     `json:"guest"`         // 초대 링크 손님(초대-1(손님 = users 행))
 }
 
-func newUserResponse(u deskdb.User) userResponse {
+func newUserResponse(u supervisordb.User) userResponse {
 	r := userResponse{
 		ID:             u.ID,
 		Identification: u.Identification,
@@ -108,7 +108,7 @@ func checkPassword(stored, pw string) (ok, legacy bool) {
 
 // requireSession은 회원의 로그인 세션을 돌려준다. 미로그인 401, 손님 403.
 // 재발 방지(초대-5(손님 경계 = 읽기만), REF-react-rework-s4.md): 손님에게 여는 API는 일부러 requireVisitor로 바꾼 것뿐 — 기본이 거절
-func (router *supervisorRouter) requireSession(c echo.Context) *session.SessionElement[deskdb.User] {
+func (router *supervisorRouter) requireSession(c echo.Context) *session.SessionElement[supervisordb.User] {
 	sess, guest := router.mustLogin(c)
 	if guest {
 		panic(web.Err(403, "손님은 할 수 없습니다"))
@@ -117,12 +117,12 @@ func (router *supervisorRouter) requireSession(c echo.Context) *session.SessionE
 }
 
 // requireVisitor: 회원 + 초대 링크 손님(읽기 GET·소켓만 쓴다). 단계 판정은 따로 걸린다
-func (router *supervisorRouter) requireVisitor(c echo.Context) *session.SessionElement[deskdb.User] {
+func (router *supervisorRouter) requireVisitor(c echo.Context) *session.SessionElement[supervisordb.User] {
 	sess, _ := router.mustLogin(c)
 	return sess
 }
 
-func (router *supervisorRouter) mustLogin(c echo.Context) (*session.SessionElement[deskdb.User], bool) {
+func (router *supervisorRouter) mustLogin(c echo.Context) (*session.SessionElement[supervisordb.User], bool) {
 	sess, guest, ok := router.currentLogin(c)
 	if !ok {
 		panic(web.Err(401, "로그인 절차가 필요합니다"))
@@ -131,7 +131,7 @@ func (router *supervisorRouter) mustLogin(c echo.Context) (*session.SessionEleme
 }
 
 // currentLogin: 살아 있는 로그인 세션이면 ok. 손님 여부는 쿠키가 아니라 서버 기억(세션 행)으로
-func (router *supervisorRouter) currentLogin(c echo.Context) (sess *session.SessionElement[deskdb.User], guest, ok bool) {
+func (router *supervisorRouter) currentLogin(c echo.Context) (sess *session.SessionElement[supervisordb.User], guest, ok bool) {
 	sess = router.sessions.GetSession(c.Request(), nil)
 	if sess == nil || sess.Session.IsNew || sess.Data.ID == 0 {
 		return nil, false, false
@@ -237,7 +237,7 @@ func (router *supervisorRouter) createUser(c echo.Context) error {
 		expires = pgtype.Timestamptz{Time: time.Now().Add(signupTTL), Valid: true}
 	}
 
-	user, err := q.CreateUserWithEmail(ctx, deskdb.CreateUserWithEmailParams{
+	user, err := q.CreateUserWithEmail(ctx, supervisordb.CreateUserWithEmailParams{
 		Identification:  ident,
 		Password:        hashPassword(body.Password),
 		Nickname:        nick,
@@ -286,7 +286,7 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 	}
 	if legacy {
 		user.Password = hashPassword(body.Password)
-		if err := q.UpdateUserPassword(ctx, deskdb.UpdateUserPasswordParams{ID: user.ID, Password: user.Password}); err != nil {
+		if err := q.UpdateUserPassword(ctx, supervisordb.UpdateUserPasswordParams{ID: user.ID, Password: user.Password}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -296,7 +296,7 @@ func (router *supervisorRouter) signIn(c echo.Context) error {
 }
 
 // startSession: 로그인 세션 시작(쿠키 + user_sessions 행) — 로그인과 가입 인증 완료(email.go)가 같이 쓴다
-func (router *supervisorRouter) startSession(c echo.Context, user deskdb.User) {
+func (router *supervisorRouter) startSession(c echo.Context, user supervisordb.User) {
 	nonce, err := util.RandomKey(16, "", "")
 	if err != nil {
 		panic(web.Err(500, "%v", err))
@@ -305,7 +305,7 @@ func (router *supervisorRouter) startSession(c echo.Context, user deskdb.User) {
 	sess.Data = &user
 	// 재발 방지: 쿠키 = date(초)|세션 값|mac 이라 같은 계정이 같은 초에 로그인하면 sid가 같아짐 — REF-process-sync-impl.md "발견"
 	sess.Session.Values[sessionNonceKey] = nonce
-	if err := TxQueries(c).CreateUserSession(c.Request().Context(), deskdb.CreateUserSessionParams{ID: nonce, UserID: user.ID, UserAgent: c.Request().UserAgent()}); err != nil {
+	if err := TxQueries(c).CreateUserSession(c.Request().Context(), supervisordb.CreateUserSessionParams{ID: nonce, UserID: user.ID, UserAgent: c.Request().UserAgent()}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	// 순서 의존: 메모리 등록은 커밋을 기다리지 않는다. 응답(쿠키)은 커밋 전에 나가므로
@@ -340,7 +340,7 @@ func (router *supervisorRouter) signOut(c echo.Context) error {
 			router.guestLeave(c, sess.Data.ID) // 손님이 나감 = 구역 행·계정도 지움(초대-6)
 		}
 		if login := sessionLogin(sess); login != "" {
-			if _, err := TxQueries(c).DeleteUserSession(c.Request().Context(), deskdb.DeleteUserSessionParams{ID: login, UserID: sess.Data.ID}); err != nil {
+			if _, err := TxQueries(c).DeleteUserSession(c.Request().Context(), supervisordb.DeleteUserSessionParams{ID: login, UserID: sess.Data.ID}); err != nil {
 				panic(web.Err(500, "%v", err))
 			}
 			AfterCommit(c, func() { router.endLogins(login) }) // 같은 브라우저의 다른 탭도 로그아웃

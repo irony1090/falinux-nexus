@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/execute"
 	"nexus/internal/manager"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/util"
 
@@ -45,13 +45,13 @@ func (p *ProcessManager) Get(uid string) (*ProcessEntry, bool) {
 func (p *ProcessManager) Exec(
 	worker *transport.Conn,
 	workerKey string,
-	node deskdb.Node,
+	node supervisordb.Node,
 	ownerID, startedBy int64,
 ) (*ProcessEntry, error) {
 	if worker == nil {
 		return nil, fmt.Errorf("전송할 대상이 존재하지 않습니다: %s", workerKey)
 	}
-	if node.Kind != deskdb.NodeKindScript {
+	if node.Kind != supervisordb.NodeKindScript {
 		return nil, fmt.Errorf("실행할 수 없는 대상입니다")
 	}
 
@@ -67,13 +67,13 @@ func (p *ProcessManager) Exec(
 func (p *ProcessManager) ExecEdit(
 	worker *transport.Conn,
 	workerKey string,
-	node deskdb.Node,
+	node supervisordb.Node,
 	ownerID, startedBy int64,
 ) (*ProcessEntry, error) {
 	if worker == nil {
 		return nil, fmt.Errorf("전송할 대상이 존재하지 않습니다: %s", workerKey)
 	}
-	if node.Kind != deskdb.NodeKindScript {
+	if node.Kind != supervisordb.NodeKindScript {
 		return nil, fmt.Errorf("수정할 수 없는 대상입니다")
 	}
 	// EDIT도 Cmd/Args를 execScript가 내부작성한다: Cmd={WORKER_EDITOR}, Args=[WorkerNodePath].
@@ -87,7 +87,7 @@ func (p *ProcessManager) execScript(
 	worker *transport.Conn,
 	workerKey string,
 	kind protocol.ExecType,
-	node deskdb.Node,
+	node supervisordb.Node,
 	ownerID, startedBy int64,
 ) (*ProcessEntry, error) {
 	if worker == nil {
@@ -106,7 +106,7 @@ func (p *ProcessManager) execScript(
 	//         Args=[WorkerNodePath]. 종료 시 read-back은 router가 처리.
 	// 경로는 node+process로 조립한다. Record는 아직 없으나 uid는 발급됐으므로 그걸로 만든다
 	// (persist 후 entry.Record.Uid와 동일 → router의 선배치 DestPath와 정확히 일치).
-	nodePath := WorkerNodePath(node, deskdb.Process{Uid: uid})
+	nodePath := WorkerNodePath(node, supervisordb.Process{Uid: uid})
 	var cmd string
 	var args []string
 	if kind == protocol.ExecTypeEdit {
@@ -117,7 +117,7 @@ func (p *ProcessManager) execScript(
 		args = []string{}
 	}
 
-	params := deskdb.CreateProcessParams{
+	params := supervisordb.CreateProcessParams{
 		Uid:         uid,
 		Type:        string(kind),
 		OwnerUserID: ownerID,
@@ -145,7 +145,7 @@ func (p *ProcessManager) ExecFile(worker *transport.Conn, workerKey, cmd string,
 	if err != nil {
 		return nil, err
 	}
-	params := deskdb.CreateProcessParams{
+	params := supervisordb.CreateProcessParams{
 		Uid:         uid,
 		Type:        string(protocol.ExecTypeExec),
 		OwnerUserID: ownerID,
@@ -166,7 +166,7 @@ func (p *ProcessManager) Adopt(worker *transport.Conn, workerKey, uid, cmd, cwd 
 	if worker == nil {
 		return nil, fmt.Errorf("전송할 대상이 존재하지 않습니다: %s", workerKey)
 	}
-	params := deskdb.CreateProcessParams{
+	params := supervisordb.CreateProcessParams{
 		Uid:         uid,
 		Type:        string(protocol.ExecTypeExec),
 		OwnerUserID: userID,
@@ -183,7 +183,7 @@ func (p *ProcessManager) Adopt(worker *transport.Conn, workerKey, uid, cmd, cwd 
 }
 
 // register: memory 등록 -> pool 영속(재시작 복구·프론트 목록). pool 실패 시 memory 롤백
-func (p *ProcessManager) register(worker *transport.Conn, params deskdb.CreateProcessParams) (*ProcessEntry, error) {
+func (p *ProcessManager) register(worker *transport.Conn, params supervisordb.CreateProcessParams) (*ProcessEntry, error) {
 	entry := &ProcessEntry{Inter: newWorkerInteractive(worker, params.Uid)}
 	if !p.memory.Append(params.Uid, entry) {
 		return nil, fmt.Errorf("중복되는 키가 존재합니다: %s", params.Uid)
@@ -243,7 +243,7 @@ func newWorkerInteractive(worker *transport.Conn, uid string) *execute.AgentInte
 }
 
 // ListVisibleLive는 계정이 볼 수 있는(소유 + 공유받은) 살아 있는(PENDING/PROCESS) process를 단계와 함께 실행 순서대로 반환한다(DB — PENDING은 memory에 없어서).
-func (p *ProcessManager) ListVisibleLive(userID int64) ([]deskdb.ListVisibleLiveProcessesRow, error) {
+func (p *ProcessManager) ListVisibleLive(userID int64) ([]supervisordb.ListVisibleLiveProcessesRow, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	return p.pool.Queries().ListVisibleLiveProcesses(ctx, userID)

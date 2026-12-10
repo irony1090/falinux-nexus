@@ -10,9 +10,9 @@ import (
 	"slices"
 	"time"
 
-	"nexus/internal/desk/board"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
+	"nexus/internal/supervisor/board"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -37,7 +37,7 @@ func envDuration(key string, def time.Duration) time.Duration {
 }
 
 // inTx: 요청 밖(실행 뒤 카드 넣기·주기 작업)에서 쓰는 트랜잭션. fn이 nil을 돌려주면 커밋
-func inTx(ctx context.Context, fn func(q *deskdb.Queries) error) error {
+func inTx(ctx context.Context, fn func(q *supervisordb.Queries) error) error {
 	tx := store.GetStorePool().Transaction()
 	if err := tx.Begin(ctx); err != nil {
 		return err
@@ -55,11 +55,11 @@ func inTx(ctx context.Context, fn func(q *deskdb.Queries) error) error {
 	return tx.Commit(ctx)
 }
 
-func processLive(p deskdb.Process) bool { return p.Status == "PENDING" || p.Status == "PROCESS" }
+func processLive(p supervisordb.Process) bool { return p.Status == "PENDING" || p.Status == "PROCESS" }
 
 // cardAudience: 그 프로세스 카드를 볼 수 있는 사람 = 탁자 주인 + 카드가 놓인 구역의 사람 — 각자 닫음 판정("모두 치웠나")의 기준.
 // 초대 링크 손님은 안 셈(손님은 치울 수 없어 셈하면 카드가 안 지워짐, REF-react-rework-s4.md 초대-5)
-func cardAudience(ctx context.Context, q *deskdb.Queries, b deskdb.Board, card deskdb.Card) ([]int64, error) {
+func cardAudience(ctx context.Context, q *supervisordb.Queries, b supervisordb.Board, card supervisordb.Card) ([]int64, error) {
 	out := []int64{b.OwnerUserID}
 	if !card.ZoneID.Valid {
 		return out, nil
@@ -89,7 +89,7 @@ type execPlace struct {
 // execSpot: 실행 전에 확인해 둔 자리. was = 부모 카드가 있던 자리(그 사이 닫혀도 그 근처에 놓음, 카드-라(부모가 닫혔으면)).
 // zone = 방문자가 실행했을 때 카드를 놓을 구역(실행한 카드의 구역, 카드-나(방문자가 실행))
 type execSpot struct {
-	board    deskdb.Board
+	board    supervisordb.Board
 	parentID *int64
 	was      *board.Rect
 	at       *board.Point
@@ -102,7 +102,7 @@ type execCardResponse struct {
 	Card    cardResponse    `json:"card"`
 }
 
-func defaultBoard(c echo.Context, userID int64) deskdb.Board {
+func defaultBoard(c echo.Context, userID int64) supervisordb.Board {
 	for _, b := range loadBoards(c, userID) {
 		if b.IsDefault {
 			return b
@@ -116,7 +116,7 @@ func defaultBoard(c echo.Context, userID int64) deskdb.Board {
 // 방문자(조작 이상)는 실행한 카드(parentId)가 있어야 하고, under(그 카드) = 실행 대상이 그 카드의 공유 뿌리 아래여야 한다 —
 // 아니면 다른 구역에서 닿은 것을 이 구역 사람들에게 보이게 올리는 셈이 된다.
 // fits(그 카드) = 주인에게도 보는 조건(nil = 없음): 요청과 섞일 수 없는 부모면 400(sameFolderRoute)
-func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, under, fits func(parent deskdb.Card) bool) execSpot {
+func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, under, fits func(parent supervisordb.Card) bool) execSpot {
 	if place == nil {
 		place = &execPlace{}
 	}
@@ -158,7 +158,7 @@ func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, u
 	}
 	// 순서 의존: 방문자 단계 검사가 종류 검사보다 먼저(card.go openCard와 같음)
 	if !acc.owner {
-		checkPerm(acc.cardLevel(parent), deskdb.PermOperate, "카드를 찾을 수 없습니다")
+		checkPerm(acc.cardLevel(parent), supervisordb.PermOperate, "카드를 찾을 수 없습니다")
 	}
 	if !cardKind(parent).CanParent {
 		panic(web.Err(400, "다른 카드를 열 수 없는 카드입니다"))
@@ -179,8 +179,8 @@ func resolveExecPlace(c echo.Context, userID, ownerID int64, place *execPlace, u
 
 // sameFolderRoute: 부모가 장비를 가리키는 카드면 요청과 같은 길이어야 한다 — 폴더 있는 카드 + folderId 0, 폴더 없는 카드 + folderId 있음을
 // 섞지 못하게(process의 dir_node_id가 실행한 카드와 어긋나지 않게). 장비 카드가 아닌 부모는 안 본다
-func sameFolderRoute(folderID int64) func(parent deskdb.Card) bool {
-	return func(parent deskdb.Card) bool {
+func sameFolderRoute(folderID int64) func(parent supervisordb.Card) bool {
+	return func(parent supervisordb.Card) bool {
 		return !cardKind(parent).PathRoot || parent.NodeID.Valid == (folderID != 0)
 	}
 }
@@ -193,7 +193,7 @@ func dirNode(folderID int64) pgtype.Int8 {
 // spotOnBoard: 그 탁자에서 새 카드가 놓일 자리와 구역(S1 자리 계산). 탁자 행을 잠근 뒤에 부를 것.
 // 기준 = at / 부모 카드(지금도 있으면) / was(부모가 있던 자리) / 모아 보기 카드.
 // pin = 방문자가 만든 카드가 놓여야 하는 구역 — 그 안으로 밀어 넣는다(크기가 줄 수 있음). 그 사이 구역이 지워졌으면 그냥 놓인 자리의 구역
-func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
+func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
 	cards, err := q.ListCards(ctx, boardID)
 	if err != nil {
 		return board.Rect{}, pgtype.Int8{}, pgtype.Int8{}, err
@@ -231,13 +231,13 @@ func spotOnBoard(ctx context.Context, q *deskdb.Queries, boardID int64, kind boa
 
 // insertProcCard: process의 터미널 카드를 넣는다. 탁자 행을 잠근 뒤에 부를 것.
 // 이미 카드가 있으면(실행과 고아 안전망이 겹침) 그 카드를 돌려준다 — process 1 : 카드 1은 process_uid UNIQUE가 지킨다
-func insertProcCard(ctx context.Context, q *deskdb.Queries, b deskdb.Board, uid string, spot execSpot, createdBy int64) (deskdb.Card, error) {
+func insertProcCard(ctx context.Context, q *supervisordb.Queries, b supervisordb.Board, uid string, spot execSpot, createdBy int64) (supervisordb.Card, error) {
 	kind := board.Kinds[board.KindTerminal]
 	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.view, spot.zone)
 	if err != nil {
-		return deskdb.Card{}, err
+		return supervisordb.Card{}, err
 	}
-	card, err := q.CreateProcCard(ctx, deskdb.CreateProcCardParams{
+	card, err := q.CreateProcCard(ctx, supervisordb.CreateProcCardParams{
 		BoardID: b.ID, Kind: board.KindTerminal, ParentID: parent,
 		X: int32(rect.X), Y: int32(rect.Y), W: int32(rect.W), H: int32(rect.H), ZoneID: zone,
 		ProcessUid: uid, State: kind.InitState(), CreatedBy: int8Ptr(&createdBy),
@@ -250,11 +250,11 @@ func insertProcCard(ctx context.Context, q *deskdb.Queries, b deskdb.Board, uid 
 
 // placeProcCard: 시작한 process의 카드를 자기 트랜잭션으로 넣고 신호를 보낸다.
 // 요청 컨텍스트를 안 쓴다 — 브라우저가 응답 전에 끊으면 저장이 취소돼 멀쩡한 process가 종료되므로
-func (r *supervisorRouter) placeProcCard(spot execSpot, uid string, userID int64, tabID string) (card deskdb.Card, b deskdb.Board, err error) {
+func (r *supervisorRouter) placeProcCard(spot execSpot, uid string, userID int64, tabID string) (card supervisordb.Card, b supervisordb.Board, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), procCardTimeout)
 	defer cancel()
 	b = spot.board
-	err = inTx(ctx, func(q *deskdb.Queries) error {
+	err = inTx(ctx, func(q *supervisordb.Queries) error {
 		at := spot
 		if _, err := q.LockBoard(ctx, b.ID); errors.Is(err, pgx.ErrNoRows) {
 			// 실행하는 사이 탁자가 지워졌으면 주인의 기본 탁자·모아 보기 카드 주변으로
@@ -309,8 +309,8 @@ func (r *supervisorRouter) execCard(c echo.Context, userID int64, tabID, uid str
 // 주인이 탁자를 읽을 때 부른다(다른 잠금을 잡기 전에 — 기본 탁자 행을 잠근다)
 func (r *supervisorRouter) adoptOrphanCards(c echo.Context, userID int64) {
 	q, ctx := TxQueries(c), c.Request().Context()
-	grace := envDuration("DESK_ORPHAN_GRACE", orphanGrace)
-	uids, err := q.ListOrphanProcesses(ctx, deskdb.ListOrphanProcessesParams{OwnerUserID: userID, GraceSecs: int32(grace / time.Second)})
+	grace := envDuration("SUPERVISOR_ORPHAN_GRACE", orphanGrace)
+	uids, err := q.ListOrphanProcesses(ctx, supervisordb.ListOrphanProcessesParams{OwnerUserID: userID, GraceSecs: int32(grace / time.Second)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -338,7 +338,7 @@ func (r *supervisorRouter) adoptOrphanCards(c echo.Context, userID int64) {
 
 // cardViews: 카드 응답 목록(요청한 사람 기준). level = 그 카드에서의 단계. process를 담는 카드에는 hidden(내가 치웠나)·
 // watchers(주인에게만: 아직 안 치운 다른 사람 수)를 채운다
-func cardViews(c echo.Context, userID int64, b deskdb.Board, acc boardAccess, cards []deskdb.Card) []cardResponse {
+func cardViews(c echo.Context, userID int64, b supervisordb.Board, acc boardAccess, cards []supervisordb.Card) []cardResponse {
 	out := make([]cardResponse, 0, len(cards))
 	var procIDs, zoneIDs []int64
 	for _, card := range cards {
@@ -356,7 +356,7 @@ func cardViews(c echo.Context, userID int64, b deskdb.Board, acc boardAccess, ca
 		return out
 	}
 	hiddenBy := cardHides(c, procIDs)
-	var members map[int64][]deskdb.ListZoneMembersRow
+	var members map[int64][]supervisordb.ListZoneMembersRow
 	if acc.owner && len(zoneIDs) > 0 {
 		members = zoneMembers(c, zoneIDs)
 	}
@@ -380,8 +380,8 @@ func cardViews(c echo.Context, userID int64, b deskdb.Board, acc boardAccess, ca
 	return out
 }
 
-func cardView(c echo.Context, userID int64, b deskdb.Board, acc boardAccess, card deskdb.Card) cardResponse {
-	return cardViews(c, userID, b, acc, []deskdb.Card{card})[0]
+func cardView(c echo.Context, userID int64, b supervisordb.Board, acc boardAccess, card supervisordb.Card) cardResponse {
+	return cardViews(c, userID, b, acc, []supervisordb.Card{card})[0]
 }
 
 // cardHides: 카드마다 치운 사람
@@ -400,7 +400,7 @@ func cardHides(c echo.Context, cardIDs []int64) map[int64][]int64 {
 // ===== 닫기(각자 닫음)·다시 보기 =====
 
 // publishHideAfterCommit: 각자 치움·다시 보기는 그 사람의 다른 탭·기기에만(서버-6(실시간 알림 범위)). 주인에게도 — watchers가 바뀜
-func (r *supervisorRouter) publishHideAfterCommit(c echo.Context, b deskdb.Board, userID, cardID int64) {
+func (r *supervisorRouter) publishHideAfterCommit(c echo.Context, b supervisordb.Board, userID, cardID int64) {
 	ev := cardsChangeEvent{Hash: b.Hash, IDs: []int64{cardID}, By: c.Request().Header.Get(tabIDHeader)}
 	AfterCommit(c, func() {
 		r.publishUser(userID, msgCardsChange, ev)
@@ -412,7 +412,7 @@ func (r *supervisorRouter) publishHideAfterCommit(c echo.Context, b deskdb.Board
 
 // closeProcCard: 터미널 카드 닫기 = 내 화면에서만 치움. 볼 수 있는 사람이 모두 치우면 카드 행을 지운다. ?all=1 = 모두에게서 치우기(주인만)
 // 조작 이상은 실행 중(종료 요청 전)에 못 닫는다 — 닫기와 종료는 따로(REF-process-kill.md "확정"). 보기 단계는 실행 중에도 자기 화면에서 치운다
-func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card deskdb.Card, b deskdb.Board, acc boardAccess) error {
+func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card supervisordb.Card, b supervisordb.Board, acc boardAccess) error {
 	q, ctx := TxQueries(c), c.Request().Context()
 	all := c.QueryParam("all") == "1"
 	if all && !acc.owner {
@@ -422,19 +422,19 @@ func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card desk
 	// 엇갈리면 다시 보기를 누른 사람의 카드가 지워지거나, 모두 치웠는데 행이 남는다
 	lockBoard(c, b.ID)
 	card = lockCard(c, card.ID)
-	level := relevel(c, &acc, userID, b, card, deskdb.PermView)
+	level := relevel(c, &acc, userID, b, card, supervisordb.PermView)
 	proc, err := q.GetProcess(ctx, card.ProcessUid.String)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	live := processLive(proc)
-	if live && !proc.KillRequestedAt.Valid && level >= deskdb.PermOperate {
+	if live && !proc.KillRequestedAt.Valid && level >= supervisordb.PermOperate {
 		panic(web.Err(400, "실행 중인 터미널은 먼저 종료해야 닫을 수 있습니다"))
 	}
 
 	gone := all
 	if !all {
-		if err := q.HideCard(ctx, deskdb.HideCardParams{CardID: card.ID, UserID: userID}); err != nil {
+		if err := q.HideCard(ctx, supervisordb.HideCardParams{CardID: card.ID, UserID: userID}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		audience, err := cardAudience(ctx, q, b, card)
@@ -465,14 +465,14 @@ func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card desk
 func (r *supervisorRouter) showCard(c echo.Context) error {
 	sess := r.requireSession(c)
 	userID := sess.Data.ID
-	card, b, acc := requireCard(c, userID, paramID(c), deskdb.PermView)
+	card, b, acc := requireCard(c, userID, paramID(c), supervisordb.PermView)
 	if !cardKind(card).HoldsProc {
 		panic(web.Err(400, "각자 닫는 카드가 아닙니다"))
 	}
 	lockBoard(c, b.ID) // 닫기의 "모두 치웠나" 판정과 한 줄로(closeProcCard)
 	card = lockCard(c, card.ID)
-	relevel(c, &acc, userID, b, card, deskdb.PermView)
-	n, err := TxQueries(c).ShowCard(c.Request().Context(), deskdb.ShowCardParams{CardID: card.ID, UserID: userID})
+	relevel(c, &acc, userID, b, card, supervisordb.PermView)
+	n, err := TxQueries(c).ShowCard(c.Request().Context(), supervisordb.ShowCardParams{CardID: card.ID, UserID: userID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -486,13 +486,13 @@ func (r *supervisorRouter) showCard(c echo.Context) error {
 // ===== 탁자 지우기: 살아 있는 process의 카드는 기본 탁자로 =====
 
 // moveLiveProcCards: 지울 탁자(from)의 살아 있는 process 카드를 기본 탁자(def)로 옮긴다(옮긴 카드를 돌려줌). 두 탁자 행을 잠근 뒤에 부를 것
-func moveLiveProcCards(c echo.Context, from, def deskdb.Board) []deskdb.Card {
+func moveLiveProcCards(c echo.Context, from, def supervisordb.Board) []supervisordb.Card {
 	q, ctx := TxQueries(c), c.Request().Context()
 	live, err := q.ListLiveProcCards(ctx, from.ID)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	moved := make([]deskdb.Card, 0, len(live))
+	moved := make([]supervisordb.Card, 0, len(live))
 	for _, card := range live {
 		size := board.Size{W: int(card.W), H: int(card.H)}
 		if card.SnapSlot.Valid { // 맞춘 카드는 맞추기 전 크기로 옮겨진다(MoveCardToBoard)
@@ -500,7 +500,7 @@ func moveLiveProcCards(c echo.Context, from, def deskdb.Board) []deskdb.Card {
 		}
 		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, nil, pgtype.Int8{})
 		if err == nil {
-			card, err = q.MoveCardToBoard(ctx, deskdb.MoveCardToBoardParams{ID: card.ID, BoardID: def.ID, X: int32(rect.X), Y: int32(rect.Y), ZoneID: zone})
+			card, err = q.MoveCardToBoard(ctx, supervisordb.MoveCardToBoardParams{ID: card.ID, BoardID: def.ID, X: int32(rect.X), Y: int32(rect.Y), ZoneID: zone})
 		}
 		if err == nil {
 			err = q.DeleteCardHides(ctx, card.ID) // 새 자리에서는 모두에게 다시 보임
@@ -517,7 +517,7 @@ func moveLiveProcCards(c echo.Context, from, def deskdb.Board) []deskdb.Card {
 
 // procCardViewing: 탭이 그 process의 카드를 보는 중인지 — 카드가 놓인 탁자를 보고 있고(TAB:VIEW) 그 계정이 안 치웠을 때.
 // 카드가 없으면(막 실행·모두 닫음) 어느 탭도 아니다. 크기 주인 후보·보는 중 표시가 쓴다
-func procCardViewing(ctx context.Context, q *deskdb.Queries, uid string) (func(browserTab) bool, error) {
+func procCardViewing(ctx context.Context, q *supervisordb.Queries, uid string) (func(browserTab) bool, error) {
 	none := func(browserTab) bool { return false }
 	place, err := q.GetProcCardPlace(ctx, uid)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -600,7 +600,7 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 	defer cancel()
 	var hash string
 	var zone pgtype.Int8
-	err := inTx(ctx, func(q *deskdb.Queries) error {
+	err := inTx(ctx, func(q *supervisordb.Queries) error {
 		card, err := q.GetCard(ctx, cardID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

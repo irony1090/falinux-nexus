@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"nexus/cmd/supervisor/constants"
-	"nexus/internal/desk/mail"
+	"nexus/internal/supervisor/mail"
 )
 
 // 메일 서식 3종(인증번호·재설정·아이디) → REF-email-pin.md "메일 서식 결정"

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"nexus/cmd/supervisor/constants"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/updstore"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -174,7 +174,7 @@ func tsPtr(t pgtype.Timestamptz) *int64 {
 	return &v
 }
 
-func bundleItemOf(row deskdb.ListBundlesByOwnerRow) updBundleItem {
+func bundleItemOf(row supervisordb.ListBundlesByOwnerRow) updBundleItem {
 	return updBundleItem{
 		Kind: row.Kind, Owner: row.Owner, Version: row.Version, Note: row.Note, Sha: row.Sha,
 		Locked: row.Locked, UsedBy: row.UsedBy, FileCount: row.FileCount, TotalSize: row.TotalSize,
@@ -205,7 +205,7 @@ func bindJSON(c echo.Context, v any) {
 	}
 }
 
-func requireUpdDevice(c echo.Context, mainKey string) deskdb.UpdateDevice {
+func requireUpdDevice(c echo.Context, mainKey string) supervisordb.UpdateDevice {
 	d, err := TxQueries(c).GetUpdateDevice(c.Request().Context(), mainKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "장비 %s가 없습니다", mainKey))
@@ -216,8 +216,8 @@ func requireUpdDevice(c echo.Context, mainKey string) deskdb.UpdateDevice {
 	return d
 }
 
-func requireBundle(c echo.Context, ref updstore.Ref) deskdb.GetBundleRow {
-	b, err := TxQueries(c).GetBundle(c.Request().Context(), deskdb.GetBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
+func requireBundle(c echo.Context, ref updstore.Ref) supervisordb.GetBundleRow {
+	b, err := TxQueries(c).GetBundle(c.Request().Context(), supervisordb.GetBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "%s가 없습니다", ref))
 	}
@@ -229,7 +229,7 @@ func requireBundle(c echo.Context, ref updstore.Ref) deskdb.GetBundleRow {
 
 // lockBundleForWrite: 번들 행을 잠그고(FOR UPDATE) 잠긴 번들이면 409 — REF-update-rules.md "잠금"(잠긴 뒤 파일·이름 수정 불가)
 func lockBundleForWrite(c echo.Context, ref updstore.Ref) int64 {
-	b, err := TxQueries(c).GetBundleForUpdate(c.Request().Context(), deskdb.GetBundleForUpdateParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
+	b, err := TxQueries(c).GetBundleForUpdate(c.Request().Context(), supervisordb.GetBundleForUpdateParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "%s가 없습니다", ref))
 	}
@@ -254,7 +254,7 @@ func refreshSha(c echo.Context, bundleID int64) {
 	for i, f := range files {
 		es[i] = updstore.Entry{Scope: f.Scope, Sub: f.SubKey, Path: f.Path, Sha: f.Sha, Mode: f.Mode}
 	}
-	if err := q.UpdateBundleSha(ctx, deskdb.UpdateBundleShaParams{ID: bundleID, Sha: updstore.FolderSha(es)}); err != nil {
+	if err := q.UpdateBundleSha(ctx, supervisordb.UpdateBundleShaParams{ID: bundleID, Sha: updstore.FolderSha(es)}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 }
@@ -301,7 +301,7 @@ func (r *supervisorRouter) updCreateDevice(c echo.Context) error {
 		memo = *body.Memo
 	}
 	apiKey := newUpdaterKey()
-	if _, err := q.CreateUpdateDevice(ctx, deskdb.CreateUpdateDeviceParams{MainKey: key, Memo: memo, ApiKeyHash: apiKeyHash(apiKey), ApiKeyEnc: sealAPIKey(apiKey)}); err != nil {
+	if _, err := q.CreateUpdateDevice(ctx, supervisordb.CreateUpdateDeviceParams{MainKey: key, Memo: memo, ApiKeyHash: apiKeyHash(apiKey), ApiKeyEnc: sealAPIKey(apiKey)}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(200, updKeyResponse{MainKey: key, APIKey: apiKey})
@@ -317,7 +317,7 @@ func (r *supervisorRouter) updGetDevice(c echo.Context) error {
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	builds, err := q.ListBundlesByOwner(ctx, deskdb.ListBundlesByOwnerParams{Kind: updstore.KindBuild, Owner: key})
+	builds, err := q.ListBundlesByOwner(ctx, supervisordb.ListBundlesByOwnerParams{Kind: updstore.KindBuild, Owner: key})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -347,7 +347,7 @@ func (r *supervisorRouter) updPatchDevice(c echo.Context) error {
 	if body.Memo == nil {
 		return c.JSON(200, map[string]any{})
 	}
-	n, err := TxQueries(c).UpdateUpdateDeviceMemo(c.Request().Context(), deskdb.UpdateUpdateDeviceMemoParams{MainKey: key, Memo: *body.Memo})
+	n, err := TxQueries(c).UpdateUpdateDeviceMemo(c.Request().Context(), supervisordb.UpdateUpdateDeviceMemoParams{MainKey: key, Memo: *body.Memo})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -364,7 +364,7 @@ func (r *supervisorRouter) updDeleteDevice(c echo.Context) error {
 	ctx := c.Request().Context()
 	q := TxQueries(c)
 	requireUpdDevice(c, key)
-	builds, err := q.ListBundlesByOwner(ctx, deskdb.ListBundlesByOwnerParams{Kind: updstore.KindBuild, Owner: key})
+	builds, err := q.ListBundlesByOwner(ctx, supervisordb.ListBundlesByOwnerParams{Kind: updstore.KindBuild, Owner: key})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -400,7 +400,7 @@ func (r *supervisorRouter) updListCommons(c echo.Context) error {
 	}
 	var all []updCommonGroup
 	for _, b := range rows {
-		item := bundleItemOf(deskdb.ListBundlesByOwnerRow(b))
+		item := bundleItemOf(supervisordb.ListBundlesByOwnerRow(b))
 		if n := len(all); n > 0 && all[n-1].Name == b.Owner {
 			all[n-1].Versions = append(all[n-1].Versions, item)
 			continue
@@ -448,17 +448,17 @@ func (r *supervisorRouter) updCreateBundle(c echo.Context) error {
 	if kind == updstore.KindBuild {
 		requireUpdDevice(c, ref.Owner)
 	}
-	if _, err := q.GetBundle(ctx, deskdb.GetBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version}); err == nil {
+	if _, err := q.GetBundle(ctx, supervisordb.GetBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version}); err == nil {
 		panic(web.Err(409, "%s가 이미 있습니다", ref))
 	}
-	var src *deskdb.GetBundleRow
+	var src *supervisordb.GetBundleRow
 	var srcRef updstore.Ref
 	if body.From != nil {
 		srcRef = updstore.Ref{Kind: kind, Owner: updName(body.From.Owner, "복사할 이름"), Version: updName(body.From.Version, "복사할 버전")}
 		b := requireBundle(c, srcRef)
 		src = &b
 	}
-	nb, err := q.CreateBundle(ctx, deskdb.CreateBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version, Note: body.Note, CreatedBy: pgtype.Int8{Int64: me, Valid: true}})
+	nb, err := q.CreateBundle(ctx, supervisordb.CreateBundleParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version, Note: body.Note, CreatedBy: pgtype.Int8{Int64: me, Valid: true}})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -475,14 +475,14 @@ func (r *supervisorRouter) updCreateBundle(c echo.Context) error {
 	if err := r.upd.CopyBundle(srcRef, ref); err != nil {
 		panic(web.Err(500, "파일 복사 실패: %v", err))
 	}
-	if err := q.CopyBundleFiles(ctx, deskdb.CopyBundleFilesParams{DstID: nb.ID, SrcID: src.ID, UserID: me}); err != nil {
+	if err := q.CopyBundleFiles(ctx, supervisordb.CopyBundleFilesParams{DstID: nb.ID, SrcID: src.ID, UserID: me}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	if err := q.CopyBundleUses(ctx, deskdb.CopyBundleUsesParams{DstID: nb.ID, SrcID: src.ID}); err != nil {
+	if err := q.CopyBundleUses(ctx, supervisordb.CopyBundleUsesParams{DstID: nb.ID, SrcID: src.ID}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	if body.Note == "" && src.Note != "" {
-		_, _ = q.UpdateBundleNote(ctx, deskdb.UpdateBundleNoteParams{ID: nb.ID, Note: src.Note})
+		_, _ = q.UpdateBundleNote(ctx, supervisordb.UpdateBundleNoteParams{ID: nb.ID, Note: src.Note})
 	}
 	refreshSha(c, nb.ID)
 	return c.JSON(200, map[string]any{"version": ref.Version})
@@ -524,7 +524,7 @@ type updBundleDetail struct {
 	Replace []string `json:"replace"`
 }
 
-func (r *supervisorRouter) fileItems(ref updstore.Ref, files []deskdb.UpdateFile) []updFileItem {
+func (r *supervisorRouter) fileItems(ref updstore.Ref, files []supervisordb.UpdateFile) []updFileItem {
 	out := make([]updFileItem, len(files))
 	for i, f := range files {
 		out[i] = updFileItem{Scope: f.Scope, SubKey: f.SubKey, Path: f.Path, Size: f.Size, Sha: f.Sha, Mode: f.Mode, UpdatedAt: f.UpdatedAt.Time.Unix(),
@@ -578,7 +578,7 @@ func (r *supervisorRouter) updGetBundle(c echo.Context) error {
 	return c.JSON(200, out)
 }
 
-func (r *supervisorRouter) stepsReplace(ref updstore.Ref, files []deskdb.UpdateFile) []string {
+func (r *supervisorRouter) stepsReplace(ref updstore.Ref, files []supervisordb.UpdateFile) []string {
 	out := []string{}
 	for _, f := range files {
 		if f.Scope != updstore.ScopeMain || f.Path != updstore.StepsFile || !r.upd.Enabled() {
@@ -609,7 +609,7 @@ func (r *supervisorRouter) updPatchBundle(c echo.Context) error {
 	bindJSON(c, &body)
 	b := requireBundle(c, ref)
 	if body.Note != nil {
-		if _, err := TxQueries(c).UpdateBundleNote(c.Request().Context(), deskdb.UpdateBundleNoteParams{ID: b.ID, Note: *body.Note}); err != nil {
+		if _, err := TxQueries(c).UpdateBundleNote(c.Request().Context(), supervisordb.UpdateBundleNoteParams{ID: b.ID, Note: *body.Note}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}

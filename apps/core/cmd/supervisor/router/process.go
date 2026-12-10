@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"nexus/cmd/supervisor/process"
-	"nexus/internal/desk/bind"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/execute"
 	"nexus/internal/protocol"
+	"nexus/internal/supervisor/bind"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transfer"
 	"nexus/internal/transport"
 
@@ -26,7 +26,7 @@ import (
 // 상태 생성은 ProcessManager, 여기는 라우팅·전송만: worker 조회 -> 등록 -> 본문 선배치 -> 구독 -> relay -> MsgExec
 
 // Exec: 실행·편집 진입점. 성공하면 tabID가 크기 소유자. 소유 = 노드 소유자, startedBy = 실행 계정 — SH9(받은 쪽이 실행한 process의 소유)
-func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.ExecType, node deskdb.Node, tabID string, userEnv []string) (string, error) {
+func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.ExecType, node supervisordb.Node, tabID string, userEnv []string) (string, error) {
 	worker, _ := r.workers.Get(authKey)
 
 	// 1. 상태 등록 — UID·spec·Inter는 manager가 만든다
@@ -121,7 +121,7 @@ func (r *supervisorRouter) failExec(uid string) {
 }
 
 // publishProcess: PROCESS:UPDATE(전체 process 구조체) — 크기 변경·종료 요청
-func (r *supervisorRouter) publishProcess(rec deskdb.Process) {
+func (r *supervisorRouter) publishProcess(rec supervisordb.Process) {
 	if err := r.subscribeHub.Publish(processTopic(rec.Uid), protocol.MsgProcessUpdate, newProcessResponse(rec)); err != nil {
 		log.Printf("[process] Publish 실패 topic=%s: %v", processTopic(rec.Uid), err)
 	}
@@ -240,7 +240,7 @@ func (r *supervisorRouter) applyStatus(uid string, status execute.CommandStatus,
 		if !ok {
 			return // 이미 정리된 uid의 스퓨리어스 이벤트 → 무시
 		}
-		row, err := q.MarkProcessRunning(ctx, deskdb.MarkProcessRunningParams{
+		row, err := q.MarkProcessRunning(ctx, supervisordb.MarkProcessRunningParams{
 			Uid: uid,
 			Pid: pgtype.Int4{Int32: int32(pid), Valid: pid > 0},
 		})
@@ -255,7 +255,7 @@ func (r *supervisorRouter) applyStatus(uid string, status execute.CommandStatus,
 
 	case status.IsCompleted():
 		// entry 유무와 무관하게 DB는 닫는다
-		row, err := q.MarkProcessDone(ctx, deskdb.MarkProcessDoneParams{
+		row, err := q.MarkProcessDone(ctx, supervisordb.MarkProcessDoneParams{
 			Uid:      uid,
 			Status:   status.String(),
 			ExitCode: pgtype.Int4{Int32: int32(exit), Valid: status != execute.CommandDropped}, // 내려 둠 = 종료 코드 모름
@@ -364,7 +364,7 @@ func (r *supervisorRouter) reconcileReconnect(deviceKey string, worker *transpor
 		return
 	}
 
-	dbUIDs := make(map[string]deskdb.Process, len(dbRows))
+	dbUIDs := make(map[string]supervisordb.Process, len(dbRows))
 	for _, row := range dbRows {
 		dbUIDs[row.Uid] = row
 	}
@@ -449,12 +449,12 @@ func (r *supervisorRouter) applyEditResult(auth *protocol.RegisterRequest, req p
 	ctx := context.Background()
 
 	// 같으면 저장 안 함(:wq 안 했으면 파일 그대로)
-	cur, err := q.GetNode(ctx, deskdb.GetNodeParams{ID: nodeID, OwnerUserID: owner})
+	cur, err := q.GetNode(ctx, supervisordb.GetNodeParams{ID: nodeID, OwnerUserID: owner})
 	if err != nil {
 		return nil, err
 	}
 	if !bytes.Equal([]byte(cur.Content.String), body.Content) {
-		if _, err := q.UpdateNodeContent(ctx, deskdb.UpdateNodeContentParams{
+		if _, err := q.UpdateNodeContent(ctx, supervisordb.UpdateNodeContentParams{
 			ID:          nodeID,
 			OwnerUserID: owner,
 			Content:     pgtype.Text{String: string(body.Content), Valid: true},

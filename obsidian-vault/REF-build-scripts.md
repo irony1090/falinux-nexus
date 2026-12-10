@@ -4,9 +4,10 @@
 
 ## 작업P(desk -> supervisor 이름 바꾸기, 12-07 저녁)
 - 대상 `desk` -> **`supervisor`**(`scripts/build/supervisor.sh`, 결과 `build/<폴더명>/supervisor[.exe]`), 대상 생략 = `supervisor worker frontend-react`, 태그 = `cmd/supervisor/env` 첫 줄 **`# SUPERVISOR-<작업명>-<YYMMDD>`**(원래 관례로 돌아옴). 그 전 빌드(`261207-spots` 등)는 바이너리 이름 `desk`
+- **12-10 바뀜**: test3 = 서비스 `nexus-supervisor`·`build/supervisor.env`·`build/CURR/supervisor`·DB `nexus_build_supervisor`(옛 supervisor 지운 뒤 desk 이름을 되돌림 → `REF-test3-service.md`). 아래 PQ1 줄은 그 전 기록
 - test3는 서비스 `nexus-desk`·`build/desk.env`·`build/CURR/desk` 링크 이름을 그대로 둠(PQ1(test3 운영 이름) 안 A — 옛 supervisor 되돌리기 `CURR/supervisor`·`nexus-supervisor`·`supervisor.env`와 안 겹치게). **교체 = `cd build/CURR && ln -sfn ../<새 폴더>/supervisor desk && ln -sfn ../<새 폴더>/worker worker` -> `systemctl --user restart nexus-desk nexus-worker`**
 - 집 서버 묶음 = `-win`의 `supervisor.exe`를 그대로 넣음(예전 `desk.exe` -> `supervisor.exe` 이름 바꾸기 단계 없음)
-- 개발 실행 = `cmd/supervisor`에서 `go run . -env dev.env`. 시험 스크립트(`scripts/check/desk/*`, `f2~f4-env.mjs`)도 `./cmd/supervisor` 빌드
+- 개발 실행 = `cmd/supervisor`에서 `go run . -env dev.env`. 시험 스크립트(`scripts/check/supervisor/*`, `f2~f4-env.mjs`)도 `./cmd/supervisor` 빌드
 
 ## 빌드 스크립트 (2026-11-04 대상별로 나눔, 브랜치 `feat/build-scripts`)
 | 파일 | 하는 일 |

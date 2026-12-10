@@ -2,16 +2,16 @@
 
 Nexus의 Go 코어. 단일 모듈(`module nexus`), 멀티 cmd.
 
-- **desk** — supervisor. 다수 worker agent를 관리하는 총괄 서버, 탁자·카드 방식 (PostgreSQL / pgx/v5). 옛 `cmd/supervisor`는 M-5에서 지움
-- **updater** — 장비에 묶음을 배포하는 업데이트 에이전트 · **deskmove** — 옛 supervisor DB를 desk DB로 옮기는 도구(갈아탈 때 한 번)
+- **supervisor** — 다수 worker agent를 관리하는 총괄 서버, 탁자·카드 방식 (PostgreSQL / pgx/v5)
+- **updater** — 장비에 묶음을 배포하는 업데이트 에이전트
 - **worker** — 장치에 배포되어 자기 process를 관리하는 에이전트 (SQLite / modernc.org/sqlite)
 
 ## 디렉토리
 
 ```
 cmd/
-  desk/             총괄 서버(supervisor) 진입점 (main.go, router/, constants/, process/)
-  updater/ deskmove/
+  supervisor/       총괄 서버 진입점 (main.go, router/, constants/, process/)
+  updater/          업데이트 에이전트 진입점
   worker/           장치 에이전트 진입점 (main.go, router/, constants/)
 internal/
   protocol/         공유: 메시지/프레임 정의 (단일 진실)
@@ -28,12 +28,12 @@ internal/
   worker/
     store/          worker 스토어
     db/{migrations,query,gen}   goose(SQLite) / sqlc 쿼리 / 생성코드(workerdb)
-  desk/
+  supervisor/
     bind/           process ↔ client 중계
     board/          탁자·카드·구역 규칙
-    store/          desk 스토어 (PG, tx)
+    store/          supervisor 스토어 (PG, tx)
     mail/ updstore/ 메일 발송 / 업데이트 보관소
-    db/{migrations,query,gen}   goose(PostgreSQL) / sqlc 쿼리 / 생성코드(deskdb)
+    db/{migrations,query,gen}   goose(PostgreSQL) / sqlc 쿼리 / 생성코드(supervisordb)
 ```
 
 ## 도구 설치
@@ -57,8 +57,8 @@ sqlc generate
 # worker (SQLite)
 goose -dir internal/worker/db/migrations sqlite3 ./worker.db up
 
-# desk (PostgreSQL)
-goose -dir internal/desk/db/migrations postgres "postgres://user:pass@localhost:5432/nexus_desk?sslmode=disable" up
+# supervisor (PostgreSQL)
+goose -dir internal/supervisor/db/migrations postgres "postgres://user:pass@localhost:5432/nexus_supervisor?sslmode=disable" up
 
 # 새 마이그레이션 생성
 goose -dir internal/worker/db/migrations create add_something sql
@@ -70,9 +70,9 @@ goose -dir internal/worker/db/migrations create add_something sql
 
 ```sh
 go build ./...
-# clone 직후: cmd/*/env(embed, 배포 값, git 제외)가 없으면 컴파일이 안 된다 -> dev.env를 env로 복사해 배포 값으로 채울 것
+# clone 직후: cmd/*/env(embed, 배포 값, git 제외)가 없으면 컴파일이 안 된다 -> supervisor는 dev.env를 env로 복사해 배포 값으로 채우고, worker는 env를 직접 만듦(키 = cmd/worker/constants/env.go)
 go run ./cmd/supervisor -env dev.env
-go run ./cmd/worker -env dev.env
+go run ./cmd/worker -env local.env   # local.env = 각자 만드는 개발 설정(git 제외)
 ```
 
 ## 현황 / 다음 작업

@@ -8,8 +8,8 @@ import (
 	"errors"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -49,7 +49,7 @@ func (r *supervisorRouter) updReissueKey(c echo.Context) error {
 	r.requireAdmin(c)
 	main := updName(c.Param("owner"), "메인키")
 	key := newUpdaterKey()
-	n, err := TxQueries(c).UpdateUpdateDeviceKey(c.Request().Context(), deskdb.UpdateUpdateDeviceKeyParams{MainKey: main, ApiKeyHash: apiKeyHash(key), ApiKeyEnc: sealAPIKey(key)})
+	n, err := TxQueries(c).UpdateUpdateDeviceKey(c.Request().Context(), supervisordb.UpdateUpdateDeviceKeyParams{MainKey: main, ApiKeyHash: apiKeyHash(key), ApiKeyEnc: sealAPIKey(key)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

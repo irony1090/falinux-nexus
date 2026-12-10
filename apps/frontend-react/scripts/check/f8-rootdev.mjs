@@ -1,7 +1,7 @@
 // F8 시험: 모아 보기 카드 `내 장비` 탭 + 장비 상세(devinfo)·장비 등록(devnew) 카드 + 맨 위 줄 버튼 묶음·주소 변경 대상·폴더 없는 주인 전용 장비 디렉토리를
-// 실제 desk + 시험용 worker(장비 f4-chk, 묶음에 따라 worker 더)에 붙여 headless Chrome으로 확인한다.
-// 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f7 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f8-rootdev.mjs   환경변수: ONLY=tab,detail,register,delete,move,visitor,api,group,target,rowdir,ownerapi,phone DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+// 실제 supervisor + 시험용 worker(장비 f4-chk, 묶음에 따라 worker 더)에 붙여 headless Chrome으로 확인한다.
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f7 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f8-rootdev.mjs   환경변수: ONLY=tab,detail,register,delete,move,visitor,api,group,target,rowdir,ownerapi,phone SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 // 스크린샷 = scripts/check/out/f8/. 기준 = vault REF-root-devices.md. 화면 값(글자·개수)은 앱 상수를 읽지 않고 여기에 직접 적었다
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
@@ -9,7 +9,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, 
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DESK_PORT, cleanEnv, psql } from './f2-env.mjs'
+import { SUPERVISOR_PORT, cleanEnv, psql } from './f2-env.mjs'
 import { Api, DB, MAIN, PW, WEB_URL, dbExists, mkNode, png, startEnv } from './f4-env.mjs'
 import { ERR, FIVE, T, allow, camOf, center, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
 
@@ -962,7 +962,7 @@ async function extraWorker(ownerApi, mainKey, name) {
   mkdirSync(dir, { recursive: true })
   const key = (await ownerApi.must('GET', `/devices/${mainKey}/key`)).apiKey
   const envFile = join(dir, 'env')
-  writeFileSync(envFile, `WS_SCHEME="ws"\nWS_HOST="127.0.0.1:${DESK_PORT}"\nSQLITE="${dir}/worker.db"\nNAME="${mainKey}"\nAPI_KEY="${key}"\n`)
+  writeFileSync(envFile, `WS_SCHEME="ws"\nWS_HOST="127.0.0.1:${SUPERVISOR_PORT}"\nSQLITE="${dir}/worker.db"\nNAME="${mainKey}"\nAPI_KEY="${key}"\n`)
   chmodSync(envFile, 0o600)
   const online = async () => (await ownerApi.must('GET', `/devices/${mainKey}`)).instances.filter((i) => i.online).map((i) => i.instanceKey)
   const before = new Set(await online())
@@ -1516,7 +1516,7 @@ async function gOwnerApi() {
       ['unregistered/kill', 'POST', `${W}/unregistered/nouid/kill`, bd({})],
       ['unregistered/adopt', 'POST', `${W}/unregistered/nouid/adopt`, bd({})],
       ['addrs', 'GET', `${W}/addrs${q({})}`],
-      ['move(저장만, 지금 주소)', 'POST', `${W}/move`, bd({ url: `ws://127.0.0.1:${DESK_PORT}`, now: false })],
+      ['move(저장만, 지금 주소)', 'POST', `${W}/move`, bd({ url: `ws://127.0.0.1:${SUPERVISOR_PORT}`, now: false })],
       ['runs', 'GET', `/workers/${main}/runs${q({})}`],
     ]
   }
@@ -1705,7 +1705,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
@@ -1752,8 +1752,8 @@ try {
   info(`거른 콘솔 오류(일부러 낸 실패) ${ERR.length - bad.length}건`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

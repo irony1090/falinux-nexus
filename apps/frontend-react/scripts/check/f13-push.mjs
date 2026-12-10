@@ -1,6 +1,6 @@
-// F13(웹 푸시 화면) 프론트 시험: 격리 환경(임시 DB + desk 5051 + vite 5062)에서 headless Chrome으로 PC(1280x800)·폰(390x844 터치)의 알림 칸·패널·받은 알림·설정·보내기·손님을 확인한다.
-// 서버 API 자체는 scripts/check/desk/push.py 몫(429/431) — 여기서는 화면에 보이는 것과 누른 결과(서버 값 확인 포함)를 본다. 개발 서버·개발 DB는 안 건드림. f4-cards·f5-*·desk/*.py와 동시에 돌리지 않음
-// 실행: node scripts/check/f13-push.mjs   환경변수: ONLY=bell,panel,inbox,settings,send,guest,look  DESK_BIN(빌드 건너뜀) KEEP=1   (worker는 안 쓰므로 빌드하지 않음)
+// F13(웹 푸시 화면) 프론트 시험: 격리 환경(임시 DB + supervisor 5051 + vite 5062)에서 headless Chrome으로 PC(1280x800)·폰(390x844 터치)의 알림 칸·패널·받은 알림·설정·보내기·손님을 확인한다.
+// 서버 API 자체는 scripts/check/supervisor/push.py 몫(429/431) — 여기서는 화면에 보이는 것과 누른 결과(서버 값 확인 포함)를 본다. 개발 서버·개발 DB는 안 건드림. f4-cards·f5-*·supervisor/*.py와 동시에 돌리지 않음
+// 실행: node scripts/check/f13-push.mjs   환경변수: ONLY=bell,panel,inbox,settings,send,guest,look  SUPERVISOR_BIN(빌드 건너뜀) KEEP=1   (worker는 안 쓰므로 빌드하지 않음)
 // 기준 = 약속 문서(vault REF-web-push.md "화면 시안"·REF-web-push-api.md). 값(간격·크기·글)은 앱 상수를 읽지 않고 시험 파일에 직접 적었다.
 // 진짜 구독·OS 알림은 headless로 안 됨(WP7 실기기 확인) -> 상태별 브라우저 줄은 Notification·PushManager·서비스 워커를 흉내 내서 보며, 이름에 "(흉내)"를 붙인다
 import { chromium } from 'playwright-core'
@@ -761,7 +761,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
@@ -799,8 +799,8 @@ try {
   info(`거른 콘솔 오류(일부러 낸 실패) ${ERR.length - bad.length}건`)
   const five = [...FIVE.filter((e) => !(e.group === 'settings' && e.text.includes('/api/push/config'))).map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음(브라우저·시험 API 호출 모두, 일부러 낸 config 500 제외)', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

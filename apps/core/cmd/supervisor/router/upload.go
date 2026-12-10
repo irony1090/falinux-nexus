@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transfer"
 	"nexus/internal/util"
 	"nexus/internal/web"
@@ -52,7 +52,7 @@ func (r *supervisorRouter) startUpload(c echo.Context) error {
 	}
 	// 올리기 = 편집 이상(구역-17(장비 카드 단계)). 받을 폴더가 공유 뿌리 아래
 	grant, conn := r.requireDeviceConn(c, sess.Data.ID, body.FolderID, mainKey, subKey)
-	grant.require(deskdb.PermEdit, body.Path)
+	grant.require(supervisordb.PermEdit, body.Path)
 	root := grant.rootFor(body.Path)
 	EndTx(c)
 	requireRealDir(c.Request().Context(), conn, root, body.Path)

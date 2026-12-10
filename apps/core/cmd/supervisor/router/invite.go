@@ -17,9 +17,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -124,7 +124,7 @@ func unixOf(t pgtype.Timestamptz) int64 {
 }
 
 func checkMemberLevel(level int16) {
-	if level != deskdb.PermView && level != deskdb.PermOperate && level != deskdb.PermEdit {
+	if level != supervisordb.PermView && level != supervisordb.PermOperate && level != supervisordb.PermEdit {
 		panic(web.Err(400, "단계는 10(보기)·20(조작)·30(편집) 중 하나입니다"))
 	}
 }
@@ -152,7 +152,7 @@ func (r *supervisorRouter) createInvite(c echo.Context) error {
 		panic(web.Err(400, "링크는 구역마다 %d개까지 만들 수 있습니다", inviteMax))
 	}
 	token := newInviteToken()
-	inv, err := q.CreateInvite(ctx, deskdb.CreateInviteParams{
+	inv, err := q.CreateInvite(ctx, supervisordb.CreateInviteParams{
 		ZoneID: z.ID, Level: body.Level, AllowGuest: body.AllowGuest,
 		TokenHash: tokenHash(token), TokenEnc: sealAPIKey(token),
 		ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(ttl), Valid: true},
@@ -226,7 +226,7 @@ func (r *supervisorRouter) kickGuest(c echo.Context) error {
 		panic(web.Err(400, "잘못된 userId입니다"))
 	}
 	lockBoard(c, b.ID)
-	n, err := TxQueries(c).DeleteGuestMember(c.Request().Context(), deskdb.DeleteGuestMemberParams{ZoneID: z.ID, UserID: userID})
+	n, err := TxQueries(c).DeleteGuestMember(c.Request().Context(), supervisordb.DeleteGuestMemberParams{ZoneID: z.ID, UserID: userID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -238,7 +238,7 @@ func (r *supervisorRouter) kickGuest(c echo.Context) error {
 }
 
 // dropGuests: 손님 행을 지운 요청의 뒷일 — 구역에 하나도 안 남은 손님 계정 삭제 + 커밋 뒤 신호·구독 다시 맞추기 -> 세션 끊기(초대-6)
-func (r *supervisorRouter) dropGuests(c echo.Context, b deskdb.Board, zoneID int64, guests []int64) {
+func (r *supervisorRouter) dropGuests(c echo.Context, b supervisordb.Board, zoneID int64, guests []int64) {
 	sessions := cleanupGuests(c.Request().Context(), TxQueries(c), guests, false)
 	r.afterZoneChange(c, b, []int64{zoneID}, zoneProcCards(c, zoneID), guests)
 	AfterCommit(c, func() { r.endLogins(sessions...) }) // afterZoneChange의 신호·구독 뒤에
@@ -246,7 +246,7 @@ func (r *supervisorRouter) dropGuests(c echo.Context, b deskdb.Board, zoneID int
 
 // cleanupGuests: 구역에 하나도 안 든 손님 계정을 지우고 그 세션 id를 돌려준다(소켓은 커밋 뒤 endLogins).
 // all = 주기 정리(손님 전부에서 찾음), 아니면 ids 중에서만
-func cleanupGuests(ctx context.Context, q *deskdb.Queries, ids []int64, all bool) []string {
+func cleanupGuests(ctx context.Context, q *supervisordb.Queries, ids []int64, all bool) []string {
 	if !all && len(ids) == 0 {
 		return nil
 	}
@@ -272,7 +272,7 @@ func cleanupGuests(ctx context.Context, q *deskdb.Queries, ids []int64, all bool
 
 // ===== 누구나: 링크 확인·들어오기 =====
 
-func findInvite(c echo.Context, token string) deskdb.FindLiveInviteRow {
+func findInvite(c echo.Context, token string) supervisordb.FindLiveInviteRow {
 	if token == "" || len(token) > 128 {
 		panic(errInviteNotFound)
 	}
@@ -341,18 +341,18 @@ func (r *supervisorRouter) acceptInvite(c echo.Context) error {
 	}
 
 	var userID int64
-	var newGuest *deskdb.User
+	var newGuest *supervisordb.User
 	joined := false
 	switch {
 	case logged && !guest: // 회원 = 사람 목록에 더함, 이미 있으면 높은 쪽 단계(S4-Q4(이미 든 회원))
 		userID = sess.Data.ID
-		joined, err = q.UpsertInvitedMember(ctx, deskdb.UpsertInvitedMemberParams{ZoneID: live.ZoneID, UserID: userID, Level: live.Level})
+		joined, err = q.UpsertInvitedMember(ctx, supervisordb.UpsertInvitedMemberParams{ZoneID: live.ZoneID, UserID: userID, Level: live.Level})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	case logged: // 다른 링크로 들어온 손님 = 이 구역에도 손님 행
 		userID = sess.Data.ID
-		inserted, err := q.AddGuestMember(ctx, deskdb.AddGuestMemberParams{ZoneID: live.ZoneID, UserID: userID, InviteID: live.ID})
+		inserted, err := q.AddGuestMember(ctx, supervisordb.AddGuestMemberParams{ZoneID: live.ZoneID, UserID: userID, InviteID: live.ID})
 		switch {
 		case errors.Is(err, pgx.ErrNoRows): // 이미 더 늦게 끝나는 링크에 묶여 있음
 		case err != nil: // 정리와 겹쳐 손님 계정이 막 지워짐(드묾) -> 처음부터 다시
@@ -362,7 +362,7 @@ func (r *supervisorRouter) acceptInvite(c echo.Context) error {
 	default: // 세션 없음 = 손님 계정 + 손님 행 + 세션
 		user := createGuest(c, name)
 		userID = user.ID
-		if _, err := q.AddGuestMember(ctx, deskdb.AddGuestMemberParams{ZoneID: live.ZoneID, UserID: userID, InviteID: live.ID}); err != nil {
+		if _, err := q.AddGuestMember(ctx, supervisordb.AddGuestMemberParams{ZoneID: live.ZoneID, UserID: userID, InviteID: live.ID}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		newGuest = &user
@@ -409,7 +409,7 @@ func checkGuestName(raw string) string {
 const guestTagChars = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 // createGuest: 손님 계정 — 닉네임 = "이름 #xxxx", 겹치면 다시 뽑음(회원 닉네임과 같은 글자가 되지 않게, 초대-1)
-func createGuest(c echo.Context, name string) deskdb.User {
+func createGuest(c echo.Context, name string) supervisordb.User {
 	q, ctx := TxQueries(c), c.Request().Context()
 	for range 10 {
 		tag := make([]byte, 4)
@@ -459,11 +459,11 @@ func (r *supervisorRouter) guestLeave(c echo.Context, userID int64) {
 
 // ===== 기간이 지난 링크 정리 =====
 
-// sweepInvitesAtStart: desk 시작 때 세션을 메모리로 읽기 전에 — 지난 링크와 그 손님(세션 행 포함)을 지운다. 소켓이 없어 신호도 없음
+// sweepInvitesAtStart: supervisor 시작 때 세션을 메모리로 읽기 전에 — 지난 링크와 그 손님(세션 행 포함)을 지운다. 소켓이 없어 신호도 없음
 func sweepInvitesAtStart() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err := inTx(ctx, func(q *deskdb.Queries) error {
+	err := inTx(ctx, func(q *supervisordb.Queries) error {
 		if err := q.DeleteExpiredInvites(ctx); err != nil {
 			return err
 		}
@@ -531,7 +531,7 @@ func (r *supervisorRouter) sweepInvites() {
 	for _, row := range rows {
 		var sessions []string
 		var procs []procRef
-		err := inTx(ctx, func(q *deskdb.Queries) error {
+		err := inTx(ctx, func(q *supervisordb.Queries) error {
 			if _, err := q.LockBoard(ctx, row.BoardID); err != nil {
 				return err
 			}
@@ -564,7 +564,7 @@ func (r *supervisorRouter) sweepInvites() {
 		r.endLogins(sessions...)
 	}
 	var sessions []string
-	err = inTx(ctx, func(q *deskdb.Queries) error {
+	err = inTx(ctx, func(q *supervisordb.Queries) error {
 		return catchWebErr(func() { sessions = cleanupGuests(ctx, q, nil, true) }) // 탁자·구역이 지워져 남은 손님
 	})
 	if err != nil {
@@ -578,7 +578,7 @@ func (r *supervisorRouter) sweepInvites() {
 
 // boardAudience: 그 탁자의 주인 + 구역에 든 사람 — 누가 와 있나의 목록·신호는 이 안에서만.
 // 재발 방지(시험-S4-2(누가 와 있나 자격)): TAB:VIEW는 자격을 안 보고 받으므로 "보는 탭"만으로 세면 아무나 목록에 오르고 신호를 받는다
-func boardAudience(ctx context.Context, q *deskdb.Queries, b deskdb.Board) (map[int64]bool, error) {
+func boardAudience(ctx context.Context, q *supervisordb.Queries, b supervisordb.Board) (map[int64]bool, error) {
 	ids, err := q.ListBoardMemberIDs(ctx, b.ID)
 	if err != nil {
 		return nil, err

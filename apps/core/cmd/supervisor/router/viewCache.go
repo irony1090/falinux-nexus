@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"nexus/cmd/supervisor/constants"
-	"nexus/internal/desk/board"
-	"nexus/internal/desk/store"
+	"nexus/internal/supervisor/board"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/util"
 )
 

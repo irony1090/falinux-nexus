@@ -81,6 +81,8 @@
 - **터치 끊김 = 카드 놓기(pointercancel -> drop)** · 12-05 · 다시 볼 조건 = 폰에서 카드가 엉뚱한 자리에 놓였다는 신고 · `board/core/gesture.ts` `end()`가 끄는 중 `pointercancel`에도 `drop()`을 부름(카메라 모드 확인 시험 중 발견, 그전부터 있던 동작). 취소면 제자리로 돌릴지 판단 필요 → `REF-camera-mode.md`
 
 ## 보류한 설계 · 정리
+- **낡은 headless 시험 3개(RN T1·T2에서 찾음)** · 12-10 · 프론트 시험을 손볼 때 · dev 코드에서도 같게 실패 = 기능 변화를 시험이 못 따라감: `f1-login` "오른쪽 위 닉네임"(닉네임·로그아웃이 계정 알약 메뉴로 옮겨짐) · `f4-cards` viewer 핀치·끌기 4건(제스처-1(두 손가락 = 어디서든 탁자)과 안 맞음) · `f4-barat` "후보가 많을 때"(바깥 누름 좌표 (1400,880)이 계정 알약 위, 추정) · 상세 → `history/rename-supervisor.md`
+- **`f13-push` send 흔들림** · 12-10 · 같은 · 닫기 단추 누른 직후 Esc가 안 먹어 패널이 종을 가림(추정, 타이밍). RN 브랜치에서 4번 중 1번 통과, dev 1번 통과 · → `history/rename-supervisor.md`
 - **로그인 자동완성 B·C** · 2026-11-13 · 공용 PC에서 Edge 저장 계정 목록(②)이나 "저장할까요?" 창(③)이 문제될 때 · 지금 A(`off`만), B = 무작위 `name` + 누르기 전 `readonly`, C = `type="text"` 점 가림(한글 IME 부작용) → `REF-account.md` "로그인 자동완성 끄기"
 - **확인 스크립트 되돌리기 기대값 낡음** · 2026-11-07 · 다음에 `scripts/check` 손댈 때 · `updater-deploy.py`의 "되돌리기 다시 = 가능"·"백업이 지워진 배포 되돌리기 = fail" 2건이 11-04 `800336c`(이미 되돌린 배포 거절) 전 기대값이라 FAIL → `REF-tile-frame.md` "단계-1 결과"
 - **cloudflared 삭제** · 2026-10-28 · **2026-10-29 써 보고 문제없으면(사용자)** · 관리자 PowerShell `cloudflared service uninstall` + Zero Trust 터널 삭제(지금 Stopped·Disabled) · 보드 `imx8mp-f24` online 확인은 안 함(사용자: 신경 끔) → `user/home-server/주소-전환-명령.md` "5(cloudflared 정지)" · `REF-home-direct.md`

@@ -9,13 +9,13 @@ import (
 	"sync/atomic"
 
 	"nexus/cmd/supervisor/process"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/mail"
-	"nexus/internal/desk/store"
 	"nexus/internal/manager"
 	"nexus/internal/manager/session"
 	"nexus/internal/protocol"
 	"nexus/internal/subscribe"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/mail"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/transport"
 	"nexus/internal/updproto"
 	"nexus/internal/web"
@@ -46,7 +46,7 @@ type supervisorRouter struct {
 	workerEnv      *manager.KeyValManager[string, []string] // InstanceKey -> worker env 이름 목록(옛 worker = 없음), workers와 같은 수명 — REF-user-env.md
 	tabs           *tabRegistry                             // 브라우저 소켓 = 탭(tabs.go)
 	readers        *manager.KeyValManager[string, *sendJob]
-	sessions       *session.SessionManager[deskdb.User]
+	sessions       *session.SessionManager[supervisordb.User]
 	subscribeHub   *subscribe.Hub[*transport.Conn, protocol.MsgType]
 	processManager *process.ProcessManager                       // 실행 상태 레지스트리(UID→entry). 라우팅은 여기 router가.
 	sizeOwners     *sizeOwners                                   // uid -> PTY 크기 소유 탭(sizeOwner.go)
@@ -76,7 +76,7 @@ type supervisorRouter struct {
 const APIPrefix = "/api"
 
 // 세션 쿠키 이름 — 옛 supervisor("sid")와 같은 localhost에서 쿠키가 서로 덮이지 않게 다르게 둔다(서명 키 = SESSION_KEY)
-const sessionCookieName = "desk_sid"
+const sessionCookieName = "supervisor_sid"
 
 func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisorRouter) {
 
@@ -88,7 +88,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 		},
 	)
 
-	getSessionKey := func(data deskdb.User, session *sessions.Session, req *http.Request, key string) string {
+	getSessionKey := func(data supervisordb.User, session *sessions.Session, req *http.Request, key string) string {
 		c, err := req.Cookie(key)
 		if err != nil {
 			return ""

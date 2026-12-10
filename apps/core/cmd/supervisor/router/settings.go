@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"regexp"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -67,7 +67,7 @@ func (r *supervisorRouter) saveSetting(c echo.Context) error {
 			panic(web.Err(400, "설정 항목이 너무 많습니다"))
 		}
 	}
-	if err := TxQueries(c).SaveUserSetting(c.Request().Context(), deskdb.SaveUserSettingParams{
+	if err := TxQueries(c).SaveUserSetting(c.Request().Context(), supervisordb.SaveUserSettingParams{
 		UserID: userID, Key: key, Value: body.Value,
 	}); err != nil {
 		panic(web.Err(500, "%v", err))

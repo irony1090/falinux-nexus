@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/labstack/echo/v4"
@@ -57,7 +57,7 @@ func (r *supervisorRouter) fileQuery(c echo.Context) (userID int64, authKey, roo
 		panic(web.Err(400, "path가 없습니다"))
 	}
 	grant := requireDeviceAccess(c, sess.Data.ID, folderID, mainKey, subKey)
-	grant.require(deskdb.PermView, path) // 보기 = 파일 보기(구역-17(장비 카드 단계))
+	grant.require(supervisordb.PermView, path) // 보기 = 파일 보기(구역-17(장비 카드 단계))
 	root = grant.rootFor(path)
 	EndTx(c)
 	authKey = mainKey + "#" + subKey

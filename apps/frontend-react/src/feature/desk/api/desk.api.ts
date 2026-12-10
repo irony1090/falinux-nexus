@@ -49,7 +49,7 @@ export interface Card {
   watchers?: number // 터미널 카드·주인만: 아직 안 치운 다른 사람 수
 }
 
-// 맞춤 칸: 왼쪽·오른쪽 반, 꽉, 네 귀 — 서버 internal/desk/board/snap.go와 같게
+// 맞춤 칸: 왼쪽·오른쪽 반, 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게
 export type SnapSlot = 'l' | 'r' | 'full' | 'tl' | 'tr' | 'bl' | 'br'
 
 export interface CardSnap {

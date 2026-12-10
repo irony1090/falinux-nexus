@@ -45,18 +45,19 @@
 - **git 브랜치**: 파트 브랜치 -> **dev** = `--no-ff`(브랜치 기록, 11-07), 평소 커밋·push = dev만. **master = 배포할 최종 빌드가 완성됐을 때만** dev 머지 + 태그(12-07 밤 사용자)
 
 ## 기술 스택 (확정)
+- **이름 규칙(12-10 RN)**: 서버를 가리키는 이름 = **supervisor**(옛 desk 이름 = `internal/supervisor`·`supervisordb`·쿠키 `supervisor_sid`·env `SUPERVISOR_*`·`scripts/check/supervisor`). **desk = 탁자 화면 뜻만**(`feature/desk`·`deskMode` 등). 집 서버 DB 이름 `nexus_desk`는 집 env 값이라 그대로
 - **레포**: `nexus` / 모노레포 `apps/core`(Go) + `apps/frontend-react`(React + MUI, 12-04부터 유일한 프론트). **옛 `apps/frontend`(Vue)·`cmd/supervisor`·`internal/supervisor`는 M-5(옛 것 지우기, 12-04 밤)에서 지움**
 - **프론트**: React + TS + MUI(`apps/frontend-react`) → `REF-react-rework-front.md`·`-theme`. 옛 Vue 줄(색 이름 의존·글자 단계 규칙의 유래) → `REF-frontend.md` 맨 위
-- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/supervisor`(12-07 전 `cmd/desk`), `cmd/worker`, `cmd/updater`, `cmd/deskmove`), Go 1.26
+- **Go**: 단일 모듈 `nexus`, 멀티 cmd(`cmd/supervisor`(12-07 전 `cmd/desk`), `cmd/worker`, `cmd/updater`; `cmd/deskmove`는 12-10 RN에서 지움), Go 1.26
 - **DB**: worker → SQLite(`modernc.org/sqlite`, CGO 없음) / supervisor → PostgreSQL(`pgx/v5`)
-- **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`deskdb` 분리 생성(옛 `superdb`는 M-5에서 지움)
+- **sqlc**: 두 엔진 한 `sqlc.yaml` → `workerdb`/`supervisordb` 분리 생성(옛 `superdb`는 M-5에서 지움)
 - **마이그레이션**: goose (스키마 단일 진실 = goose 파일, sqlc가 schema로 읽음)
 - **터미널 출력**: xterm.js
 
 ## 로컬 개발 환경 (DB)
 - supervisor PostgreSQL = docker 컨테이너 **`postgres15`**(`docker start postgres15` — `postgres`는 이미지명). user `irony` / pass `!Fa1289` / `5432`. 기본 DB `workspace`(구 PortBridge), `nexus` DB는 수동 생성(2026-06-26)
 - supervisor 띄우면 `init()`의 mountStore가 goose 마이그레이션 자동 적용(멱등)
-- **포트**: 개발 supervisor 127.0.0.1:8022(`cmd/supervisor/dev.env`) · 프론트 vite 8011 · test3 8013 (외부 접속 → `REF-external-access.md`)
+- **포트**: 개발 supervisor 127.0.0.1:8022(`cmd/supervisor/dev.env`, DB `nexus_supervisor`·로그 `log/supervisor.log`, 개발 worker = `cmd/worker` `-env local.env`) · 프론트 vite 8011 · test3 8013 (외부 접속 → `REF-external-access.md`)
 - **빌드본 = 사용용**: 8013(test3) = 서비스 `nexus-supervisor`(`build/supervisor.env`·`CURR/supervisor`·DB `nexus_build_supervisor`, 12-10 desk 이름에서 되돌림·옛 supervisor 지움) · 집 서버(`nexus.irony1090.app`) = DB `nexus_desk`. 지금 빌드 = `CURRENT.md` "운영 상태". 사용자 Claude 세션이 그 위에서 돎 — **Claude는 8013을 끄지 않는다**(교체는 사용자 요청 때만). 빌드·배포 방법 → `INDEX-deploy.md`
 - **Windows VM `nexus-win` = 시험할 때만 켠다**(코드 작성 중엔 `docker stop`) (→ `REF-windows-vm.md`) / 포트 점유 함정(`bind: address already in use`) → `REF-test-env.md`
 
@@ -67,7 +68,7 @@ internal/
   protocol/ transport/ call/ execute/ syncProcess/ ring/  shared
   subscribe/ manager/ transfer/ util/ web/ patch/ scriptfmt/ updproto/
   worker/{store, db/(gen=workerdb)}
-  desk/{bind, board, store, mail, updstore, db/(gen=deskdb)}
+  desk/{bind, board, store, mail, updstore, db/(gen=supervisordb)}
 sqlc.yaml  README.md  .gitignore
 ```
 
@@ -93,7 +94,7 @@ sqlc.yaml  README.md  .gitignore
 - **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 · **보드 세 층 will-change는 배율로만 정하고 터치 기기 0.75 미만에선 안 올림**(올리면 폰에서 멈춰 있어도 타일이 비는 깜빡임, `REF-rest-flicker.md`) · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → `INDEX-desk-1208.md`
 - **불변(이동 모드 12-09)**: "이동 모드" = 카메라 모드 + 위치 판 합친 것(Alt 길게·두 번), "간이 이동 모드" = Alt 누른 채 · 선택 모드 키 = Ctrl(길게는 뗄 때) · Ctrl+Alt 탁자 키 없음(리눅스 데스크톱 전환) · keyHold 창 capture 순서 의존 → `REF-move-mode.md`
 - **불변(웹 푸시 VAPID 키 12-10)**: 운영 키(test3·집 서버 같은 한 쌍)·개발 키는 **바꾸지 않는다**(바꾸면 구독 전부 죽음) · 원본 `~/.config/nexus/vapid-prod.env`·`vapid-dev.env`(git 밖) · 키를 화면·git·vault에 적지 않음 · 다음 집 서버 묶음에서는 `vapidenv` 단계·`vapid.env`를 뺌 → `REF-web-push.md` "VAPID 키"
-- **진행 중 파트**: 이동 모드(12-09, `feat/move-mode` 커밋 전) → `REF-move-mode.md` ↔ `history/move-mode.md` / 탁자 손질 12-08 마감 뒤 고침 — MF2(위치 판 포커스) + 포커스 리팩토링(`deskFocus.ts`, 12-08 밤 커밋·배포 끝) · 두 번 탭 끌기 각도 35° → `REF-desk-1208.md` · 폰 정지 깜빡임(고침·배포 끝, 실사용 확인 대기)·발열 조사 → `REF-rest-flicker.md` — 간이 이동 단추(12-09 밤~, `feat/quick-move`) → `REF-quick-move.md` ↔ `history/quick-move.md` — 웹 푸시 알림(12-09~, `feat/web-push`) → `REF-web-push.md`(결정)·`REF-web-push-api.md`(약속·코드 위치) ↔ `history/web-push.md` / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
+- **진행 중 파트**: FL(던져 맞추기, 12-10 조율) → `REF-fling.md` ↔ `history/fling.md` / 이동 모드(12-09, `feat/move-mode` 커밋 전) → `REF-move-mode.md` ↔ `history/move-mode.md` / 탁자 손질 12-08 마감 뒤 고침 — MF2(위치 판 포커스) + 포커스 리팩토링(`deskFocus.ts`, 12-08 밤 커밋·배포 끝) · 두 번 탭 끌기 각도 35° → `REF-desk-1208.md` · 폰 정지 깜빡임(고침·배포 끝, 실사용 확인 대기)·발열 조사 → `REF-rest-flicker.md` — 간이 이동 단추(12-09 밤~, `feat/quick-move`) → `REF-quick-move.md` ↔ `history/quick-move.md` — 웹 푸시 알림(12-09~, `feat/web-push`) → `REF-web-push.md`(결정)·`REF-web-push-api.md`(약속·코드 위치) ↔ `history/web-push.md` / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - 통신/PTY 상세 PLAN: `PLAN-agent-comm.md` / 구독 모델: `PLAN-subscription.md`
 - 현재 진행: `CURRENT.md` / 나중에 할 것: `BACKLOG.md`(세션 시작 시 안 읽음)

@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/updstore"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/web"
 
 	"github.com/google/uuid"
@@ -77,7 +77,7 @@ func checkStepsRefs(c echo.Context, bundleID int64, src []byte, extra string) (u
 	}
 	commons := map[string]int64{}
 	exists := func(name, ver string) bool {
-		b, err := q.GetBundle(ctx, deskdb.GetBundleParams{Kind: updstore.KindCommon, Owner: name, Version: ver})
+		b, err := q.GetBundle(ctx, supervisordb.GetBundleParams{Kind: updstore.KindCommon, Owner: name, Version: ver})
 		if err != nil {
 			return false
 		}
@@ -112,11 +112,11 @@ func saveUses(c echo.Context, bundleID int64, st updstore.Steps) {
 		panic(web.Err(500, "%v", err))
 	}
 	for i, u := range st.Uses {
-		b, err := q.GetBundle(ctx, deskdb.GetBundleParams{Kind: updstore.KindCommon, Owner: u.Name, Version: u.Version})
+		b, err := q.GetBundle(ctx, supervisordb.GetBundleParams{Kind: updstore.KindCommon, Owner: u.Name, Version: u.Version})
 		if err != nil {
 			panic(web.Err(500, "공용 묶음 %s@%s: %v", u.Name, u.Version, err))
 		}
-		if err := q.InsertBundleUse(ctx, deskdb.InsertBundleUseParams{BundleID: bundleID, CommonID: b.ID, Ord: int32(i)}); err != nil {
+		if err := q.InsertBundleUse(ctx, supervisordb.InsertBundleUseParams{BundleID: bundleID, CommonID: b.ID, Ord: int32(i)}); err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 	}
@@ -164,7 +164,7 @@ func (r *supervisorRouter) updSaveText(c echo.Context) error {
 	ctx := c.Request().Context()
 	q := TxQueries(c)
 	if body.Create {
-		if _, err := q.GetBundleFile(ctx, deskdb.GetBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel}); err == nil {
+		if _, err := q.GetBundleFile(ctx, supervisordb.GetBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel}); err == nil {
 			panic(web.Err(409, "%s 파일이 이미 있습니다", rel))
 		}
 	}
@@ -188,7 +188,7 @@ func (r *supervisorRouter) updSaveText(c echo.Context) error {
 // storeText: 텍스트 저장 공통 — 메타 · (steps.json이면 uses) · 폴더 sha · 보관소 파일. 검사는 호출자가 먼저
 func (r *supervisorRouter) storeText(c echo.Context, ref updstore.Ref, id, me int64, scope, sub, rel string, data []byte, st *updstore.Steps) updFileItem {
 	sum := sha256.Sum256(data)
-	f, err := TxQueries(c).UpsertBundleFile(c.Request().Context(), deskdb.UpsertBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel, Size: int64(len(data)), Sha: hex.EncodeToString(sum[:]), UpdatedBy: pgtype.Int8{Int64: me, Valid: true}, Mode: updstore.DefaultMode(rel)})
+	f, err := TxQueries(c).UpsertBundleFile(c.Request().Context(), supervisordb.UpsertBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel, Size: int64(len(data)), Sha: hex.EncodeToString(sum[:]), UpdatedBy: pgtype.Int8{Int64: me, Valid: true}, Mode: updstore.DefaultMode(rel)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -263,8 +263,8 @@ func (r *supervisorRouter) updCheckSteps(c echo.Context) error {
 
 // ===== 읽기·삭제 =====
 
-func requireBundleFile(c echo.Context, bundleID int64, scope, sub, rel string) deskdb.UpdateFile {
-	f, err := TxQueries(c).GetBundleFile(c.Request().Context(), deskdb.GetBundleFileParams{BundleID: bundleID, Scope: scope, SubKey: sub, Path: rel})
+func requireBundleFile(c echo.Context, bundleID int64, scope, sub, rel string) supervisordb.UpdateFile {
+	f, err := TxQueries(c).GetBundleFile(c.Request().Context(), supervisordb.GetBundleFileParams{BundleID: bundleID, Scope: scope, SubKey: sub, Path: rel})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "%s 파일이 없습니다", rel))
 	}
@@ -320,7 +320,7 @@ func (r *supervisorRouter) updSetMode(c echo.Context) error {
 		panic(web.Err(400, "권한은 8진수 000~777입니다"))
 	}
 	id := lockBundleForWrite(c, ref)
-	n, err := TxQueries(c).UpdateBundleFileMode(c.Request().Context(), deskdb.UpdateBundleFileModeParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel, Mode: body.Mode, UpdatedBy: pgtype.Int8{Int64: me, Valid: true}})
+	n, err := TxQueries(c).UpdateBundleFileMode(c.Request().Context(), supervisordb.UpdateBundleFileModeParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel, Mode: body.Mode, UpdatedBy: pgtype.Int8{Int64: me, Valid: true}})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -339,7 +339,7 @@ func (r *supervisorRouter) updDeleteFile(c echo.Context) error {
 	id := lockBundleForWrite(c, ref)
 	ctx := c.Request().Context()
 	q := TxQueries(c)
-	n, err := q.DeleteBundleFile(ctx, deskdb.DeleteBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel})
+	n, err := q.DeleteBundleFile(ctx, supervisordb.DeleteBundleFileParams{BundleID: id, Scope: scope, SubKey: sub, Path: rel})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -384,7 +384,7 @@ func (r *supervisorRouter) updStartUpload(c echo.Context) error {
 		panic(web.Err(409, "%s는 잠겨 있어 파일을 고칠 수 없습니다", ref))
 	}
 	if !body.Overwrite {
-		if _, err := TxQueries(c).GetBundleFile(c.Request().Context(), deskdb.GetBundleFileParams{BundleID: b.ID, Scope: scope, SubKey: sub, Path: rel}); err == nil {
+		if _, err := TxQueries(c).GetBundleFile(c.Request().Context(), supervisordb.GetBundleFileParams{BundleID: b.ID, Scope: scope, SubKey: sub, Path: rel}); err == nil {
 			return c.JSON(409, map[string]any{"error": fmt.Sprintf("%s 파일이 이미 있습니다", rel), "exists": true})
 		}
 	}
@@ -490,7 +490,7 @@ func (r *supervisorRouter) updFinishUpload(c echo.Context, id string, up *updUpl
 	}
 	q := TxQueries(c)
 	ctx := c.Request().Context()
-	f, err := q.UpsertBundleFile(ctx, deskdb.UpsertBundleFileParams{BundleID: bid, Scope: up.scope, SubKey: up.sub, Path: up.path, Size: size, Sha: sha, UpdatedBy: pgtype.Int8{Int64: up.userID, Valid: true}, Mode: updstore.DefaultMode(up.path)})
+	f, err := q.UpsertBundleFile(ctx, supervisordb.UpsertBundleFileParams{BundleID: bid, Scope: up.scope, SubKey: up.sub, Path: up.path, Size: size, Sha: sha, UpdatedBy: pgtype.Int8{Int64: up.userID, Valid: true}, Mode: updstore.DefaultMode(up.path)})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

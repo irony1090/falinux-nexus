@@ -1,7 +1,7 @@
 package router
 
 import (
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -34,24 +34,24 @@ func (r *supervisorRouter) listNodeRuns(c echo.Context) error {
 	folderID := paramID(c)
 	parent := pgtype.Int8{} // id 0 = 루트 목록
 	if folderID != 0 {
-		requireNodePerm(c, sess.Data.ID, folderID, deskdb.PermView)
+		requireNodePerm(c, sess.Data.ID, folderID, supervisordb.PermView)
 		parent = pgtype.Int8{Int64: folderID, Valid: true}
 	}
 	q, ctx := TxQueries(c), c.Request().Context()
 
-	var rows []deskdb.ListVisibleRunsInFolderRow
+	var rows []supervisordb.ListVisibleRunsInFolderRow
 	var err error
 	if c.QueryParam("deep") == "1" {
-		sub, err := q.ListVisibleRunsInSubtree(ctx, deskdb.ListVisibleRunsInSubtreeParams{UserID: sess.Data.ID, FolderID: parent})
+		sub, err := q.ListVisibleRunsInSubtree(ctx, supervisordb.ListVisibleRunsInSubtreeParams{UserID: sess.Data.ID, FolderID: parent})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
-		rows = make([]deskdb.ListVisibleRunsInFolderRow, len(sub))
+		rows = make([]supervisordb.ListVisibleRunsInFolderRow, len(sub))
 		for i, row := range sub {
-			rows[i] = deskdb.ListVisibleRunsInFolderRow(row)
+			rows[i] = supervisordb.ListVisibleRunsInFolderRow(row)
 		}
 	} else {
-		rows, err = q.ListVisibleRunsInFolder(ctx, deskdb.ListVisibleRunsInFolderParams{UserID: sess.Data.ID, FolderID: parent})
+		rows, err = q.ListVisibleRunsInFolder(ctx, supervisordb.ListVisibleRunsInFolderParams{UserID: sess.Data.ID, FolderID: parent})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
@@ -65,20 +65,20 @@ func (r *supervisorRouter) listDeviceRuns(c echo.Context) error {
 	sess := r.requireVisitor(c)
 	mainKey := pathParam(c, "mainKey")
 	folderID := queryFolderID(c)
-	requireDeviceAccess(c, sess.Data.ID, folderID, mainKey, "").require(deskdb.PermView) // 그 장비의 카드가 하나라도 내게 보이면(목록은 볼 수 있는 process만)
+	requireDeviceAccess(c, sess.Data.ID, folderID, mainKey, "").require(supervisordb.PermView) // 그 장비의 카드가 하나라도 내게 보이면(목록은 볼 수 있는 process만)
 
-	sub, err := TxQueries(c).ListVisibleRunsOnDevice(c.Request().Context(), deskdb.ListVisibleRunsOnDeviceParams{UserID: sess.Data.ID, MainKey: mainKey})
+	sub, err := TxQueries(c).ListVisibleRunsOnDevice(c.Request().Context(), supervisordb.ListVisibleRunsOnDeviceParams{UserID: sess.Data.ID, MainKey: mainKey})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	rows := make([]deskdb.ListVisibleRunsInFolderRow, len(sub))
+	rows := make([]supervisordb.ListVisibleRunsInFolderRow, len(sub))
 	for i, row := range sub {
-		rows[i] = deskdb.ListVisibleRunsInFolderRow(row)
+		rows[i] = supervisordb.ListVisibleRunsInFolderRow(row)
 	}
 	return c.JSON(200, toRunResponses(rows, sess.Data.ID))
 }
 
-func toRunResponses(rows []deskdb.ListVisibleRunsInFolderRow, userID int64) []runResponse {
+func toRunResponses(rows []supervisordb.ListVisibleRunsInFolderRow, userID int64) []runResponse {
 	out := make([]runResponse, len(rows))
 	for i, row := range rows {
 		name, cwd := row.Name, ""

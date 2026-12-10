@@ -1,6 +1,6 @@
-// F7 시험: 관리 탁자(/devices·/admin·/updater)·업데이트·계정 창을 실제 desk + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
-// 임시 DB(nexus_f4cards_tmp) + desk(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f6 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f7-admin.mjs   환경변수: ONLY=frame,mine,admin,account,settings,updater,phone DESK_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f7/look-*.png) SHOT_DIR=폴더(settings 묶음 스크린샷)
+// F7 시험: 관리 탁자(/devices·/admin·/updater)·업데이트·계정 창을 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
+// 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f6 시험과 동시에 돌리지 않음.
+// 실행: node scripts/check/f7-admin.mjs   환경변수: ONLY=frame,mine,admin,account,settings,updater,phone SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f7/look-*.png) SHOT_DIR=폴더(settings 묶음 스크린샷)
 // 기준 = vault REF-react-rework-f7.md. 헤드리스로 못 보는 것: 실기기 터치·가상 키보드, 접속한 updater(배포·되돌리기·단계 실행은 확인 창까지만), 실제 메일 발송
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
@@ -44,7 +44,7 @@ hard.unref()
 let leftKids = []
 try {
   const env = (T.env = await startEnv())
-  console.log(`환경: desk pid ${env.deskPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
+  console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (5062) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
 
   const exe = [join(homedir(), '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome'), '/usr/bin/google-chrome'].find(existsSync)
   if (!exe) throw new Error('chrome 실행 파일을 찾지 못함')
@@ -91,8 +91,8 @@ try {
   info(`거른 콘솔 오류 ${ERR.length - bad.length}건${[...filtered].map(([k, n]) => `\n    ${n}x ${k}`).join('')}`)
   const five = [...FIVE.map((e) => `[${e.group}] ${e.text}`), ...env.serverErrors]
   check('서버 5xx 없음', five.length === 0, five.slice(0, 5).join(' | '))
-  const logp = env.deskLogProblems()
-  check('desk 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
+  const logp = env.supervisorLogProblems()
+  check('supervisor 로그에 패닉·5xx 흔적 없음', logp.length === 0, logp.join(' | ').slice(0, 300))
   const dep = env.viteLogText().match(/optimized dependencies changed/g)
   if (dep) info(`vite가 시험 중 의존성을 다시 다듬어 새로고침함 ${dep.length}회(흔들림 원인 후보)`)
 } catch (e) {

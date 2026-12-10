@@ -1,6 +1,6 @@
 // F7 시험 묶음 account: 계정 창(F7-4(계정 창)) — 닉네임·이메일·비밀번호·로그인한 기기·모든 기기 로그아웃. 시험 계정 d로만.
-// 이메일 인증번호는 격리 desk가 메일을 안 보내고 로그에 찍는 것(BREVO_API_KEY 빈 값)을 확인한 뒤에만 누름
-import { APPDLG, LIST, PW, account, allowStatus, answer, apiLoginStatus, card, check, deskLog, dialogText, expect, go, info, look, loginState, open, pathOf, setFocus, settle, skip, sleep, step, textOf, waitFor } from './f7-lib.mjs'
+// 이메일 인증번호는 격리 supervisor가 메일을 안 보내고 로그에 찍는 것(BREVO_API_KEY 빈 값)을 확인한 뒤에만 누름
+import { APPDLG, LIST, PW, account, allowStatus, answer, apiLoginStatus, card, check, supervisorLog, dialogText, expect, go, info, look, loginState, open, pathOf, setFocus, settle, skip, sleep, step, textOf, waitFor } from './f7-lib.mjs'
 
 const UA_A = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'
 const UA_B = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0'
@@ -26,7 +26,7 @@ async function closeAccount(page) {
 }
 // 로그에 찍힌 그 주소의 마지막 인증번호
 function codeFor(to) {
-  const log = deskLog()
+  const log = supervisorLog()
   const at = log.lastIndexOf(`to=${to} `)
   return at < 0 ? null : (/\n\n(\d{6})\n\n/.exec(log.slice(at))?.[1] ?? null)
 }
@@ -116,7 +116,7 @@ export async function gAccount() {
   })
 
   await step('이메일 인증번호(메일 발송 꺼짐 확인 뒤)', async () => {
-    if (!deskLog().includes('[mail] 발송 켜짐=false')) return void skip('이메일 인증번호', 'desk 로그에서 메일 발송 꺼짐을 확인하지 못함')
+    if (!supervisorLog().includes('[mail] 발송 켜짐=false')) return void skip('이메일 인증번호', 'supervisor 로그에서 메일 발송 꺼짐을 확인하지 못함')
     allowStatus(400)
     const mail = () => dlg(A).getByLabel('새 이메일')
     await mail().fill('bad')
@@ -135,13 +135,13 @@ export async function gAccount() {
     await btn(A, 'mail-send').click()
     await otp.waitFor()
     const code = (await waitFor(() => codeFor(MAIL))) || ''
-    check('인증번호가 desk 로그에 찍힘(실제 발송 없음)', /^\d{6}$/.test(code))
+    check('인증번호가 supervisor 로그에 찍힘(실제 발송 없음)', /^\d{6}$/.test(code))
     const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0')
     await otp.fill(wrong)
     await expect('틀린 번호 -> 오류 글', () => textOf(dlg(A).locator('[role="alert"]')), (v) => v.length > 0)
     await otp.fill(code)
     await expect('맞는 번호 -> 바뀜 · 번호 줄 사라짐', async () => ({ t: await txt(A), n: await otp.count() }), (v) => v.t.includes('이메일을 바꿨습니다') && v.n === 0 && v.t.includes(MAIL) && v.t.includes('인증됨'))
-    info('이메일 인증번호는 격리 desk의 로그 모드에서 보냄(실제 메일 없음)')
+    info('이메일 인증번호는 격리 supervisor의 로그 모드에서 보냄(실제 메일 없음)')
   })
 
   await step('창 닫기(Esc·버튼) · 다시 열기', async () => {

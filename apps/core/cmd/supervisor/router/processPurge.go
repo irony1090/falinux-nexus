@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
+	supervisordb "nexus/internal/supervisor/db/gen"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -20,7 +20,7 @@ const (
 )
 
 func (r *supervisorRouter) runPurge() {
-	bare, carded, every := envDuration("DESK_PURGE_BARE_AGE", purgeBareAge), envDuration("DESK_PURGE_CARD_AGE", purgeCardAge), envDuration("DESK_PURGE_EVERY", purgeEvery)
+	bare, carded, every := envDuration("SUPERVISOR_PURGE_BARE_AGE", purgeBareAge), envDuration("SUPERVISOR_PURGE_CARD_AGE", purgeCardAge), envDuration("SUPERVISOR_PURGE_EVERY", purgeEvery)
 	for {
 		now := time.Now()
 		if err := r.purgeProcesses(now.Add(-bare), now.Add(-carded)); err != nil {
@@ -37,8 +37,8 @@ func (r *supervisorRouter) purgeProcesses(bareBefore, cardedBefore time.Time) er
 	gone := map[string][]int64{}  // 탁자 hash -> 사라진 카드
 	zones := map[string][]int64{} // 탁자 hash -> 그 카드들이 있던 구역(방문자에게 신호)
 	n := 0
-	err := inTx(ctx, func(q *deskdb.Queries) error {
-		rows, err := q.ListExpiredProcesses(ctx, deskdb.ListExpiredProcessesParams{
+	err := inTx(ctx, func(q *supervisordb.Queries) error {
+		rows, err := q.ListExpiredProcesses(ctx, supervisordb.ListExpiredProcessesParams{
 			BareBefore:   pgtype.Timestamptz{Time: bareBefore, Valid: true},
 			CardedBefore: pgtype.Timestamptz{Time: cardedBefore, Valid: true},
 		})

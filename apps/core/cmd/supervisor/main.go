@@ -19,8 +19,8 @@ import (
 
 	"nexus/cmd/supervisor/constants"
 	"nexus/cmd/supervisor/router"
-	"nexus/internal/desk/db/migrations"
-	"nexus/internal/desk/store"
+	"nexus/internal/supervisor/db/migrations"
+	"nexus/internal/supervisor/store"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/labstack/echo/v4"

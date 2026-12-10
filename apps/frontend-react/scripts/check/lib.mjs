@@ -1,4 +1,4 @@
-// headless 시험 공용: 브라우저 열기·콘솔 오류 모으기·가짜 서버(desk 없이 화면 흐름만 볼 때)
+// headless 시험 공용: 브라우저 열기·콘솔 오류 모으기·가짜 서버(supervisor 없이 화면 흐름만 볼 때)
 import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -33,7 +33,7 @@ export const USER = {
   perms: ['admin'], workerLimit: 0, email: 'desk@example.com', emailVerified: true, signupPending: false,
 }
 
-// desk가 없을 때: 세션 API와 소켓을 가짜로 대신한다. state.authed로 로그인 상태를 바꾼다
+// supervisor가 없을 때: 세션 API와 소켓을 가짜로 대신한다. state.authed로 로그인 상태를 바꾼다
 export async function mockServer(page, state = { authed: true }) {
   const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route('**/api/users/session', (route) => {

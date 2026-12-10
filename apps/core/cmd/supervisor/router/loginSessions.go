@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -109,7 +109,7 @@ func (r *supervisorRouter) sweepLogins() {
 	q := store.GetStorePool().Queries()
 	now := time.Now()
 	if ids := r.logins.takeSeen(); len(ids) > 0 {
-		if err := q.TouchUserSessions(ctx, deskdb.TouchUserSessionsParams{Seen: pgtype.Timestamptz{Time: now, Valid: true}, Ids: ids}); err != nil {
+		if err := q.TouchUserSessions(ctx, supervisordb.TouchUserSessionsParams{Seen: pgtype.Timestamptz{Time: now, Valid: true}, Ids: ids}); err != nil {
 			log.Printf("[login] 활동 기록 실패: %v", err)
 		}
 	}

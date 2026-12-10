@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/store"
-	"nexus/internal/desk/updstore"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/store"
+	"nexus/internal/supervisor/updstore"
 	"nexus/internal/transport"
 	"nexus/internal/updproto"
 	"nexus/internal/web"
@@ -83,7 +83,7 @@ func runnable(steps []updstore.Step) []updstore.Step {
 }
 
 // buildSteps: 빌드의 steps.json(오류가 있으면 422)
-func (r *supervisorRouter) buildSteps(c echo.Context, ref updstore.Ref, b deskdb.GetBundleRow) updstore.Steps {
+func (r *supervisorRouter) buildSteps(c echo.Context, ref updstore.Ref, b supervisordb.GetBundleRow) updstore.Steps {
 	meta := requireBundleFile(c, b.ID, updstore.ScopeMain, "", updstore.StepsFile)
 	src, err := r.readStoreFile(ref, meta)
 	if err != nil {
@@ -97,7 +97,7 @@ func (r *supervisorRouter) buildSteps(c echo.Context, ref updstore.Ref, b deskdb
 }
 
 // replaceFor: 메시지에 넣을 replace — 빌드 메인키 파일이 있는 폴더만, 부모가 있으면 자식 뺌(결정-11(적용 범위)·확인-3(사라진 폴더))
-func replaceFor(st updstore.Steps, b deskdb.GetBundleRow, files []mergedFile) []string {
+func replaceFor(st updstore.Steps, b supervisordb.GetBundleRow, files []mergedFile) []string {
 	var mains []string
 	for _, f := range files {
 		if f.bundleID == b.ID && f.scope == updstore.ScopeMain {
@@ -116,12 +116,12 @@ func stageSha(files []mergedFile) string {
 }
 
 // waitRuns: 목록 단계마다 기록(wait)을 만들고 updater에 보낼 순서를 돌려준다
-func (r *supervisorRouter) waitRuns(ctx context.Context, dep deskdb.UpdateDeployment, list string, steps []updstore.Step, by int64) ([]updproto.DeployStep, error) {
+func (r *supervisorRouter) waitRuns(ctx context.Context, dep supervisordb.UpdateDeployment, list string, steps []updstore.Step, by int64) ([]updproto.DeployStep, error) {
 	q := store.GetStorePool().Queries()
 	out := make([]updproto.DeployStep, 0, len(steps))
 	for _, s := range steps {
 		ps := protoStep(s)
-		row, err := q.CreateWaitStepRun(ctx, deskdb.CreateWaitStepRunParams{
+		row, err := q.CreateWaitStepRun(ctx, supervisordb.CreateWaitStepRunParams{
 			DeploymentID: pgtype.Int8{Int64: dep.ID, Valid: true}, BundleID: dep.BundleID, MainKey: dep.MainKey, SubKey: dep.SubKey,
 			Version: dep.Version, List: list, StepID: s.ID, StepKind: ps.Kind, StartedBy: pgtype.Int8{Int64: by, Valid: true},
 		})
@@ -142,9 +142,9 @@ func (r *supervisorRouter) abortDeploy(l *updLink, id int64, list, msg string) {
 	defer cancel()
 	q := store.GetStorePool().Queries()
 	if list == updproto.ListDeploy {
-		_, _ = q.FinishDeployment(ctx, deskdb.FinishDeploymentParams{ID: id, Result: updproto.ResultFail, Msg: msg})
+		_, _ = q.FinishDeployment(ctx, supervisordb.FinishDeploymentParams{ID: id, Result: updproto.ResultFail, Msg: msg})
 	} else {
-		_, _ = q.SetRollbackResult(ctx, deskdb.SetRollbackResultParams{ID: id, RollbackResult: updproto.ResultFail, Msg: msg})
+		_, _ = q.SetRollbackResult(ctx, supervisordb.SetRollbackResultParams{ID: id, RollbackResult: updproto.ResultFail, Msg: msg})
 	}
 	_ = q.SkipWaitRunsOf(ctx, []int64{id})
 	l.deploying.CompareAndSwap(id, 0)
@@ -192,7 +192,7 @@ func (r *supervisorRouter) updDeploy(c echo.Context) error {
 	ctx := c.Request().Context()
 	for _, sub := range body.SubKeys {
 		updName(sub, "서브키")
-		if _, err := TxQueries(c).GetUpdater(ctx, deskdb.GetUpdaterParams{MainKey: ref.Owner, SubKey: sub}); err != nil {
+		if _, err := TxQueries(c).GetUpdater(ctx, supervisordb.GetUpdaterParams{MainKey: ref.Owner, SubKey: sub}); err != nil {
 			panic(web.Err(404, "인스턴스 %s#%s가 없습니다", ref.Owner, sub))
 		}
 		plans = append(plans, plan{sub: sub, files: mergedFiles(c, b, sub)})
@@ -211,7 +211,7 @@ func (r *supervisorRouter) updDeploy(c echo.Context) error {
 	return c.JSON(200, map[string]any{"items": out})
 }
 
-func (r *supervisorRouter) startDeploy(ctx context.Context, me int64, b deskdb.GetBundleRow, st updstore.Steps, sub string, files []mergedFile, cols, rows uint16) (int64, error) {
+func (r *supervisorRouter) startDeploy(ctx context.Context, me int64, b supervisordb.GetBundleRow, st updstore.Steps, sub string, files []mergedFile, cols, rows uint16) (int64, error) {
 	l := r.updLinks.get(b.Owner, sub)
 	if l == nil {
 		return 0, errors.New("updater가 접속해 있지 않습니다")
@@ -220,7 +220,7 @@ func (r *supervisorRouter) startDeploy(ctx context.Context, me int64, b deskdb.G
 		return 0, errors.New("다른 단계·배포가 실행 중입니다")
 	}
 	q := store.GetStorePool().Queries()
-	dep, err := q.CreateDeployment(ctx, deskdb.CreateDeploymentParams{
+	dep, err := q.CreateDeployment(ctx, supervisordb.CreateDeploymentParams{
 		BundleID: pgtype.Int8{Int64: b.ID, Valid: true}, MainKey: b.Owner, SubKey: sub, Version: b.Version, Sha: b.Sha,
 		AutoRollback: st.AutoRollback, StartedBy: pgtype.Int8{Int64: me, Valid: true}, SigBundle: b.ID,
 	})
@@ -229,7 +229,7 @@ func (r *supervisorRouter) startDeploy(ctx context.Context, me int64, b deskdb.G
 	}
 	// 바쁨 판정과 표시 사이에 개별 실행이 끼면 배포를 접는다
 	if !l.deploying.CompareAndSwap(0, dep.ID) {
-		_, _ = q.FinishDeployment(ctx, deskdb.FinishDeploymentParams{ID: dep.ID, Result: updproto.ResultCancel, Msg: "다른 배포가 먼저 시작됨"})
+		_, _ = q.FinishDeployment(ctx, supervisordb.FinishDeploymentParams{ID: dep.ID, Result: updproto.ResultCancel, Msg: "다른 배포가 먼저 시작됨"})
 		return dep.ID, errors.New("다른 배포가 먼저 시작됐습니다")
 	}
 	if l.running.Load() != 0 {
@@ -254,7 +254,7 @@ func (r *supervisorRouter) startDeploy(ctx context.Context, me int64, b deskdb.G
 	return dep.ID, nil
 }
 
-func requireDeployment(c echo.Context) deskdb.GetDeploymentRow {
+func requireDeployment(c echo.Context) supervisordb.GetDeploymentRow {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		panic(web.Err(400, "잘못된 배포 id입니다"))
@@ -270,24 +270,24 @@ func requireDeployment(c echo.Context) deskdb.GetDeploymentRow {
 }
 
 // depBuild: 배포한 빌드가 아직 있는가(같은 이름으로 다시 만든 빌드는 다른 것)
-func depBuild(c echo.Context, d deskdb.GetDeploymentRow) (deskdb.GetBundleRow, bool) {
+func depBuild(c echo.Context, d supervisordb.GetDeploymentRow) (supervisordb.GetBundleRow, bool) {
 	if !d.BundleID.Valid {
-		return deskdb.GetBundleRow{}, false
+		return supervisordb.GetBundleRow{}, false
 	}
-	b, err := TxQueries(c).GetBundle(c.Request().Context(), deskdb.GetBundleParams{Kind: updstore.KindBuild, Owner: d.MainKey, Version: d.Version})
+	b, err := TxQueries(c).GetBundle(c.Request().Context(), supervisordb.GetBundleParams{Kind: updstore.KindBuild, Owner: d.MainKey, Version: d.Version})
 	if err != nil || b.ID != d.BundleID.Int64 {
-		return deskdb.GetBundleRow{}, false
+		return supervisordb.GetBundleRow{}, false
 	}
 	return b, true
 }
 
 // rollbackBlock: 되돌리기를 막는 이유(빈 값 = 가능). 안 A(최신만 되돌리기) — restore는 디스크가 "그 배포 직후"라고 가정하므로
 // 나중 배포가 남아 있거나 이미 되돌린 배포를 되돌리면 백업이 가리키는 파일이 없어진다(11-04 흰 화면, REF-update-rules.md "되돌리기")
-func rollbackBlock(c echo.Context, d deskdb.GetDeploymentRow) string {
+func rollbackBlock(c echo.Context, d supervisordb.GetDeploymentRow) string {
 	if d.RollbackResult == "ok" {
 		return "이미 되돌린 배포입니다. 이 버전으로 가려면 빌드를 다시 배포하세요"
 	}
-	latest, err := TxQueries(c).LatestLiveDeploymentID(c.Request().Context(), deskdb.LatestLiveDeploymentIDParams{MainKey: d.MainKey, SubKey: d.SubKey})
+	latest, err := TxQueries(c).LatestLiveDeploymentID(c.Request().Context(), supervisordb.LatestLiveDeploymentIDParams{MainKey: d.MainKey, SubKey: d.SubKey})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -330,12 +330,12 @@ func (r *supervisorRouter) updRollback(c echo.Context) error {
 	}
 	ctx := c.Request().Context()
 	q := store.GetStorePool().Queries()
-	_ = q.DeleteWaitRuns(ctx, deskdb.DeleteWaitRunsParams{DeploymentID: pgtype.Int8{Int64: d.ID, Valid: true}, List: updproto.ListRollback})
-	if _, err := q.SetRollbackResult(ctx, deskdb.SetRollbackResultParams{ID: d.ID, RollbackResult: "running"}); err != nil {
+	_ = q.DeleteWaitRuns(ctx, supervisordb.DeleteWaitRunsParams{DeploymentID: pgtype.Int8{Int64: d.ID, Valid: true}, List: updproto.ListRollback})
+	if _, err := q.SetRollbackResult(ctx, supervisordb.SetRollbackResultParams{ID: d.ID, RollbackResult: "running"}); err != nil {
 		l.deploying.CompareAndSwap(d.ID, 0)
 		panic(web.Err(500, "%v", err))
 	}
-	dep := deskdb.UpdateDeployment{ID: d.ID, BundleID: d.BundleID, MainKey: d.MainKey, SubKey: d.SubKey, Version: d.Version}
+	dep := supervisordb.UpdateDeployment{ID: d.ID, BundleID: d.BundleID, MainKey: d.MainKey, SubKey: d.SubKey, Version: d.Version}
 	run, err := r.waitRuns(ctx, dep, updproto.ListRollback, steps, me)
 	if err != nil {
 		r.abortDeploy(l, d.ID, updproto.ListRollback, "단계 기록을 만들지 못함: "+err.Error())
@@ -427,7 +427,7 @@ func (r *supervisorRouter) updGetDeployment(c echo.Context) error {
 	if b, ok := depBuild(c, d); ok {
 		out.Build, out.BuildSha, out.BuildLocked, out.Lockable = true, b.Sha, b.Locked, b.Lockable
 		if r.upd.Enabled() {
-			if meta, err := q.GetBundleFile(ctx, deskdb.GetBundleFileParams{BundleID: b.ID, Scope: updstore.ScopeMain, SubKey: "", Path: updstore.StepsFile}); err == nil {
+			if meta, err := q.GetBundleFile(ctx, supervisordb.GetBundleFileParams{BundleID: b.ID, Scope: updstore.ScopeMain, SubKey: "", Path: updstore.StepsFile}); err == nil {
 				if src, err := r.readStoreFile(updstore.Ref{Kind: updstore.KindBuild, Owner: d.MainKey, Version: d.Version}, meta); err == nil {
 					if st, issues := updstore.Check(src); !hasError(issues) {
 						out.Deploy, out.Rollback = stepDefs(st.Deploy), stepDefs(st.Rollback)
@@ -446,7 +446,7 @@ func (r *supervisorRouter) updGetDeployment(c echo.Context) error {
 	for _, row := range runs {
 		out.Runs = append(out.Runs, runItemOf(row))
 	}
-	recent, err := q.ListStepRuns(ctx, deskdb.ListStepRunsParams{MainKey: d.MainKey, SubKey: d.SubKey, Limit: 50})
+	recent, err := q.ListStepRuns(ctx, supervisordb.ListStepRunsParams{MainKey: d.MainKey, SubKey: d.SubKey, Limit: 50})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -467,7 +467,7 @@ func (r *supervisorRouter) updLockBuild(c echo.Context) error {
 	}
 	ctx := c.Request().Context()
 	q := TxQueries(c)
-	b, err := q.GetBundleForUpdate(ctx, deskdb.GetBundleForUpdateParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
+	b, err := q.GetBundleForUpdate(ctx, supervisordb.GetBundleForUpdateParams{Kind: ref.Kind, Owner: ref.Owner, Version: ref.Version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(404, "%s가 없습니다", ref))
 	}
@@ -484,7 +484,7 @@ func (r *supervisorRouter) updLockBuild(c echo.Context) error {
 	if !ok {
 		panic(web.Err(409, "지금 내용(sha)으로 끝까지 성공한 배포가 없어 잠글 수 없습니다"))
 	}
-	if err := q.LockBuildWithUses(ctx, deskdb.LockBuildWithUsesParams{BuildID: b.ID, LockedBy: me}); err != nil {
+	if err := q.LockBuildWithUses(ctx, supervisordb.LockBuildWithUsesParams{BuildID: b.ID, LockedBy: me}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	AfterCommit(c, func() { r.publishUpd(ref.Owner, 0) })
@@ -506,7 +506,7 @@ func (r *supervisorRouter) updStepStart(l *updLink, s updproto.StepStart) {
 		return
 	}
 	if row.List == updproto.ListRollback { // 자동 되돌리기가 시작됨
-		_, _ = q.SetRollbackResult(ctx, deskdb.SetRollbackResultParams{ID: s.DeployID, RollbackResult: "running"})
+		_, _ = q.SetRollbackResult(ctx, supervisordb.SetRollbackResultParams{ID: s.DeployID, RollbackResult: "running"})
 	}
 	u := r.updRuns.open(s.RunID, l.main, l.sub, r.updRuns.isInteractive(s.RunID))
 	r.updRuns.emit(u, []byte(fmt.Sprintf("[%s %s / %s · 배포 %d · %s]\r\n", row.List, row.StepID, row.Version, s.DeployID, time.Now().Format("2006-01-02 15:04:05"))))
@@ -526,19 +526,19 @@ func (r *supervisorRouter) updDeployEnd(l *updLink, e updproto.DeployEnd) {
 	}
 	id := pgtype.Int8{Int64: d.ID, Valid: true}
 	if e.List == updproto.ListDeploy {
-		_, _ = q.FinishDeployment(ctx, deskdb.FinishDeploymentParams{ID: d.ID, Result: e.Result, Msg: e.Msg})
-		_ = q.SkipWaitRuns(ctx, deskdb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListDeploy})
+		_, _ = q.FinishDeployment(ctx, supervisordb.FinishDeploymentParams{ID: d.ID, Result: e.Result, Msg: e.Msg})
+		_ = q.SkipWaitRuns(ctx, supervisordb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListDeploy})
 		if e.Rollback != "" {
-			_, _ = q.SetRollbackResult(ctx, deskdb.SetRollbackResultParams{ID: d.ID, RollbackResult: e.Rollback})
-			_ = q.SkipWaitRuns(ctx, deskdb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListRollback})
+			_, _ = q.SetRollbackResult(ctx, supervisordb.SetRollbackResultParams{ID: d.ID, RollbackResult: e.Rollback})
+			_ = q.SkipWaitRuns(ctx, supervisordb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListRollback})
 		} else {
-			_ = q.DeleteWaitRuns(ctx, deskdb.DeleteWaitRunsParams{DeploymentID: id, List: updproto.ListRollback}) // 자동 되돌리기를 안 함
+			_ = q.DeleteWaitRuns(ctx, supervisordb.DeleteWaitRunsParams{DeploymentID: id, List: updproto.ListRollback}) // 자동 되돌리기를 안 함
 		}
 	} else {
-		_, _ = q.SetRollbackResult(ctx, deskdb.SetRollbackResultParams{ID: d.ID, RollbackResult: e.Result, Msg: e.Msg})
-		_ = q.SkipWaitRuns(ctx, deskdb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListRollback})
+		_, _ = q.SetRollbackResult(ctx, supervisordb.SetRollbackResultParams{ID: d.ID, RollbackResult: e.Result, Msg: e.Msg})
+		_ = q.SkipWaitRuns(ctx, supervisordb.SkipWaitRunsParams{DeploymentID: id, List: updproto.ListRollback})
 	}
-	_ = q.UpdateUpdaterInstalled(ctx, deskdb.UpdateUpdaterInstalledParams{MainKey: l.main, SubKey: l.sub, InstalledVersion: e.Installed})
+	_ = q.UpdateUpdaterInstalled(ctx, supervisordb.UpdateUpdaterInstalledParams{MainKey: l.main, SubKey: l.sub, InstalledVersion: e.Installed})
 	l.deploying.CompareAndSwap(e.DeployID, 0)
 	r.publishUpd(l.main, 0)
 }

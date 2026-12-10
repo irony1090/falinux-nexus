@@ -26,7 +26,7 @@ import (
 //go:embed env
 var envContent string
 
-// 빌드본은 실행 파일 옆 env를 읽는다(-env로 바꿈). 개발은 -env dev.env 필수
+// 빌드본은 실행 파일 옆 env를 읽는다(-env로 바꿈). 개발은 -env local.env 필수
 var envFile = flag.String("env", "", "env 파일 (개발 = 필수·상대 경로는 소스 폴더 / 빌드본 = 기본 env·상대 경로는 실행 파일 폴더)")
 
 func init() {
@@ -148,7 +148,7 @@ func initEnv() {
 	if constants.IsDev() {
 		// 개발은 -env 필수: 빼먹으면 embed(배포 값)로 떠서 빌드본 supervisor(8013)에 같은 메인키로 붙는다
 		if envPath == "" {
-			panic("개발 실행은 -env 필수 (예: go run ./cmd/worker -env dev.env)")
+			panic("개발 실행은 -env 필수 (예: go run ./cmd/worker -env local.env)")
 		}
 	} else if envPath == "" {
 		envPath = "env"

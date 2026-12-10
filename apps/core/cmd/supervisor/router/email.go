@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"nexus/cmd/supervisor/constants"
-	deskdb "nexus/internal/desk/db/gen"
-	"nexus/internal/desk/mail"
-	"nexus/internal/desk/store"
+	supervisordb "nexus/internal/supervisor/db/gen"
+	"nexus/internal/supervisor/mail"
+	"nexus/internal/supervisor/store"
 	"nexus/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -82,7 +82,7 @@ func requireEmail(s string) string {
 
 // emailTaken: 다른 계정(인증됐거나 새 가입 대기)이 쓰는 주소. exceptID = 자기 계정(없으면 0)
 func emailTaken(c echo.Context, s string, exceptID int64) bool {
-	taken, err := TxQueries(c).EmailTaken(c.Request().Context(), deskdb.EmailTakenParams{Email: s, ExceptID: exceptID})
+	taken, err := TxQueries(c).EmailTaken(c.Request().Context(), supervisordb.EmailTakenParams{Email: s, ExceptID: exceptID})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -113,13 +113,13 @@ func newCode() string {
 }
 
 // issueCode: 새 번호(메일에만 들어감). 같은 종류의 옛 번호는 덮는다 — 마지막에 보낸 번호만 유효
-func issueCode(c echo.Context, u deskdb.User, kind, email string) string {
+func issueCode(c echo.Context, u supervisordb.User, kind, email string) string {
 	expires := time.Now().Add(codeTTL)
 	if u.SignupExpiresAt.Valid && u.SignupExpiresAt.Time.Before(expires) {
 		expires = u.SignupExpiresAt.Time
 	}
 	code := newCode()
-	if err := TxQueries(c).PutEmailToken(c.Request().Context(), deskdb.PutEmailTokenParams{
+	if err := TxQueries(c).PutEmailToken(c.Request().Context(), supervisordb.PutEmailTokenParams{
 		UserID: u.ID, Kind: kind, CodeHash: codeHash(u.ID, kind, email, code), Email: email,
 		ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
 	}); err != nil {
@@ -158,7 +158,7 @@ func (f *codeFail) err() web.ClientError {
 //   - 요청 트랜잭션에서 세면 틀림(400 = panic)이 롤백해 횟수가 안 남는다
 //   - 닫지 않고 세면 요청 하나가 DB 연결 2개를 잡아 동시 요청이 서로 기다린다
 //   - 잠금은 늘 회원 행 -> 번호 행(reserveTry와 같게). 번호부터 지우면 뒤의 users UPDATE와 엇갈려 데드락(40P01)
-func takeCode(c echo.Context, userID int64, kind, code string) (deskdb.EmailToken, *codeFail) {
+func takeCode(c echo.Context, userID int64, kind, code string) (supervisordb.EmailToken, *codeFail) {
 	EndTx(c)
 	t, attemptID, used, fail := reserveTry(c.Request().Context(), userID, kind)
 	if fail != nil {
@@ -179,7 +179,7 @@ func takeCode(c echo.Context, userID int64, kind, code string) (deskdb.EmailToke
 	} else if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	n, err := q.TakeEmailToken(ctx, deskdb.TakeEmailTokenParams{UserID: userID, Kind: kind, CodeHash: t.CodeHash})
+	n, err := q.TakeEmailToken(ctx, supervisordb.TakeEmailTokenParams{UserID: userID, Kind: kind, CodeHash: t.CodeHash})
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
@@ -193,7 +193,7 @@ func takeCode(c echo.Context, userID int64, kind, code string) (deskdb.EmailToke
 }
 
 // reserveTry: 시도 하나를 먼저 세고 커밋한다(자기 트랜잭션). used = 이 시도까지 24시간 수
-func reserveTry(ctx context.Context, userID int64, kind string) (t deskdb.EmailToken, attemptID int64, used int, fail *codeFail) {
+func reserveTry(ctx context.Context, userID int64, kind string) (t supervisordb.EmailToken, attemptID int64, used int, fail *codeFail) {
 	tx := store.GetStorePool().Transaction()
 	if err := tx.Begin(ctx); err != nil {
 		panic(web.Err(500, "%v", err))
@@ -215,7 +215,7 @@ func reserveTry(ctx context.Context, userID int64, kind string) (t deskdb.EmailT
 	if n >= dayTries {
 		return t, 0, 0, &codeFail{lock: "day"}
 	}
-	t, err = q.BumpEmailToken(ctx, deskdb.BumpEmailTokenParams{UserID: userID, Kind: kind, MaxTries: codeTries})
+	t, err = q.BumpEmailToken(ctx, supervisordb.BumpEmailTokenParams{UserID: userID, Kind: kind, MaxTries: codeTries})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, 0, 0, &codeFail{lock: "code"}
 	}
@@ -259,7 +259,7 @@ const (
 	placeAccount = "설정의 계정"
 )
 
-func (router *supervisorRouter) sendVerifyMail(c echo.Context, u deskdb.User, email, place string) {
+func (router *supervisorRouter) sendVerifyMail(c echo.Context, u supervisordb.User, email, place string) {
 	code := issueCode(c, u, tokenKindVer, email)
 	line := fmt.Sprintf("%s님, %s 화면에 아래 인증번호 6자리를 입력해 주세요. ", u.Nickname, place)
 	if place == placeAccount {
@@ -351,7 +351,7 @@ func (router *supervisorRouter) sweepSignups() {
 }
 
 // signupPending: 새 가입 인증 대기 중(기한 안). 기한 지난 건 없는 계정처럼 다룬다(sweep 전이라도)
-func signupPending(u deskdb.User) (pending, expired bool) {
+func signupPending(u supervisordb.User) (pending, expired bool) {
 	if !u.SignupExpiresAt.Valid {
 		return false, false
 	}
@@ -380,7 +380,7 @@ type resetRequest struct {
 }
 
 // pendingUser: 아이디·비밀번호가 맞는 인증 전 계정(남의 계정에 번호를 넣거나 반복 발송하지 못하게)
-func pendingUser(c echo.Context, body userSignRequest) deskdb.User {
+func pendingUser(c echo.Context, body userSignRequest) supervisordb.User {
 	if err := c.Validate(&body); err != nil {
 		panic(web.Err(400, "아이디·비밀번호를 입력하세요"))
 	}
@@ -400,9 +400,9 @@ func pendingUser(c echo.Context, body userSignRequest) deskdb.User {
 }
 
 // confirmEmail: 번호가 맞은 주소를 확정(새 가입이면 대기 해제)
-func confirmEmail(c echo.Context, userID int64, email string) deskdb.User {
+func confirmEmail(c echo.Context, userID int64, email string) supervisordb.User {
 	requireFreeEmail(c, email, userID)
-	u, err := TxQueries(c).SetUserEmailVerified(c.Request().Context(), deskdb.SetUserEmailVerifiedParams{ID: userID, Email: email})
+	u, err := TxQueries(c).SetUserEmailVerified(c.Request().Context(), supervisordb.SetUserEmailVerifiedParams{ID: userID, Email: email})
 	if errors.Is(err, pgx.ErrNoRows) {
 		panic(web.Err(400, "존재하지 않는 계정입니다"))
 	}
@@ -481,14 +481,14 @@ func (router *supervisorRouter) verifyChangedEmail(c echo.Context) error {
 // cancelChangeEmail: 계정 탭 번호 줄의 취소 — 보낸 번호도 못 쓰게(시안-4(취소))
 func (router *supervisorRouter) cancelChangeEmail(c echo.Context) error {
 	sess := router.requireSession(c)
-	if err := TxQueries(c).DeleteEmailTokensOfUser(c.Request().Context(), deskdb.DeleteEmailTokensOfUserParams{UserID: sess.Data.ID, Kind: tokenKindVer}); err != nil {
+	if err := TxQueries(c).DeleteEmailTokensOfUser(c.Request().Context(), supervisordb.DeleteEmailTokensOfUserParams{UserID: sess.Data.ID, Kind: tokenKindVer}); err != nil {
 		panic(web.Err(500, "%v", err))
 	}
 	return c.JSON(200, map[string]any{})
 }
 
 // findTarget: 찾기 메일 받을 계정(인증된 주소·정지 아님). 없거나 제한에 걸리면 ok=false — 응답은 호출자가 같게
-func (router *supervisorRouter) findTarget(c echo.Context) (deskdb.User, bool) {
+func (router *supervisorRouter) findTarget(c echo.Context) (supervisordb.User, bool) {
 	router.limitIP(c)
 	var body emailRequest
 	if err := c.Bind(&body); err != nil {

@@ -86,7 +86,7 @@
 |---|---|
 | `00003_card_hides.sql` | 표 `card_hides` |
 | `router/procCard.go`(새) | `resolveExecPlace`(실행 전 탁자 인가·부모 자리 기억) · `placeProcCard`(자기 트랜잭션·요청 컨텍스트 안 씀) · `insertProcCard` · `spotOnBoard`(자리 기준 = `at` / 부모 / 부모가 있던 자리 / 모아 보기 카드) · `execCard`(실패하면 강제 종료) · `adoptOrphanCards` · `cardViews`(`hidden`·`watchers`) · `closeProcCard` · `showCard` · `moveLiveProcCards` · `procCardViewing` · `cardAudience`(S2 = 주인, S4에서 넓힘) |
-| 순수 규칙 `internal/desk/board` | `hide.go`(`AllHidden`·`Watchers`) · 종류 능력 `ShowsFile` · `KindsWhere` |
+| 순수 규칙 `internal/supervisor/board` | `hide.go`(`AllHidden`·`Watchers`) · 종류 능력 `ShowsFile` · `KindsWhere` |
 | 쿼리 | `CreateProcCard`(`ON CONFLICT (process_uid) DO NOTHING`) · `ForceAbandonedKills` · `ListExpiredProcesses`(카드 유무로 기간 둘) · `ListOrphanProcesses` · `LockBoards`(여럿은 늘 id 순서) · `MoveCardToBoard` · `ListViewerCards` · `DeleteOrphanVideoPositions` · 실행 목록 셋에 카드 위치 |
 | 되살린 것 | `killGrace.go`(`forceKills`) · `processPurge.go` · `viewCache.go`(`runViewSweep`) · `nodeRuns.go` · `sizeOwner.go` · `presence.go`. `TODO(S2 ...)` 12곳 = 0 |
 
@@ -94,11 +94,11 @@
 - 실행과 고아 안전망이 겹칠 때: 고아 안전망은 막 실행한 것(15초)을 안 봄 + 카드 넣기는 이미 있으면 그 카드를 돌려줌(겹쳐도 실행이 되돌려지지 않음)
 - `execResult`: 곧바로 끝나 메모리에서 빠진 process는 DB 행으로 응답(옛 코드는 nil 참조)
 - 크기 주인 다시 맞추기(`resyncSizeOwner`)를 부르는 곳: 탭이 보는 탁자 바뀜(그대로) + 고아 안전망 · 치움·다시 보기 · 탁자 지우며 옮김. 실행 직후는 안 부름(옛 것과 같음, 비면 그 탭의 다음 resize가 가져감)
-- 시험에서 줄여 쓰는 env(Go duration): `DESK_ORPHAN_GRACE`(15s) · `DESK_PURGE_BARE_AGE`(24h) · `DESK_PURGE_CARD_AGE`(168h) · `DESK_PURGE_EVERY`(1h). 종료 유예 10초·주기 2초는 상수
+- 시험에서 줄여 쓰는 env(Go duration): `SUPERVISOR_ORPHAN_GRACE`(15s) · `SUPERVISOR_PURGE_BARE_AGE`(24h) · `SUPERVISOR_PURGE_CARD_AGE`(168h) · `SUPERVISOR_PURGE_EVERY`(1h). 종료 유예 10초·주기 2초는 상수
 - 직접 확인(12-01, 개발 worker `desk-dev`): 실행 -> 카드(부모 아래)·실행 중 닫기 400·종료 요청 뒤 닫기 `{id, raised: []}`·13초 뒤 `FAILED` 137 `forced`·끝난 카드 닫기·실행 목록 `cardId`
 
 ## 시험 (12-01, S2-4(시험 스크립트) = herdr 칸 `desk-s0`, Claude가 다시 돌려 같음)
-- `scripts/check/desk/procs.py`(1,428줄, 약 80초): desk 두 대(5051 + 자동 삭제용 5052, 임시 DB 둘) + 시험용 worker 둘(`procs-chk`·`procs-chk-p`). `ONLY=exec,close,size,runs,board,orphan,kill,race,purge` · `RACE_ROUNDS`
+- `scripts/check/supervisor/procs.py`(1,428줄, 약 80초): desk 두 대(5051 + 자동 삭제용 5052, 임시 DB 둘) + 시험용 worker 둘(`procs-chk`·`procs-chk-p`). `ONLY=exec,close,size,runs,board,orphan,kill,race,purge` · `RACE_ROUNDS`
 - 결과 = **180항목 · 통과 176 · 실패 0 · 건너뜀 4**. 찾은 문제 없음. `cards.py`도 그대로(450 · 447 · 3)
 - 시험이 잡는지: 탁자 행 잠금을 뺀 빌드 -> "동시에 실행 8번" 실패(자리·`z` 겹침) / 고아 유예 0초 -> "고아 안전망 대 실행" 실패(카드가 기본 탁자로 샘)
 - 건너뜀 4: 카드 넣기 실패 시 강제 종료(DB 오류를 못 만듦) · 다른 사람이 치움과 `watchers` > 0 · 다른 사람이 보는 중의 강제 종료 ①(둘 다 S3 뒤 방문자가 생겨야) · 보기 사본 정리(주기를 못 줄임). 대신 `card_hides`에 직접 넣어 읽기·다시 보기·크기 주인·강제 종료 ① 확인
@@ -110,4 +110,4 @@
 | S2-1(표·쿼리) | `00003_card_hides.sql` · 카드/치움/판정 쿼리 · 강제 종료 ① 쿼리 · 자동 삭제 쿼리 | 상 | Fable (직접) |
 | S2-2(실행 -> 카드) | 실행 API 셋 + 보상 + 고아 안전망 + 탁자 지우기 | 최상(순서 의존) | Fable (직접) |
 | S2-3(닫기·종료·정리) | 각자 닫음·다시 보기·모두에게서 치우기 · 주기 검사 둘 · 실행 목록·크기 주인·보는 중 | 최상(종료 판정 재발 방지) | Fable (직접) |
-| S2-4(시험 스크립트) | `scripts/check/desk/procs.py`(임시 DB + 5051 + **worker도 따로 띄움**): 실행 -> 카드, 닫기 표, 강제 종료 ①(`trap '' TERM` 스크립트), 자동 삭제(시간 값을 env로 줄여), 고아 안전망, 동시(실행 대 부모 닫기, 닫기 대 다시 보기) | 중(양 많음) | Sonnet xhigh (herdr 칸) |
+| S2-4(시험 스크립트) | `scripts/check/supervisor/procs.py`(임시 DB + 5051 + **worker도 따로 띄움**): 실행 -> 카드, 닫기 표, 강제 종료 ①(`trap '' TERM` 스크립트), 자동 삭제(시간 값을 env로 줄여), 고아 안전망, 동시(실행 대 부모 닫기, 닫기 대 다시 보기) | 중(양 많음) | Sonnet xhigh (herdr 칸) |

@@ -3,9 +3,9 @@ package router
 import (
 	"log"
 
-	deskdb "nexus/internal/desk/db/gen"
 	"nexus/internal/execute"
 	"nexus/internal/protocol"
+	supervisordb "nexus/internal/supervisor/db/gen"
 	"nexus/internal/transport"
 )
 
@@ -26,7 +26,7 @@ func (r *supervisorRouter) input(userID int64, body protocol.DataEvent) {
 	if !ok || entry.Inter == nil || entry.Record == nil {
 		return // 종료됨 / worker 끊김(Detach로 memory에서 빠짐)
 	}
-	if r.processPerm(body.UID, userID) < deskdb.PermOperate { // SB2(입력 권한 확인 방식): 소유자면 메모리, 아니면 입력마다 DB
+	if r.processPerm(body.UID, userID) < supervisordb.PermOperate { // SB2(입력 권한 확인 방식): 소유자면 메모리, 아니면 입력마다 DB
 		log.Printf("[process] 조작 권한 없는 입력 버림 uid=%s user=%d", body.UID, userID)
 		return
 	}
