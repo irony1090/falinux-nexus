@@ -16,6 +16,7 @@
 | `history/current-archive-10.md` | CURRENT 보관 10(12-03~) | 12-03 /vault: S4 끝 "하던 일" 블록·떠 있는 것(띄우는 명령)·다음 할 것(미커밋 목록) 원문 · 12-03 낮 /vault: F3·카드 이름 끝 줄·옛 진행 줄 포인터 · 12-04 낮 /vault: test3 갈아탄 직후 맨 위 세 블록 원문(F7 정한 것·코드 지도 포함). **9k자 — 다음은 `current-archive-11.md`** |
 | `history/current-archive-11.md` | CURRENT 보관 11(12-04 밤~) | 12-04 밤 React 탁자 프론트 마감: "하던 일" 블록(M 단계 표·결정·떠 있는 것·빌드본·herdr 칸·test1 띄우는 명령) · React 파트 진행 블록(S0~F7·M 상태 표) 원문 |
 | `history/current-archive-12.md` | CURRENT 보관 12(12-04 밤 /vault~) | 12-04 밤 /vault: 맨 위 세 블록(추천 순서 ①~③ 진행·닫힌 질문 M-Q·M5-Q·답 받은 것) 원문 · 12-06 밤 작업I 1차 마감 정리: 작업C·D·E·F·G·H 마감 줄 · 12-07 내려보냄(작업I 2차 진행 줄) |
+| `history/current-archive-15.md` | CURRENT 보관 15(12-10 RN 마감) | 12-10 오전 "세션 시작 시" 블록 · 웹 푸시·QM·빌드·WP8·RN 줄 |
 | `history/current-archive-14.md` | CURRENT 보관 14(12-07 밤 공간 정리) | 11-02 "운영 상태" 절 · 12-04 이전 "다음 세션 시작 시" 포인터 · Vue 시절 "유지 사항" · 12-07 "그 전" 절 원문(운영 상태로 다시 씀) |
 | `history/current-archive-13.md` | CURRENT 보관 13(12-07 저녁~) | 12-07 밤 /vault: 웹 푸시로 넘어가기 전 맨 위 블록(마감·배포·작업P) · 12-07 저녁 마감 정리: 작업J·작업O 진행 줄(조율 OQ1~OQ11·시험 경과·찾음-O1), 작업J 조율 표·조사 메모, 작업K·L·M·N 끝낸 것 |
 | `history/current-archive-9.md` | CURRENT 보관 9(12-01 · 12-02) | 11-24 인증번호 파트·내려 둠(DROPPED) 마감 줄 · 11-04 빌드 스크립트 줄 · 11-02 10-30 작업 점검 마감 줄 원문 · 12-02 React 탁자 프론트 블록의 옛 진행 줄(S3-4 시험 고침·12-01 사용자 결정·복사-1 조율·F2 첫 판 실패 경위) |

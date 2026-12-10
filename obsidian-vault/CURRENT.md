@@ -1,22 +1,18 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-10 오전 — test3 푸시 빌드 교체·이름 supervisor로 되돌림 끝)
-1. 없음 — 사용자 지시를 기다린다. 남은 일 = ①(test3 푸시 수신 확인 끝, 12-10 사용자) ② 집 서버 배포 끝(12-10 사용자 배포, curl 확인 · 새 터미널에서 예시 코드로 푸시 송신·수신 사용자 확인 = VAPID·`PUSH_KEY` 프리셋·`NEXUS_PUSH_URL` 동작) ③ GitHub push 끝(12-10) ④ **RN(desk 이름 -> supervisor) 코드 파트** C1~T1(사용자 승인 끝, 착수는 지시 때). ②③은 사용자 요청 때만.
-2. 세션 모델 = Opus로 돌아옴(12-10 사용자 `/model`, 새 세션 기본값도 Opus). WP8 키 보고는 끝남(키 원본을 따로 한 부 보관하라고 권함 — 답 없음, 다시 물을 필요 없음).
+## 세션 시작 시 먼저 할 것 (12-10 낮 — RN dev 머지·INDEX 접기 끝, FL 시작 전)
+1. 없음 — 사용자 지시를 기다린다. 다음 = **FL(던져 맞추기)**: 사용자가 고를 것 = FL-A(감각 시안) 먼저 할지(추천) · FL-1부터 Fable 전환(`/model`). 브랜치 `feat/fling`은 dev에서 딸 것(아직 안 땀)
+2. dev = `e31c0ca`(RN 머지) + vault 커밋, **GitHub push 안 함**(요청 때). 다음 빌드 = RN 포함 → 쿠키 이름 바뀜(전 기기 한 번 로그아웃)·집 서버 env에 `DESK_PURGE_*` 있으면 이름 바꿔야 함
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
-## 하던 일 / 다음 한 걸음 (12-10 새벽)
+## 하던 일 / 다음 한 걸음 (12-10 낮)
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
-| 웹 푸시 WP1~WP7 | 서버·프론트·시험·실기기 확인·W1(차단 안내) | 끝, dev 머지 `413c971` | `REF-web-push.md` · `REF-web-push-api.md` · `history/web-push.md` |
-| 간이 이동 단추 QM | [이동] 길게 누름 + 십자키, QF1·QF2 고침, f14 P 121·T 35, 사용자 test1 "맘에 든다" | 끝, dev 머지 `108c842` | `REF-quick-move.md` · `history/quick-move.md` |
-| 마감·빌드 | dev `108c842` · master `505dd2f` + 태그 `supervisor-261209-push`(**push 안 함**) · env 태그 `SUPERVISOR-PUSH-261209`·`WORKER-PUSH-261209` · `build/261209-push`(+`-win`, 웹 `index-Dubd1gA7.js`) · 묶음 `home-update/261209-push`(176개) · 3벌 정리(`261208-focus` linux는 보관 터미널 `worker -hold` 4개가 써서 남김) | 끝(12-09 밤) | `INDEX-deploy.md` → `REF-build-scripts.md` · `REF-home-deploy-updater.md` |
-| WP8(배포) | 키 끝(12-10 0시): 원본 `~/.config/nexus/vapid-prod.env` · test3 `build/supervisor.env` 3줄(백업 `.bak-261210`) · 묶음에 `vapidenv` 단계(PowerShell 없어 실행 못 해봄, 오류면 WARN 찍고 계속). **① test3 교체 끝(12-10 10:17, 아래 RN 줄 O2와 같이)** — 8013 `index-Dubd1gA7.js`·goose v9·VAPID 읽힘 확인, **폰 푸시 수신 사용자 확인 끝**. **남은 것**: ② 집 서버 배포(사용자) -> 확인(공개 해시 · 직전 `index-v3H109O-.js` = text/html · `/sw.js`·`/manifest.webmanifest` 200 · [받기]가 "쓸 수 없음"이면 `vapidenv` WARN 줄 봄) ③ push(dev·master·태그) · **다음 묶음은 `vapidenv` 단계·`02-vapid-env.ps1`·`vapid.env` 빼고 만듦** | 배포 대기 | `REF-web-push.md` "VAPID 키" · `REF-home-deploy-updater.md` · `REF-test3-service.md` |
-| RN(desk 이름 -> supervisor) — **T1·T2 끝, 커밋·dev 머지 물음(답 대기)** | 사용자 12-10 "desk로 나눌 필요 없음". **운영 끝(10:17)**: O1(옛 supervisor 치우기 — 옛 서비스·`supervisor.env`·`.bak-261123`·끊긴 링크·DB `nexus_build` 삭제) · O2(서비스 `nexus-supervisor`·`build/supervisor.env`·`CURR/supervisor`·DB `nexus_build_supervisor` + `261209-push` 교체) · O3(확인). **코드 파트 남음(브랜치 `feat/rename-supervisor`, 다음 빌드에 넣음)**: C1(서버 뜻 desk만 바꿈 — `internal/supervisor`->`internal/supervisor`·`supervisordb`->`supervisordb`+sqlc·`scripts/check/supervisor/`·시험 `SUPERVISOR_URL`/`SUPERVISOR_BIN`/`SUPERVISOR_PORT`·`SUPERVISOR_PURGE_*`/`SUPERVISOR_ORPHAN_GRACE`·쿠키 `supervisor_sid`->바꿈(사용자 승인, 전 기기 한 번 로그아웃)·개발 DB `nexus_desk`·`cmd/worker/local.env`·`log/supervisor.log`·`build.sh`) · C2(`cmd/deskmove`·`cutover.py`·`scripts/build/deskmove.sh` 지움) · C3(vault 18개, 직접) · T1(시험 Sonnet high). **탁자 화면 뜻 desk(`feature/desk`·`deskMode`·`setDeskMode`·`AdminDesk`)는 그대로**(사용자 확인). 모델 = C1 Sonnet xhigh(herdr 칸) · C3 직접 · T1 Sonnet high(herdr 칸). 주의: 집 서버 DB 이름 `nexus_desk`는 env로 정해짐 — 코드 기본값만 바꾸고 집 env는 안 건드림(바꾸려면 묶음 단계 따로) | 운영 끝, 코드 대기 | `REF-test3-service.md` · `history/test3-service.md` "12-10" |
+| RN·웹 푸시·간이 이동·배포(12-10까지) | 끝 — 원문 `history/current-archive-15.md`, 파트 = `INDEX-desk-1209.md` | 끝(RN = dev `e31c0ca`, push 안 함) | `INDEX-desk-1209.md` |
 | FL(던져 맞추기) | 12-10 사용자 새 요청: 카드를 던져 카메라 끝·공유 구역에 자석 배치. **규칙 확정(FL-Q1~Q14)** → `REF-fling.md` | 규칙 끝 · 남은 것 = FL-Q4(민감도) 처음 값 · 계획 표(칸 구조 확장 = DB·서버·프론트, 최상 = Fable 전환 요청) | `REF-fling.md` · `history/fling.md` |
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
@@ -27,7 +23,7 @@
   - `keyHold.ts` 순서 의존 → `REF-move-mode.md` "순서 의존" · 보드 세 층 will-change = 기기로만 → `REF-rest-flicker.md`
   - 폰 확인 부탁 전 test1(8011)이 새 코드를 내주는지 curl 확인 · 타입 검사는 `npm run typecheck`(`tsc -b`)
 - 감각 숫자(사용자가 바꾸자고 하면): 휠 `gesture.ts` `SLOW_LOG`·`FAST_LOG`·`V_SLOW`·`V_FAST` · `DECIDE_PX`(16) · `AREA_AXIS` 35° · 두 번 누름 `keyHold.ts` `TAP_GAP_MS` 350 · 길게 0.8초 · 간이 이동 `quickPad.ts` `QUICK_HOLD_MS` 400·`QUICK_DRAG_PX` 16
-- 개발 환경(12-09 밤): 8022(VAPID 개발 키로 띄움, 다시 띄울 땐 `( . ~/.config/nexus/vapid-dev.env; ... go run . -env dev.env )`) · 8021 vite(`NEXUS_PUSH_URL`용, 로그 scratchpad `push/vite8021.log`) · 8011 test1 · 개발 worker(12-09 15:44~)
+- 개발 환경(12-10 낮): 8022 = 12-10 10:5x 다시 켬(**VAPID 개발 키 없이** = 개발 푸시 꺼짐, 푸시 확인할 땐 `( . ~/.config/nexus/vapid-dev.env; ... go run . -env dev.env )`로 다시) · 개발 worker(`-env local.env`) · 8011 test1(12-10 `--force`로 다시 켬) · 8021 vite는 재부팅 뒤 안 켬
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-09 확인)

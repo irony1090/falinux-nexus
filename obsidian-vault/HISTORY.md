@@ -8,15 +8,11 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- RN(서버 이름 desk -> supervisor, 12-10 `feat/rename-supervisor`): test3 운영 이름·코드·vault 경로 → `history/rename-supervisor.md` ↔ `REF-test3-service.md` · MEMORY "이름 규칙"
 - FL(던져 맞추기, 12-10~ 조율): 카드를 던져 카메라 끝·구역에 자석 배치 → `history/fling.md` ↔ `REF-fling.md`
-- 웹 푸시 알림(12-09~, 브랜치 `feat/web-push`): 송신 키 + 수신 공개키, 서버가 구역 관계 판정 → `history/web-push.md` ↔ `REF-web-push.md`(결정·조사) · `REF-web-push-api.md`(약속·코드 위치)
-- 이동 모드(카메라 모드 + 위치 판 합치기, 12-09 `261209-move`) + 뒤 고침 ZL1a·ZL1b·ZL2·CM4b(12-09 저녁 `261209-label`, 집 서버·test3 배포 끝) → `history/move-mode.md` ↔ `REF-move-mode.md`
-- 간이 이동 단추([이동] 길게 누름 + 십자키, 12-09 밤~ `feat/quick-move`) → `history/quick-move.md` ↔ `REF-quick-move.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
-- 탁자 12-08 마감 뒤 고침: MF1(모드 포커스, 배포됨) · MF2(위치 판 포커스) + 포커스 리팩토링·각도 35°(배포 `261208-focus`) → `history/desk-1208.md` "12-08 저녁" ↔ `REF-desk-1208.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **탁자 12-09 묶음(마감 12-10: 12-08 뒤 고침·이동 모드·간이 이동·웹 푸시·RN, 배포 `261209-push`)** → `INDEX-desk-1209.md` (desk-1208·move-mode·quick-move·web-push·rename-supervisor)
 - 탁자 손질 12-08(마감: 작업Q 위치 판·큰 화면 키보드 기억·작업 7 탁자 이름·지우기·작업 9 휠 가속·작업 10 DECIDE_PX 16) → `INDEX-desk-1208.md` (desk-1208·cam-spots·kb-cam-memo)
 - 탁자 손질 12-06~07(마감: 작업I·작업K·L·M·N·작업J·작업O) → `INDEX-desk-1207.md` (pinch-flicker·desk-1207·kb-cam-memo·cam-spots)
 - 탁자 손질 12-04~06(마감: 보드 제스처 손질·카메라 모드·터미널 글꼴 고정·작업A·작업B·C·D·F·G) → `INDEX-desk-1205.md` (board-gesture-fix·camera-mode·term-font·term-zoom-flicker·root-devices)
