@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FlingMotion } from './fling'
-import { attachGestures, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
+import { attachGestures, sizeAccel, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
 
 // GP1(판정 엔진) 상태 기계 검사. DOM 없이 가짜 요소로: closest는 쉼표 목록 중 `[속성]`·태그 이름 꼴만 본다
 class FakeEl {
@@ -33,6 +33,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   // capture 리스너는 'k:c'로 따로 둔다(휠-C 거품·capture 둘 다 다는 휠)
   const host = { addEventListener: (k: string, f: (e: Ev) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 * q }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100 }
   const log: string[] = [], zooms: number[] = [], ends: { x: number; y: number }[] = [], drops: (FlingMotion | undefined)[] = []
+  const size: { res: 'size' | 'end' | undefined } = { res: 'size' } // TR1: sizeStart가 돌려줄 값
   const h: GestureHandlers = {
     down: (dbl) => log.push(dbl ? 'down2' : 'down'),
     release: () => log.push('release'),
@@ -52,6 +53,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
     resizeStart: (id, c) => log.push(`resizeStart:${id}:${c}`),
     resizeMove: (dx, dy) => log.push(`resizeMove:${dx},${dy}`),
     resizeEnd: () => log.push('resizeEnd'),
+    sizeStart: (id) => (log.push(`sizeStart:${id ?? '-'}`), size.res),
     rectMove: (a, b, pick) => log.push(`${pick ? 'pick' : 'rect'}:${b.x - a.x},${b.y - a.y}`),
     rectEnd: (a, b, cancel, pick) => log.push(`${pick ? 'pick' : 'rect'}End:${b.x - a.x},${b.y - a.y}${cancel ? ':cancel' : ''}`),
   }
@@ -61,7 +63,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   const card = new FakeEl({ 'data-board-item': 'c1' })
   const bg = new FakeEl()
   return {
-    log, card, bg, zooms, ends, drops, fire,
+    log, card, bg, zooms, ends, drops, fire, size,
     down: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerdown', ev(x, y, t, id)),
     move: (x: number, y: number, t: unknown = card, id = 1) => fire('pointermove', ev(x, y, t, id)),
     up: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerup', ev(x, y, t, id)),
@@ -864,5 +866,120 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     g.up(90, 52, g.bg)
     expect(g.log).toContain('rectEnd:40,2')
     expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
+  })
+
+  // TR1(끌기 중 둘째 손가락 = 크기 조절, REF-card-touch.md)
+  describe('TR1 두 손가락 크기 조절', () => {
+    const hold = { canHold: () => true }
+    const drag = () => {
+      const g = setup({ ...hold, carry: (id) => id === 'c1' })
+      g.down(100, 100)
+      g.move(120, 100) // 8px 넘음 = 듦
+      g.log.length = 0
+      return g
+    }
+    const slow = () => vi.advanceTimersByTime(200) // 가속 없는 빠르기(1:1)
+
+    it('둘째 손가락이 닿으면 sizeStart, 축마다 16px 문턱을 넘은 만큼만 크기가 바뀜', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1'])
+      slow(); g.move(210, 220, g.bg, 2) // 가로 10 = 문턱 안
+      slow(); g.move(230, 220, g.bg, 2) // 가로 30 = 문턱을 뺀 14
+      slow(); g.move(230, 250, g.bg, 2) // 세로 30 = 14, 가로는 그대로
+      expect(g.log.slice(1)).toEqual(['resizeMove:0,0', 'resizeMove:14,0', 'resizeMove:14,14'])
+    })
+
+    it('크기 조절 중 첫 손가락이 움직여도 항목은 안 옮겨지고(dragMove 없음) 간격만 바뀜', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      slow(); g.move(230, 220, g.bg, 2)
+      slow(); g.move(110, 100) // 첫 손가락을 왼쪽으로 10 = 간격 10 늘어남
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeMove:14,0', 'resizeMove:24,0'])
+    })
+
+    it('둘째 손가락이 왼쪽 위에 닿았으면 왼쪽·위로 벌릴 때 커짐', () => {
+      const g = drag() // 첫 손가락 (120,100)
+      g.down(40, 40, g.bg, 2)
+      slow(); g.move(10, 40, g.bg, 2) // 왼쪽으로 30
+      slow(); g.move(10, 70, g.bg, 2) // 아래로 30 = 간격이 줄어듦
+      expect(g.log.slice(1)).toEqual(['resizeMove:14,0', 'resizeMove:14,-14'])
+    })
+
+    it('둘째 손가락을 떼면 크기 조절 끝 -> 첫 손가락을 8px 넘게 움직이면 그 자리에서 다시 듦', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      slow(); g.move(240, 220, g.bg, 2)
+      g.up(240, 220, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeMove:24,0', 'resizeEnd'])
+      g.move(124, 100) // 4px = 아직
+      expect(g.log.length).toBe(3)
+      g.move(140, 100)
+      g.up(140, 100)
+      expect(g.log.slice(3)).toEqual(['lift:c1', 'dragMove', 'drop', 'release'])
+    })
+
+    it('크기 조절 뒤 그대로 떼면 탭·놓기 없이 끝, 다시 둘째 손가락을 대면 또 크기 조절', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      g.up(200, 220, g.bg, 2)
+      g.down(200, 220, g.bg, 3)
+      g.up(200, 220, g.bg, 3)
+      g.up(120, 100)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeEnd', 'sizeStart:c1', 'resizeEnd', 'release'])
+    })
+
+    it('크기 조절 중 첫 손가락을 먼저 떼면 크기 조절 끝, 남은 손가락은 아무 일 없음', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      g.up(120, 100)
+      g.move(300, 300, g.bg, 2)
+      g.up(300, 300, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeEnd', 'release'])
+    })
+
+    it("sizeStart가 'end'면 끌기만 끝남(크기 조절·놓기 신호 없음)", () => {
+      const g = drag()
+      g.size.res = 'end'
+      g.down(200, 220, g.bg, 2)
+      g.move(260, 260, g.bg, 2)
+      g.move(160, 100)
+      g.up(260, 260, g.bg, 2)
+      g.up(160, 100)
+      expect(g.log).toEqual(['sizeStart:c1', 'release'])
+    })
+
+    it('sizeStart가 없다고 하면 끌기 그대로: 둘째 손가락은 항목을 가로채지 않고, 끄는 손가락을 떼면 놓임', () => {
+      const g = drag()
+      g.size.res = undefined
+      g.down(200, 220, g.bg, 2)
+      g.move(260, 260, g.bg, 2) // 예전엔 이 손가락 자리로 항목이 튐
+      g.move(130, 100)
+      g.up(130, 100)
+      g.up(260, 260, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'dragMove', 'drop', 'release'])
+    })
+
+    it('마우스 끌기에는 없음', () => {
+      const g = setup({ ...hold, carry: (id) => id === 'c1' })
+      const ev = (k: string, x: number, id: number, type: string) => g.fire(k, { pointerId: id, clientX: x, clientY: 100, target: g.card, pointerType: type, button: 0, preventDefault: () => {}, stopPropagation: () => {} })
+      ev('pointerdown', 100, 1, 'mouse')
+      ev('pointermove', 120, 1, 'mouse')
+      ev('pointerdown', 200, 2, 'touch')
+      expect(g.log.some((x) => x.startsWith('sizeStart'))).toBe(false)
+    })
+
+    it('가속: 느리면 1:1, 빠르면 최대 2배', () => {
+      const a = sizeAccel()
+      expect(a(10, 5, 0)).toEqual({ x: 10, y: 5 }) // 10px/120ms
+      const b = sizeAccel()
+      let out = 0
+      for (let i = 0; i < 10; i++) out = b(30, 0, i * 16).x // 16ms마다 30px = 약 1.9px/ms
+      expect(out).toBeCloseTo(60)
+      const c = sizeAccel()
+      for (let i = 0; i < 10; i++) out = c(12, 0, i * 16).x // 0.75px/ms = 가운데
+      expect(out).toBeGreaterThan(12)
+      expect(out).toBeLessThan(24)
+    })
   })
 })

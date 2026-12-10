@@ -7,6 +7,7 @@ import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
 import { useStore } from '@/common/util/useStore'
 import type { Card, CardKind } from '../api/desk.api'
+import { kbStore } from '@/feature/process/store/kb.store'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
@@ -464,6 +465,7 @@ export function MiniMap({ board, cards, peek = false }: { board: RefObject<Board
 }
 
 // 이름표: 50% 아래로 보면 카드 왼쪽 위에 종류 색 알약(배율을 거꾸로 곱해 읽을 크기 유지). 보드 over 층(보드 좌표)에 그림
+// 누르기·끌기 = 그 카드 머리 띠를 누른 것(data-board-grip, NL1) — 권한·두 번 누름도 머리 띠와 같음
 export function NameTags({ cards, s }: { cards: readonly Card[]; s: number }) {
   if (s >= FAR) return null
   return (
@@ -472,9 +474,11 @@ export function NameTags({ cards, s }: { cards: readonly Card[]; s: number }) {
         return (
           <Box
             key={c.id}
+            data-board-grip={String(c.id)}
+            onMouseDown={(e) => kbStore.get().open && document.activeElement?.closest('[data-board-item]')?.getAttribute('data-board-item') === String(c.id) && e.preventDefault()} // 머리 띠와 같이 키보드 포커스를 지킴(JQ5)
             style={{ left: c.x, top: c.y, zIndex: c.z, transform: `scale(${1 / s})` }} // 자주 바뀌는 값은 style로(sx면 값마다 새 클래스가 쌓임)
             sx={(th) => ({
-              position: 'absolute', transformOrigin: '0 0', pointerEvents: 'none',
+              position: 'absolute', transformOrigin: '0 0', pointerEvents: 'auto', cursor: 'grab', userSelect: 'none',
               display: 'flex', alignItems: 'center', gap: 0.75, height: 26, pl: 1.125, pr: 1.5, borderRadius: '0 999px 999px 0',
               bgcolor: `color-mix(in srgb, ${th.kind[c.kind]} 72%, #000)`, color: '#fff', whiteSpace: 'nowrap',
             })}
