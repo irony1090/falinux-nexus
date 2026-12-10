@@ -17,3 +17,11 @@ export function closestIn(el: Element, t: EventTarget | null, sel: string): Elem
   const f = t instanceof Element ? t.closest(sel) : null
   return f && el.contains(f) ? f : null
 }
+
+/** 대신 잡는 표(data-board-grip="항목 id", 예: 작게 볼 때 이름표) 위 누름 = 그 항목의 data-board-grip-to(없으면 항목)를 누른 것으로(NL1) */
+export function gripTarget(el: Element, t: EventTarget | null): EventTarget | null {
+  const id = closestIn(el, t, '[data-board-grip]')?.getAttribute('data-board-grip')
+  if (!id) return t
+  const item = el.querySelector(`[data-board-item="${CSS.escape(id)}"]`)
+  return item?.querySelector('[data-board-grip-to]') ?? item ?? t
+}

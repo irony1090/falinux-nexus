@@ -7,7 +7,7 @@ import { edgePush } from '../core/edgePush'
 import type { FlingMotion } from '../core/fling'
 import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
-import { closestIn, foreign, screenScale } from '../core/scale'
+import { closestIn, foreign, gripTarget, screenScale } from '../core/scale'
 import { dirOf, NO_INSET, tagAt, type Inset } from '../core/sizeTag'
 import { bounds, bringToFront, CORNERS, DEFAULT_SIZE, SIDES, inflate, nextZ, resizedFrom, snapResize, snapTo, type Corner, type ItemPatch, type SizeLimit } from '../core/layout'
 import {
@@ -32,7 +32,7 @@ export type GestureTune = PressTune
 export const DEFAULT_TUNE: GestureTune = { holdMs: HOLD_MS, resultMs: 600, dblMs: DBL_MS, gauge: 0, ...RING_TUNE }
 
 /** 끄는 중·놓을 때 알림(A4-6a). client·rect = 브라우저 화면 좌표(보드 밖 다른 영역과 비교용) */
-export interface DragInfo { id: string; client: Pt; rect: Rect; target?: string; armed: boolean; group: readonly string[]; motion?: FlingMotion } // group = 같이 끌리는 고른 항목(GP9, 끄는 항목 제외) · motion = 놓기 직전 움직임(onDrop에만)
+export interface DragInfo { id: string; client: Pt; rect: Rect; target?: string; armed: boolean; group: readonly string[]; motion?: FlingMotion; sizing?: boolean } // group = 같이 끌리는 고른 항목(GP9, 끄는 항목 제외) · motion = 놓기 직전 움직임(onDrop에만)
 
 // 사용처가 카메라를 직접 움직일 때(ref). 카메라 조작 객체(B1의 (B) 안)의 첫 부분
 export interface BoardHandle {
@@ -216,6 +216,7 @@ export function Board(p: BoardProps) {
     }
   }, [])
   const rszAt = useRef<Pt>({ x: 0, y: 0 }) // GR2 크기 조절을 누른 곳(host px)
+  const sizeRect = useRef<{ id: string; r: Rect } | null>(null) // TR1(끌기 중 둘째 손가락 크기 조절) 동안 그 항목의 사각형(놓은 자리·바꾼 크기가 items에 오기 전에도 이어서 쓰게). 손가락을 다 떼거나 다시 들면 비움
   const rszW = useRef<Pt>({ x: 0, y: 0 }) // 그 곳의 보드 좌표(가장자리 밀기로 카메라가 움직여도 크기는 보드 좌표로 잼)
   const pressing = useRef<{ on: boolean; zoom?: boolean; hold?: { id?: string; at: Pt } }>({ on: false }) // 이번 누름에 지시자를 띄웠는지 · 두 번 탭 유지 중 · 열린 메뉴의 자리
   const pendingTap = useRef<{ timer: number; run(): void } | undefined>(undefined) // 들어가는 탭(300ms 대기)
@@ -854,6 +855,7 @@ export function Board(p: BoardProps) {
       release: () => {
         const s = S.current
         s.pressed = false
+        sizeRect.current = null
         // 자석: 이동·관성이 시작되지 않았으면(핀치·두 번 탭 끌기·짧은 끌기 뒤) 지금 카드에 다시 맞춤
         if (snapping() && !anim.current.on && !fling.current.on) settle()
         if (pressing.current.zoom) (press.current?.release(), (pressing.current = { on: false }))
@@ -896,6 +898,7 @@ export function Board(p: BoardProps) {
         if (next) s.p.onArrangeEnd?.(next) // Q8: 다른 항목을 바로 끌면 그 항목으로 넘기며 끎
         else if (otherArr(id)) s.p.onArrangeEnd?.() // CH2: 다른 항목을 띠로 바로 끎 = 지금 상태는 끝
         if (!it || !s.cam || s.p.mode !== 'edit' || s.p.canDrag?.(id) === false || id === s.p.expanded?.id) return
+        sizeRect.current = null
         const w = toWorld(s.cam, at)
         const front = bringToFront(s.p.items, id)
         if (front) s.p.onItemsChange?.([front])
@@ -1049,7 +1052,7 @@ export function Board(p: BoardProps) {
         if (!s.rsz || !s.cam) return
         const w = toWorld(s.cam, at), w0 = rszW.current
         setRsz({ ...s.rsz, r: resizedFrom(s.rsz.r0, s.rsz.corner, w.x - w0.x, w.y - w0.y, lim ?? s.p.size ?? DEFAULT_SIZE) })
-        edgeAt(at, () => H.resizeMove(dx, dy))
+        if (!sizeRect.current) edgeAt(at, () => H.resizeMove(dx, dy)) // TR1은 손가락이 꼭짓점에 없음 -> 가장자리 밀기 없음
       },
       // 시작점은 보드 좌표로 둠: 가장자리 밀기로 카메라가 움직여도 그린 곳에 남음
       rectMove: (a, b, pick) => {
@@ -1080,7 +1083,36 @@ export function Board(p: BoardProps) {
         if (!z) return
         land([z.id])
         const n = snapResize(z.r0, z.r, z.corner, g), o = z.r0
+        if (sizeRect.current?.id === z.id) sizeRect.current = { id: z.id, r: n }
         if (n.x !== o.x || n.y !== o.y || n.w !== o.w || n.h !== o.h) S.current.p.onItemsChange?.([{ id: z.id, ...n }])
+      },
+      // TR1(REF-card-touch.md): 끌던 항목을 그 자리에 놓고(던지기·맞춤 없음 = DragInfo.sizing) 오른쪽 아래 꼭짓점 크기 조절로 넘어감 — 왼쪽 위는 그대로.
+      // 놓기·크기 조절·다시 들기 = 각각 이미 있는 동작을 이어 붙인 것(자리 저장 -> 크기 저장). 고른 것 여럿·선택 모드·canResize 아닌 항목은 안 함
+      sizeStart: (pressed) => {
+        const s = S.current, d = s.drag, id = d?.id ?? pressed, it = s.p.items.find((x) => x.id === id)
+        if (!id || !it || !s.cam || s.p.mode !== 'edit' || s.p.selecting || s.p.camMode || d?.group.length) return undefined
+        if (s.p.canDrag?.(id) === false || !s.p.canResize?.(id) || id === s.p.expanded?.id) return undefined
+        let r0 = sizeRect.current?.id === id ? sizeRect.current.r : { x: it.x, y: it.y, w: it.w, h: it.h }
+        if (d) {
+          edgeOff()
+          press.current?.grabEnd()
+          s.drag = null
+          setDrag(null)
+          const info = { ...dragInfo(d), sizing: true }
+          endOver()
+          land([id])
+          if (s.p.onDrop?.(info)) return 'end' // 사용처가 놓기를 가져감(제자리로 돌려보냄 등)
+          r0 = { x: snapTo(d.x, s.p.grid), y: snapTo(d.y, s.p.grid), w: it.w, h: it.h }
+          s.p.onItemsChange?.([{ id, x: r0.x, y: r0.y }])
+          if (id !== s.p.selected) s.p.onSelect?.(id)
+        }
+        sizeRect.current = { id, r: r0 }
+        const z: Rsz = { id, corner: 'se', r0, r: r0 }
+        s.rsz = z // 렌더 전에 오는 첫 resizeMove가 옛 값을 읽지 않게
+        setRsz(z)
+        rszAt.current = { x: 0, y: 0 } // 화면 px 변화만 씀(기준점은 아무 데나)
+        rszW.current = toWorld(s.cam, rszAt.current)
+        return 'size'
       },
     }
     // carry = 이동·크기 상태 항목(묶음을 따라 움직이는 항목이면 그 앞 항목)만 바로 끌기(GP4)
@@ -1100,7 +1132,7 @@ export function Board(p: BoardProps) {
     })
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons) return
-      const id = foreign(el, e.target) ? undefined : (closestIn(el, e.target, '[data-board-item]')?.getAttribute('data-board-item') ?? undefined)
+      const id = foreign(el, e.target) ? undefined : (closestIn(el, gripTarget(el, e.target), '[data-board-item]')?.getAttribute('data-board-item') ?? undefined)
       setHover((h) => (h === id ? h : id))
     }
     const leave = () => setHover(undefined)
@@ -1144,7 +1176,7 @@ export function Board(p: BoardProps) {
     const ctxMenu = (e: MouseEvent) => {
       const s = S.current, type = (e as PointerEvent).pointerType
       if (ctxOff || !s.cam || !s.p.menuFor || (s.p.selecting && !s.p.selectGrab) || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
-      const tg = e.target instanceof Element ? e.target : null
+      const g = gripTarget(el, e.target), tg = g instanceof Element ? g : null
       if (tg?.closest('[data-board-ui], input, textarea, select, button, a[href]')) return
       const id = closestIn(el, tg, '[data-board-item]')?.getAttribute('data-board-item') ?? undefined
       const q = screenScale(el)

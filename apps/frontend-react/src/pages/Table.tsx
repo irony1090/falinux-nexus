@@ -40,7 +40,7 @@ import { isDeskKey } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
-import { dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
+import { clearSnap, dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
 import { PILL_BAND } from '../feature/desk/zone/zoneCam'
 import { flingIntoZone } from '../feature/desk/zone/flingZone'
 import { flingIntoSpot, spotAreas } from '../feature/desk/spotSnap'
@@ -381,6 +381,15 @@ function Desk() {
   }
   const onDrop = (d: DragInfo) => {
     setDragging(null)
+    if (d.sizing) {
+      // TR1(끌기 중 둘째 손가락 크기 조절): 그 자리에 그냥 놓음 = 맞춤 미리보기·던지기 없음. 방문자의 구역 밖 규칙만 그대로
+      const out = !!zoneLiveStore.get().out, wasHeld = !!held(d.id)
+      clearSnap() // 맞춤 미리보기·머묾 시계·끌어낸 표시를 지움
+      setOut(null)
+      if (out) notify('구역 밖으로는 주인만 꺼낼 수 있습니다')
+      else if (wasHeld) setLifted(Number(d.id)) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
+      return out // true = 자리 저장 안 함(제자리로) -> 크기 조절도 없음
+    }
     const done = dropSnap(Number(d.id))
     if (!done && flingDrop(d)) return setOut(null), true
     if (!done && zoneLiveStore.get().out) {

@@ -1,17 +1,19 @@
 import { measureFling, type FlingMotion } from './fling'
 import { flingStart, flingStep, type Inertia } from './motion'
-import { closestIn, foreign, screenScale } from './scale'
+import { closestIn, foreign, gripTarget, screenScale } from './scale'
 import type { Pt } from './types'
 
 // 포인터 입력 -> 동작 신호. 시작 동작 E1(탭)~E5(핀치·휠) = vault REF-util-board-gesture-def.md 0·1절
 // 누름 -> N 전에 뗌 = 탭 / N 전에 8px 넘게 움직임 = 화면 이동(이동·크기 상태 항목은 끌기) / N 동안 누르고 있음 = 드래그 유지(hold)
-// DOM 표시 속성: data-board-item(항목) · data-board-resize(크기 손잡이, data-board-corner = 모서리, + data-board-zone = 8px 움직인 뒤에야 크기·그 전엔 바탕 누름) · data-board-ui(보드가 무시)
+// DOM 표시 속성: data-board-item(항목) · data-board-grip(누르면 그 항목의 data-board-grip-to를 누른 것, NL1) · data-board-resize(크기 손잡이, data-board-corner = 모서리, + data-board-zone = 8px 움직인 뒤에야 크기·그 전엔 바탕 누름) · data-board-ui(보드가 무시)
 //   · data-board-scroll(안에서 스크롤 먼저) · data-board-tap(누르면 집기 없이 탭만, 예: 카드 안 링크 글귀)
 // 이동·크기 상태 항목(carry) 안의 글자 입력칸·버튼 = 탭은 그 칸, 8px 넘게 끌면 항목 끌기(수정 상태의 제목 칸, 2026-11-16). 글 편집(contenteditable)은 늘 브라우저
 // 두 번 탭 끌기(R4): 탭 직후 같은 자리를 다시 눌러 세로로 끌면 확대(아래)/축소(위), 끌지 않고 떼면 dblTap(DE2)
 // 탁자 끌기(휠-B, 2026-12-04): 마우스 휠 버튼 또는 Alt+왼쪽 버튼으로 누르면 어디서든(카드·입력칸 위도) 바로 화면 이동
 // 카메라 모드(2026-12-05): 카드 위 누름도 바탕 누름으로(카드는 반응 없음), 휠 = 늘 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역 그리기(REF-camera-mode.md)
 // 선택 모드(2026-12-06): 카드 안 누름을 전부 가져감 — 탭 = tap(id), carry 자리(머리 띠) 끌기 = 끌기, 그 밖 끌기 = 고르기 사각형, 두 번 탭 없음(REF-select-mode.md)
+// 끌기 중 둘째 손가락(TR1, 2026-12-10, REF-card-touch.md): 터치로 항목을 끄는 중 둘째 손가락을 대면 항목을 그 자리에 놓고 크기 조절(두 손가락 간격의 가로 변화 = 폭, 세로 = 높이).
+//   둘째 손가락이 닿은 동안 = 크기만(자리 그대로), 떼면 첫 손가락으로 다시 끌기
 
 export interface GestureHandlers {
   down(dbl: boolean): void // 누르는 순간(관성·애니메이션 멈춤). dbl = 두 번 탭 후보(앞 탭에 이어 누름)
@@ -33,6 +35,9 @@ export interface GestureHandlers {
   resizeStart(id: string, corner: string | undefined, at: Pt): void // at = 누른 곳(GR2 잡기 표시 자리)
   resizeMove(dx: number, dy: number): void // 누른 곳부터 끈 거리(화면 px)
   resizeEnd(): void
+  // TR1: 끄는 중(또는 크기 조절을 막 끝낸 id 항목)에 둘째 손가락이 닿음. 'size' = 끌던 항목을 놓고 크기 조절 시작(이후 resizeMove·resizeEnd),
+  // 'end' = 놓기만 하고 크기 조절은 없음(끌기 끝), undefined = 아무 일 없음(끌기 그대로)
+  sizeStart?(id: string | undefined): 'size' | 'end' | undefined
   rectMove?(a: Pt, b: Pt, pick: boolean): void // 사각형 그리기: a = 누른 곳, b = 지금(보드 기준 px). pick = 고르기 사각형(아니면 카메라 모드 영역)
   rectEnd?(a: Pt, b: Pt, cancel: boolean, pick: boolean): void
 }
@@ -98,6 +103,20 @@ export const wheelAccel = () => {
     return dy * (SLOW_LOG + (FAST_LOG - SLOW_LOG) * r)
   }
 }
+// TR1 두 손가락 크기 조절: 간격 변화가 느리면 1:1, 빠를수록 최대 SIZE_GAIN_MAX배(사용자 12-10 "약간의 가속"). 속도 = 최근 SIZE_ACCEL_MS 안 변화량 합 / SIZE_ACCEL_MS
+const SIZE_ACCEL_MS = 120, SIZE_V_SLOW = 0.3, SIZE_V_FAST = 1.2, SIZE_GAIN_MAX = 2 // px/ms: 초당 300px 이하 = 가속 없음, 1200px 이상 = 최대
+const SIZE_SIDE = 24 // 둘째 손가락이 첫 손가락보다 이만큼 넘게 왼쪽(위)에 닿았으면 그 축은 왼쪽(위)으로 벌릴 때 커짐, 아니면 오른쪽(아래)
+/** 간격 변화(dx, dy)마다 가속을 곱한 변화를 돌려준다. t = 이벤트 시각(ms) */
+export const sizeAccel = () => {
+  let hist: { t: number; d: number }[] = []
+  return (dx: number, dy: number, t: number): Pt => {
+    hist = hist.filter((h) => t - h.t < SIZE_ACCEL_MS)
+    hist.push({ t, d: Math.hypot(dx, dy) })
+    const v = hist.reduce((a, h) => a + h.d, 0) / SIZE_ACCEL_MS
+    const k = 1 + (SIZE_GAIN_MAX - 1) * Math.min(1, Math.max(0, (v - SIZE_V_SLOW) / (SIZE_V_FAST - SIZE_V_SLOW)))
+    return { x: dx * k, y: dy * k }
+  }
+}
 // 입력칸·버튼 등은 브라우저 기본 동작에 맡긴다(가입 폼 카드, H5)
 // 늘 브라우저에 맡김(글 편집·스크롤 칸) / 컨트롤 = panFromControls면 끌기만 보드가 가져감
 const NATIVE = 'textarea, [contenteditable=""], [contenteditable="true"], [data-board-ui]'
@@ -120,7 +139,7 @@ const copyable = (e: MouseEvent) => {
 }
 const canScroll = (sc: HTMLElement, dy: number) => (dy < 0 ? sc.scrollTop > 0 : sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1)
 
-type Mode = 'idle' | 'press' | 'pan' | 'drag' | 'resize' | 'pinch' | 'dtzoom' | 'hold' | 'rect'
+type Mode = 'idle' | 'press' | 'pan' | 'drag' | 'resize' | 'pinch' | 'dtzoom' | 'hold' | 'rect' | 'size' | 'sized' // size = TR1 크기 조절 중, sized = 그 뒤 첫 손가락만 남음(움직이면 다시 끌기)
 
 export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: GestureOptions = {}): () => void {
   // GT1: 표시 속성은 이 보드 안에서만 찾는다(창 안 보드가 창 바깥의 data-board-ui·항목을 자기 것으로 보지 않게)
@@ -165,6 +184,12 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let selPress = false // 이번 누름을 선택 모드가 가져감(카드 몸통 위여도 보드 누름, itemId는 그대로)
   let rectPick = false // 이번 사각형 = 고르기(아니면 카메라 모드 영역)
   let pinchRoundT = 0 // 이번 차례(두 손가락이 다 움직이기를 기다리는 동안) 첫 움직임 시각. 시간 기준은 여기서 잼(핀치 시작부터 재면 늦게 온 첫 반쪽 상태로 판정함, f6 F)
+  // TR1: 끄는 손가락(dragPid)과 크기 손가락(sizePid). 끄는 중엔 dragPid의 움직임만 항목을 옮긴다(다른 손가락이 항목을 가로채지 않게)
+  let dragPid = -1, dragTouch = false, sizePid = -1
+  let sizeSign: Pt = { x: 1, y: 1 }, size0: Pt = { x: 0, y: 0 } // 축마다 커지는 방향 · 시작 간격
+  let sizeBase: { x?: number; y?: number } = {} // 축이 풀린 순간의 문턱 값(그 전엔 그 축 안 바뀜, DECIDE_PX)
+  let sizeLast: Pt = { x: 0, y: 0 }, sizeOut: Pt = { x: 0, y: 0 } // 문턱을 뺀 간격 변화 · 가속을 곱해 쌓은 값(resizeMove로 보냄)
+  let sizeGain = sizeAccel()
   const isolate = () => opt.isolateScroll?.() ?? true
   // 스크롤 칸 관성(2026-11-14 사용자): 칸 안에서만 미끄러지고 끝에 닿거나 다시 누르면 멈춤. 멈추려고 누른 탭은 클릭으로 안 보냄
   let coast = 0
@@ -279,10 +304,42 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     return under && el.contains(under) && !e.target.contains(under) ? under : e.target
   }
 
+  // TR1: 어디에 닿았든(다른 카드·단추 위도) 보드가 가져간다. 아래 요소는 이 손가락의 누름·click을 못 받음(뗄 때 eatClick)
+  const startSize = (e: PointerEvent, p: Pt) => {
+    const a = pts.get(dragPid)
+    if (!a) return false
+    const r = h.sizeStart?.(itemId)
+    if (!r) return false
+    e.preventDefault()
+    e.stopPropagation()
+    spare.delete(e.pointerId)
+    if (r === 'end') return (mode = 'idle'), true // 놓기만 됨: 남은 손가락은 뗄 때까지 아무 일 없음
+    try { el.setPointerCapture(e.pointerId) } catch { /* 이미 뗀 손가락 */ }
+    pts.set(e.pointerId, p)
+    sizePid = e.pointerId
+    sizeSign = { x: p.x - a.x < -SIZE_SIDE ? -1 : 1, y: p.y - a.y < -SIZE_SIDE ? -1 : 1 }
+    size0 = { x: (p.x - a.x) * sizeSign.x, y: (p.y - a.y) * sizeSign.y }
+    sizeBase = {}
+    sizeLast = { x: 0, y: 0 }
+    sizeOut = { x: 0, y: 0 }
+    sizeGain = sizeAccel()
+    mode = 'size'
+    return true
+  }
+  // 문턱(DECIDE_PX)을 넘은 축만, 넘은 만큼부터 이어서(튀지 않게)
+  const sizeAxis = (raw: number, k: 'x' | 'y') => {
+    if (sizeBase[k] === undefined) {
+      if (Math.abs(raw) < DECIDE_PX) return 0
+      sizeBase[k] = Math.sign(raw) * DECIDE_PX
+    }
+    return raw - sizeBase[k]!
+  }
+
   const onDown = (e0: PointerEvent) => {
     if (foreign(el, e0.target)) return // 안쪽 창 보드의 입력
     stamp(e0)
-    const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: touchTarget(e0) }
+    if (e0.pointerType === 'touch' && dragTouch && (mode === 'drag' || mode === 'sized') && pts.size === 1 && pts.has(dragPid) && startSize(e0, local(e0))) return
+    const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, touchTarget(e0)) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
     if (pts.size === 0) camPress = selPress = false
     downType = e.pointerType
@@ -420,6 +477,27 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       pinch = n
       return
     }
+    if (mode === 'size') {
+      const a = pts.get(dragPid), b = pts.get(sizePid)
+      if (!a || !b) return
+      const x = sizeAxis((b.x - a.x) * sizeSign.x - size0.x, 'x'), y = sizeAxis((b.y - a.y) * sizeSign.y - size0.y, 'y')
+      const g = sizeGain(x - sizeLast.x, y - sizeLast.y, evT)
+      sizeLast = { x, y }
+      sizeOut = { x: sizeOut.x + g.x, y: sizeOut.y + g.y }
+      h.resizeMove(sizeOut.x, sizeOut.y)
+      return
+    }
+    if (mode === 'sized') {
+      // 크기 조절 뒤 첫 손가락만 남음: MOVE_TOL 넘게 움직이면 그 자리에서 다시 듦(카드가 튀지 않게 뗀 순간의 손가락 자리가 기준)
+      if (e.pointerId !== dragPid || !itemId || Math.hypot(p.x - start.x, p.y - start.y) < MOVE_TOL) return
+      mode = 'drag'
+      samples = [{ t: evT, p }]
+      h.lift(itemId, start, target)
+      h.dragMove(p)
+      last = p
+      return
+    }
+    if (mode === 'drag' && e.pointerId !== dragPid) return // 끄는 손가락만 항목을 옮김
     if (mode === 'press') {
       last = p
       const far = Math.hypot(p.x - start.x, p.y - start.y)
@@ -453,6 +531,8 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       }
       if (lifts && itemId) {
         mode = 'drag'
+        dragPid = e.pointerId
+        dragTouch = e.pointerType === 'touch'
         samples = [{ t: evT, p }]
         h.lift(itemId, start, target)
         h.dragMove(p)
@@ -497,6 +577,25 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
         h.release()
       }
       return
+    }
+    if (e.pointerId === sizePid) {
+      sizePid = -1
+      eatClick() // 크기 손가락이 닿았던 요소(단추 등)로 click이 가지 않게
+    }
+    if (mode === 'size') {
+      // 어느 손가락을 떼든 크기 조절 끝. 첫 손가락이 남았으면 다시 끌기를 기다림(sized), 첫 손가락을 뗐으면 남은 손가락은 아무 일 없음
+      h.resizeEnd()
+      const a = pts.get(dragPid)
+      if (a) {
+        mode = 'sized'
+        start = last = a
+        return
+      }
+      mode = 'idle'
+    } else if (mode === 'drag' && e.pointerId === dragPid && pts.size > 0) {
+      // 끄는 손가락을 먼저 뗌(다른 손가락이 남음) = 그때 놓음
+      h.drop(cancel ? undefined : measureFling(samples, evT, start, last, { win: VEL_WINDOW, minMs: MIN_VEL_MS, stillMs: STILL_MS }))
+      mode = 'idle'
     }
     if (pts.size > 0) return
     if (camPress || selPress) eatClick() // 터치는 pointerdown preventDefault로도 click이 카드 단추에 감(시험 ①)
