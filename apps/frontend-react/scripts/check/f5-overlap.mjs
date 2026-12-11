@@ -149,7 +149,7 @@ export async function gOverlap() {
     await touch.two(a1, a2, da, db)
     await sleep(500)
     const k1 = await camOf(tp)
-    const ratio = k1.s / k0.s, want = d1 / d0
+    const ratio = k1.s / k0.s, want = Math.min(d1 / d0, 1.25 / k0.s) // 최대 배율 125%(ZM1)에서 멈춤
     check(`${name} = 탁자 확대·축소(손가락 거리 비율 ${want.toFixed(2)})`, Math.abs(ratio - want) / want < 0.2 && Math.abs(ratio - 1) > 0.1, { ratio, want, k0, k1 })
     const after = await snapshot()
     check(`${name}: 카드·메뉴·창·이미지 배율은 그대로`, JSON.stringify(after) === JSON.stringify(before), { before, after })

@@ -126,7 +126,7 @@ export interface BoardProps {
   markOf?(item: BoardItem): string | undefined // 항목별 유지 표시 색(CM-D19 도착 윤곽선). 선택 고리 바깥, 화면 px 고정
   backdrop?: boolean // 바탕 점 격자 + (0,0) 기준 축. 기본 켜짐
   under?(s: number): ReactNode // 보드 좌표 층(카드·점 격자 아래, 카메라를 따라감). s = 장식 크기용 배율(움직이는 동안 시작 배율로 묶임). 누르기는 지나감
-  over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). s·CSS 변수 --board-s = 장식 크기용 배율(움직이는 동안 묶임, 멈추면 지금 배율)
+  over?(s: number): ReactNode // 보드 좌표 층(카드 위). 누를 요소는 pointer-events auto + data-board-ui(보드가 안 가져감). s·CSS 변수 --board-s = 장식 크기용 배율(움직이는 동안 묶임, 멈추면 지금 배율). --board-vl·vt·vr = 지금 보이는 영역의 왼쪽·위·오른쪽(보드 좌표 px, 늘 지금 값)
   onKeyboard?(open: boolean): void // 모바일 키보드 열림·닫힘(N7 판정, 어느 입력칸이든)
   keyboardFit?(el: Element, view: KeyboardView): Cam | null | undefined // N7 맞춤을 사용처가 정함: Cam = 그 카메라로, null = 안 움직임, undefined = 기본(입력칸 가운데). Nexus 터미널 카드(F6)
   onKeyboardCam?(el: Element, cam: Cam, view: KeyboardView): void // N7: 키보드가 열린 동안 손으로 카메라를 움직였으면, 닫힐 때·다른 입력칸으로 옮길 때 그 카메라를 알림(el = 맞췄던 입력칸, view = 열린 동안의 보이는 영역). Nexus 작업J
@@ -217,6 +217,7 @@ export function Board(p: BoardProps) {
   }, [])
   const rszAt = useRef<Pt>({ x: 0, y: 0 }) // GR2 크기 조절을 누른 곳(host px)
   const sizeRect = useRef<{ id: string; r: Rect } | null>(null) // TR1(끌기 중 둘째 손가락 크기 조절) 동안 그 항목의 사각형(놓은 자리·바꾼 크기가 items에 오기 전에도 이어서 쓰게). 손가락을 다 떼거나 다시 들면 비움
+  const rszFlip = useRef(1) // TR2: 오른쪽 고정(sw)일 때 -1 — gesture의 "커진 양"을 왼쪽 변 이동으로 바꿈
   const rszW = useRef<Pt>({ x: 0, y: 0 }) // 그 곳의 보드 좌표(가장자리 밀기로 카메라가 움직여도 크기는 보드 좌표로 잼)
   const pressing = useRef<{ on: boolean; zoom?: boolean; hold?: { id?: string; at: Pt } }>({ on: false }) // 이번 누름에 지시자를 띄웠는지 · 두 번 탭 유지 중 · 열린 메뉴의 자리
   const pendingTap = useRef<{ timer: number; run(): void } | undefined>(undefined) // 들어가는 탭(300ms 대기)
@@ -310,6 +311,8 @@ export function Board(p: BoardProps) {
     if (world.current) world.current.style.transform = worldTransform(k)
     for (const l of [underEl.current, overEl.current]) if (l) l.style.transform = worldTransform(k)
     overEl.current?.style.setProperty('--board-s', String(uiS.current ?? k.s)) // 움직이는 동안 묶음(markMoving)
+    const o = overEl.current, v = S.current.vp
+    if (o && v) for (const [n, x] of Object.entries(viewVars(k, v))) o.style.setProperty(n, x)
     const b = backdrop.current
     if (b) {
       const t = backdropTransforms(k, S.current.look.backdrop)
@@ -1040,6 +1043,7 @@ export function Board(p: BoardProps) {
           const r0 = { x: it.x, y: it.y, w: it.w, h: it.h }
           setRsz({ id, corner: c, r0, r: r0 })
           rszAt.current = at
+          rszFlip.current = 1
           if (s.cam) rszW.current = toWorld(s.cam, at)
           if (!s.p.resizeMark) press.current?.grab(at, c) // GR2 크기 바꾸는 중 = 그 꼭짓점 축 대각선 꺾쇠
         }
@@ -1047,7 +1051,7 @@ export function Board(p: BoardProps) {
       resizeMove: (dx, dy) => {
         const s = S.current
         const lim = s.rsz && s.p.items.find((x) => x.id === s.rsz!.id)?.limit
-        const at = { x: rszAt.current.x + dx, y: rszAt.current.y + dy }
+        const at = { x: rszAt.current.x + dx * rszFlip.current, y: rszAt.current.y + dy }
         if (s.rsz) press.current?.grabMove(at)
         if (!s.rsz || !s.cam) return
         const w = toWorld(s.cam, at), w0 = rszW.current
@@ -1082,13 +1086,15 @@ export function Board(p: BoardProps) {
         setRsz(null)
         if (!z) return
         land([z.id])
-        const n = snapResize(z.r0, z.r, z.corner, g), o = z.r0
+        const n = snapResize(z.r0, z.r, z.corner, g, S.current.p.items.find((x) => x.id === z.id)?.limit ?? S.current.p.size ?? DEFAULT_SIZE), o = z.r0
         if (sizeRect.current?.id === z.id) sizeRect.current = { id: z.id, r: n }
         if (n.x !== o.x || n.y !== o.y || n.w !== o.w || n.h !== o.h) S.current.p.onItemsChange?.([{ id: z.id, ...n }])
       },
-      // TR1(REF-card-touch.md): 끌던 항목을 그 자리에 놓고(던지기·맞춤 없음 = DragInfo.sizing) 오른쪽 아래 꼭짓점 크기 조절로 넘어감 — 왼쪽 위는 그대로.
+      // TR1(REF-card-touch.md): 끌던 항목을 그 자리에 놓고(던지기·맞춤 없음 = DragInfo.sizing) 아래 꼭짓점 크기 조절로 넘어감.
+      // TR2: 첫 손가락(at)이 카드 가로 가운데보다 오른쪽이면 오른쪽 위 고정(sw), 아니면 왼쪽 위 고정(se). 세로는 늘 위 고정.
+      // NL4: 대신 잡는 표(이름표)가 고정할 쪽을 정했으면(anchor) 그쪽 — 화면 끝에 붙은 이름표가 손가락 밑에 남게
       // 놓기·크기 조절·다시 들기 = 각각 이미 있는 동작을 이어 붙인 것(자리 저장 -> 크기 저장). 고른 것 여럿·선택 모드·canResize 아닌 항목은 안 함
-      sizeStart: (pressed) => {
+      sizeStart: (pressed, at, anchor) => {
         const s = S.current, d = s.drag, id = d?.id ?? pressed, it = s.p.items.find((x) => x.id === id)
         if (!id || !it || !s.cam || s.p.mode !== 'edit' || s.p.selecting || s.p.camMode || d?.group.length) return undefined
         if (s.p.canDrag?.(id) === false || !s.p.canResize?.(id) || id === s.p.expanded?.id) return undefined
@@ -1107,7 +1113,9 @@ export function Board(p: BoardProps) {
           if (id !== s.p.selected) s.p.onSelect?.(id)
         }
         sizeRect.current = { id, r: r0 }
-        const z: Rsz = { id, corner: 'se', r0, r: r0 }
+        const right = anchor === 'right' || (anchor !== 'left' && toWorld(s.cam, at).x > r0.x + r0.w / 2)
+        rszFlip.current = right ? -1 : 1
+        const z: Rsz = { id, corner: right ? 'sw' : 'se', r0, r: r0 }
         s.rsz = z // 렌더 전에 오는 첫 resizeMove가 옛 값을 읽지 않게
         setRsz(z)
         rszAt.current = { x: 0, y: 0 } // 화면 px 변화만 씀(기준점은 아무 데나)
@@ -1296,7 +1304,7 @@ export function Board(p: BoardProps) {
       const dx = snapTo(drag.x, g) - di.x, dy = snapTo(drag.y, g) - di.y
       return settled([di, ...drag.group.map(it).filter((x): x is BoardItem => !!x)].map((x) => ({ x: x.x + dx, y: x.y + dy, w: x.w, h: x.h, z: zOf(x), shape: x })), false)
     }
-    if (rsz && ri) return settled([{ ...snapResize(rsz.r0, rsz.r, rsz.corner, g), z: zOf(ri), shape: ri }], true)
+    if (rsz && ri) return settled([{ ...snapResize(rsz.r0, rsz.r, rsz.corner, g, ri.limit ?? p.size ?? DEFAULT_SIZE), z: zOf(ri), shape: ri }], true)
     return drag || rsz ? [] : extLanding.map((r) => ({ ...r, z: nextZ(p.items) }))
   }, [p.grid, p.items, drag, rsz, extLanding, p.selected, p.selecting, p.expanded, p.settle])
 
@@ -1436,10 +1444,10 @@ export function Board(p: BoardProps) {
           ))]}
         </div>
       )}
-      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: layered, transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
+      {vp && cam && p.over && <div ref={overEl} data-board-over="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: layered, transform: worldTransform(cam), pointerEvents: 'none', ['--board-s' as string]: us, ...viewVars(cam, vp) }}><PressRelayCtx.Provider value={relay}>{p.over(us)}</PressRelayCtx.Provider></div>}
       {vp && cam && (() => {
         // 크기 라벨은 모든 카드·over 층 위(작업M: 카드 안에 그리면 위에 놓인 카드에 가려졌음), 화면 px로 그려 화면 밖이면 안쪽으로
-        const sz = rsz && p.resizeMark ? snapResize(rsz.r0, rsz.r, rsz.corner, p.grid) : undefined
+        const sz = rsz && p.resizeMark ? snapResize(rsz.r0, rsz.r, rsz.corner, p.grid, p.items.find((x) => x.id === rsz.id)?.limit ?? p.size ?? DEFAULT_SIZE) : undefined
         const t: SizeTagSpec | undefined = rsz && sz ? { rect: rsz.r, at: rsz.corner, text: `${sz.w} × ${sz.h}` } : p.sizeTag
         return t && <SizeTag spec={t} cam={cam} vp={vp} inset={{ ...NO_INSET, ...p.tagInset }} color={t.color ?? look.handle.color} ink={t.ink ?? look.handle.ink} font={look.press.font} />
       })()}
@@ -1516,6 +1524,11 @@ const ItemBody = memo(
 
 // 바탕(화면 좌표 층): 점은 보드 좌표 step 배수 자리, 화면 간격이 minGap보다 좁으면 step을 2배씩. 축 = 보드 (0,0)을 지나는 직선
 const worldTransform = (k: Cam) => `translate(${k.tx}px, ${k.ty}px) scale(${k.s})`
+// NL4: over 층에 내주는 "지금 보이는 영역"(보드 좌표). 화면 끝에 붙는 장식(잘린 카드의 이름표)이 CSS min()·max()로 씀.
+// 이동은 React 렌더 없이 applyCam이 DOM만 바꾸므로 여기서 같이 바꿔야 어긋나지 않음. 자리 값만 — 크기는 --board-s(묶인 배율)로(REF-pinch-flicker.md)
+const viewVars = (k: Cam, v: Viewport): Record<string, string> => ({
+  '--board-vl': `${(-k.tx / k.s).toFixed(2)}px`, '--board-vt': `${(((v.top ?? 0) - k.ty) / k.s).toFixed(2)}px`, '--board-vr': `${((v.w - k.tx) / k.s).toFixed(2)}px`,
+})
 function backdropGrid(k: Cam, look: BoardLook['backdrop']) {
   let step = look.step
   if (k.s > 0) while (step * k.s < look.minGap) step *= 2 // 배율이 0 이하면 끝나지 않음(시험-F5-4)

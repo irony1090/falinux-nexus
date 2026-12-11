@@ -45,7 +45,7 @@ func (r *supervisorRouter) requireTab(c echo.Context, sid string) string {
 
 // listProcesses: 볼 수 있는 살아 있는 process + 요청 탭 기준 sizeOwner(U(목록 API))
 func (r *supervisorRouter) listProcesses(c echo.Context) error {
-	sess := r.requireSession(c)
+	sess := r.requireVisitor(c) // 손님에게도 엶(GT1): 프론트가 이 정보로 터미널을 만듦, 목록은 볼 수 있는 것만
 	tabID := r.requestTab(c, sess.Name())
 
 	processes, err := r.processManager.ListVisibleLive(sess.Data.ID)
@@ -65,7 +65,7 @@ const lookupMax = 256 // 한 번에 조회할 uid 개수 상한(타일 수보다
 
 // lookupProcesses: ?uids=의 process를 상태와 무관하게(볼 수 없는 것은 빠짐) — 3-d①(끝난 process 조회), 새로고침 뒤 타일 복원용
 func (r *supervisorRouter) lookupProcesses(c echo.Context) error {
-	sess := r.requireSession(c)
+	sess := r.requireVisitor(c) // 손님에게도 엶(GT1) — 막으면 손님 화면에 터미널 틀만 보임
 	tabID := r.requestTab(c, sess.Name())
 
 	uids := c.QueryParams()["uids"]

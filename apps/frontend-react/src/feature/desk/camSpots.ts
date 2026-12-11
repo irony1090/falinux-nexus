@@ -2,6 +2,7 @@ import type { BoardHandle, Cam } from '@/board'
 import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { camModeStore, deskMode, setDeskMode } from './deskMode'
+import { DESK_ZOOM } from './deskZoom'
 import type { Split } from './zone/snap'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
@@ -11,7 +12,7 @@ export interface CamSpot { x: number; y: number; s: number; t: number; id?: stri
 type Spots = Record<string, CamSpot> // 글자(A~Z) -> 화면
 type All = Record<string, Spots> // 탁자 hash -> 글자들
 const KEY = 'desk.camSpots'
-const ZMIN = 0.2, ZMAX = 2.5 // 보드 DEFAULT_ZOOM과 같게
+const ZMIN = DESK_ZOOM.min, ZMAX = DESK_ZOOM.max
 
 export const spotLetter = (code: string) => /^Key([A-Z])$/.exec(code)?.[1]
 // 화면 -> 저장: 보이는 영역(탁자 좌표)의 가운데 + 배율
@@ -22,11 +23,12 @@ export function spotCam(p: CamSpot, sw: number, sh: number): Cam {
   return { s, tx: sw / 2 - p.x * s, ty: sh / 2 - p.y * s }
 }
 
+const rectAt = (p: CamSpot, s: number, sw: number, sh: number) => ({ x: p.x - sw / s / 2, y: p.y - sh / s / 2, w: sw / s, h: sh / s })
 // 등록 화면이 덮는 탁자 영역(지금 화면 크기 sw x sh px 기준) — 위치 판·미니맵 지도의 상자
-export const spotRect = (p: CamSpot, sw: number, sh: number) => {
-  const s = Math.min(ZMAX, Math.max(ZMIN, p.s)), w = sw / s, h = sh / s
-  return { x: p.x - w / 2, y: p.y - h / 2, w, h }
-}
+export const spotRect = (p: CamSpot, sw: number, sh: number) => rectAt(p, Math.min(ZMAX, Math.max(ZMIN, p.s)), sw, sh)
+// 위치 영역의 크기: 저장된 배율 그대로(옛 한도 250%까지) — 한도를 125%로 낮춰도 전에 등록한 영역·맞춘 카드가 그대로(ZM1 Q-ZM1b)
+const AREA_SMAX = 2.5
+export const spotAreaRect = (p: CamSpot, sw: number, sh: number) => rectAt(p, Math.min(AREA_SMAX, Math.max(ZMIN, p.s)), sw, sh)
 
 const valid = (p: unknown): p is CamSpot => !!p && typeof p === 'object' && (['x', 'y', 's', 't'] as const).every((k) => Number.isFinite((p as CamSpot)[k])) && (p as CamSpot).s > 0
 const load = (): All => {

@@ -8,12 +8,15 @@ import { createStore } from '@/common/util/store'
 import { useStore } from '@/common/util/useStore'
 import type { Card, CardKind } from '../api/desk.api'
 import { kbStore } from '@/feature/process/store/kb.store'
+import { termStore } from '@/feature/process/store/term.store'
+import { pillOf } from '@/feature/process/component/TermCard'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { endQuick, useQuickPress } from './QuickPad'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore } from '../camSpots'
+import { DESK_ZOOM } from '../deskZoom'
 import { keepFocus } from '../deskFocus'
 import { useCardTitle } from '../useCardTitle'
 import { fitCam } from '../zone/zoneCam'
@@ -23,13 +26,13 @@ import { fitCam } from '../zone/zoneCam'
 export const camStore = createStore<Cam | undefined>(undefined)
 
 // 배율 칸(12-05 사용자): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계(지금 배율과 상관없이), 좌우로 끌기 = 잡았을 때 배율에서 이어서, 두 번 누름 = 100%
-const PRESETS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]
+const ZMIN = DESK_ZOOM.min, ZMAX = DESK_ZOOM.max
+const PRESETS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25].filter((p) => p >= ZMIN && p <= ZMAX)
 const DRAG_PX = 150, DRAG_SLOP = 4 // 끌기: 150px = e배 / 4px 넘어야 끌기
 const AIM_MS = 400 // 단계 누름이 이어지면 움직이는 중 배율 말고 직전 목표에서 다음 단계
 const DBL_MS = 300
 export const stepZoom = (s: number, up: boolean) => (up ? PRESETS.find((p) => p > s + 0.005) : [...PRESETS].reverse().find((p) => p < s - 0.005)) ?? s
 const FAR = 0.5 // 이보다 작게 보면 이름표
-const ZMIN = 0.2, ZMAX = 2.5 // 보드 DEFAULT_ZOOM과 같게
 const FIT_SIDE = 12 // 영역 맞춤·가로 맞춤의 옆(영역 맞춤은 아래도) 여백(화면 px). 위는 0
 
 // 축소 지도·배율 알약이 보는 카드(관리 탁자 카드도 같이 씀). 색 = 종류 색, 없는 종류면 color
@@ -466,32 +469,70 @@ export function MiniMap({ board, cards, peek = false }: { board: RefObject<Board
 
 // 이름표: 50% 아래로 보면 카드 왼쪽 위에 종류 색 알약(배율을 거꾸로 곱해 읽을 크기 유지). 보드 over 층(보드 좌표)에 그림
 // 누르기·끌기 = 그 카드 머리 띠를 누른 것(data-board-grip, NL1) — 권한·두 번 누름도 머리 띠와 같음
-export function NameTags({ cards, s }: { cards: readonly Card[]; s: number }) {
+// NL3(이름표 오른쪽 위, vault REF-card-touch.md): 작게 볼 때 카드 오른쪽 위 = 이름·상태(터미널)를 잡으면 머리 띠 끌기(NL1 gripTarget) + 닫기.
+// 이름표가 머리 띠 오른쪽 단추를 덮으므로 닫기만 여기로 옮김. 닫기 = 그 카드 머리 띠의 닫기 단추를 대신 누름(종료 확인 창 등 종류마다 다른 동작을 그대로)
+// NL4(보이는 부분 오른쪽 위): 카드가 화면 밖으로 일부 나가면 이름표가 보이는 부분의 오른쪽 위로 들어옴. 자리 = 보드가 over 층에 주는
+// --board-vl·vt·vr(지금 보이는 영역, 이동마다 DOM에서 바뀜)을 CSS min()·max()로 — React를 다시 그리지 않고 따라감. 다 보이는 카드는 값이 예전과 같음.
+// 이름표는 카드 밖으로 안 나감(보이는 폭이 TAG_MIN보다 좁으면 카드와 같이 화면 끝에 잘림). 크기는 묶인 배율 s만(REF-pinch-flicker.md)
+const TAG_H = 26, TAG_MIN = 64 // 화면 px: 높이 · 좁아도 남기는 폭(아이콘 + 닫기)
+function tagPlace(c: { x: number; y: number; w: number; h: number }, s: number) {
+  const r = c.x + c.w, m = Math.min(TAG_MIN / s, c.w), right = `min(${r}px, var(--board-vr, ${r}px))`
+  return {
+    left: `max(${right}, ${c.x + m}px)`,
+    top: `min(max(${c.y}px, var(--board-vt, ${c.y}px)), ${c.y + Math.max(0, c.h - TAG_H / s)}px)`,
+    maxWidth: `max(${m * s}px, calc((${right} - max(${c.x}px, var(--board-vl, ${c.x}px))) * ${s}))`,
+  }
+}
+export function NameTags({ cards, s, canClose }: { cards: readonly Card[]; s: number; canClose: (c: Card) => boolean }) {
   if (s >= FAR) return null
   return (
     <>
-      {cards.map((c) => {
-        return (
+      {cards.map((c) => (
+        <Box
+          key={c.id}
+          data-name-tag={String(c.id)}
+          style={{ ...tagPlace(c, s), zIndex: c.z, transform: `translateX(-100%) scale(${1 / s})` }} // 자주 바뀌는 값은 style로(sx면 값마다 새 클래스가 쌓임). 오른쪽 벽 고정, 폭은 보이는 폭까지
+          sx={(th) => ({
+            position: 'absolute', transformOrigin: '100% 0', display: 'flex', alignItems: 'stretch', height: TAG_H, borderRadius: '999px 0 0 999px', overflow: 'hidden',
+            bgcolor: `color-mix(in srgb, ${th.kind[c.kind]} 72%, #000)`, color: '#fff',
+          })}
+        >
           <Box
-            key={c.id}
             data-board-grip={String(c.id)}
+            data-board-grip-anchor="right"
             onMouseDown={(e) => kbStore.get().open && document.activeElement?.closest('[data-board-item]')?.getAttribute('data-board-item') === String(c.id) && e.preventDefault()} // 머리 띠와 같이 키보드 포커스를 지킴(JQ5)
-            style={{ left: c.x, top: c.y, zIndex: c.z, transform: `scale(${1 / s})` }} // 자주 바뀌는 값은 style로(sx면 값마다 새 클래스가 쌓임)
-            sx={(th) => ({
-              position: 'absolute', transformOrigin: '0 0', pointerEvents: 'auto', cursor: 'grab', userSelect: 'none',
-              display: 'flex', alignItems: 'center', gap: 0.75, height: 26, pl: 1.125, pr: 1.5, borderRadius: '0 999px 999px 0',
-              bgcolor: `color-mix(in srgb, ${th.kind[c.kind]} 72%, #000)`, color: '#fff', whiteSpace: 'nowrap',
-            })}
+            sx={{ flex: '0 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, pl: 1.5, pr: canClose(c) ? 0.5 : 1.125, pointerEvents: 'auto', cursor: 'grab', userSelect: 'none', whiteSpace: 'nowrap' }}
           >
-            <MdiIcon path={KINDS[c.kind].icon} />
+            <MdiIcon path={KINDS[c.kind].icon} sx={{ flex: 'none' }} />
             <TagText card={c} />
+            {c.kind === 'terminal' && <TagStatus card={c} />}
           </Box>
-        )
-      })}
+          {canClose(c) && (
+            <ButtonBase
+              data-board-ui=""
+              data-act="tag-close"
+              aria-label="닫기"
+              title="닫기"
+              onClick={() => (document.querySelector(`[data-board-item="${c.id}"] [data-act="close"]`) as HTMLElement | null)?.click()}
+              sx={{ flex: 'none', minWidth: 30, px: 0.75, color: 'inherit', pointerEvents: 'auto', boxShadow: 'inset 1px 0 0 rgba(255,255,255,.25)', '&:hover': { bgcolor: 'rgba(255,255,255,.15)' } }}
+            >
+              <MdiIcon path={mdiClose} />
+            </ButtonBase>
+          )}
+        </Box>
+      ))}
     </>
   )
 }
 
 function TagText({ card }: { card: Card }) {
-  return <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{useCardTitle(card).main}</Typography>
+  return <Typography sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5, fontWeight: 700 }}>{useCardTitle(card).main}</Typography>
+}
+function TagStatus({ card }: { card: Card }) {
+  const p = pillOf(useStore(termStore).procs[card.processUid ?? ''])
+  return (
+    <Box component="span" sx={(t) => ({ flex: 'none', px: 0.75, lineHeight: '16px', borderRadius: 999, fontSize: 11, fontWeight: 700, bgcolor: p.color ? t.palette[p.color].main : 'rgba(255,255,255,.22)', color: p.color ? t.palette[p.color].contrastText : '#fff' })}>
+      {p.text}
+    </Box>
+  )
 }

@@ -1,6 +1,6 @@
 // F5(구역·방문자 화면) 프론트 시험: 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 PC(1280x800)·폰(390x844 터치)을 확인한다.
 // 격리 환경은 f4-env.mjs(임시 DB + supervisor 5051 + vite 5062)라 개발 서버·개발 DB는 안 건드린다. f4-cards·f2-desk·supervisor/*.py와 동시에 돌리지 않음
-// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,size,swap,settings,visitor,invite,overlap,fling,area SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
+// 실행: node scripts/check/f5-zones.mjs   환경변수: ONLY=layer,snap,size,swap,settings,visitor,guest,invite,overlap,fling,area SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(out/f5/look-*.png)
 // 기준 = 약속 문서(vault REF-react-rework-f5·s3·s4). 값(간격·시간·식)은 앱 상수를 읽지 않고 시험 파일에 직접 적었다
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
@@ -11,6 +11,7 @@ import { ERR, FIVE, unexpectedErrors } from './f4-lib.mjs'
 import { OUT5, PC, T, WEB_URL, account, check, closeAll, info, results, setGroup, sleep, waitFor, within } from './f5-lib.mjs'
 import { gArea } from './f5-area.mjs'
 import { gFling } from './f5-fling.mjs'
+import { gGuest } from './f5-guest.mjs'
 import { gInvite } from './f5-invite.mjs'
 import { gLayer } from './f5-layer.mjs'
 import { gOverlap } from './f5-overlap.mjs'
@@ -29,6 +30,7 @@ const GROUPS = [
   ['swap', '맞춘 카드 맞바꾸기(작업N)', gSwap, 'worker'],
   ['settings', '구역 설정 창', gSettings],
   ['visitor', '방문자 화면', gVisitor, 'worker'],
+  ['guest', '손님의 터미널 카드(GT1)', gGuest, 'worker'],
   ['invite', '초대 페이지', gInvite],
   ['overlap', '겹침·제스처', gOverlap, 'worker'],
   ['fling', '던져 맞추기(FL)', gFling],

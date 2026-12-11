@@ -1053,6 +1053,21 @@ async function gQ() {
     check('Q7 화살표로는 저장이 안 바뀜', (await lettersOf(page, fx.hash)).join() === 'A,B,C,E,F', await readSpots(page))
   })
 
+  await step('ZM1(최대 배율 125%): 125% 넘게 저장된 위치를 불러오면 125%', async () => {
+    const fx = await plainFix()
+    const page = await open()
+    const spots = { A: at(1540, 400, 2), B: at(640, -200, 2.5) }
+    await openSeeded(page, fx, spots)
+    check('ZM1 (준비) 판 열림', await openPanel(page))
+    for (const L of ['A', 'B']) {
+      await noticeGone(page)
+      await page.keyboard.press(`Key${L}`)
+      const r = await arrives(page, { ...spots[L], s: 1.25 })
+      check(`ZM1 저장 배율 ${spots[L].s}의 위치 ${L}로 이동 = 125% + 화면 가운데는 저장값`, r.ok, r)
+    }
+    check('ZM1 불러오기만으로는 저장값이 안 바뀜', (await spotOf(page, fx.hash, 'A'))?.s === 2 && (await spotOf(page, fx.hash, 'B'))?.s === 2.5, await readSpots(page))
+  })
+
   await step('Q8(그 밖의 키): 막고 이동 모드 유지 · 입력칸·터미널로 안 샘', async () => {
     const fx = await mkFix('f11-other-keys', { term: true })
     const { uid } = fx.term
@@ -1183,7 +1198,7 @@ async function gQ() {
     const root = (await readBoard(fx.hash)).cards.find((c) => c.kind === 'root')
     await patchCard(root.id, { x: 1216, y: 96 })
     const page = await open()
-    const spots = { A: at(300, 300, 1), B: at(3000, 300, 2) }
+    const spots = { A: at(300, 300, 1), B: at(3000, 300, 1.25) }
     await openSeeded(page, fx, spots)
     check('Q10 (준비) 판 열림', await openPanel(page))
     const s0 = await ui(page)

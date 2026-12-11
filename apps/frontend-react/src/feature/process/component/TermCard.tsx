@@ -8,6 +8,7 @@ import type { Card } from '@/feature/desk/api/desk.api'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { LEVEL, withName, type CardTitle } from '@/feature/desk/kinds'
 import { closeCard, notify } from '@/feature/desk/store/desk.store'
+import { isGuest } from '@/feature/user/store/auth.store'
 import type { ProcessResponse, ProcessStatus } from '../api/process.api'
 import { kbModeStore, kbStore, setKbMode } from '../store/kb.store'
 import { focusTerm, isRunning, kill, sendText, takeSize, termStore } from '../store/term.store'
@@ -16,7 +17,7 @@ import { TermView } from './TermView'
 
 // 터미널 카드(F3, vault REF-react-rework-f3.md "머리 띠·닫기"): 머리 띠 = 이름 · 경로 | 상태 칩 … [단축키 | 크기 가져오기 | X]
 
-type Pill = { text: string; color?: Extract<CtTone, 'success' | 'warning' | 'error'> }
+export type Pill = { text: string; color?: Extract<CtTone, 'success' | 'warning' | 'error'> }
 const STATUS_PILL: Record<ProcessStatus, Pill> = {
   PENDING: { text: 'WAIT', color: 'warning' }, // worker 연결이 끊겨 기다리는 중(프로세스는 살아 있음)
   PROCESS: { text: 'RUN', color: 'success' },
@@ -25,7 +26,7 @@ const STATUS_PILL: Record<ProcessStatus, Pill> = {
   DROPPED: { text: '내려 둠' },
 }
 // 종료 요청된 실행 중 process는 상태 값이 그대로라 칩만 바꾼다(KP2(상태 표현))
-const pillOf = (p?: ProcessResponse): Pill => (!p ? { text: '-' } : isRunning(p.status) && p.terminating ? { text: '종료 중', color: 'warning' } : STATUS_PILL[p.status])
+export const pillOf = (p?: ProcessResponse): Pill => (!p ? { text: '-' } : isRunning(p.status) && p.terminating ? { text: '종료 중', color: 'warning' } : STATUS_PILL[p.status])
 
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p
 const SHELL_CMD = '{WORKER_SHELL}' // protocol.PlaceholderWorkerShell — 장비 카드 "여기서 셸"
@@ -128,7 +129,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
         </>
       }
       closeTitle={running && canOp ? (terminating ? '강제 종료·닫기…' : '종료…') : '닫기'}
-      onClose={onX}
+      onClose={isGuest() ? undefined : onX} // 손님은 치움도 못 함(서버 403) -> X 없음(GT1)
     >
       <Box data-board-ui="" onPointerDownCapture={onPick} onMouseDown={onBodyDown} sx={(t) => ({ position: 'absolute', inset: 0, bgcolor: t.color.terminal, pt: 0.5, pl: 1, userSelect: 'text' })}>
         {gone[uid] ? (

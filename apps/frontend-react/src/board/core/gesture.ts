@@ -37,7 +37,7 @@ export interface GestureHandlers {
   resizeEnd(): void
   // TR1: 끄는 중(또는 크기 조절을 막 끝낸 id 항목)에 둘째 손가락이 닿음. 'size' = 끌던 항목을 놓고 크기 조절 시작(이후 resizeMove·resizeEnd),
   // 'end' = 놓기만 하고 크기 조절은 없음(끌기 끝), undefined = 아무 일 없음(끌기 그대로)
-  sizeStart?(id: string | undefined): 'size' | 'end' | undefined
+  sizeStart?(id: string | undefined, at: Pt, anchor?: string): 'size' | 'end' | undefined // at = 첫 손가락 자리(TR2 잡은 쪽 고정), anchor = 누른 표의 data-board-grip-anchor(NL4)
   rectMove?(a: Pt, b: Pt, pick: boolean): void // 사각형 그리기: a = 누른 곳, b = 지금(보드 기준 px). pick = 고르기 사각형(아니면 카메라 모드 영역)
   rectEnd?(a: Pt, b: Pt, cancel: boolean, pick: boolean): void
 }
@@ -162,6 +162,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let mode: Mode = 'idle'
   let start: Pt = { x: 0, y: 0 }, last: Pt = { x: 0, y: 0 }
   let itemId: string | undefined
+  let gripAnchor: string | undefined // 이번 누름이 대신 잡는 표에서 시작했으면 그 표가 정한 크기 조절 고정 쪽(NL4)
   let target: Element | null = null
   let scroller: HTMLElement | null = null
   let timer = 0
@@ -316,7 +317,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const startSize = (e: PointerEvent, p: Pt) => {
     const a = pts.get(dragPid)
     if (!a) return false
-    const r = h.sizeStart?.(itemId)
+    const r = h.sizeStart?.(itemId, a, gripAnchor)
     if (!r) return false
     e.preventDefault()
     e.stopPropagation()
@@ -398,6 +399,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       return
     }
     itemId = attr(e.target, 'data-board-item')
+    gripAnchor = attr(under, 'data-board-grip-anchor')
     target = e.target instanceof Element ? e.target : null
     scroller = scrollerOf(e.target)
     scrolled = false
@@ -434,6 +436,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     start = last = p
     samples = [{ t: evT, p }]
     itemId = cam ? undefined : attr(sel, 'data-board-item')
+    gripAnchor = undefined
     target = sel instanceof Element ? sel : null
     scroller = null
     scrolled = false

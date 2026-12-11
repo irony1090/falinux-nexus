@@ -1,7 +1,7 @@
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import { heldSize, type Card, type SnapSlot } from './api/desk.api'
 import * as deskApi from './api/desk.api'
-import { fillSpots, setSpotSplit, spotRect, spotScreen, spotStore, watchSpots, type CamSpot } from './camSpots'
+import { fillSpots, setSpotSplit, spotAreaRect, spotScreen, spotStore, watchSpots, type CamSpot } from './camSpots'
 import { KINDS, LEVEL } from './kinds'
 import { HALF, sameRect, spotSlotRect, validSplit } from './spotSlots'
 import { applyCard, deskStore, notify, reload } from './store/desk.store'
@@ -19,7 +19,7 @@ const errText = (e: unknown) => (e as CatchErrorResponse)?.message || '요청에
 const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })
 // 영역 크기 = 등록한 순간의 화면 ÷ 배율(창 크기가 바뀌어도 그대로, Q-FL8("변경"의 뜻)). 열쇠·화면 크기가 아직 없는 옛 저장값은 null
 const areaOf = (letter: string, p: CamSpot): SpotArea | null =>
-  p.id && p.sw && p.sh ? { id: p.id, letter, rect: round(spotRect(p, p.sw, p.sh)), split: validSplit(p.split) ? p.split : HALF } : null
+  p.id && p.sw && p.sh ? { id: p.id, letter, rect: round(spotAreaRect(p, p.sw, p.sh)), split: validSplit(p.split) ? p.split : HALF } : null
 
 export function spotAreas(): SpotArea[] {
   const { spots } = spotStore.get()

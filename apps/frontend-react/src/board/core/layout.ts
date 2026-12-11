@@ -45,14 +45,17 @@ export function resizedFrom(r0: Rect, c: Corner, dx: number, dy: number, lim: Si
   return { x: west ? r0.x + r0.w - w : r0.x, y: north ? r0.y + r0.h - h : r0.y, w, h }
 }
 
-/** 놓을 때 격자: 움직인 변만 맞추고 반대 변은 그대로(한 칸보다 작아지지 않게) */
-export function snapResize(r0: Rect, r: Rect, c: Corner, grid?: number): Rect {
-  const { west, north, horiz, vert } = axes(c), min = grid ?? 1
+/** 놓을 때 격자: 움직인 변만 맞추고 반대 변은 그대로. 크기는 한도(lim, 격자 안쪽으로 맞춘 값) 안 — 격자 반올림이 한도를 넘으면 서버가 크기만 고쳐 반대 변이 밀림(T-TR2a) */
+export function snapResize(r0: Rect, r: Rect, c: Corner, grid?: number, lim?: SizeLimit): Rect {
+  const { west, north, horiz, vert } = axes(c), g = grid ?? 1
+  const lo = (v = 0) => Math.max(g, Math.ceil(v / g) * g), hi = (v = Infinity) => Math.max(g, Math.floor(v / g) * g)
+  const minW = lo(lim?.minW), minH = lo(lim?.minH), maxW = Math.max(minW, hi(lim?.maxW)), maxH = Math.max(minH, hi(lim?.maxH))
+  const fit = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
   const right = r0.x + r0.w, bottom = r0.y + r0.h
-  const x = west ? Math.min(snapTo(r.x, grid), right - min) : r0.x
-  const y = north ? Math.min(snapTo(r.y, grid), bottom - min) : r0.y
-  const w = !horiz ? r0.w : west ? right - x : Math.max(min, snapTo(r.w, grid))
-  const h = !vert ? r0.h : north ? bottom - y : Math.max(min, snapTo(r.h, grid))
+  const x = west ? fit(snapTo(r.x, grid), right - maxW, right - minW) : r0.x
+  const y = north ? fit(snapTo(r.y, grid), bottom - maxH, bottom - minH) : r0.y
+  const w = !horiz ? r0.w : west ? right - x : fit(snapTo(r.w, grid), minW, maxW)
+  const h = !vert ? r0.h : north ? bottom - y : fit(snapTo(r.h, grid), minH, maxH)
   return { x, y, w, h }
 }
 

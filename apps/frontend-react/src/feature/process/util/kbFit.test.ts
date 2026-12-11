@@ -7,7 +7,7 @@ const edges = (r: { x: number; y: number; w: number; h: number }, k: { s: number
 describe('containCam', () => {
   it('넓은 카드 = 가로에 맞추고 세로 가운데', () => {
     const r = { x: 1000, y: 500, w: 800, h: 480 }
-    const k = containCam(r, AREA, 0.2)
+    const k = containCam(r, AREA, 0.2, 1.25)
     const e = edges(r, k)
     expect(k.s).toBeCloseTo((390 - 2 * KB_FIT_PAD) / 800)
     expect(e.l).toBeCloseTo(KB_FIT_PAD)
@@ -19,7 +19,7 @@ describe('containCam', () => {
 
   it('긴 카드 = 세로에 맞춤', () => {
     const r = { x: 0, y: 0, w: 320, h: 900 }
-    const k = containCam(r, AREA, 0.2)
+    const k = containCam(r, AREA, 0.2, 1.25)
     const e = edges(r, k)
     expect(k.s).toBeCloseTo((373 - 2 * KB_FIT_PAD) / 900)
     expect(e.t).toBeCloseTo(KB_FIT_PAD)
@@ -28,17 +28,17 @@ describe('containCam', () => {
   })
 
   it('작은 카드 = 확대는 상한까지', () => {
-    expect(containCam({ x: 0, y: 0, w: 100, h: 60 }, AREA, 0.2).s).toBe(2)
+    expect(containCam({ x: 0, y: 0, w: 100, h: 60 }, AREA, 0.2, 1.25).s).toBe(1.25)
   })
 
   it('보이는 영역이 아래로 밀린 경우(top > 0)도 그 안 가운데', () => {
     const r = { x: 0, y: 0, w: 800, h: 480 }
-    const k = containCam(r, { w: 390, top: 100, bottom: 473 }, 0.2)
+    const k = containCam(r, { w: 390, top: 100, bottom: 473 }, 0.2, 1.25)
     const e = edges(r, k)
     expect((e.t + e.b) / 2).toBeCloseTo((100 + 473) / 2)
   })
 
   it('아주 큰 카드 = 배율 하한', () => {
-    expect(containCam({ x: 0, y: 0, w: 9000, h: 9000 }, AREA, 0.2).s).toBe(0.2)
+    expect(containCam({ x: 0, y: 0, w: 9000, h: 9000 }, AREA, 0.2, 1.25).s).toBe(0.2)
   })
 })

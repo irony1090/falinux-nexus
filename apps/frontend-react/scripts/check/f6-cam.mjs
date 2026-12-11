@@ -1,7 +1,7 @@
 // F6 시험 묶음 cam: 카메라 방식(F6-3a) — 카드 전체가 [보이는 영역 - 키 줄] 안 · 배율 한도 · 높이 바뀜 · 다른 터미널 · 닫힘 복귀 · 가로 600 경계 · 56 줄임
 // + 작업K 폰(12-07) · MF2(탁자 포커스 규칙, 12-08): 모드(이동·선택, 이동 모드 = vault REF-move-mode.md)에 들어가면 포커스·고른 카드 해제, 끝에 안 되돌림 (PC는 f6-gesture.mjs 묶음 K)
 import {
-  BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, newBoard, openPage, patchCard,
+  BAR, KB, PHONE, TABLET, PAD, around, barOf, blur, camOf, check, checkFit, cleanup, closeAll, finger, focusOnly, focusedUid, goBoard, info, item, kbClose, kbOpen, look, near, newBoard, openPage, patchCard,
   rectOf, round, runShell, same, sameCam, sameRect, serverCard, serverSize, settle, skip, sleep, step, takeOwner, tapTerm, termSize,
 } from './f6-lib.mjs'
 
@@ -51,7 +51,6 @@ export async function gCam() {
       await blur(page)
     })
   }
-  skip('확대 상한 200%', '터미널 카드 최소 크기 320x200이라 카메라가 움직이는 화면(가로 600 미만)에서 배율이 (599-16)/320 = 1.82를 못 넘음. 상한 식은 vitest kbFit.test.ts')
 
   await step('키보드 높이가 바뀌면 다시 맞춤', async () => {
     const b = await prepare({ w: 320, h: 800 })
@@ -147,7 +146,11 @@ export async function gCam() {
       const k0 = await camOf(page)
       await kbOpen(page)
       check(`가로 ${w}: 키 줄 있음`, !!(await barOf(page)))
-      if (moves) await checkFit(`가로 ${w}: 카메라 맞춤(작은 카드 = ${(583 / 320).toFixed(2)}배)`, page, t, b.card, 844 - KB)
+      if (moves) {
+        await checkFit(`가로 ${w}: 카메라 맞춤(작은 카드 = 125% 상한)`, page, t, b.card, 844 - KB)
+        const s = (await camOf(page)).s
+        check(`ZM1 가로 ${w}: 작은 터미널 카드(320x208, 가로로는 ${(583 / 320).toFixed(2)}배 들어감)의 키보드 맞춤 = 125%를 안 넘음`, near(s, 1.25, 0.003), { s })
+      }
       else check(`가로 ${w}: 카메라 그대로`, sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
       await kbClose(page)
       check(`가로 ${w}: 닫힘 = 처음 카메라`, sameCam(await camOf(page), k0), { k0: round(k0), now: round(await camOf(page)) })
