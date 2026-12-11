@@ -8,6 +8,7 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
+- CT(카드 터치 손질, 12-10 밤~): 이름표로 끌기·두 손가락 크기 조절·이름표 오른쪽 위·잡은 쪽 고정 → `history/card-touch.md` ↔ `REF-card-touch.md` · 이름표 오른쪽 위·잡은 쪽 고정·보이는 부분 오른쪽 위(NL3·TR2·NL4) → `history/card-touch-nametag.md` ↔ `REF-card-touch-nametag.md` · 터치 머리 띠 끌기(TD1) → `history/card-touch-td1.md` ↔ `REF-card-touch-td1.md`
 - FL(던져 맞추기, 12-10~ 조율·구현·시험): 카드를 던져 카메라 끝·구역·위치 영역에 자석 배치 → `history/fling.md` ↔ `REF-fling.md` · FL-6(위치 영역을 구역처럼, 12-10) → `history/fling-area.md` ↔ `REF-fling-area.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 

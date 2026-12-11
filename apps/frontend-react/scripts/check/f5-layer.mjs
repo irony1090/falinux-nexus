@@ -325,7 +325,7 @@ export async function gLayer() {
     const camAt = (z, s) => `${Math.round(200 - z.x * s)},${Math.round(200 - z.y * s)},${s}`
     for (const [name, z, from, wantS] of [
       ['작은 구역(480x320, 60%에서)', small, 0.6, 1],
-      ['작은 구역(200%에서)', small, 2, 1],
+      ['작은 구역(125%에서)', small, 1.25, 1],
       ['넓은 구역(2000x480)', wide, 0.6, 1280 / 2000],
       ['긴 구역(400x1200)', tall, 0.6, null],
     ]) {
@@ -352,7 +352,7 @@ export async function gLayer() {
   await step('ZL1(이름표 따라오기)·ZL2(바깥 우선): 다 보임 · 오른쪽 위에 조금 · 왼쪽 아래에 조금 · 다 덮음 · 위 자리만 없음 · 위아래 다 없음 · 끌기', async () => {
     const hz = await newBoard('f5-layer-zl1')
     hashes.push(hz)
-    const R = { x: 1008, y: 1008, w: 960, h: 640 }
+    const R = { x: 1008, y: 1008, w: 1056, h: 672 } // 125%(ZM1)에서 1280x800 화면을 다 덮는 크기
     const z = await mkZone(hz, R, '따라')
     const INSET = 14 // 가로 여백: 구역 변에서 14(배율 1) / 위·아래는 변에 딱 붙음
     // 이름표 모양: 아래 변 밑에 매달리면 위 평평·아래 둥긂, 위 변에 올라앉으면 위 둥긂·아래 평평
@@ -397,14 +397,14 @@ export async function gLayer() {
     let q = seen(v)
     check('왼쪽 아래에 조금: 이름표 = 위 변 바깥 오른쪽 끝(top)·구역 밖·화면 안·위 둥긂', v.at === 'top' && q.inScreen && !q.overlap && near(v.z.x + v.z.w - v.l.x - v.l.w, INSET) && near(v.l.y + v.l.h, v.z.y) && (await shape()) === 'sit', { at: v.at, l: v.l, z: v.z, ...q, shape: await shape() })
 
-    v = await open1(`${640 - (R.x + R.w / 2) * 2},${400 - (R.y + R.h / 2) * 2},2`, 'none')
+    v = await open1(`${640 - (R.x + R.w / 2) * 1.25},${400 - (R.y + R.h / 2) * 1.25},1.25`, 'none')
     await look(page, 'layer-zl1-cover')
     check('구역이 화면을 다 덮음: 바깥 자리 없음 = 이름표 숨김(none)', v.at === 'none' && (await shown()) === 'hidden', { at: v.at, vis: await shown(), z: v.z })
 
     v = await open1(`${160 - R.x},${16 - R.y},1`, 'under')
     await judgeUnder('구역은 다 보이는데 위 자리만 없음(구역 안으로 안 들어옴)', v)
 
-    // 위 16·아래는 화면 밖(배율 1.2 = 구역 높이 768): 위·아래 다 자리 없음
+    // 위 16·아래는 화면 밖(배율 1.2 = 구역 높이 806): 위·아래 다 자리 없음
     v = await open1(`${160 - R.x * 1.2},${16 - R.y * 1.2},1.2`, 'none')
     check('위·아래 바깥 자리가 다 없음: 이름표 숨김(none)', v.at === 'none' && (await shown()) === 'hidden', { at: v.at, vis: await shown(), z: v.z })
 

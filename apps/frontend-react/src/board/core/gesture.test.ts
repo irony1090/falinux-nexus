@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FlingMotion } from './fling'
-import { attachGestures, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
+import { attachGestures, sizeAccel, wheelAccel, wheelGain, type GestureHandlers, type GestureOptions } from './gesture'
 
 // GP1(판정 엔진) 상태 기계 검사. DOM 없이 가짜 요소로: closest는 쉼표 목록 중 `[속성]`·태그 이름 꼴만 본다
 class FakeEl {
@@ -33,6 +33,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   // capture 리스너는 'k:c'로 따로 둔다(휠-C 거품·capture 둘 다 다는 휠)
   const host = { addEventListener: (k: string, f: (e: Ev) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 * q }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100 }
   const log: string[] = [], zooms: number[] = [], ends: { x: number; y: number }[] = [], drops: (FlingMotion | undefined)[] = []
+  const size: { res: 'size' | 'end' | undefined; at?: { x: number; y: number } } = { res: 'size' } // TR1: sizeStart가 돌려줄 값 · TR2: 받은 첫 손가락 자리
   const h: GestureHandlers = {
     down: (dbl) => log.push(dbl ? 'down2' : 'down'),
     release: () => log.push('release'),
@@ -52,6 +53,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
     resizeStart: (id, c) => log.push(`resizeStart:${id}:${c}`),
     resizeMove: (dx, dy) => log.push(`resizeMove:${dx},${dy}`),
     resizeEnd: () => log.push('resizeEnd'),
+    sizeStart: (id, at) => (log.push(`sizeStart:${id ?? '-'}`), (size.at = at), size.res),
     rectMove: (a, b, pick) => log.push(`${pick ? 'pick' : 'rect'}:${b.x - a.x},${b.y - a.y}`),
     rectEnd: (a, b, cancel, pick) => log.push(`${pick ? 'pick' : 'rect'}End:${b.x - a.x},${b.y - a.y}${cancel ? ':cancel' : ''}`),
   }
@@ -61,7 +63,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   const card = new FakeEl({ 'data-board-item': 'c1' })
   const bg = new FakeEl()
   return {
-    log, card, bg, zooms, ends, drops, fire,
+    log, card, bg, zooms, ends, drops, fire, size,
     down: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerdown', ev(x, y, t, id)),
     move: (x: number, y: number, t: unknown = card, id = 1) => fire('pointermove', ev(x, y, t, id)),
     up: (x: number, y: number, t: unknown = card, id = 1) => fire('pointerup', ev(x, y, t, id)),
@@ -865,4 +867,210 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     expect(g.log).toContain('rectEnd:40,2')
     expect(g.log.some((x) => x.startsWith('pick'))).toBe(false)
   })
+
+  // TR1(끌기 중 둘째 손가락 = 크기 조절, REF-card-touch.md)
+  describe('TR1 두 손가락 크기 조절', () => {
+    const hold = { canHold: () => true }
+    const drag = () => {
+      const g = setup({ ...hold, carry: (id) => id === 'c1' })
+      g.down(100, 100)
+      g.move(120, 100) // 8px 넘음 = 듦
+      g.log.length = 0
+      return g
+    }
+    const slow = () => vi.advanceTimersByTime(200) // 가속 없는 빠르기(1:1)
+
+    it('둘째 손가락이 닿으면 sizeStart, 축마다 16px 문턱을 넘은 만큼만 크기가 바뀜', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1'])
+      slow(); g.move(210, 220, g.bg, 2) // 가로 10 = 문턱 안
+      slow(); g.move(230, 220, g.bg, 2) // 가로 30 = 문턱을 뺀 14
+      slow(); g.move(230, 250, g.bg, 2) // 세로 30 = 14, 가로는 그대로
+      expect(g.log.slice(1)).toEqual(['resizeMove:0,0', 'resizeMove:14,0', 'resizeMove:14,14'])
+    })
+
+    it('TR2: sizeStart는 첫 손가락 자리를 받음(고정할 쪽은 사용처가 고름)', () => {
+      const g = drag() // 첫 손가락 (120,100)
+      g.down(200, 220, g.bg, 2)
+      expect(g.size.at).toEqual({ x: 120, y: 100 })
+    })
+
+    it('크기 조절 중 첫 손가락이 움직여도 항목은 안 옮겨지고(dragMove 없음) 간격만 바뀜', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      slow(); g.move(230, 220, g.bg, 2)
+      slow(); g.move(110, 100) // 첫 손가락을 왼쪽으로 10 = 간격 10 늘어남
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeMove:14,0', 'resizeMove:24,0'])
+    })
+
+    it('둘째 손가락이 왼쪽 위에 닿았으면 왼쪽·위로 벌릴 때 커짐', () => {
+      const g = drag() // 첫 손가락 (120,100)
+      g.down(40, 40, g.bg, 2)
+      slow(); g.move(10, 40, g.bg, 2) // 왼쪽으로 30
+      slow(); g.move(10, 70, g.bg, 2) // 아래로 30 = 간격이 줄어듦
+      expect(g.log.slice(1)).toEqual(['resizeMove:14,0', 'resizeMove:14,-14'])
+    })
+
+    it('둘째 손가락을 떼면 크기 조절 끝 -> 첫 손가락을 8px 넘게 움직이면 그 자리에서 다시 듦', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      slow(); g.move(240, 220, g.bg, 2)
+      g.up(240, 220, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeMove:24,0', 'resizeEnd'])
+      g.move(124, 100) // 4px = 아직
+      expect(g.log.length).toBe(3)
+      g.move(140, 100)
+      g.up(140, 100)
+      expect(g.log.slice(3)).toEqual(['lift:c1', 'dragMove', 'drop', 'release'])
+    })
+
+    it('크기 조절 뒤 그대로 떼면 탭·놓기 없이 끝, 다시 둘째 손가락을 대면 또 크기 조절', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      g.up(200, 220, g.bg, 2)
+      g.down(200, 220, g.bg, 3)
+      g.up(200, 220, g.bg, 3)
+      g.up(120, 100)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeEnd', 'sizeStart:c1', 'resizeEnd', 'release'])
+    })
+
+    it('크기 조절 중 첫 손가락을 먼저 떼면 크기 조절 끝, 남은 손가락은 아무 일 없음', () => {
+      const g = drag()
+      g.down(200, 220, g.bg, 2)
+      g.up(120, 100)
+      g.move(300, 300, g.bg, 2)
+      g.up(300, 300, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'resizeEnd', 'release'])
+    })
+
+    it("sizeStart가 'end'면 끌기만 끝남(크기 조절·놓기 신호 없음)", () => {
+      const g = drag()
+      g.size.res = 'end'
+      g.down(200, 220, g.bg, 2)
+      g.move(260, 260, g.bg, 2)
+      g.move(160, 100)
+      g.up(260, 260, g.bg, 2)
+      g.up(160, 100)
+      expect(g.log).toEqual(['sizeStart:c1', 'release'])
+    })
+
+    it('sizeStart가 없다고 하면 끌기 그대로: 둘째 손가락은 항목을 가로채지 않고, 끄는 손가락을 떼면 놓임', () => {
+      const g = drag()
+      g.size.res = undefined
+      g.down(200, 220, g.bg, 2)
+      g.move(260, 260, g.bg, 2) // 예전엔 이 손가락 자리로 항목이 튐
+      g.move(130, 100)
+      g.up(130, 100)
+      g.up(260, 260, g.bg, 2)
+      expect(g.log).toEqual(['sizeStart:c1', 'dragMove', 'drop', 'release'])
+    })
+
+    it('마우스 끌기에는 없음', () => {
+      const g = setup({ ...hold, carry: (id) => id === 'c1' })
+      const ev = (k: string, x: number, id: number, type: string) => g.fire(k, { pointerId: id, clientX: x, clientY: 100, target: g.card, pointerType: type, button: 0, preventDefault: () => {}, stopPropagation: () => {} })
+      ev('pointerdown', 100, 1, 'mouse')
+      ev('pointermove', 120, 1, 'mouse')
+      ev('pointerdown', 200, 2, 'touch')
+      expect(g.log.some((x) => x.startsWith('sizeStart'))).toBe(false)
+    })
+
+    it('가속: 느리면 1:1, 빠르면 최대 2배', () => {
+      const a = sizeAccel()
+      expect(a(10, 5, 0)).toEqual({ x: 10, y: 5 }) // 10px/120ms
+      const b = sizeAccel()
+      let out = 0
+      for (let i = 0; i < 10; i++) out = b(30, 0, i * 16).x // 16ms마다 30px = 약 1.9px/ms
+      expect(out).toBeCloseTo(60)
+      const c = sizeAccel()
+      for (let i = 0; i < 10; i++) out = c(12, 0, i * 16).x // 0.75px/ms = 가운데
+      expect(out).toBeGreaterThan(12)
+      expect(out).toBeLessThan(24)
+    })
+  })
 })
+
+// TD1(터치 헤더 바로 끌기): 브라우저가 누름 대상을 옮긴 터치를 보드가 쥔 동안 touchmove를 막고 카드 안으로 안 보냄
+describe('TD1 옮겨진 터치 누름', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.stubGlobal('window', { setTimeout, clearTimeout })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+  })
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+  type Tv = { cancelable: boolean; prevented: boolean; stopped: boolean; preventDefault(): void; stopPropagation(): void }
+  const tv = (cancelable = true): Tv => ({ cancelable, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopPropagation() { this.stopped = true } })
+  class El extends FakeEl {
+    contains(o: unknown) {
+      for (let e = o as FakeEl | undefined; e; e = e.parent) if (e === this) return true
+      return false
+    }
+  }
+  // under = 손가락 자리의 요소(elementFromPoint), 이벤트의 target = 브라우저가 고른 요소
+  function make(under: () => El | null) {
+    vi.stubGlobal('Element', El)
+    const on = new Map<string, (e: unknown) => void>()
+    const host = {
+      addEventListener: (k: string, f: (e: unknown) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100, ownerDocument: { elementFromPoint: under, defaultView: { addEventListener: (k: string, f: (e: unknown) => void) => on.set(`${k}:c`, f), removeEventListener: () => {} } }, // 터치 리스너는 창에 달림
+    }
+    const log: string[] = []
+    const h = {
+      down: () => {}, release: () => {}, pressStart: () => {}, pressEnd: () => {}, hold: () => false, holdMove: () => {}, holdEnd: () => {},
+      lift: (id: string) => log.push(`lift:${id}`), dragMove: () => log.push('dragMove'), drop: () => log.push('drop'), tap: (id?: string) => log.push(`tap:${id ?? '-'}`),
+      pan: () => log.push('pan'), panEnd: () => {}, zoom: () => {}, resizeStart: () => {}, resizeMove: () => {}, resizeEnd: () => {},
+    } as unknown as GestureHandlers
+    attachGestures(host as unknown as HTMLElement, h, { carry: () => true })
+    const pe = (x: number, y: number, target: unknown, id = 1) => ({ pointerId: id, clientX: x, clientY: y, target, pointerType: 'touch', button: 0, preventDefault: () => {}, stopPropagation: () => {} })
+    const fire = (k: string, e: unknown) => on.get(k)!(e)
+    const touch = (k: 'touchstart' | 'touchmove', cancelable = true) => {
+      const e = tv(cancelable)
+      fire(`${k}:c`, e)
+      return e
+    }
+    return { log, fire, pe, touch }
+  }
+  const card = new El({ 'data-board-item': 'c1' })
+  const head = new El({}, card) // 손가락 자리 = 머리 띠
+  const term = new El({ 'data-board-ui': '' }, card) // 브라우저가 고른 곳 = 터미널(쓸기 칸)
+
+  it('옮겨진 누름을 끄는 동안: touchstart는 멈추기만, touchmove는 막고 멈춤. 떼면 그대로 둠', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, term))
+    const s = g.touch('touchstart')
+    expect([s.prevented, s.stopped]).toEqual([false, true]) // click은 살림(막지 않음), 터미널 쓸기 처리만 못 받게
+    g.fire('pointermove', g.pe(40, 10, term))
+    expect(g.log).toEqual(['lift:c1', 'dragMove'])
+    const m = g.touch('touchmove')
+    expect([m.prevented, m.stopped]).toEqual([true, true])
+    expect(g.touch('touchmove', false).prevented).toBe(false) // 못 막는 이벤트는 건드리지 않음
+    g.fire('pointerup', g.pe(40, 10, term))
+    const after = g.touch('touchmove')
+    expect([after.prevented, after.stopped]).toEqual([false, false])
+  })
+  it('옮겨지지 않은 누름(손가락 자리 = 대상)은 건드리지 않음', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, head))
+    g.fire('pointermove', g.pe(40, 10, head))
+    const s = g.touch('touchstart'), m = g.touch('touchmove')
+    expect([s.stopped, m.prevented, m.stopped]).toEqual([false, false, false])
+  })
+  it('옮겨졌어도 보드가 안 가져간 누름(손가락 자리가 data-board-ui)은 건드리지 않음', () => {
+    const g = make(() => term)
+    g.fire('pointerdown', g.pe(10, 10, head)) // 손가락은 터미널 위, 브라우저가 머리 띠로 옮김 -> 보드는 터미널 누름으로 보고 무시
+    const s = g.touch('touchstart'), m = g.touch('touchmove')
+    expect([s.stopped, m.prevented, m.stopped]).toEqual([false, false, false])
+    expect(g.log).toEqual([])
+  })
+  it('취소(pointercancel)·다음 누름에서 기록이 남지 않음', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, term))
+    g.fire('pointercancel', g.pe(10, 10, term))
+    expect(g.touch('touchmove').prevented).toBe(false)
+    g.fire('pointerdown', g.pe(10, 10, head, 2)) // 다음 누름은 안 옮겨짐
+    g.fire('pointermove', g.pe(40, 10, head, 2))
+    expect(g.touch('touchmove').prevented).toBe(false)
+  })
+})
+

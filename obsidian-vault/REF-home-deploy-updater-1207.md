@@ -34,3 +34,21 @@
 - test3 = 12-07 10:2x `build/CURR/{desk,worker}` -> `261207-pinchrel`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 200 `index-CgY7anWq.js` · worker 다시 붙음(로그 오류 0)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CgY7anWq.js`(nexus·direct), 직전 `index-rPW9d97r.js` = `text/html`
 - **결과(12-07)**: 사용자 배포 끝. 공개 `index.html` = `index-CgY7anWq.js` · 새 js = 200 `text/javascript` · 직전 `index-rPW9d97r.js` = `text/html`(갈아치우기) — Claude가 curl로 확인
+
+> 아래 두 절은 12-11 `REF-home-deploy-updater.md`에서 옮김(12-09 낮 묶음)
+
+## 12-09 저녁 이름표·폴드 깜빡임 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261209-label/`(파일 169개, 50M): `build/261209-label-win`의 `supervisor.exe`(태그 `SUPERVISOR-LABEL-261209`) · `worker.exe`(`WORKER-LABEL-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-v3H109O-.js` = test3용 `build/261209-label`과 같음) + `261209-move`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master 태그 `supervisor-261209-label`(`3f34666`): ZL1a·ZL1b·ZL2(이름표 자리·모양·바깥 우선) · CM4b(입력 옮김) → `REF-move-mode.md` / FD1a(터치 기기 레이어 없음) → `REF-rest-flicker.md`. **프론트만, 마이그레이션·env 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-v3H109O-.js`(nexus·direct), 직전 `index-BnOr5YEO.js` = `text/html`(갈아치우기)
+- **결과(12-09 16:57)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-v3H109O-.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-BnOr5YEO.js` = `text/html`(갈아치우기) — Claude가 curl로 확인. `90-prune`: `skip (in use?) C:\Nexus\worker.exe.old-20261209-165720 … 액세스 거부` = **정상** — 이번 copy가 이름 바꾼 옛 worker.exe를 보관 터미널(`worker.exe -hold`, `00-stop`이 일부러 안 끔)이 아직 실행 중. 그 터미널들이 닫힌 뒤 다음 배포의 prune이 지움(쌓이는 것은 쥔 터미널이 있는 옛 exe뿐)
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-label/supervisor desk && ln -sfn ../261209-label/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-v3H109O-.js` 확인
+- **test3 교체(12-09 17:01, 사용자 "진행")**: `build/CURR/{desk,worker}` -> `261209-label`, `nexus-desk`·`nexus-worker` 재시작 -> 8013 `index-v3H109O-.js` · worker 집 서버에 등록 · 보관 터미널 4개 다시 붙음(`261208-focus/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것) · 로그 오류 0
+
+## 12-09 이동 모드 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261209-move/`(파일 169개, 50M): `build/261209-move-win`의 `supervisor.exe`(태그 `SUPERVISOR-MOVE-261209`) · `worker.exe`(`WORKER-MOVE-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BnOr5YEO.js` = test3용 `build/261209-move`와 같음) + `261208-focus`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master 태그 `supervisor-261209-move`: 이동 모드 파트(CM1~CM10·HD1·HD2·ZL1·UP1) → `REF-move-mode.md`. **프론트만, 마이그레이션·env 없음**
+- 빌드 중 `tsc -b`가 `Table.tsx` 타입 오류 1건을 잡음(시험 때 `tsc --noEmit -p .`는 참조 프로젝트를 안 봐서 놓침 — **타입 검사는 `npm run typecheck`(= `tsc -b`)로**). 빈 선택 대비 한 줄 고쳐 같은 커밋에 넣음
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BnOr5YEO.js`(nexus·direct), 직전 `index-B_YxQ6VV.js` = `text/html`(갈아치우기)
+- **결과(12-09)**: 사용자 집 서버 배포 끝. 공개 `index.html` = `index-BnOr5YEO.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-B_YxQ6VV.js` = `text/html`(갈아치우기) — Claude가 curl로 확인
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-move/supervisor desk && ln -sfn ../261209-move/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-BnOr5YEO.js` 확인

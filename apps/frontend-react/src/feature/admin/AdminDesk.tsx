@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type ItemPatch, type MenuItem, type TapInfo } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
+import { DESK_ZOOM } from '@/feature/desk/deskZoom'
 import { camStore, fitCardOn, MiniMap, watchAltChord, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
 import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
@@ -198,6 +199,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         ref={board}
         items={items}
         edges={edges}
+        zoom={DESK_ZOOM}
         focusOver
         renderItem={renderItem}
         mode="edit"

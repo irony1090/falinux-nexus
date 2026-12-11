@@ -61,7 +61,7 @@
 ## 초대-5(손님 경계 = 읽기만)
 - `requireSession`(85곳) = **회원만**으로 바꿈: 손님 세션이면 403. 새 `requireVisitor` = 회원 + 손님. **기본이 거절**이라 새 API를 만들 때 손님에게 열려면 일부러 바꿔야 함
 - 손님 여부는 쿠키 값이 아니라 서버 기억(`loginSessions`의 세션 행, 시작 때 DB에서 읽음)으로 판단
-- `requireVisitor`로 여는 것(전부 GET·소켓, 단계 판정은 지금 그대로 한 번 더 걸림): 내 세션 보기 · `/subscribe` · 탁자 읽기(`GET /boards/:hash`)·누가 와 있나 · 폴더 목록·실행 목록 · 장비 디렉토리 목록·파일 보기·`probe` · 터미널 화면 스냅샷·process 접속 표시 · 영상 위치 읽기
+- `requireVisitor`로 여는 것(전부 GET·소켓, 단계 판정은 지금 그대로 한 번 더 걸림): 내 세션 보기 · `/subscribe` · 탁자 읽기(`GET /boards/:hash`)·누가 와 있나 · 폴더 목록·실행 목록 · 장비 디렉토리 목록·파일 보기·`probe` · 터미널 화면 스냅샷·process 접속 표시 · 영상 위치 읽기 · **process 목록·조회(`GET /processes`·`/processes/lookup`, 12-11 GT1 — 빠뜨려서 손님에게 터미널 틀만 보였음, 프론트가 조회로 터미널을 만듦)**
 - 손님에게 여는 쓰기 = 둘뿐: 들어오기(`accept`) · 나가기(`DELETE /users/session`). 그래서 손님은 프로세스 카드 "각자 치움"도 못 함(영상 위치 저장도 안 함)
 - 손님을 빼야 하는 곳(S4-3에서 `FROM users`·`zone_members` 쿼리를 전부 훑음): 회원 목록·관리자 화면 · 구역 사람 찾기(`lookup`) · `PUT /zones/:id/members`(회원 행만 바꾸고 손님 행은 그대로 둠, 손님 id가 오면 400) · "모두 치웠나" 셈(각자 닫음)·강제 종료의 "조작 이상 모두"
 

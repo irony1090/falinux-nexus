@@ -330,10 +330,10 @@ export const around = (page, run) =>
     return { foot: disp('[data-desk-foot]'), tools: disp('[data-desk-tools]'), pg: document.querySelectorAll(`${it} [data-act="pgup"], ${it} [data-act="pgdn"]`).length }
   }, run?.id ?? -1)
 
-// ===== 약속 식: 카메라 맞춤 = 카드 전체가 [보이는 영역 - 키 줄] 안(여백 8, 가운데, 0.2 ~ 2배) =====
+// ===== 약속 식: 카메라 맞춤 = 카드 전체가 [보이는 영역 - 키 줄] 안(여백 8, 가운데, 0.2 ~ 1.25배 = ZM1) =====
 export function fitExpect(card, w, visH, { top = 0, bar = BAR } = {}) {
   const bottom = top + visH - bar
-  const s = Math.max(0.2, Math.min(2, (w - 2 * PAD) / card.w, (bottom - top - 2 * PAD) / card.h))
+  const s = Math.max(0.2, Math.min(1.25, (w - 2 * PAD) / card.w, (bottom - top - 2 * PAD) / card.h))
   return { s, rect: { x: w / 2 - (card.w * s) / 2, y: (top + bottom) / 2 - (card.h * s) / 2, w: card.w * s, h: card.h * s } }
 }
 export async function checkFit(name, page, run, card, visH, opts) {

@@ -570,7 +570,7 @@ async function gScale() {
   const { uid, cardId } = run
   await runLine(page, uid, 'echo 0123456789abcdefghij; echo foo bar baz')
   await waitLine(page, uid, /^foo bar baz$/)
-  for (const s of [0.5, 1, 1.5]) {
+  for (const s of [0.5, 1, 1.25]) {
     const tag = `s${String(s).replace('.', '')}`
     await gotoBoard(page, hash, `0,0,${s}`, 1)
     const k = await camOf(page)

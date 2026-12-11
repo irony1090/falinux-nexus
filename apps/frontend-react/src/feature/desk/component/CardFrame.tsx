@@ -129,7 +129,7 @@ export function FrameShell({ kind, icon, color, title, pill, actions, closeTitle
       })}
     >
       <Box
-        {...{ [HEAD_ATTR]: '' }}
+        {...{ [HEAD_ATTR]: '', 'data-board-grip-to': '' }}
         onMouseDown={keepKbFocus}
         sx={(t) => ({ flex: 'none', height: t.card.head, display: 'flex', alignItems: 'stretch', minWidth: 0, borderBottom: 1, borderColor: t.card.border, cursor: 'grab', userSelect: 'none' })}
       >

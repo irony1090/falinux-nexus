@@ -18,8 +18,8 @@ const AREA = { x: 640, y: 128, w: 576, h: 448 } // 반 칸 276x432, 1/4 276x212
 const S = { x: 256, y: 96, w: 640, h: 480 } // 머물러 맞추기용(가운데)
 const bar = (l, axis) => `[data-spot-split="${l}-${axis}"]`
 const SNAPMARK = '[data-zone-snap]'
-// 저장값 = 영역 사각형 -> 가운데·배율·화면 크기. s=2로 두어 영역 크기 = sw÷s가 적용되는지 같이 봄
-const spotOf = (r, id = 'area-a', o = {}) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, s: 2, t: 1, id, sw: r.w * 2, sh: r.h * 2, ...o })
+// 저장값 = 영역 사각형 -> 가운데·배율·화면 크기. s=1.25(최대 배율, ZM1)로 두어 영역 크기 = sw÷s가 적용되는지 같이 봄
+const spotOf = (r, id = 'area-a', o = {}) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, s: 1.25, t: 1, id, sw: r.w * 1.25, sh: r.h * 1.25, ...o })
 const areaIs = (c, slot, key = 'area-a') => (slot === null ? c.area === null : c.area?.slot === slot && c.area?.key === key)
 
 const screenIs = (page, id, want) => waitFor(async () => same(await cardRect(page, id), want, 1.5), 4000)
@@ -93,14 +93,16 @@ export async function gArea() {
   }
 
   await step('옛 저장값(id·sw·sh 없음) 채움 · 영역 크기 = sw÷s로 고정 · 창 크기를 바꿔도 그대로', async () => {
-    const { hash, page, go } = await setup('old', [], { spots: { A: { x: 960, y: 400, s: 2, t: 1 }, B: { x: 2400, y: 400, s: 2, t: 1 } } })
+    const { hash, page, go } = await setup('old', [], { spots: { A: { x: 960, y: 400, s: 1.25, t: 1 }, B: { x: 2400, y: 400, s: 1.25, t: 1 }, C: { x: 4000, y: 400, s: 2, t: 1 } } })
     await go()
     const filled = await until(() => stored(page, hash), (v) => v.A?.id && v.A.sw && v.A.sh && v.B?.id)
     const v = filled.v
     check('화면이 뜬 뒤 id·sw·sh가 채워짐(id = 영숫자·-·_ 1~64자, sw·sh = 화면 1280x800)', filled.ok && /^[A-Za-z0-9_-]{1,64}$/.test(v.A.id) && v.A.sw === 1280 && v.A.sh === 800, v)
-    check('  두 위치의 id가 다름 · x·y·s·t는 그대로', v.A?.id !== v.B?.id && v.A?.x === 960 && v.A?.y === 400 && v.A?.s === 2 && v.A?.t === 1, v)
-    const want = { x: 640, y: 200, w: 640, h: 400 }
-    check('  영역 = (640,200) 640x400(= 1280x800 ÷ 2)', same(await areaStyle(page, 'A'), want, 1), await areaStyle(page, 'A'))
+    check('  두 위치의 id가 다름 · x·y·s·t는 그대로', v.A?.id !== v.B?.id && v.A?.x === 960 && v.A?.y === 400 && v.A?.s === 1.25 && v.A?.t === 1, v)
+    const want = { x: 448, y: 80, w: 1024, h: 640 }
+    check('  영역 = (448,80) 1024x640(= 1280x800 ÷ 1.25)', same(await areaStyle(page, 'A'), want, 1), await areaStyle(page, 'A'))
+    // Q-ZM1b: 한도(125%)보다 크게 등록해 둔 옛 위치의 영역은 저장된 배율 그대로(커지지 않음)
+    check('  200%로 저장된 옛 위치 C의 영역 = (3680,200) 640x400(= 1280x800 ÷ 2, 125%로 잘리지 않음)', same(await areaStyle(page, 'C'), { x: 3680, y: 200, w: 640, h: 400 }, 1), await areaStyle(page, 'C'))
     await page.setViewportSize({ width: 900, height: 600 })
     await sleep(700)
     check('창을 900x600으로 줄여도 영역 크기·자리 그대로', same(await areaStyle(page, 'A'), want, 1), await areaStyle(page, 'A'))
@@ -483,16 +485,18 @@ export async function gArea() {
     check('  영역 표시도 새 자리', same(await areaStyle(page, 'A'), R, 1), await areaStyle(page, 'A'))
     const k = await getCard(c2.id)
     check('  놓기 전 크기는 그대로(304x208)', k.area.preW === 304 && k.area.preH === 208, k.area)
-    st = await register('0,0,2')
+    await page.setViewportSize({ width: 800, height: 500 }) // 최대 배율 125%(ZM1)라 작은 영역은 창을 줄여 만듦(800x500 ÷ 1.25)
+    st = await register('0,0,1.25')
     R = { x: 0, y: 0, w: 640, h: 400 }
-    check('배율 2로 다시 등록 = id·split 그대로', st.id === 'area-a' && st.split?.x === 0.45 && st.s === 2, st)
+    check('작은 창(800x500)·125%로 다시 등록 = id·split 그대로', st.id === 'area-a' && st.split?.x === 0.45 && st.s === 1.25 && st.sw === 800 && st.sh === 500, st)
     await landed(page, '  l 카드 = 더 작은 새 영역의 왼쪽 칸', c1.id, slotRect(R, sp, 'l'), 'l', 'area-a', false)
     await landed(page, '  r 카드 = 오른쪽 칸', c2.id, slotRect(R, sp, 'r'), 'r', 'area-a', false)
     // 좁아서 안 들어감: tl·bl(높이 160x2 + 간격 = 344)을 높이 320 영역에
     await placeIn(hash, R, c1.id, 'tl', sp)
     await placeIn(hash, R, c2.id, 'bl', sp)
     const was = [pick(await getCard(c1.id)), pick(await getCard(c2.id))]
-    await open_('0,0,2.5')
+    await page.setViewportSize({ width: 640, height: 400 }) // 640x400 ÷ 1.25 = 512x320
+    await open_('0,0,1.25')
     const t = (await stored(page, hash)).A.t
     await page.locator('[data-cam-toggle]').click()
     await page.waitForSelector('[data-spot-panel]')
@@ -500,8 +504,9 @@ export async function gArea() {
     check('좁은 영역(512x320)으로 다시 등록 = "새 영역이 좁아" 알림', await waitFor(async () => (await text(page, NOTICE)).includes('새 영역이 좁아'), 3000), await text(page, NOTICE))
     await sleep(1200)
     st = (await stored(page, hash)).A
-    check('  위치는 새 값으로 등록됨', st.t > t && st.s === 2.5 && st.id === 'area-a', st)
+    check('  위치는 새 값으로 등록됨', st.t > t && st.s === 1.25 && st.sw === 640 && st.sh === 400 && st.id === 'area-a', st)
     const after = [await getCard(c1.id), await getCard(c2.id)]
+    await page.setViewportSize({ width: 1280, height: 800 })
     await open_('0,0,1')
     check('  원래 배율에서 화면 = 서버', (await screenIs(page, c1.id, pick(after[0]))) && (await screenIs(page, c2.id, pick(after[1]))), [await cardRect(page, c1.id), await cardRect(page, c2.id)])
     check('  두 카드 = 제자리에서 놓기 전 크기 · area 없음', after[0].area === null && after[1].area === null && same(pick(after[0]), { ...was[0], w: 256, h: 176 }) && same(pick(after[1]), { ...was[1], w: 304, h: 208 }), { was, after: after.map((c) => [pick(c), c.area]) })

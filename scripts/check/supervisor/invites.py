@@ -698,12 +698,14 @@ def wall_open():
     G, h = w.G, w.h
     for label, path in (("내 세션 보기", "/users/session"), ("탁자 읽기", f"/boards/{h}"), ("카드 읽기", f"/cards/{w.card}"), ("누가 와 있나", f"/boards/{h}/presence"),
                         ("폴더 목록", f"/nodes?parentId={w.folder}"), ("실행 목록", f"/nodes/{w.folder}/runs"), ("영상 위치 읽기", "/viewers/video/position?instance=x%23y&path=/p"),
-                        ("나를 넣은 탁자 목록", "/boards/shared"), ("worker 인스턴스 목록", "/workers/instances"), ("노드 하나 읽기(공유 폴더)", f"/nodes/{w.folder}"), ("노드 하나 읽기(그 안의 스크립트)", f"/nodes/{w.script}"), ("루트 노드 목록", "/nodes")):
+                        ("나를 넣은 탁자 목록", "/boards/shared"), ("worker 인스턴스 목록", "/workers/instances"), ("process 목록(GT1)", "/processes"), ("process 조회(GT1)", "/processes/lookup?uids=none"), ("노드 하나 읽기(공유 폴더)", f"/nodes/{w.folder}"), ("노드 하나 읽기(그 안의 스크립트)", f"/nodes/{w.script}"), ("루트 노드 목록", "/nodes")):
         s, b = G.call("GET", path)
         chk(f"손님에게 열림: {label} = 200", s == 200, (s, b))
     names = [n.get("name") for n in L(G.call("GET", f"/nodes?parentId={w.folder}")[1])]
     chk("폴더 목록에 공유 폴더의 스크립트가 보임", len(names) == 1, names)
     chk("[새는 곳] 손님의 '나를 넣은 탁자' = 이 탁자 하나", shared_of(G) == {h}, shared_of(G))
+    procs = G.call("GET", "/processes")[1]
+    chk("[새는 곳] 손님의 process 목록 = 빈 배열(구역에 터미널 없음, 주인 process가 안 섞임)", procs == [], str(procs)[:200])
     root = G.call("GET", "/nodes")[1]
     chk("[새는 곳] 손님의 루트 노드 목록 = 빈 배열(주인 노드가 안 섞임)", root == [], str(root)[:200])
     for label, path in (("공유 안 한 폴더 목록", f"/nodes?parentId={w.secret}"), ("공유 폴더의 위 폴더 목록", f"/nodes?parentId={E.dev}"), ("공유 안 한 폴더의 실행 목록", f"/nodes/{w.secret}/runs"), ("구역 밖 카드", f"/cards/{w.off}"),
@@ -729,8 +731,6 @@ def wall_probes(w, gid):
     x = U("X")
     return [
         ("내 탁자 목록", "GET", "/boards", None, {}),
-        ("process 목록", "GET", "/processes", None, {}),
-        ("process 조회", "GET", "/processes/lookup?uids=none", None, {}),
         ("탁자 만들기", "POST", "/boards", {"name": "g"}, {"name": "x-own"}),
         ("탁자 순서", "POST", "/boards/order", {"hashes": [h]}, {"hashes": [h]}),
         ("탁자 이름 바꾸기", "PATCH", f"/boards/{h}", {"name": "g"}, None),
@@ -845,7 +845,7 @@ def wall_restart():
     chk("supervisor를 다시 띄워도 손님 세션이 살아 있음", me_of(w.G)[0] == 200 and board(w.G, w.h)[0] == 200, (me_of(w.G)[0], board(w.G, w.h)[0]))
     chk("다시 띄운 뒤에도 guest: true", D(me_of(w.G)[1]).get("guest") is True, me_of(w.G)[1])
     for label, method, path, body in (("탁자 만들기", "POST", "/boards", {"name": "g"}), ("내 탁자 목록", "GET", "/boards", None), ("닉네임 바꾸기", "PUT", "/users/nickname", {"nickname": "재시작손님"}),
-                                      ("노드 만들기(자기 루트)", "POST", "/nodes", {"kind": "FOLDER", "name": "g-root2"}), ("설정 읽기", "GET", "/settings", None), ("process 목록", "GET", "/processes", None)):
+                                      ("노드 만들기(자기 루트)", "POST", "/nodes", {"kind": "FOLDER", "name": "g-root2"}), ("설정 읽기", "GET", "/settings", None), ("로그인 기기 목록", "GET", "/users/sessions", None)):
         s = w.G.call(method, path, body)[0]
         chk(f"[새는 곳] 다시 띄운 뒤에도 손님 -> {label} = 403(서버 기억을 DB에서 읽음)", s == 403, s)
     chk("회원 세션은 지금처럼 회원 API를 씀", U("X").call("GET", "/boards")[0] == 200, U("X").call("GET", "/boards")[0])

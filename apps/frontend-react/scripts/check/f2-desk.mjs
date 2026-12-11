@@ -306,6 +306,15 @@ async function gFrame() {
   const radius = await page.locator(`${S(F.id)} [data-card-head]`).evaluate((h) => getComputedStyle(h.parentElement).borderTopLeftRadius)
   check('카드 모서리 6px', radius === '6px', radius)
 
+  // 50% 아래에서는 이름표(오른쪽 위, NL3)가 머리 띠의 닫기를 덮음 -> 머리 띠 단추는 50%(이름표 없음)에서 누름
+  const k0 = await settleCam(page)
+  const onTop = await page.locator(`${S(V.id)} button[aria-label="닫기"]`).evaluate((b) => {
+    const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return e?.closest('[data-name-tag]') ? `이름표 ${e.closest('[data-name-tag]').getAttribute('data-name-tag')}` : b.contains(e) ? '단추 자신' : e?.tagName
+  })
+  info(`처음 카메라 s=${k0.s.toFixed(3)} · 영상 카드(${V.id}) 머리 띠 닫기 가운데의 맨 위 = ${onTop}`)
+  await gotoBoard(page, hash, '0,0,0.5', 5)
+
   // 닫기: 잎(영상)
   await page.locator(`${S(V.id)} button[aria-label="닫기"]`).click()
   check('닫기 = 화면에서 사라짐(영상)', await waitFor(async () => !(await has(page, V.id)), 4000))
@@ -560,6 +569,39 @@ async function gCam() {
   await seg.dblclick()
   const s3 = await sOf()
   check('배율 칸 두 번 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
+  // ZM1(최대 배율 125%): 속성 · 단추 · 칸 끌기
+  const range = [await seg.getAttribute('aria-valuemin'), await seg.getAttribute('aria-valuemax')]
+  check('ZM1 배율 칸 aria-valuemin 20 · aria-valuemax 125', range.join() === '20,125', fmt(range))
+  await zoomTap(true)
+  await sOf()
+  await zoomTap(true)
+  const z2 = await sOf()
+  check('ZM1 100%에서 + 두 번 = 125%', near(z2, 1.25, 0.003) && (await waitFor(async () => (await pct()).trim() === '125%', 1500)), `s=${z2} ${await pct()}`)
+  const kTop = await settleCam(page)
+  await zoomTap(true)
+  const kMore = await settleCam(page)
+  check('ZM1 125%에서 +를 더 눌러도 125% · 카메라 그대로', near(kMore.s, 1.25, 0.003) && near(kMore.tx, kTop.tx, 0.6) && near(kMore.ty, kTop.ty, 0.6) && (await pct()).trim() === '125%', `${fmt(kTop)} -> ${fmt(kMore)} ${await pct()}`)
+  const segDragBy = async (dx) => {
+    await sleep(500)
+    const b = await seg.boundingBox()
+    const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    await page.mouse.move(p.x, p.y)
+    await page.mouse.down()
+    for (let i = 1; i <= 8; i++) {
+      await page.mouse.move(p.x + (dx * i) / 8, p.y)
+      await sleep(20)
+    }
+    await page.mouse.up()
+    await sleep(300)
+    return sOf()
+  }
+  const d1 = await segDragBy(150)
+  check('ZM1 125%에서 배율 칸을 오른쪽으로 150px 끌어도 125%', near(d1, 1.25, 0.003), `s=${d1}`)
+  const d2 = await segDragBy(-30)
+  check('ZM1 이어서 왼쪽으로 30px 끌기 = 바로 줄어듦(1.25 x e^-0.2)', near(d2, 1.25 * Math.exp(-0.2), 0.02), `s=${d2}`)
+  await sleep(500)
+  await seg.dblclick()
+  await sOf()
   await page.locator('[data-cam-toggle]').click() // 이동 모드 -> 위치 판의 [전체]
   await page.locator('[data-spot-fit]').click()
   const k4 = await settleCam(page)
@@ -583,6 +625,22 @@ async function gCam() {
   const n51 = await tagsAt('0,0,0.51')
   check('51%에서는 이름표가 없음', n51 === 0, `tags=${n51}`)
   check('100%에서도 이름표 없음', (await tagsAt('0,0,1')) === 0)
+
+  // ZM1: 125%보다 높은 주소 = 화면 가운데를 지키며 125%로 열림(0,0,2의 가운데 탁자 점 = (320,200))
+  const kz = await gotoBoard(page, hash, '0,0,2', 4)
+  check('ZM1 ?cam=0,0,2 = 125%로 열림 + 화면 가운데 그대로(tx 240, ty 150) · 배율 칸 `125%`', near(kz.s, 1.25, 0.002) && near(kz.tx, 240, 1) && near(kz.ty, 150, 1) && (await pct()).trim() === '125%', `${fmt(kz)} ${await pct()}`)
+  await page.mouse.move(100, 400)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) {
+    await page.mouse.move(100 + i * 10, 400)
+    await sleep(20)
+  }
+  await sleep(200)
+  await page.mouse.up()
+  const kz2 = await settleCam(page)
+  check('ZM1 그 상태에서 바탕 끌기 100px = 튀지 않고 그만큼 이동(125% 그대로)', near(kz2.s, 1.25, 0.002) && near(kz2.tx - kz.tx, 100, 3) && near(kz2.ty, kz.ty, 1), `${fmt(kz)} -> ${fmt(kz2)}`)
+  const urlS = await waitFor(async () => Number(new URL(page.url()).searchParams.get('cam')?.split(',')[2]) === 1.25, 3000)
+  check('ZM1 끈 뒤 주소의 배율 = 1.25', !!urlS, new URL(page.url()).search)
 
   // 축소 지도: 누르면 그곳이 화면 가운데로
   await gotoBoard(page, hash, '0,0,1', 4)
@@ -633,7 +691,7 @@ async function gCam() {
   for (const [label, c, from, want] of [
     ['가로가 안 들어가는 카드(2000x480)', WIDE, 0.6, 1280 / 2000],
     ['세로가 안 들어가는 카드(480x1600)', TALL, 0.6, (800 - 32) / 1600],
-    ['작은 카드(240x160, 200%로 보던 중)', SMALL, 2, 1],
+    ['작은 카드(240x160, 125%로 보던 중)', SMALL, 1.25, 1],
     ['작은 카드(240x160, 60%로 보던 중)', SMALL, 0.6, 1],
   ]) { // 시작 배율은 50% 넘게(아래면 이름표가 뜸)
     await gotoBoard(page, h2, `${Math.round(100 - c.x * from)},${Math.round(100 - c.y * from)},${from}`, 1) // 카드 왼쪽 위 = 화면 (100,100)

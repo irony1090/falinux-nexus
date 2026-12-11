@@ -1,6 +1,6 @@
 // 보드 유틸 공개 API. 설계 = vault REF-util-board.md
 export type { BoardEdge, BoardItem, BoardMode, Cam, EdgeEnd, LineStyle, Pt, Rect } from './core/types'
-export type { ExpandInset, Viewport } from './core/camera'
+export type { ExpandInset, Viewport, Zoom } from './core/camera'
 export { bounds, nextZ, snapTo, type ItemPatch, type SizeLimit } from './core/layout'
 export { Board, DEFAULT_TUNE, type BoardExpand, type BoardHandle, type BoardProps, type Corners, type SizeTagSpec, type DragInfo, type GestureTune, type ItemContext, type KeyboardView, type TapInfo } from './view/Board'
 export { PRESS_OFF, type MenuItem, type PressSpot } from './view/Press'
