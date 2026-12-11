@@ -1,11 +1,7 @@
-import '@fontsource/cousine/400.css'
-import '@fontsource/cousine/700.css'
-import { FitAddon } from '@xterm/addon-fit'
-import { Terminal } from '@xterm/xterm'
+import type { Terminal } from '@xterm/xterm'
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import type { SocketContext } from '@/common/socket/socket'
 import { createStore, type ReadStore } from '@/common/util/store'
-import { TERMINAL } from '@/theme/tokens'
 import * as api from '../api/process.api'
 import type { ProcessResponse, ProcessSnapshot, ProcessStatus } from '../api/process.api'
 import { bindClipboard } from '../util/clipboard'
@@ -15,12 +11,15 @@ import { afterOff, fromStart, liveCut, type Chunk } from '../util/seam'
 import { blockImeRecommit } from '../util/xtermIme'
 import { muteQueries } from '../util/xtermQuery'
 import { applyMods } from './keyMods'
+import { glInfo } from './termGl'
+import { createScreen, type TermScreen } from './termScreen'
 
 // 터미널 스토어(React 밖, 로그인 동안 하나 — 새-1(스토어 수명)). uid -> process 상태·크기 주인 여부·xterm.
 // 약속 = vault REF-react-rework-f3.md(지킴-1 ~ 지킴-10). 옛 Vue = processTerm.store.ts(M-5에서 지움, git 기록)
 //
 // 재발 방지 — 지킴-1(xterm은 스토어에): xterm은 컴포넌트가 아니라 여기서 가진다. 카드는 끌 때 사본이 생기고 탁자를 바꾸면
-// 다시 마운트되므로 컴포넌트가 가지면 화면이 사라진다. 컴포넌트는 attach/detach로 DOM만 붙였다 뗀다
+// 다시 마운트되므로 컴포넌트가 가지면 화면이 사라진다. 컴포넌트는 화면 묶음(termScreen.ts)의 mount/unmount로 DOM만 붙였다 뗀다.
+// 이 파일은 xterm의 버퍼·입력 쪽만 쓴다(write·reset·resize·onData) — 글꼴·붙이기·칸 수 재기 같은 그리기는 termScreen.ts
 
 type DataEvent = { uid: string; data: string; off?: number } // data = base64, off = 이 묶음까지의 누적 바이트
 type StatusEvent = { uid: string; status: number; pid?: number; exitCode: number }
@@ -31,13 +30,6 @@ const ALT_SCREEN_ENTER = '\x1b[?1049h'
 const TAKEN_MS = 4000
 const HOLD_BYTES = 64 * 1024
 const HOLD_MS = 10_000
-
-export interface TermHandle {
-  term: Terminal
-  fit: FitAddon
-  mounts: HTMLElement[] // 붙인 곳을 쌓아 둠(새-2(끄는 동안 모습)) — 맨 위에 xterm DOM이 있다
-  opened(): void
-}
 
 export interface TermSnapshot {
   procs: Readonly<Record<string, ProcessResponse>>
@@ -63,7 +55,7 @@ const isOwner = (uid: string) => !!store.get().owners[uid]
 export const isRunning = (status?: ProcessStatus) => status === 'PROCESS' || status === 'PENDING'
 
 let socket: SocketContext | null = null
-const handles = new Map<string, TermHandle>() // 반응 값에 넣지 않는다(xterm 객체)
+const handles = new Map<string, TermScreen>() // 반응 값에 넣지 않는다(xterm 객체)
 const boardOf = new Map<string, string>() // uid -> 그 카드를 본 탁자(prune 범위)
 const loading = new Set<string>() // ensure가 받는 중인 uid
 const takenTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -92,39 +84,26 @@ const bytesToBase64 = (bytes: Uint8Array) => {
 }
 const utf8 = new TextEncoder()
 
-// 터미널 글꼴·크기 고정: 기기·브라우저 글꼴 설정과 무관하게 칸 크기를 같게(주인과 보는 쪽 칸 수가 같아도 폰에서만 넘쳤음, vault REF-term-font.md)
-const TERM_FONT_SIZE = 14
-const TERM_FONT = 'Cousine, courier-new, courier, monospace'
-const TERM_FONT_WAIT = 'courier-new, courier, monospace' // 받기 전(xterm 기본)
-// 순서 의존: 받기 전에 연 터미널은 옛 글꼴로 칸을 잼 -> 다 받은 뒤 fontFamily를 실제로 바꿔야 xterm이 다시 잼(같은 값 대입은 무시됨).
-// 그다음 주인은 칸 수를 다시 맞춰야 함 = TermView가 termFontReady() 뒤 layout
-let fontOk = false, fontReady: Promise<void> | null = null
-export const termFontReady = () =>
-  (fontReady ??= Promise.all([document.fonts.load(`${TERM_FONT_SIZE}px Cousine`), document.fonts.load(`700 ${TERM_FONT_SIZE}px Cousine`)])
-    .catch(() => undefined)
-    .then(() => {
-      fontOk = true
-      for (const h of handles.values()) h.term.options.fontFamily = TERM_FONT
-    }))
-
 // 상태가 PROCESS일 때만 보낸다(서버도 버리지만 불필요한 전송 방지, I3(PENDING 중 입력))
 const sendInput = (uid: string, bytes: Uint8Array) => {
   if (procOf(uid)?.status !== 'PROCESS' || replaying.has(uid)) return
   socket?.emit('PROCESS:INPUT', { uid, data: bytesToBase64(bytes) })
 }
 
-function createHandle(uid: string): TermHandle {
-  void termFontReady()
-  const term = new Terminal({ convertEol: true, fontSize: TERM_FONT_SIZE, fontFamily: fontOk ? TERM_FONT : TERM_FONT_WAIT, theme: { background: TERMINAL.bg, foreground: TERMINAL.fg } })
-  const fit = new FitAddon()
-  term.loadAddon(fit)
+function createHandle(uid: string): TermScreen {
+  // 지킴-5(한글): 입력창이 open 때 생김 -> open 직후에 조합 막기, 그다음 클립보드
+  const screen = createScreen((t) => {
+    blockImeRecommit(t)
+    clip.opened()
+  })
+  const term = screen.term
   const clip = bindClipboard(term, { allow: () => !replaying.has(uid) })
   bindMouseKeep(term)
   muteQueries(term, () => isOwner(uid)) // 질의 응답은 크기 주인 탭만(지킴-4). term.dispose()가 같이 해제
   term.onData((d) => sendInput(uid, utf8.encode(applyMods(d)))) // 키 줄의 Ctrl·Alt(F6-2(키 줄))
   // 지킴-8(바이트 그대로): onBinary = 문자 하나가 바이트 하나(마우스 보고 등) — UTF-8로 다시 인코딩하면 안 됨
   term.onBinary((d) => sendInput(uid, Uint8Array.from(d, (ch) => ch.charCodeAt(0) & 0xff)))
-  return { term, fit, mounts: [], opened: clip.opened }
+  return screen
 }
 
 const writeNotice = (uid: string, text: string) => handles.get(uid)?.term.write(`\r\n\x1b[2m[${text}]\x1b[0m\r\n`)
@@ -381,7 +360,7 @@ export function prune(hash: string, keep: ReadonlySet<string>) {
 }
 
 export function dispose(uid: string) {
-  handles.get(uid)?.term.dispose()
+  handles.get(uid)?.dispose()
   handles.delete(uid)
   lastOff.delete(uid)
   boardOf.delete(uid)
@@ -394,7 +373,7 @@ export function dispose(uid: string) {
 
 // 계정이 바뀜(로그아웃): 이전 계정의 xterm·상태를 비운다
 export function resetTerms() {
-  handles.forEach((h) => h.term.dispose())
+  handles.forEach((h) => h.dispose())
   handles.clear()
   ;[lastOff, boardOf, held, resyncing, takenTimers].forEach((m) => m.clear())
   ;[replaying, expired, loading].forEach((m) => m.clear())
@@ -434,37 +413,7 @@ export const handleOf = (uid: string) => handles.get(uid)
 export const sendText = (uid: string, text: string) => sendInput(uid, utf8.encode(text))
 export const appCursor = (uid: string) => !!handles.get(uid)?.term.modes.applicationCursorKeysMode // 방향키를 ESC O 로 보내는 모드
 
-// 화면에 붙은 xterm만 — 붙었으면 true
-export function focusTerm(uid: string) {
-  const term = handles.get(uid)?.term
-  if (!term?.element?.isConnected) return false
-  term.focus()
-  return true
-}
-
-// 첫 attach에서 open(한 번만 가능), 이후엔 xterm이 만든 element를 옮겨 붙인다.
-// 새-2(끄는 동안 모습): 붙인 곳을 쌓는다 — 끄는 동안 사본이 위에 쌓여 화면을 가져가고, 사본이 내려가면 detach가 바로 아래(원본)에 돌려준다
-export function attach(uid: string, el: HTMLElement) {
-  const h = handles.get(uid)
-  if (!h) return false
-  h.mounts = h.mounts.filter((m) => m !== el).concat(el)
-  if (!h.term.element) {
-    h.term.open(el)
-    blockImeRecommit(h.term) // 지킴-5(한글): 입력창이 open 때 생김
-    h.opened()
-  } else if (h.term.element.parentElement !== el) el.appendChild(h.term.element)
-  return true
-}
-
-export function detach(uid: string, el: HTMLElement) {
-  const h = handles.get(uid)
-  if (!h) return
-  h.mounts = h.mounts.filter((m) => m !== el)
-  const node = h.term.element
-  if (node?.parentElement !== el) return
-  el.removeChild(node)
-  h.mounts[h.mounts.length - 1]?.appendChild(node)
-}
+export const focusTerm = (uid: string) => handles.get(uid)?.focus() ?? false
 
 // 개발 확인용(headless 시험이 xterm 버퍼·선택을 읽음)
-if (import.meta.env.DEV) (window as unknown as { __term?: unknown }).__term = { handleOf, store: termStore }
+if (import.meta.env.DEV) (window as unknown as { __term?: unknown }).__term = { handleOf, store: termStore, gl: glInfo }

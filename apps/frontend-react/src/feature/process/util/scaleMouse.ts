@@ -1,3 +1,5 @@
+import { screenEl, termBoxOf } from './xtermDom'
+
 // 탁자 배율에서 xterm 마우스 자리 보정(새-6(배율), vault REF-react-rework-board.md R1(배율과 xterm)·"배율 시험").
 // xterm은 화면 px(clientX - rect.left, 배율 적용됨)을 글자 칸 폭(배치 px, 배율 미적용)으로 나눠 칸을 구한다 -> 배율 s에서 s배 어긋남.
 // window capture 단계에서 터미널 안(또는 터미널에서 시작한 끌기)의 마우스 이벤트 clientX/Y를 배치 px 기준으로 고쳐 준다.
@@ -10,8 +12,7 @@ export function bindScaleMouse() {
   bound = true
   let dragged: HTMLElement | null = null // 누름이 시작된 터미널 화면(밖으로 끌고 나가도 같은 기준)
   const fix = (e: MouseEvent) => {
-    const box = e.target instanceof Element ? e.target.closest('.xterm') : null
-    let screen = (box?.querySelector('.xterm-screen') as HTMLElement | null) ?? null
+    let screen = screenEl(termBoxOf(e.target))
     if (e.type === 'mousedown') dragged = screen
     else if (!screen && (e.buttons || e.type === 'mouseup')) screen = dragged
     if (e.type === 'mouseup') dragged = null

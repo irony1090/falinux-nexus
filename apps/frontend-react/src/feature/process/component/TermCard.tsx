@@ -13,6 +13,7 @@ import type { ProcessResponse, ProcessStatus } from '../api/process.api'
 import { kbModeStore, kbStore, setKbMode } from '../store/kb.store'
 import { focusTerm, isRunning, kill, sendText, takeSize, termStore } from '../store/term.store'
 import { keysOffStore, setKeysOff } from '../util/keysOff'
+import { termBoxOf } from '../util/xtermDom'
 import { TermView } from './TermView'
 
 // 터미널 카드(F3, vault REF-react-rework-f3.md "머리 띠·닫기"): 머리 띠 = 이름 · 경로 | 상태 칩 … [단축키 | 크기 가져오기 | X]
@@ -96,7 +97,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
   const page = (code: 5 | 6) => sendText(uid, `\x1b[${code}~`)
   // 관찰-F3-3(주인 아닌 탭의 빈 자리): xterm이 몸통보다 작으면(주인 칸 수로 그림) 남는 자리를 눌러도 입력이 터미널로 가게
   const onBodyDown = (e: React.MouseEvent) => {
-    if (gone[uid] || (e.target as Element).closest('.xterm')) return
+    if (gone[uid] || termBoxOf(e.target)) return
     e.preventDefault() // 기본 동작이 포커스를 몸통으로 옮기지 않게
     focusTerm(uid)
   }
