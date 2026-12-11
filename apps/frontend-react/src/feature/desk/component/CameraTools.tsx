@@ -1,7 +1,7 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 import { alpha, keyframes, type Theme } from '@mui/material/styles'
 import { mdiCameraOutline, mdiCheck, mdiClose, mdiCursorMove, mdiFitToScreenOutline, mdiFullscreen, mdiFullscreenExit, mdiMinus, mdiPlus, mdiSelectionDrag, mdiSelectionMultiple, mdiUndoVariant } from '@mdi/js'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { bounds, type BoardHandle, type Cam, type Rect } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
 import { createStore } from '@/common/util/store'
@@ -388,6 +388,23 @@ function FullscreenSeg() {
 const MW = 172, MH = 108, MPAD = 40
 const PEEK_MS = 1200 // 작업Q(PC 미니맵): 카메라가 멈춘 뒤 이만큼 지나면 숨김
 
+// 카드 표시는 보드 좌표 그대로 두고 묶음(transform) 하나만 움직임 -> 끌 때 카드 요소의 style은 안 바뀜(G7). cards가 같으면 다시 그리지 않음
+const MAP_R = 1.5 // 카드 표시 모서리 둥글기(화면 px)
+const roundK = (k: number) => 1.05 ** Math.round(Math.log(k) / Math.log(1.05)) // 5% 단위로 묶어 --mr이 거의 안 바뀌게(둥글기 오차 2.5% 이내)
+const MapCards = memo(function MapCards({ cards }: { cards: readonly MapCard[] }) {
+  return (
+    <>
+      {cards.map((c) => (
+        <Box
+          key={c.id}
+          style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
+          sx={(t) => ({ position: 'absolute', borderRadius: 'var(--mr)', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
+        />
+      ))}
+    </>
+  )
+})
+
 // 축소 지도: 카드 + 지금 보이는 영역(+ 등록 위치). 누르거나 끌면 그곳이 화면 가운데로
 // peek = 카메라가 움직일 때만 보임(마우스를 올리면 유지, 위치 판이 열린 동안 숨김) — 사용자 탁자
 export function MiniMap({ board, cards, peek = false }: { board: RefObject<BoardHandle | null>; cards: readonly MapCard[]; peek?: boolean }) {
@@ -441,13 +458,9 @@ export function MiniMap({ board, cards, peek = false }: { board: RefObject<Board
         border: 1, borderColor: t.palette.divider, bgcolor: alpha(t.palette.background.paper, 0.86), display: { xs: 'none', sm: 'block' },
       })}
     >
-      {cards.map((c) => (
-        <Box
-          key={c.id}
-          style={{ left: ox + (c.x - x1) * k, top: oy + (c.y - y1) * k, width: c.w * k, height: c.h * k }}
-          sx={(t) => ({ position: 'absolute', borderRadius: '1.5px', bgcolor: c.color ?? t.kind[c.kind as CardKind] ?? t.palette.primary.main, opacity: 0.75 })}
-        />
-      ))}
+      <Box style={{ transform: `translate(${ox - x1 * k}px, ${oy - y1 * k}px) scale(${k})`, '--mr': `${MAP_R / roundK(k)}px` } as CSSProperties} sx={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0' }}>
+        <MapCards cards={cards} />
+      </Box>
       {spots.map(({ l, r }) => (
         <Box
           key={l}
