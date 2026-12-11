@@ -11,3 +11,4 @@
 - **12-11 12:55~14:15**: 칸 `zm1` ZM1·GT1 시험 끝(이번 변경으로 생긴 실패 없음) -> 웹 푸시 + 질문 Q-ZM1b(위치 영역 크기)·Q-GT1a(손님 X 단추)
 - **12-11 14:15~14:25**: 사용자 "추천대로" -> Q-ZM1b 안 A(`spotAreaRect`)·Q-GT1a 숨김 구현(내가 직접) -> typecheck·vitest 518·`ONLY=area,guest f5-zones` 214/214 -> 커밋·배포 물음(Q-DP1)
 - **12-11 14:25~14:35**: 사용자 "좋아 진행" -> 커밋 `c15fd52` -> dev 머지 `2734a43` -> 빌드 `261211-nametag`(+win) -> 집 서버 묶음 -> test3 교체 -> master 머지·태그 `supervisor-261211-nametag`·push → `REF-home-deploy-updater.md` "12-11"
+- **12-11 14:4x**: 사용자 집 서버 배포 -> 공개 해시 `index-CDj93mQw.js`(nexus·direct) 확인

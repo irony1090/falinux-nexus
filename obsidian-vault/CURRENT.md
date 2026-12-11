@@ -1,9 +1,8 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-11 14:35 — 브랜치 dev, `feat/name-tag` 머지·빌드 `261211-nametag`·test3 교체·master 태그·push 끝. **집 서버 업로드·배포 = 사용자 대기**)
-1. 사용자가 집 서버에 `build/home-update/261211-nametag/` 묶음을 updater로 올렸다고 하면 **공개 주소 확인**(Claude curl): `https://nexus.irony1090.app/`·direct의 `index.html`이 `index-CDj93mQw.js`, 직전 `index-BAUqT7SF.js` = `text/html` → `REF-home-deploy-updater.md` "12-11" 절에 결과 한 줄
-2. 배포가 끝나면 **터미널 지연 원인 파악**(사용자 지정 순서) → `BACKLOG.md` 같은 이름 줄(코드 수정 없이 구간별 측정부터). 그때 CT 파트·FL 파트 마감 여부(Q-FLc)도 같이 물음 — MEMORY가 1만 자에 닿음
-3. 모델: 지금 Fable(12-11 `/model fable`이 기본값으로 저장됨) — 12:55에 "Opus로 돌아가자"고 말함(바꿨는지 확인, 지연 조사는 Opus로 시작)
+## 세션 시작 시 먼저 할 것 (12-11 14:45 — 브랜치 dev, 배포 `261211-nametag` 끝: test3·집 서버 둘 다. 모델 = Opus)
+1. 다음 일 = **터미널 지연 원인 파악**(사용자 지정 순서: 배포 뒤 바로) → `BACKLOG.md` 같은 이름 줄. 코드 수정 없이 구간별 측정부터 — 계획 표(난이도·모델·직접/에이전트)를 먼저 보이고 조율
+2. 그때 CT 파트·FL 파트 마감 여부(Q-FLc)도 같이 물음 — MEMORY가 1만 자에 닿음(9,994자)
 - 시험 칸 `w7:pF`(`zm1`)는 떠 있고 쉬는 중. 대기 루프 없음. 브랜치 `feat/name-tag`는 남겨 둠(지워도 됨)
 
 ## 열린 질문 (답을 못 받은 것)
@@ -36,7 +35,7 @@
 |---|---|---|---|
 | RN·웹 푸시·간이 이동·배포(12-10까지) | 끝 — 원문 `history/current-archive-15.md`, 파트 = `INDEX-desk-1209.md` | 끝(배포 `261210-fling`에 포함) | `INDEX-desk-1209.md` |
 | FL(던져 맞추기) | 카드를 던져 카메라 끝·공유 구역·위치 영역에 자석 배치 + FL-6(위치 영역을 구역처럼) | **끝: dev `f18951a` -> master `a271ab6`(태그 `supervisor-261210-fling`) push, test3·집 서버 배포(12-10 밤)**. 남은 것 = 사용자 폰 확인(Q-FL1·Q-FL2·Q-FL10)·파트 마감(Q-FLc) | `REF-fling.md` · `REF-fling-area.md` · `REF-home-deploy-updater.md` "12-10 저녁" |
-| CT(카드 터치 손질) | NL1(이름표로 끌기) · TR1(헤더 잡고 두 손가락 크기 조절) · TD1(터치 헤더 바로 끌기) | NL1·TR1 = **dev 머지 `7840952`(코드 `8a0fcbb`, 12-11 00:4x, push 안 함)** · TD1 = dev `91914b5`(12-11) · NL3(이름표 오른쪽 위)·TR2(잡은 쪽 고정)·NL4(보이는 부분 오른쪽 위)·ZM1(최대 배율 125%)·GT1(손님 터미널) = **dev 머지 `2734a43`(코드 `c15fd52`) -> master 태그 `supervisor-261211-nametag`, test3 교체 끝(12-11 14:25), 집 서버 = 사용자 업로드 대기** | `REF-card-touch.md` · `REF-card-touch-nametag.md`(NL3·TR2·NL4) · `history/card-touch.md` |
+| CT(카드 터치 손질) | NL1(이름표로 끌기) · TR1(헤더 잡고 두 손가락 크기 조절) · TD1(터치 헤더 바로 끌기) | NL1·TR1 = **dev 머지 `7840952`(코드 `8a0fcbb`, 12-11 00:4x, push 안 함)** · TD1 = dev `91914b5`(12-11) · NL3(이름표 오른쪽 위)·TR2(잡은 쪽 고정)·NL4(보이는 부분 오른쪽 위)·ZM1(최대 배율 125%)·GT1(손님 터미널) = **dev 머지 `2734a43`(코드 `c15fd52`) -> master 태그 `supervisor-261211-nametag`, test3 교체(12-11 14:25)·집 서버 배포(14:4x) 끝** | `REF-card-touch.md` · `REF-card-touch-nametag.md`(NL3·TR2·NL4) · `history/card-touch.md` |
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
   - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈
@@ -53,7 +52,7 @@
 
 ## 운영 상태 (12-09 확인)
 - 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-NAMETAG-261211` · `WORKER-NAMETAG-261211`(12-11 14:2x `261211-nametag` 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, DB `nexus_build_supervisor`, 빌드 **`build/261211-nametag` = master 태그 `supervisor-261211-nametag`, 12-11 14:25 교체**, goose v11) · `nexus-worker`(이 PC) = `261211-nametag/worker`, 집 서버 `wss://nexus.irony1090.app`에 붙음 · 보관 터미널 3개 = `261210-fling/worker -hold`로 돎(**`build/261210-fling` 지우지 말 것**, 재부팅하면 끝남) · 집 서버 = **`261210-fling` 묶음(12-10 배포) — `261211-nametag` 묶음은 사용자 업로드 대기** · 개발 supervisor 8022(12-11 12:53 GT1 코드로 다시 켬) · 개발 worker(`-env local.env`) · test1 vite 8011. **`build/`** = 최신 3벌(`261211-nametag`·`261210-fling`·`261209-push`, 각 linux·-win·home-update) (`261209-move`는 12-11 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, DB `nexus_build_supervisor`, 빌드 **`build/261211-nametag` = master 태그 `supervisor-261211-nametag`, 12-11 14:25 교체**, goose v11) · `nexus-worker`(이 PC) = `261211-nametag/worker`, 집 서버 `wss://nexus.irony1090.app`에 붙음 · 보관 터미널 3개 = `261210-fling/worker -hold`로 돎(**`build/261210-fling` 지우지 말 것**, 재부팅하면 끝남) · 집 서버 = **`261211-nametag` 묶음(12-11 14:4x 사용자 배포, 공개 해시 확인)** · 개발 supervisor 8022(12-11 12:53 GT1 코드로 다시 켬) · 개발 worker(`-env local.env`) · test1 vite 8011. **`build/`** = 최신 3벌(`261211-nametag`·`261210-fling`·`261209-push`, 각 linux·-win·home-update) (`261209-move`는 12-11 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-11 14:3x push 끝: dev·master + 태그 `supervisor-261211-nametag`**(해시는 `git log`로). 작업 폴더 = dev(깨끗함), `feat/name-tag` 브랜치는 남아 있음. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: test1(8011) 개발 서버는 띄워 둠(`ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로

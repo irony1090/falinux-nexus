@@ -15,6 +15,7 @@
 - `build/home-update/261211-nametag/`(파일 174개, 50M): `build/261211-nametag-win`의 `supervisor.exe`(태그 `SUPERVISOR-NAMETAG-261211`) · `worker.exe`(`WORKER-NAMETAG-261211`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-CDj93mQw.js` = test3용 `build/261211-nametag`과 같음) + `261210-fling`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음)
 - 내용 = master 태그 `supervisor-261211-nametag`: CT NL3(이름표 오른쪽 위)·TR2(잡은 쪽 고정)·NL4(보이는 부분 오른쪽 위)·TD1(터치 머리 띠 끌기) → `REF-card-touch.md`·`REF-card-touch-nametag.md`·`REF-card-touch-td1.md` · ZM1(최대 배율 125%)·GT1(손님에게 터미널 내용, **서버 `processApi.go` 변경**) → `REF-card-touch-nametag.md` 시험 결과 줄·`REF-react-rework-s4.md` 초대-5. **마이그레이션·env 없음, 로그아웃 없음**
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CDj93mQw.js`(nexus·direct), 직전 `index-BAUqT7SF.js` = `text/html`(갈아치우기) · 사용자: 손님 링크로 터미널 내용이 보이는지, 배율이 125%에서 멈추는지
+- **결과(12-11 14:4x)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CDj93mQw.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-BAUqT7SF.js` = `text/html`(갈아치우기) · `/api/users/session` 401(서버 뜸) — Claude가 curl로 확인
 - test3 교체 = **12-11 14:25 끝**(Claude, 사용자 "좋아 진행"): `build/CURR/{supervisor,worker}` -> `261211-nametag`, 서비스 둘 active · 8013 `index-CDj93mQw.js` · API 401 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널 3개 다시 붙음(`261210-fling/worker -hold`로 계속 돎 = **그 폴더 지우지 말 것**)
 - `build/` 정리: `261209-move` 세 벌 지움(쓰는 프로세스 0 확인) -> 남은 것 `261211-nametag`·`261210-fling`·`261209-push`
 
