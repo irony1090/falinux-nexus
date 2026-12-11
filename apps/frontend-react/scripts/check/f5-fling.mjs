@@ -468,7 +468,7 @@ export async function gFling() {
   })
 
   // ===== 위치 영역(FL-5 던지기, FL-6부터 서버가 area를 기억) — 나머지 위치 영역 항목은 f5-area =====
-  // 위치 = 이 브라우저 localStorage(x·y = 영역 가운데, 크기 = 화면 크기 ÷ s). s=2, (960,400) -> (640,200) 640x400
+  // 위치 = 이 브라우저 localStorage(x·y = 영역 가운데, 크기 = 등록한 화면 크기 sw·sh ÷ s). (960,400) -> (640,200) 640x400
   const withSpots = async (hash, spots) => {
     const pg = await open({ state: a.state, who: 'fling-spot' })
     // 심기는 처음 한 번만: 새로고침 때 앱이 채운 id·sw·sh를 덮지 않게
@@ -477,12 +477,13 @@ export async function gFling() {
   }
   const spotId = (pg, hash, l) => pg.evaluate(([h, l]) => JSON.parse(localStorage.getItem('nexus.user.desk.camSpots') ?? '{}')[h]?.[l]?.id, [hash, l])
   const AREA = { x: 640, y: 200, w: 640, h: 400 }
-  const spotAt = { x: 960, y: 400, s: 2, t: 1 }
+  const spotAt = { x: 960, y: 400, s: 1.25, t: 1, sw: 800, sh: 500 } // 800x500 ÷ 1.25 = 640x400
+  const spotB = { x: 2400, y: 400, s: 1.25, t: 1, sw: 800, sh: 500 }
   const areaStyle = (pg, l) => pg.locator(`[data-spot-area="${l}"]`).evaluate((e) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), w: parseFloat(e.style.width), h: parseFloat(e.style.height) }))
 
   await step('위치 영역: 늘 그려짐 · 던지면 영역의 1/2 · 한 번 더 = 1/4 둘(서버가 area 기억)', async () => {
     const { hash, cards: [c1, c2] } = await setup('spot', [], [[96, 256], [96, 480]])
-    const pg = await withSpots(hash, { A: spotAt, B: { x: 2400, y: 400, s: 2, t: 1 } })
+    const pg = await withSpots(hash, { A: spotAt, B: spotB })
     await goBoard(pg, hash, '0,0,1', [c1.id, c2.id])
     check('위치 영역 A가 그려짐(점선)', await waitFor(async () => (await count(pg, '[data-spot-area="A"]')) === 1, 3000), await count(pg, '[data-spot-area]'))
     check('  자리·크기 = (640,200) 640x400', same(await areaStyle(pg, 'A'), AREA, 1), await areaStyle(pg, 'A'))
@@ -504,7 +505,7 @@ export async function gFling() {
 
   await step('위치 영역: 화면 밖 영역은 대상 아님 · 구역과 겹치면 구역', async () => {
     const { hash, cards: [c] } = await setup('spot-off', [], [[400, 304]])
-    const pg = await withSpots(hash, { B: { x: 2400, y: 400, s: 2, t: 1 } })
+    const pg = await withSpots(hash, { B: spotB })
     await goBoard(pg, hash, '0,0,1', [c.id])
     await flick(pg, c.id, 240, 0)
     await landed(pg, '화면 밖 영역 쪽 = 카메라 끝', c.id, { x: 1008, y: 304, ...SIZE }, null)

@@ -97,6 +97,11 @@ describe('layout', () => {
     expect(snapResize(r0, { x: 61, y: 79, w: 235, h: 121 }, 'nw', 8)).toEqual({ x: 64, y: 80, w: 232, h: 120 })
     expect(snapResize(r0, { x: 96, y: 96, w: 203, h: 109 }, 'se', 8)).toEqual({ x: 96, y: 96, w: 200, h: 112 })
     expect(snapResize(r0, { x: 96, y: 90, w: 211, h: 110 }, 'ne', 8)).toEqual({ x: 96, y: 88, w: 208, h: 112 })
+    // T-TR2a: 격자 반올림이 한도 밖이면 한도 안(격자에 맞춘 값)으로, 반대 변은 그대로
+    const lim = { minW: 180, minH: 100, maxW: 250, maxH: 300 }
+    expect(snapResize(r0, { x: 120, y: 96, w: 178, h: 120 }, 'sw', 8, lim)).toEqual({ x: 112, y: 96, w: 184, h: 120 })
+    expect(snapResize(r0, { x: 96, y: 96, w: 178, h: 120 }, 'se', 8, lim)).toEqual({ x: 96, y: 96, w: 184, h: 120 })
+    expect(snapResize(r0, { x: 96, y: 96, w: 253, h: 120 }, 'se', 8, lim)).toEqual({ x: 96, y: 96, w: 248, h: 120 })
   })
   it('snapTo: grid 배수로 반올림(0.5 = 올림, Go snap과 같음), -0 없음, grid 없으면 1px', () => {
     expect([3.9, 4, -4, -4.1, -140, 1100].map((v) => snapTo(v, 8))).toEqual([0, 8, 0, -8, -136, 1104])

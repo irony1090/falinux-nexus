@@ -35,6 +35,7 @@ import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '..
 import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
 import { bindSpotDesk } from '../feature/desk/camSpots'
+import { DESK_ZOOM } from '../feature/desk/deskZoom'
 import { ensure, focusTerm, prune, termStore } from '../feature/process/store/term.store'
 import { isDeskKey } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
@@ -50,7 +51,7 @@ import { SHARE_AT, shareIn, type Rect } from '../feature/desk/zone/snap'
 import { openZoneSettings, setZoneDrawing } from '../feature/desk/zone/zoneUi.store'
 import { MdiIcon } from '../components/MdiIcon'
 import { CardOverlaps, type OverlapCard } from '../feature/desk/component/CardOverlaps'
-import { authStore } from '../feature/user/store/auth.store'
+import { authStore, isGuest } from '../feature/user/store/auth.store'
 
 // 탁자 화면(F2(탁자·카드 틀)): 서버 카드 -> 보드 항목. 끌면 카메라, 머리 띠를 끌면 카드 이동, 꼭짓점·변 바깥을 끌면 크기(16px 단위).
 // 주소 = /b/:hash(없으면 기본 탁자) + ?cam=. 카드 내용은 F3·F4에서 붙음
@@ -60,6 +61,9 @@ const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
 // TODO(F7(관리·업데이트·계정 화면)): 설정 '앱 단축키 끄기'(appShortcutsOff)도 여기에 연결
 // 주인 자리 표시: 내가 치웠는데 다른 사람이 아직 보는 터미널 카드(탁자에 옅은 테두리로 남김)
 const isSeat = (c: Card) => !!c.hidden && (c.watchers ?? 0) > 0
+// 머리 띠에 닫기 단추가 있는 카드(renderItem과 같은 규칙, 터미널 카드는 늘 있음·자리 카드는 머리 띠가 다름) = 이름표 닫기(NL3)
+const tagClose = (c: Card) => (c.kind === 'terminal' ? !isSeat(c) : KINDS[c.kind].closable && (canOperate(c) || KINDS[c.kind].holdsProc))
+const noClose = () => false // 이동·선택 모드: 보드가 카드 안 누름만 가로채 이름표 X(카드 밖)는 눌리므로 숨김(T-NL3a) · 손님도 X 없음(GT1)
 const listTitle = (c: Card) => (c.kind === 'terminal' ? <TermListTitle card={c} /> : undefined)
 // 종류 카드(스스로 CardFrame을 그림). 새 종류 = 한 줄 — F4(폴더·장비·이미지·영상 카드)
 const BODY: Partial<Record<CardKind, ComponentType<CardBodyProps>>> = { folder: FolderCard, device: DeviceCard, image: ImageCard, video: VideoCard, devinfo: DeskMemberCard, devnew: DeskMemberCard }
@@ -69,7 +73,6 @@ const viewCenter = (h: BoardHandle | null) => {
   return v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined
 }
 const inHead = (t: Element | null) => !!t?.closest(`[${HEAD_ATTR}]`) && !t.closest('[data-board-ui]')
-const ZOOM_MIN = 0.2 // 보드 기본 배율 하한(DEFAULT_ZOOM)
 
 export function Table() {
   const { hash: param } = useParams()
@@ -309,7 +312,7 @@ function Desk() {
     const memo = t.it && t.memo ? kbCamOf(t.it, t.area) : undefined
     if (memo) return memo
     if (!t.uid) return undefined
-    return t.it && t.memo && v.w < SMALL_W ? containCam(t.it, t.area, ZOOM_MIN) : null // KQ1(기억 없는 큰 화면) = 카메라 그대로
+    return t.it && t.memo && v.w < SMALL_W ? containCam(t.it, t.area, DESK_ZOOM.min, DESK_ZOOM.max) : null // KQ1(기억 없는 큰 화면) = 카메라 그대로
   }, [])
   const onKeyboardCam = useCallback((el: Element, k: Cam, v: KeyboardView) => {
     const t = kbTarget(el, v)
@@ -484,6 +487,7 @@ function Desk() {
         ref={board}
         items={items}
         edges={edges}
+        zoom={DESK_ZOOM}
         focusOver
         expanded={floatBox}
         onKeyboard={onKeyboard}
@@ -543,7 +547,7 @@ function Desk() {
         over={(s) => floatBox ? null : ( // 띄운 터미널 위로 구역 손잡이·이름표가 올라오지 않게
           <>
             <CardOverlaps cards={overlaps} />
-            <NameTags cards={shown} s={s} />
+            <NameTags cards={shown} s={s} canClose={isGuest() || camMode.on || camAlt || quick || selMode.on ? noClose : tagClose} />
             <ZoneOver board={board} />
           </>
         )}

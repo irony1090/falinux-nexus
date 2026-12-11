@@ -293,7 +293,7 @@ async function gB() {
 
 // ---- W. 휠 가속(작업 9) ----
 // 연달아 굴림. steps = [{ dy, wait }](wait = 이 휠 앞에서 쉬는 ms). 칸별 배율 = 다음 휠이 온 순간의 배율 / 이 휠이 온 순간의 배율
-async function burst(steps, { key = '', cam = '0,0,0.5', camera = false } = {}) {
+async function burst(steps, { key = '', cam = '0,0,0.3', camera = false } = {}) { // 0.3 시작 = 빠른 6칸(약 3.3배)이 상한 125%(ZM1)에 안 걸림
   await goBoard(page, cam)
   const k0 = camera ? await camOn() : await camOf(page)
   const p = await bgPoint()
@@ -342,7 +342,7 @@ async function gW() {
     await check('W1(한 칸) 반대 방향 한 칸 = 1/1.08(1%)', near(down.cam.s / up.cam.s, 1 / SLOW, 0.01 / SLOW), { ratio: down.cam.s / up.cam.s, event: down.ev[0] })
   })
   await sub('W2', async () => {
-    for (const [name, dy, cam, max] of [['위로(확대)', -NOTCH, '0,0,0.5', FAST], ['(추가) 아래로(축소)', NOTCH, '0,-400,1.8', 1 / FAST]]) {
+    for (const [name, dy, cam, max] of [['위로(확대)', -NOTCH, '0,0,0.3', FAST], ['(추가) 아래로(축소)', NOTCH, '0,-400,1.2', 1 / FAST]]) {
       const r = await burst(fast(6, dy), { cam })
       const size = r.ratios.map((v) => Math.abs(Math.log(v)))
       info(`W2 ${name}: timeStamp 간격 ${fmt(r.gaps)}ms, 칸별 ${fmt(r3(r.ratios))}, 6칸 전체 x${r.total.toFixed(3)}`)
@@ -375,6 +375,18 @@ async function gW() {
       const r = await burst(fast(6, -NOTCH), opt)
       await check(`(추가) WA4 ${name} 빠르게 6칸 = 그냥 휠과 같은 가속(마지막 1.3, 식 1%)`, r.ev.length === 6 && near(r.ratios.at(-1), FAST, FAST * 0.02) && matchesSpec(r), burstNote(r))
     }
+  })
+  // ZM1(최대 배율 125%): 휠은 125%에서 멈춤
+  await sub('ZM1', async () => {
+    const r = await burst(fast(6, -NOTCH), { cam: '0,0,1' })
+    await check('ZM1 휠: 100%에서 빠르게 위로 6칸 = 125%에서 멈춤(어느 순간에도 안 넘음)', r.ev.length === 6 && near(r.to, 1.25, 0.001) && r.ev.every((e) => e.s <= 1.2501), burstNote(r))
+    const k = await settleCam(page), p = await bgPoint()
+    for (const [name, mod] of [['휠', false], ['Ctrl+휠', true], ['Alt+휠', 'alt']]) {
+      const more = await wheel(page, p, -NOTCH, mod)
+      await check(`ZM1 휠: 125%에서 ${name} 한 칸 더 위로 = 카메라 그대로`, near(more.cam.s, 1.25, 0.001) && sameCam(k, more.cam), { from: k, to: more.cam })
+    }
+    const down = await wheel(page, p, NOTCH, false)
+    await check('ZM1 휠: 이어서 아래로 한 칸 = 바로 1.25/1.08', near(down.cam.s, 1.25 / SLOW, 0.01), { s: down.cam.s })
   })
   // WT2(핀치 경계 22): 한 칸이 100보다 작게 오는 마우스의 Ctrl+휠 = 핀치가 아니라 그냥 휠과 같은 양
   await sub('W7', async () => {
@@ -508,8 +520,8 @@ async function gF() {
     const later = await camOf(tp)
     return { log, ups, up, later, moved: Math.hypot(later.tx - up.cam.tx, later.ty - up.cam.ty) }
   }
-  const prepare = async () => {
-    await goBoard(tp)
+  const prepare = async (cam) => {
+    await goBoard(tp, cam)
     await record()
     return bgPoint(tp, 400, 650)
   }
@@ -568,8 +580,8 @@ async function gF() {
     await check('(추가) 핀치 뒤 남은 손가락을 150ms 넘게 끌면 관성 있음', r.seq && r.ms > 150 && r.moved > 10, { liftToUpMs: r.ms, movedPxAfterUp: r.moved, trackedPx: r.tracked })
   }
   // Q6(두 손가락 끌기 관성) · Q7(확대 중 관성), 2026-12-04: 두 손가락을 움직이다 둘째 뗌 -> 30ms 뒤 첫째 뗌
-  const twoFinger = async (stepA, stepB) => {
-    const c = await prepare()
+  const twoFinger = async (stepA, stepB, cam) => {
+    const c = await prepare(cam)
     let a = { x: c.x - 150, y: c.y, id: 0 }, b = { x: c.x - 50, y: c.y, id: 1 }
     await send('touchStart', a)
     await send('touchStart', a, b)
@@ -591,9 +603,15 @@ async function gF() {
     await check('두 손가락으로 끌다(16ms 6번 x 30px) 같이 뗌 = 뗀 뒤에도 움직임(관성)', r.moved > 20, { movedPxAfterUp: r.moved, atUp: r.up.cam.tx, later: r.later.tx, tail: r.log.slice(-8).map((e) => `${e.type[7] ?? e.type}:${e.id}@${Math.round(e.t)}`) })
   }
   {
-    const r = await twoFinger(-10, 40) // 벌리기가 큼(가운데 점도 15px씩 감) = 확대·축소로 정해짐
+    const r = await twoFinger(-10, 40, '0,0,0.3') // 벌리기가 큼(가운데 점도 15px씩 감) = 확대·축소로 정해짐. 0.3 시작 = 4배가 상한 125%(ZM1)에 안 걸림
     await check('벌리며 시작(가운데 점도 움직임) = 확대됨', r.up.cam.s > r.log[0].cam.s * 1.5, { scaleDown: r.log[0].cam.s, scaleUp: r.up.cam.s })
     await check('벌리다 같이 뗌 = 500ms 뒤 카메라 그대로(2px, Q7(확대 중 관성))', r.moved <= 2, { movedPxAfterUp: r.moved, scale: r.up.cam.s, later: r.later })
+  }
+  {
+    const r = await twoFinger(-10, 40, '0,0,1') // 100%에서 4배 = 상한에 닿음
+    const top = Math.max(...r.log.map((e) => e.cam.s))
+    await check('ZM1 핀치: 100%에서 손가락 거리를 4배로 벌려도 125%에서 멈춤(어느 순간에도 안 넘음)', near(r.up.cam.s, 1.25, 0.001) && near(r.later.s, 1.25, 0.001) && top <= 1.2501, { atUp: r.up.cam.s, later: r.later.s, max: top })
+    await check('ZM1 핀치: 상한에 닿은 채 같이 뗌 = 500ms 뒤 카메라 그대로(2px)', r.moved <= 2, { movedPxAfterUp: r.moved, later: r.later })
   }
   await ctx.close()
 }
@@ -688,8 +706,8 @@ async function dblDrag(from, d, { during } = {}) {
   await sleep(150)
   return settleCam(page)
 }
-// 영역 맞춤 기대 배율(작업H, CameraTools fitArea): min(250%, (화면 폭 - 24) / 영역 폭, (화면 높이 - 12) / 영역 높이), 최소 20%
-const fitScale = (h, rw, rh) => Math.max(0.2, Math.min(2.5, (h.width - 24) / (rw || 1), (h.height - 12) / (rh || 1)))
+// 영역 맞춤 기대 배율(작업H, CameraTools fitArea): min(125%(ZM1), (화면 폭 - 24) / 영역 폭, (화면 높이 - 12) / 영역 높이), 최소 20%
+const fitScale = (h, rw, rh) => Math.max(0.2, Math.min(1.25, (h.width - 24) / (rw || 1), (h.height - 12) / (rh || 1)))
 // 끌기 전 카메라(k0)에서 그린 a~b가 맞춘 뒤(k1) 화면 어디에 있나. 작업H: 위 = 화면 맨 위(0), 가로 가운데, 옆·아래 여백 12 이상
 function areaFit(k0, k1, h, a, b) {
   const world = (p) => ({ x: (p.x - h.x - k0.tx) / k0.s, y: (p.y - h.y - k0.ty) / k0.s })
@@ -906,7 +924,7 @@ async function gG() {
       ['(추가) 세로에서 10° 기움', { x: 9, y: 50 }, true],
       ['(추가) 세로에서 48° 기움(경계 35° 바깥)', { x: 45, y: 40 }, false],
     ]) {
-      await goBoard()
+      await goBoard(page, '0,0,0.6') // 0.6 시작 = 50px 끌기(1.65배)가 상한 125%(ZM1)에 안 걸림
       const k0 = await camOn()
       await watchArea()
       const a = await termPoint()
@@ -917,6 +935,10 @@ async function gG() {
         await check(`G6 두 번 누르고 ${name} 끌기 = 배율 바뀜(기대 ${want.toFixed(3)}배), 영역 한 번도 안 보임`, near(k1.s / k0.s, want, want * 0.03) && seen === 0 && ui.back === false, { s: [k0.s, k1.s], ratio: k1.s / k0.s, areaSeen: seen, back: ui.back })
       } else await check(`G6 두 번 누르고 ${name} 끌기 = 영역(확대 아님)`, seen > 0 && ui.back === true, { s: [k0.s, k1.s], areaSeen: seen, back: ui.back })
     }
+    await goBoard()
+    await camOn()
+    const kz = await dblDrag(await termPoint(), { x: 0, y: 100 })
+    await check('ZM1 두 번 누르고 아래로 100px 끌기(100%에서 약 2.7배) = 125%에서 멈춤', near(kz.s, 1.25, 0.001), { s: kz.s })
   })
 
   await sub('G7', async () => {
@@ -1033,8 +1055,8 @@ async function gG() {
         await sleep(150)
         return settleCam(tp)
       }
-      const start = async () => {
-        await goBoard(tp)
+      const start = async (cam) => {
+        await goBoard(tp, cam)
         return camOn(tp, true)
       }
 
@@ -1086,7 +1108,7 @@ async function gG() {
         })
       }
 
-      let k0 = await start()
+      let k0 = await start('0,0,0.6') // 아래 50px(1.65배)가 상한 125%(ZM1)에 안 걸리게
       await watchArea(tp)
       const k1 = await swipe(await termPoint(tp), { x: 0, y: 50 }, { double: true })
       const seen = await areaSeen(tp)
@@ -1862,7 +1884,7 @@ async function gH() {
   })
 
   await sub('H2', async () => {
-    for (const [cam, fx, side] of [['0,0,0.6', 0.8, '오른쪽'], ['0,0,1.5', 0.2, '왼쪽']]) {
+    for (const [cam, fx, side] of [['0,0,0.6', 0.8, '오른쪽'], ['0,0,1.25', 0.2, '왼쪽']]) {
       const k0 = await goBoard(page, cam)
       const b = await box(page, SEG)
       const p = { x: b.x + b.width * fx, y: b.y + b.height / 2 }
@@ -1877,7 +1899,7 @@ async function gH() {
   })
 
   await sub('H3', async () => {
-    for (const [cam, dx] of [['0,0,1', 75], ['0,0,0.6', 75], ['0,0,1', -75]]) {
+    for (const [cam, dx] of [['0,0,0.75', 75], ['0,0,0.6', 75], ['0,0,1', -75]]) {
       const k0 = await goBoard(page, cam)
       await sleep(450)
       const r = await segDrag(dx)
@@ -1886,6 +1908,23 @@ async function gH() {
       const want = k0.s * Math.exp(dx / 150)
       await check(`${dx < 0 ? '(추가) ' : ''}H3 ${k0.s * 100}%에서 ${dx}px 끌기 = x${Math.exp(dx / 150).toFixed(3)}(5% 안), 뗀 뒤 단계 클릭 없음`, near(r.cam.s, want, want * 0.05) && near(r.atUp.s, r.cam.s, 0.002) && near(later.s, r.cam.s, 0.002), { from: k0.s, atUp: r.atUp.s, to: r.cam.s, later: later.s, ratio: r.cam.s / k0.s, want })
     }
+  })
+
+  // ZM1(최대 배율 125%): 배율 칸 끌기·누름은 125%에서 멈춤
+  await sub('ZM1', async () => {
+    await goBoard()
+    await sleep(450)
+    const r = await segDrag(150)
+    await sleep(600)
+    await check('ZM1 H 100%에서 150px 끌기(x2.72) = 125%에서 멈춤', near(r.cam.s, 1.25, 0.001) && (await pct()) === '125', { s: r.cam.s, label: await pct() })
+    const e = await segClick(0.8)
+    await check('ZM1 H 125%에서 오른쪽 반 클릭 = 125% 그대로', near(e.s, 1.25, 0.001) && sameCam(r.cam, e), { from: r.cam, to: e })
+    await sleep(450)
+    await page.locator(SEG).focus()
+    await page.keyboard.press('ArrowRight')
+    await sleep(500)
+    const k = await settleCam(page)
+    await check('ZM1 H 125%에서 키보드 → = 125% 그대로', near(k.s, 1.25, 0.001), { s: k.s })
   })
 
   await sub('H4', async () => {
@@ -2521,7 +2560,7 @@ async function gJ() {
 
   // J1 영역 끌기(가로로 긴 영역, 두 번 누르고 옆 끌기)
   await sub('J1', async () => {
-    const { h, k0 } = await fitStart()
+    const { h, k0 } = await fitStart('0,0,0.6') // 맞춤 배율이 상한 125%(ZM1) 아래라야 옆 여백 12px
     await camOn()
     const a = { x: h.x + 300, y: h.y + 400 }, d = { x: 700, y: 100 }, b = { x: a.x + d.x, y: a.y + d.y }
     const k1 = await dblDrag(a, d)
@@ -2529,13 +2568,13 @@ async function gJ() {
     await shot(page, 'fit-area')
     await check('J1 영역 끌기(가로로 긴 영역 700x100): 영역 위 = 화면 0px(2px)', Math.abs(f.top) <= 2, { top: f.top })
     await check('J1 영역 왼쪽·오른쪽 여백 12px(2px)', near(f.sideL, 12, 2) && near(f.sideR, 12, 2), { sideL: f.sideL, sideR: f.sideR })
-    await check('J1 배율 = min(250%, (폭 - 24) / 영역 폭, (높이 - 12) / 영역 높이)(1%)', near(k1.s, f.wantScale, f.wantScale * 0.01), { s: k1.s, want: f.wantScale })
+    await check('J1 배율 = min(125%, (폭 - 24) / 영역 폭, (높이 - 12) / 영역 높이)(1%)', near(k1.s, f.wantScale, f.wantScale * 0.01), { s: k1.s, want: f.wantScale })
     await check('(추가) J1 영역이 화면 안·[이전] 활성', f.inside && (await camUi()).back === true, { inside: f.inside, ...f })
   })
 
   // J2 영역 끌기(세로로 긴 영역, [영역] 단추: 두 번 누르기는 세로에 가까운 끌기가 확대라 못 씀)
   await sub('J2', async () => {
-    const { h, k0 } = await fitStart()
+    const { h, k0 } = await fitStart('0,0,0.6') // 맞춤 배율이 상한 125%(ZM1) 아래라야 아래 여백 12px
     await camOn()
     await page.locator('[data-cam-area]').click()
     await sleep(150)
@@ -2894,8 +2933,8 @@ async function gP() {
         const p = kind === '터치' ? tp : page
         const label = `D1(두 번 탭 15px) ${mode} ${kind}`
         const cam = mode === '이동 모드'
-        const start = async () => {
-          const k = await goBoard(p)
+        const start = async (at) => {
+          const k = await goBoard(p, at)
           const k0 = cam ? await camOn(p, kind === '터치') : k
           await sleep(450) // 앞 누름과 두 번 탭으로 이어지지 않게
           await watchArea(p)
@@ -2916,7 +2955,7 @@ async function gP() {
           await sleep(300)
         })
         await sub(`(추가) ${label} 아래`, async () => {
-          const { k0, h } = await start()
+          const { k0, h } = await start('0,0,0.6') // 50px(1.65배)가 상한 125%(ZM1)에 안 걸리게
           await h.move({ x: 0, y: 15 })
           const a = await state(p)
           await check(`(추가) ${label}: 아래로 15px = 확대 없음·사각형 없음`, sameCam(k0, a.cam) && a.seen === 0, a)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spotCam, spotInDir, spotLetter, toSpot } from './camSpots'
+import { spotAreaRect, spotCam, spotInDir, spotLetter, spotRect, toSpot } from './camSpots'
 
 describe('camSpots(화면 글자 등록)', () => {
   it('글자 = e.code KeyA~KeyZ만', () => {
@@ -25,8 +25,14 @@ describe('camSpots(화면 글자 등록)', () => {
     expect((350 - c.ty) / c.s).toBeCloseTo(500)
   })
 
-  it('배율은 탁자 범위(0.2~2.5) 안으로', () => {
-    expect(spotCam({ x: 0, y: 0, s: 9, t: 1 }, 100, 100).s).toBe(2.5)
+  it('위치 영역 크기는 저장된 배율 그대로(한도 125%보다 크게 등록한 옛 영역 유지, Q-ZM1b)', () => {
+    expect(spotAreaRect({ x: 1000, y: 500, s: 2, t: 1 }, 1280, 800)).toEqual({ x: 680, y: 300, w: 640, h: 400 })
+    expect(spotRect({ x: 1000, y: 500, s: 2, t: 1 }, 1280, 800)).toEqual({ x: 488, y: 180, w: 1024, h: 640 }) // 지도 상자 = 이동했을 때 보이는 화면
+    expect(spotAreaRect({ x: 0, y: 0, s: 1, t: 1 }, 1000, 600)).toEqual(spotRect({ x: 0, y: 0, s: 1, t: 1 }, 1000, 600))
+  })
+
+  it('배율은 탁자 범위(0.2~1.25, DESK_ZOOM) 안으로', () => {
+    expect(spotCam({ x: 0, y: 0, s: 9, t: 1 }, 100, 100).s).toBe(1.25)
     expect(spotCam({ x: 0, y: 0, s: 0.01, t: 1 }, 100, 100).s).toBe(0.2)
   })
 

@@ -33,7 +33,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
   // capture 리스너는 'k:c'로 따로 둔다(휠-C 거품·capture 둘 다 다는 휠)
   const host = { addEventListener: (k: string, f: (e: Ev) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 * q }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100 }
   const log: string[] = [], zooms: number[] = [], ends: { x: number; y: number }[] = [], drops: (FlingMotion | undefined)[] = []
-  const size: { res: 'size' | 'end' | undefined } = { res: 'size' } // TR1: sizeStart가 돌려줄 값
+  const size: { res: 'size' | 'end' | undefined; at?: { x: number; y: number } } = { res: 'size' } // TR1: sizeStart가 돌려줄 값 · TR2: 받은 첫 손가락 자리
   const h: GestureHandlers = {
     down: (dbl) => log.push(dbl ? 'down2' : 'down'),
     release: () => log.push('release'),
@@ -53,7 +53,7 @@ function setup(opt: GestureOptions = {}, holdResult = true, q = 1) {
     resizeStart: (id, c) => log.push(`resizeStart:${id}:${c}`),
     resizeMove: (dx, dy) => log.push(`resizeMove:${dx},${dy}`),
     resizeEnd: () => log.push('resizeEnd'),
-    sizeStart: (id) => (log.push(`sizeStart:${id ?? '-'}`), size.res),
+    sizeStart: (id, at) => (log.push(`sizeStart:${id ?? '-'}`), (size.at = at), size.res),
     rectMove: (a, b, pick) => log.push(`${pick ? 'pick' : 'rect'}:${b.x - a.x},${b.y - a.y}`),
     rectEnd: (a, b, cancel, pick) => log.push(`${pick ? 'pick' : 'rect'}End:${b.x - a.x},${b.y - a.y}${cancel ? ':cancel' : ''}`),
   }
@@ -888,6 +888,12 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
       slow(); g.move(230, 220, g.bg, 2) // 가로 30 = 문턱을 뺀 14
       slow(); g.move(230, 250, g.bg, 2) // 세로 30 = 14, 가로는 그대로
       expect(g.log.slice(1)).toEqual(['resizeMove:0,0', 'resizeMove:14,0', 'resizeMove:14,14'])
+    })
+
+    it('TR2: sizeStart는 첫 손가락 자리를 받음(고정할 쪽은 사용처가 고름)', () => {
+      const g = drag() // 첫 손가락 (120,100)
+      g.down(200, 220, g.bg, 2)
+      expect(g.size.at).toEqual({ x: 120, y: 100 })
     })
 
     it('크기 조절 중 첫 손가락이 움직여도 항목은 안 옮겨지고(dragMove 없음) 간격만 바뀜', () => {

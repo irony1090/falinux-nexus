@@ -89,9 +89,7 @@ function installSampler() {
   const S = (window.__smp = { frames: [], ev: [], on: true })
   const over = q('[data-board-over]')
   const isTag = (el) => {
-    if (el.nodeType !== 1 || el.parentElement !== over) return false
-    const cs = getComputedStyle(el)
-    return cs.borderTopRightRadius === '999px' && cs.borderTopLeftRadius === '0px'
+    return el.nodeType === 1 && el.parentElement === over && el.hasAttribute('data-name-tag') // NL3: 모양이 바뀌어 속성으로 찾음
   }
   new MutationObserver((recs) => {
     for (const r of recs) {
@@ -305,7 +303,7 @@ async function c5(board) {
   const label = (page) => page.evaluate((id) => { const r = document.querySelector(`[data-zone-label="${id}"]`).getBoundingClientRect(); return { h: r.height, w: r.width } }, board.zone)
   const v = await openView('pc', board, 0.6)
   const rows = []
-  for (const s of [0.6, 1, 1.5]) {
+  for (const s of [0.6, 1.25, 1]) { // 끝을 1로 = 아래 휠 확대가 상한(ZM1)에 안 걸리게
     await v.page.goto(`${WEB_URL}/b/${board.hash}?cam=${Math.round(v.host.w / 2 - FOCAL.x * s)},${Math.round(v.host.h / 2 - FOCAL.y * s)},${s}`)
     await v.page.waitForSelector(`[data-zone-label="${board.zone}"]`, { state: 'attached', timeout: 15000 })
     await sleep(900)
@@ -313,7 +311,7 @@ async function c5(board) {
     rows.push({ via: 'load', s: +cam.s.toFixed(3), ...(await label(v.page)) })
     if (s === 1) await v.page.screenshot({ path: join(DIR, 'shot-C5-s1.png') })
   }
-  check('C5', '구역 이름표 높이가 배율 0.6·1·1.5(주소로 열기)에서 ±1px', rows.every((r) => near(r.h, rows[0].h, 1)), rows)
+  check('C5', '구역 이름표 높이가 배율 0.6·1.25·1(주소로 열기)에서 ±1px', rows.every((r) => near(r.h, rows[0].h, 1)), rows)
   // 확대·축소를 거친 뒤(--board-s를 바꿔 쓴 경로)도 같은지
   await sample(v)
   await v.page.mouse.move(v.c.x, v.c.y)
@@ -413,9 +411,9 @@ async function levels(group, dev, board, list) {
   if (v.errors.length) log('  페이지 오류: ' + [...new Set(v.errors)].slice(0, 3).join(' / '))
   await v.ctx.close()
 }
-const l1 = (board) => levels('L1', 'phone', board, [1.5, 1, 0.9, 0.76, 0.75, 0.74, 0.5, 0.25].map((s) => [s, 'auto']))
+const l1 = (board) => levels('L1', 'phone', board, [1.25, 1, 0.9, 0.76, 0.75, 0.74, 0.5, 0.25].map((s) => [s, 'auto']))
 async function l2(board) {
-  await levels('L2', 'pc', board, [0.25, 0.5, 0.74, 0.75, 0.9, 1, 1.5].map((s) => [s, 'transform']))
+  await levels('L2', 'pc', board, [0.25, 0.5, 0.74, 0.75, 0.9, 1, 1.25].map((s) => [s, 'transform']))
   // (추가) PC에서 Ctrl+휠로 0.75를 넘나들어도 값이 한 번도 안 바뀜
   const v = await openView('pc', board, 0.9)
   await sample(v)
