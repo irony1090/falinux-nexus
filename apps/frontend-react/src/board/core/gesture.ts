@@ -190,6 +190,14 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let sizeBase: { x?: number; y?: number } = {} // 축이 풀린 순간의 문턱 값(그 전엔 그 축 안 바뀜, DECIDE_PX)
   let sizeLast: Pt = { x: 0, y: 0 }, sizeOut: Pt = { x: 0, y: 0 } // 문턱을 뺀 간격 변화 · 가속을 곱해 쌓은 값(resizeMove로 보냄)
   let sizeGain = sizeAccel()
+  // TD1(터치 헤더 바로 끌기, vault REF-card-touch.md): 브라우저가 누름 대상을 옮긴 터치(touchTarget이 되돌린 것).
+  // 브라우저의 쓸기 허용(touch-action)은 손가락 자리가 아니라 옮겨진 대상으로 정해진다 -> 그 대상이 쓸기 칸(터미널 pan-x·목록)이면
+  // 보드가 끄는 중 브라우저가 쓸기를 가져가 pointercancel로 끊긴다. 보드가 그 손가락을 쥔 동안 touchmove를 막아 쓸기를 못 하게 한다
+  const shifted = new Set<number>()
+  const holdsShifted = () => {
+    for (const id of shifted) if (pts.has(id)) return true
+    return false
+  }
   const isolate = () => opt.isolateScroll?.() ?? true
   // 스크롤 칸 관성(2026-11-14 사용자): 칸 안에서만 미끄러지고 끝에 닿거나 다시 누르면 멈춤. 멈추려고 누른 탭은 클릭으로 안 보냄
   let coast = 0
@@ -338,8 +346,11 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const onDown = (e0: PointerEvent) => {
     if (foreign(el, e0.target)) return // 안쪽 창 보드의 입력
     stamp(e0)
+    const under = touchTarget(e0)
+    if (pts.size === 0 && spare.size === 0) shifted.clear()
+    if (under !== e0.target) shifted.add(e0.pointerId)
     if (e0.pointerType === 'touch' && dragTouch && (mode === 'drag' || mode === 'sized') && pts.size === 1 && pts.has(dragPid) && startSize(e0, local(e0))) return
-    const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, touchTarget(e0)) }
+    const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, under) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
     if (pts.size === 0) camPress = selPress = false
     downType = e.pointerType
@@ -560,6 +571,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
 
   const end = (e: PointerEvent, cancel: boolean) => {
     spare.delete(e.pointerId)
+    shifted.delete(e.pointerId)
     if (!pts.has(e.pointerId)) return
     stamp(e)
     pts.delete(e.pointerId)
@@ -630,7 +642,18 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   }
   const onUp = (e: PointerEvent) => end(e, false)
   const onCancel = (e: PointerEvent) => end(e, true)
-  const dropSpare = (e: PointerEvent) => void spare.delete(e.pointerId) // 보드 밖(창 등)에서 뗀 손가락도 지움
+  const dropSpare = (e: PointerEvent) => void (spare.delete(e.pointerId), shifted.delete(e.pointerId)) // 보드 밖(창 등)에서 뗀 손가락도 지움
+  // TD1: 옮겨진 터치를 보드가 쥔 동안 = 브라우저 쓸기 없음(touchmove 막음) + 옮겨진 대상의 터치 처리(터미널 쓸기 touchScroll 등)도 못 받게 capture에서 멈춤.
+  // 순서 의존: pointerdown(onDown)이 같은 손가락의 touchstart보다 먼저 온다 -> touchstart 때 이미 shifted·pts에 들어 있음. 탭의 click은 그대로 감(touchstart는 안 막음)
+  // 재발 방지: 보드(el)가 아니라 창에 단다 — 카드를 들면 터미널 DOM이 잠깐 보드 밖으로 옮겨져, 그 터치의 touchmove가 el을 안 지나간다(12-11 실측)
+  const shiftStart = (e: TouchEvent) => {
+    if (holdsShifted()) e.stopPropagation()
+  }
+  const shiftMove = (e: TouchEvent) => {
+    if (!holdsShifted()) return
+    if (e.cancelable) e.preventDefault()
+    e.stopPropagation()
+  }
 
   const accel = wheelAccel()
   const onWheel = (e: WheelEvent) => {
@@ -676,9 +699,13 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const win = el.ownerDocument?.defaultView // 단위 시험의 가짜 요소엔 없음
   win?.addEventListener('pointerup', dropSpare, true)
   win?.addEventListener('pointercancel', dropSpare, true)
+  win?.addEventListener('touchstart', shiftStart, { passive: true, capture: true })
+  win?.addEventListener('touchmove', shiftMove, { passive: false, capture: true })
   return () => {
     win?.removeEventListener('pointerup', dropSpare, true)
     win?.removeEventListener('pointercancel', dropSpare, true)
+    win?.removeEventListener('touchstart', shiftStart, { capture: true })
+    win?.removeEventListener('touchmove', shiftMove, { capture: true })
     clearPress()
     stopCoast()
     el.removeEventListener('pointerdown', onDown)
