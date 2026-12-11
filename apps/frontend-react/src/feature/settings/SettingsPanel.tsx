@@ -2,7 +2,7 @@ import { Box } from '@mui/material'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { useStore } from '@/common/util/useStore'
 import { Hint, Sec } from '@/feature/user/component/dialogParts'
-import { setAccountSetting, setBrowserSetting, settingsStore, type BarAt, type ThemePref } from './settings.store'
+import { setAccountSetting, setBrowserSetting, settingsStore, type BarAt, type TermGl, type ThemePref } from './settings.store'
 import { layered, type SettingKey } from './settings.util'
 
 // 계정 창 "설정" 탭(F7-7b, 옛 Vue SettingsDialog): 묶음 두 개 = 계정 설정(모든 기기) / 이 브라우저에서만. 고르면 바로 적용
@@ -18,6 +18,12 @@ const THEME: [ThemePref, string][] = [
   ['dark', '어둡게'],
 ]
 const THEME_HERE: [ThemePref | undefined, string][] = [[undefined, '계정 따름'], ...THEME]
+// 계정 겹이 없는 항목: undefined = 자동(값 지움)
+const TERM_GL_HERE: [TermGl | undefined, string][] = [
+  [undefined, '자동'],
+  ['on', '켬'],
+  ['off', '끔'],
+]
 
 export function SettingsPanel() {
   const { account, browser } = useStore(settingsStore)
@@ -47,6 +53,16 @@ export function SettingsPanel() {
       <Sec sub="계정 설정보다 우선 · 로그아웃하면 지워짐">이 브라우저에서만</Sec>
       <Row name="메뉴 줄 위치" label="메뉴 줄 위치(이 브라우저)" setting="tileBarAt" scope="browser" items={BAR_AT_HERE} cur={browser.tileBarAt} pick={(v) => setBrowserSetting('tileBarAt', v)} />
       <Row name="테마" label="테마(이 브라우저)" setting="theme" scope="browser" items={THEME_HERE} cur={browser.theme} pick={(v) => setBrowserSetting('theme', v)} />
+      <Row
+        name="터미널 그리기"
+        hint="그래픽 가속(WebGL)으로 그려 화면이 덜 버벅임 · 자동 = 그래픽 가속이 되는 기기는 켬"
+        label="터미널 그리기(이 브라우저)"
+        setting="termGl"
+        scope="browser"
+        items={TERM_GL_HERE}
+        cur={browser.termGl === 'auto' ? undefined : browser.termGl}
+        pick={(v) => setBrowserSetting('termGl', v)}
+      />
     </Box>
   )
 }

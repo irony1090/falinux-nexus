@@ -330,7 +330,8 @@ async function c5(board) {
       const box = document.querySelector('[data-board-ui][title^="탁자 전체"]')
       if (!box) return null
       const br = box.getBoundingClientRect()
-      const kids = [...box.children].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left - br.left, t: r.top - br.top, w: r.width, h: r.height, cs: e.style.left } })
+      // 카드 표시는 첫 자식(묶음, transform) 아래, 등록 위치·보이는 영역은 바로 아래(12-11 G7)
+      const kids = [...box.firstElementChild.children, ...[...box.children].slice(1)].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left - br.left, t: r.top - br.top, w: r.width, h: r.height, cs: e.style.left } })
       const view = kids[kids.length - 1], ks = kids.slice(0, -1)
       const host = document.querySelector('[data-board-host]').getBoundingClientRect()
       const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform)

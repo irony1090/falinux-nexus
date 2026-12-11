@@ -36,3 +36,8 @@
   - 칸이 고친 시험: 125% 넘는 값 낮춤 = `f2-desk`·`f3-term`·`f3-tagfix`·`f5-layer`·`f5-area`·`f5-fling`·`f5-overlap`·`f6-lib`·`f6-cam`·`f6-cardtouch`·`f6-gesture`·`f7-frame`·`f11-spots` · 새 ZM1 항목(휠·핀치·단추·끌기·`?cam=0,0,2`·`aria-valuemax`·저장 위치·폰 키보드 맞춤) · 새 `f5-guest.mjs`(`f5-zones`의 `guest` 묶음, 회원 보기·조작 대조 포함)
   - 긴 시험은 10분 제한 때문에 묶음을 나눠 돌림(`f6-cardtouch`는 `ONLY=tag` 등)
   - 나온 것 = Q-ZM1b(위치 영역 크기가 배율 한도로 잘려 옛 영역이 커짐)·Q-GT1a(손님 화면 X 단추) -> `CURRENT.md` "열린 질문"
+
+## ZM1(최대 배율 125%)·GT1(손님 터미널) — 같은 배포에 넣은 것 (12-11, 사용자 요청)
+- ZM1: 사용자 "최대치 125% 정도면 충분" · "전부 125%"(폰 키보드 맞춤 200%도) · 한도를 한 곳으로. `feature/desk/deskZoom.ts` `DESK_ZOOM = { min: 0.2, max: 1.25 }` -> `Table.tsx`·`AdminDesk.tsx`가 `Board`에 `zoom` · `CameraTools.tsx`(`PRESETS` 20~125)·`camSpots.ts`가 읽음 · `kbFit.ts` `containCam`은 상한을 인자로. **판 엔진 `board/core/camera.ts` `DEFAULT_ZOOM`(2.5)은 그대로**(`board/`는 밖을 import 안 함). Q-ZM1b(사용자 "추천대로") = 위치 영역 크기만 저장된 배율 그대로(`camSpots.ts` `spotAreaRect`, 옛 상한 2.5까지 — 125%보다 크게 등록한 옛 영역·맞춘 카드 유지), 이동·지도 상자(`spotRect`)는 125%
+- GT1: 집 서버에서 사용자 신고(초대 링크 손님에게 터미널 틀만). 재현(`~/.cache/nexus-claude/ct/smoke/gt1.mjs`) = 손님의 `GET /processes/lookup` 403. 고침 = `processApi.go` `listProcesses`·`lookupProcesses`를 `requireVisitor`로(목록은 전부터 볼 수 있는 것만) · Q-GT1a(사용자 "추천대로") = 손님 화면 터미널 X 숨김(`TermCard.tsx`·`Table.tsx` `isGuest()`). **손님은 링크 단계와 상관없이 언제나 보기(10)**(S4 약속·DB CHECK) → `REF-react-rework-s4.md` 초대-5
+- 버린 방법: 키보드 자동 맞춤만 200% 남기기(사용자 "전부 125%") · GT1을 배포 뒤로(사용자 "이번 배포에")

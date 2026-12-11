@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
+import { screenEl } from './xtermDom'
 
 const TAP_SLOP = 10       // px — 이보다 덜 움직이면 탭(포커스·키보드)으로 둔다
 const VELOCITY_WINDOW = 100   // ms — 손 뗄 때 속도를 이 구간으로 잰다
@@ -51,7 +52,7 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
     if (dy === 0 || !term?.element) return
     dy *= TERM_GAIN
     if (term.buffer.active.type === 'normal' && term.modes.mouseTrackingMode === 'none') {
-      const cell = (term.element.querySelector('.xterm-screen')?.clientHeight ?? 0) / term.rows
+      const cell = (screenEl(term.element)?.clientHeight ?? 0) / term.rows
       if (!(cell > 0)) return
       rest += dy
       const lines = Math.trunc(rest / cell)
@@ -59,7 +60,7 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
       if (lines) term.scrollLines(lines)
       return
     }
-    const t = target?.isConnected ? target : term.element.querySelector('.xterm-screen')
+    const t = target?.isConnected ? target : screenEl(term.element)
     t?.dispatchEvent(new WheelEvent('wheel', {
       deltaY: dy, deltaMode: WheelEvent.DOM_DELTA_PIXEL,
       clientX: lastX, clientY: lastY,   // 마우스 모드 앱에 보고되는 위치
@@ -92,7 +93,7 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
     hold = 0
     const term = getTerm()
     if (!active || dragging || !term?.element || term.modes.mouseTrackingMode === 'none') return
-    const t = target?.isConnected ? target : term.element.querySelector('.xterm-screen')
+    const t = target?.isConnected ? target : screenEl(term.element)
     if (!t) return
     mdrag = t
     navigator.vibrate?.(15)
