@@ -1,17 +1,20 @@
 // CT(카드 터치 손질) 시험 — vault REF-card-touch.md
 // tag = NL1(이름표로 끌기, 배율 50% 아래) · size = TR1(헤더 잡고 두 손가락 크기 조절). 터치 = CDP Input.dispatchTouchEvent(PC 크기 + hasTouch)
+// grab = TD1(터치 헤더 바로 끌기): 폴드 크기 창(880x1000, isMobile) + 손가락 넓이 + 시험 worker 터미널. 대조 = vite가 내주는 gesture.ts에서 고침만 끈 창(파일은 안 고침)
 // 격리 환경 = f4-env(임시 DB + supervisor 5051 + vite 5062). 다른 f4·f5 시험과 동시에 돌리지 않음. 폰 키보드가 열린 상태는 headless로 못 봄
-// 실행: node scripts/check/f6-cardtouch.mjs   환경변수: ONLY=tag,size SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1
+// 실행: node scripts/check/f6-cardtouch.mjs   환경변수: ONLY=tag,size,grab SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1
 import { chromium } from 'playwright-core'
-import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { dbExists, startEnv } from './f4-env.mjs'
+import { dbExists, mkNode, startEnv } from './f4-env.mjs'
 import { ERR, FIVE, allow, unexpectedErrors, watch } from './f4-lib.mjs'
 import {
   A, OUT5, PC, T, WEB_URL, account, camOf, cardRect, check, count, getCard, goBoard, info, item, look, menuRows, mkCard, mkZone, newBoard,
   patchCard, pick, putMembers, results, rowOf, same, setFocus, setGroup, settleCam, sleep, slotRect, step, until, waitFor, within,
+  deviceNode, skip,
 } from './f5-lib.mjs'
+import { termText } from './f6-lib.mjs'
 
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean)
 const T0 = Date.now()
@@ -36,19 +39,21 @@ async function closeT() {
 async function fingers(page) {
   const cdp = await page.context().newCDPSession(page)
   const pts = new Map()
-  const list = () => [...pts].map(([id, p]) => ({ id, x: p.x, y: p.y }))
+  // r = 손가락 넓이(없으면 CDP 기본 1)
+  const pt = (id, p) => ({ id, x: p.x, y: p.y, ...(p.r && { radiusX: p.r, radiusY: p.r, force: 0.5 }) })
+  const list = () => [...pts].map(([id, p]) => pt(id, p))
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   const f = {
     at: (id) => ({ ...pts.get(id) }),
     async down(id, p) {
-      pts.set(id, { x: p.x, y: p.y })
+      pts.set(id, { x: p.x, y: p.y, r: p.r })
       await send('touchStart', list())
     },
     // d = 지금 자리에서 옮길 양
     async move(id, d, { steps = 8, ms = 30 } = {}) {
       const a = pts.get(id)
       for (let i = 1; i <= steps; i++) {
-        pts.set(id, { x: a.x + (d.x * i) / steps, y: a.y + (d.y * i) / steps })
+        pts.set(id, { x: a.x + (d.x * i) / steps, y: a.y + (d.y * i) / steps, r: a.r })
         await send('touchMove', list())
         await sleep(ms)
       }
@@ -58,7 +63,11 @@ async function fingers(page) {
     async up(id) {
       const p = pts.get(id)
       pts.delete(id)
-      await send('touchEnd', pts.size ? [{ id, ...p }] : [])
+      await send('touchEnd', pts.size ? [pt(id, p)] : [])
+    },
+    async cancel() {
+      pts.clear()
+      await send('touchCancel', [])
     },
     async reset() {
       if (!pts.size) return
@@ -939,10 +948,371 @@ async function gSize() {
   await closeT()
 }
 
+// ===================================================================== grab
+// TD1(터치 헤더 바로 끌기): 낮은 배율에서 브라우저가 누름 대상을 옮긴 머리 띠 자리를 누르자마자 끎
+const FOLD = { viewport: { width: 880, height: 1000 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR' }
+const LOW = 0.3
+const DIST = 90 // 손가락이 가는 거리(화면 px)
+const DIRS = [['오른쪽', 1, 0], ['아래', 0, 1], ['대각선', 0.8, 0.6]]
+
+// 창 capture 기록(앱 코드보다 먼저 닮): pointerdown 대상·손가락 자리·그 대상의 쓸기 허용, pointercancel, click
+function recorder() {
+  window.__td = []
+  const desc = (n) => {
+    const parts = []
+    for (let e = n, i = 0; e instanceof Element && i < 3; e = e.parentElement, i++) {
+      const at = ['data-card-head', 'data-act', 'data-nav', 'data-dir-cell', 'data-board-scroll', 'data-board-ui', 'data-term-uid', 'data-board-item'].filter((a) => e.hasAttribute(a))
+      const cls = typeof e.className === 'string' ? e.className.split(/\s+/).find((c) => /^(xterm|Mui(Button|IconButton|Input))/.test(c)) : ''
+      const label = e.tagName === 'BUTTON' ? e.getAttribute('aria-label') || e.title || e.textContent.trim().slice(0, 12) : ''
+      parts.push(e.tagName.toLowerCase() + (cls ? '.' + cls : '') + (at.length ? `[${at.join(',')}]` : '') + (label ? `"${label}"` : ''))
+    }
+    return parts.join(' < ')
+  }
+  // 크롬 방식: 조상으로 올라가며 touch-action 교집합, 스크롤 칸(auto·scroll)을 만나면 거기까지
+  const pan = (n) => {
+    let panX = true, panY = true
+    for (let e = n; e instanceof Element; e = e.parentElement) {
+      const cs = getComputedStyle(e), ta = cs.touchAction
+      if (ta === 'none') panX = panY = false
+      else if (ta !== 'auto' && ta !== 'manipulation') {
+        if (!/pan-x|pan-left|pan-right/.test(ta)) panX = false
+        if (!/pan-y|pan-up|pan-down/.test(ta)) panY = false
+      }
+      if (/(auto|scroll)/.test(cs.overflowX + cs.overflowY)) break
+    }
+    return { panX, panY }
+  }
+  window.addEventListener('pointerdown', (e) => {
+    const t = e.target, under = document.elementFromPoint(e.clientX, e.clientY)
+    window.__td.push({ k: 'down', target: desc(t), under: desc(under), shifted: !!under && t instanceof Element && !t.contains(under), onHead: !!under?.closest('[data-card-head]'), item: under?.closest('[data-board-item]')?.getAttribute('data-board-item') ?? null, ...pan(t) })
+  }, true)
+  for (const k of ['pointercancel', 'click']) window.addEventListener(k, (e) => window.__td.push({ k, target: desc(e.target) }), true)
+}
+const take = (page) => page.evaluate(() => window.__td.splice(0))
+
+async function openFold(state, who, { nofix = false } = {}) {
+  const ctx = await T.browser.newContext({ ...FOLD, storageState: state })
+  CTXS.push(ctx)
+  const hit = { n: 0 }
+  // 대조: 고침의 판정 함수만 늘 false = 고치기 전 동작(내려받는 코드만 바꿈)
+  if (nofix) {
+    await ctx.route(/\/src\/board\/core\/gesture\.ts(\?|$)/, async (route) => {
+      const res = await route.fetch()
+      const body = (await res.text()).replace(/const holdsShifted = \(\) => \{/, (m) => (hit.n++, m + ' return false;'))
+      await route.fulfill({ response: res, body })
+    })
+  }
+  await ctx.addInitScript(recorder)
+  const page = watch(await ctx.newPage(), who)
+  setFocus(page)
+  return { page, hit }
+}
+
+async function gGrab() {
+  const a = await account('a')
+  await a.api.must('PATCH', `/admin/users/${a.uid}`, { workerLimit: 14 })
+  await T.env.startWorker(a.api)
+  const hash = await newBoard('f6ct-grab')
+  const cwd = join(T.env.fx, 'grab')
+  mkdirSync(cwd, { recursive: true })
+  const devFolder = await deviceNode()
+  // 터미널 실행은 탭 id가 붙은 요청이라 열어 둔 창에서 보냄
+  const rctx = await T.browser.newContext({ viewport: { width: 800, height: 600 }, storageState: a.state })
+  CTXS.push(rctx)
+  const runner = await rctx.newPage()
+  await goBoard(runner, hash, '0,0,1')
+  const sub = T.env.instKey.split('#')[1]
+  const ex = await runner.evaluate(async ({ path, body }) => {
+    const r = await fetch('/api' + path, { method: 'POST', headers: { 'X-Tab-Id': sessionStorage.getItem('nexus.tabId'), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return { s: r.status, b: await r.json().catch(() => null) }
+  }, { path: `/workers/${encodeURIComponent('f4-chk')}/${encodeURIComponent(sub)}/exec`, body: { folderId: devFolder, cmd: '{WORKER_SHELL}', cwd, place: { hash, at: { x: 416, y: 416 } } } })
+  if (ex.s !== 200) throw new Error('터미널 실행 ' + ex.s + ' ' + JSON.stringify(ex.b).slice(0, 200))
+  await rctx.close()
+  // 폴더 카드 목록이 넘치게
+  const many = await mkNode(a.api, 'FOLDER', 'ct-many')
+  for (let i = 1; i <= 30; i++) await mkNode(a.api, 'FOLDER', `칸${String(i).padStart(2, '0')}`, { parent: many })
+  const folderCard = async (r) => (await mkCard(hash, r.x, r.y, r.w, r.h, { kind: 'folder', nodeId: many })).id
+  // 30%에서 창 가장자리(밀기)에 안 닿는 자리
+  const term = { name: 'terminal', id: ex.b.card.id, uid: ex.b.process.uid, rect: { x: 416, y: 416, w: 720, h: 448 } }
+  const fold = { name: 'folder', rect: { x: 416, y: 1120, w: 480, h: 416 } }
+  const dev = { name: 'devnew', rect: { x: 1376, y: 416, w: 480, h: 432 } }
+  fold.id = await folderCard(fold.rect)
+  dev.id = (await devCard(hash, dev.rect)).id
+  const cards = [term, fold, dev]
+  for (const c of cards) await patchCard(c.id, c.rect)
+
+  const { page } = await openFold(a.state, 'grab')
+  let f = await fingers(page)
+  const go = async (pg, zoom) => {
+    await goBoard(pg, hash, `0,0,${zoom}`, cards.map((c) => c.id))
+    await pg.waitForSelector(`${item(term.id)} .xterm`, { timeout: 15000, state: 'attached' })
+    await waitFor(async () => ((await termText(pg, term.uid)) ?? '').includes('f4$'), 12000)
+    await sleep(1200)
+  }
+  const termPos = (pg) =>
+    pg.evaluate((u) => {
+      const b = window.__term.handleOf(u).term.buffer.active
+      return { vy: b.viewportY, base: b.baseY, top: Math.round(document.querySelector(`[data-term-uid="${u}"]`)?.scrollTop ?? 0) }
+    }, term.uid)
+  const scrolled = (x, y) => x.vy !== y.vy || x.top !== y.top
+  // 손가락 하나로 쓸기(d = 옮길 양)
+  const swipe = async (fg, from, d) => {
+    await fg.down(1, from)
+    await fg.move(1, d, { steps: 10, ms: 20 })
+    await fg.up(1)
+    await sleep(1200) // 관성이 끝날 때까지
+  }
+  const swipeTerm = async (pg, fg, dy) => {
+    const r = await box(pg, `${item(term.id)} .xterm-screen`)
+    await swipe(fg, { x: r.x + r.w / 2, y: r.y + r.h * 0.3, r: 14 }, { x: 0, y: dy })
+  }
+
+  await step('0 (준비) 터미널에 스크롤백을 만듦', async () => {
+    await go(page, 1)
+    await page.evaluate((u) => window.__term.handleOf(u).term.focus(), term.uid)
+    await page.keyboard.type('seq 1 200')
+    await page.keyboard.press('Enter')
+    await waitFor(async () => /199200/.test((await termText(page, term.uid)) ?? ''), 8000)
+    await page.evaluate(() => document.activeElement?.blur())
+    await go(page, LOW)
+    const p = await termPos(page)
+    check('30%: 터미널에 스크롤백이 있음(viewportY > 0)', p.vy > 0, p)
+  })
+
+  // ---- 1: 재현 조건(대상이 옮겨지고 그 대상에서 쓸기가 허용되는 자리)
+  const spots = {}
+  await step('1 머리 띠에서 옮겨지는 자리 찾기', async () => {
+    for (const c of cards) {
+      await resetCard(page, c.id, c.rect)
+      const h = await box(page, headSel(c.id))
+      const found = [], seen = []
+      for (const r of [14, 26, 1]) {
+        for (const fx of [0.12, 0.45, 0.8]) {
+          const p = { x: h.x + h.w * fx, y: h.y + h.h / 2, r }
+          await take(page)
+          await f.down(1, p)
+          await sleep(60)
+          await f.cancel() // 탭이 되지 않게
+          await sleep(150)
+          const d = (await take(page)).find((e) => e.k === 'down')
+          if (!d) continue
+          if (d.shifted) seen.push(`${fx}/${r}:${d.target.split(' < ')[0]} x${+d.panX}y${+d.panY}`)
+          const pans = c.name === 'terminal' ? d.panX : d.panX && d.panY
+          if (d.shifted && d.onHead && d.item === String(c.id) && pans && !found.some((s) => s.d.target === d.target)) found.push({ p, fx, r, d })
+        }
+      }
+      spots[c.name] = found.slice(0, 2)
+      info(`${c.name}: 머리 띠 높이 ${h.h.toFixed(1)}px · 쓸기 허용 칸으로 옮겨진 대상 ${found.length}종 ${JSON.stringify(found.map((s) => ({ fx: s.fx, r: s.r, target: s.d.target, x: s.d.panX, y: s.d.panY })))} · 옮겨진 전부 ${JSON.stringify(seen)}`)
+      if (found.length) check(`${c.name}: 옮겨지는 + 쓸기 허용 자리 있음`, true)
+      else skip(`${c.name}: 옮겨지는 + 쓸기 허용 자리`, '못 찾음 — 이 카드는 재현 조건이 없음')
+    }
+  })
+
+  const drag = async (pg, fg, c, spot, ux, uy) => {
+    await resetCard(pg, c.id, c.rect)
+    const t0 = c === term ? await termPos(pg) : null
+    await take(pg)
+    await fg.down(1, spot.p)
+    await fg.move(1, { x: ux * DIST, y: uy * DIST }, { steps: 9, ms: 16 }) // 누르자마자
+    await sleep(300)
+    const log = await take(pg)
+    await fg.up(1)
+    await sleep(800)
+    const now = pick(await getCard(c.id))
+    return { d: log.find((e) => e.k === 'down'), cancel: log.some((e) => e.k === 'pointercancel'), dx: now.x - c.rect.x, dy: now.y - c.rect.y, now, t0, t1: c === term ? await termPos(pg) : null }
+  }
+
+  // ---- 2·3: 누르자마자 끌기
+  for (const c of cards) {
+    await step(`2 ${c.name}: 옮겨진 자리를 누르자마자 ${DIST}px 끎`, async () => {
+      for (const [i, spot] of (spots[c.name] ?? []).entries()) {
+        for (const [how, ux, uy] of DIRS) {
+          const v = await drag(page, f, c, spot, ux, uy)
+          const name = `${c.name} 자리${i + 1}(${spot.fx}, r${spot.r}) ${how}`
+          check(`${name}: 이 누름도 대상이 옮겨짐`, v.d?.shifted, v.d)
+          check(`${name}: pointercancel 없음`, !v.cancel, v)
+          check(`${name}: 카드가 끈 만큼(${Math.round((ux * DIST) / LOW)},${Math.round((uy * DIST) / LOW)}) 옮겨짐, 크기 그대로`, near(v.dx, (ux * DIST) / LOW, GRID) && near(v.dy, (uy * DIST) / LOW, GRID) && v.now.w === c.rect.w && v.now.h === c.rect.h, v)
+          if (c === term) check(`3 ${name}: 터미널 스크롤 안 됨(viewportY·상자 스크롤 그대로)`, !scrolled(v.t0, v.t1) && v.t0.vy > 0, { before: v.t0, after: v.t1 })
+        }
+      }
+    })
+  }
+
+  await step('(추가) 옮겨진 끌기 직후 같은 창에서 터미널 몸통 쓸기가 됨(남은 기록 없음)', async () => {
+    await resetCard(page, term.id, term.rect)
+    const s0 = await termPos(page)
+    await swipeTerm(page, f, 60)
+    const s1 = await termPos(page)
+    check('30%: 몸통을 세로로 쓸면 스크롤됨, 카드 그대로', scrolled(s0, s1) && same(pick(await getCard(term.id)), term.rect), { s0, s1 })
+  })
+
+  // ---- 5·6: 100% (카드를 하나씩 화면 안으로, 나머지는 멀리)
+  const solo = async (c) => {
+    for (const [i, o] of cards.entries()) if (o !== c) await patchCard(o.id, { x: 3000, y: 96 + i * 600 })
+    await patchCard(c.id, { x: 96, y: 96 })
+    await goBoard(page, hash, '0,0,1', [c.id])
+    await page.waitForSelector(headSel(c.id))
+    await sleep(1200)
+  }
+
+  await step('5a 100%: 터미널 몸통 세로 쓸기 = 터미널 스크롤', async () => {
+    await solo(term)
+    await waitFor(async () => ((await termText(page, term.uid)) ?? '').includes('f4$'), 12000)
+    const s0 = await termPos(page), k0 = await settleCam(page), c0 = pick(await getCard(term.id))
+    await take(page)
+    await swipeTerm(page, f, 150)
+    const log = await take(page)
+    const s1 = await termPos(page), k1 = await settleCam(page)
+    check('터미널이 스크롤됨', s0.vy > 0 && scrolled(s0, s1), { s0, s1, d: log.find((e) => e.k === 'down') })
+    check('  보드·카드는 안 움직임', same(pick(await getCard(term.id)), c0) && near(k0.tx, k1.tx, 1) && near(k0.ty, k1.ty, 1), { k0, k1 })
+  })
+
+  await step('5b 100%: 폴더 카드 목록 쓸기 = 목록 스크롤', async () => {
+    await solo(fold)
+    const scroller = page.locator(`${item(fold.id)} [data-dir-cell]`).first().locator('xpath=ancestor::*[@data-board-scroll][1]')
+    await scroller.waitFor()
+    const m = await scroller.evaluate((e) => ({ sh: e.scrollHeight, ch: e.clientHeight, top: e.scrollTop }))
+    check('(전제) 목록이 넘침', m.sh > m.ch + 40, m)
+    const b = await scroller.boundingBox()
+    const k0 = await settleCam(page), c0 = pick(await getCard(fold.id))
+    await swipe(f, { x: b.x + b.width / 2, y: b.y + b.height * 0.8, r: 14 }, { x: 0, y: -b.height * 0.6 })
+    const top = await scroller.evaluate((e) => e.scrollTop), k1 = await settleCam(page)
+    check('목록이 스크롤됨', top > 20, { top, m })
+    check('  보드·카드는 안 움직임', same(pick(await getCard(fold.id)), c0) && near(k0.tx, k1.tx, 1) && near(k0.ty, k1.ty, 1), { k0, k1 })
+  })
+
+  await step('6 100%: 머리 띠 끌기(대상 안 옮겨짐)', async () => {
+    for (const c of cards) {
+      await solo(c)
+      const h = await box(page, headSel(c.id))
+      const c0 = pick(await getCard(c.id))
+      await take(page)
+      await f.down(1, { x: h.x + h.w * 0.45, y: h.y + h.h / 2, r: 14 })
+      await f.move(1, { x: 90, y: 60 }, { steps: 9, ms: 16 })
+      await sleep(300)
+      const log = await take(page)
+      await f.up(1)
+      await sleep(800)
+      const now = pick(await getCard(c.id)), d = log.find((e) => e.k === 'down')
+      check(`${c.name}: 대상 안 옮겨짐 · pointercancel 없음`, d && !d.shifted && !log.some((e) => e.k === 'pointercancel'), d)
+      check(`  ${c.name}: 카드가 (90,60) 옮겨짐`, near(now.x - c0.x, 90, GRID) && near(now.y - c0.y, 60, GRID), { c0, now })
+    }
+    for (const c of cards) await patchCard(c.id, c.rect)
+  })
+
+  // ---- 7: 옮겨진 자리로 끄는 중 둘째 손가락 = TR1
+  await step('7 30%: 옮겨진 자리를 끄는 중 둘째 손가락 = 크기 조절', async () => {
+    const spot = spots.terminal?.[0]
+    if (!spot) return skip('둘째 손가락 크기 조절', '터미널에 옮겨지는 자리가 없음')
+    await go(page, LOW)
+    await resetCard(page, term.id, term.rect)
+    const r0 = await cardRect(page, term.id)
+    await take(page)
+    await f.down(1, spot.p)
+    await f.move(1, { x: 48, y: 48 }, { steps: 6, ms: 16 })
+    await sleep(100)
+    const a1 = f.at(1)
+    const p2 = { x: a1.x + 40, y: a1.y + 60, r: 14 }
+    check('(준비) 둘째 손가락 = 끌고 온 카드 몸통 자리', p2.x > r0.x + 48 && p2.x < r0.x + 48 + r0.w && p2.y > r0.y + 48 && p2.y < r0.y + 48 + r0.h, { p2, r0 })
+    await f.down(2, p2)
+    await sleep(150)
+    await f.slow(2, { x: 80, y: 0 })
+    await sleep(200)
+    const tags = await tagCount(page)
+    await f.up(2)
+    await sleep(350)
+    await f.up(1)
+    await sleep(1000)
+    const log = await take(page)
+    const c = pick(await getCard(term.id)), first = log.find((e) => e.k === 'down')
+    check('첫 누름은 대상이 옮겨진 누름', first?.shifted, first)
+    check('크기 표시가 떴음 · pointercancel 없음', tags === 1 && !log.some((e) => e.k === 'pointercancel'), { tags, log })
+    check('자리 = +160,+160, 폭 +(80-16)/0.3 쯤, 높이 그대로', near(c.x, term.rect.x + 160, GRID) && near(c.y, term.rect.y + 160, GRID) && near(c.w, term.rect.w + 213, GRID) && c.h === term.rect.h, c)
+  })
+
+  // ---- 4: 옮겨진 자리 탭(안 끎). click은 대조 창과 견줌
+  const clicks = {}
+  const state = async (c) => {
+    const k = await getCard(c.id)
+    return JSON.stringify([k.kind, k.nodeId, k.state])
+  }
+  const tapSpot = async (pg, fg, c) => {
+    const spot = spots[c.name][0]
+    for (const o of cards) await patchCard(o.id, o.rect)
+    const other = cards.find((o) => o !== c)
+    await patchCard(other.id, { front: true })
+    await go(pg, LOW) // 앞 탭이 연 팝업·입력 상태를 남기지 않음
+    await resetCard(pg, c.id, c.rect)
+    await sleep(500)
+    const before = await state(c)
+    await take(pg)
+    await fg.down(1, spot.p)
+    await sleep(60)
+    await fg.up(1)
+    await sleep(1000)
+    const log = await take(pg)
+    // 탭이 연 것(메뉴·팝업)
+    const popup = await pg.evaluate(() => [...document.querySelectorAll('.MuiPopover-root, .MuiMenu-root, .MuiPopper-root, .MuiDialog-root')].map((e) => `${e.className.split(' ').find((c) => /^Mui/.test(c))}:${e.innerText.replace(/\s+/g, ' ').slice(0, 60)}`))
+    await pg.evaluate(() => document.activeElement?.blur())
+    const after = await state(c)
+    const zs = await Promise.all(cards.map(async (o) => [o.name, (await getCard(o.id)).z]))
+    const r = { d: log.find((e) => e.k === 'down'), clicks: log.filter((e) => e.k === 'click').map((e) => e.target), changed: before !== after, popup, before, after, z: Object.fromEntries(zs), alive: (await count(pg, item(c.id))) >= 1 }
+    // 탭이 카드 속(보는 폴더 등)을 바꿨으면 같은 모양의 새 카드로(다음 창이 같은 자리를 누르게)
+    if (r.changed && c === fold) {
+      allow(new RegExp(`status of 404 .*/api/cards/${c.id}$`))
+      await A().call('DELETE', `/cards/${c.id}`)
+      c.id = await folderCard(c.rect)
+      await sleep(1000)
+    }
+    return r
+  }
+  await step('4 옮겨진 자리 탭 = 맨 앞, 카드 그대로', async () => {
+    await go(page, LOW)
+    for (const c of cards) {
+      if (!spots[c.name]?.length) continue
+      const errs = unexpectedErrors().length
+      const r = await tapSpot(page, f, c)
+      clicks[c.name] = r.clicks
+      check(`${c.name}: 이 탭도 대상이 옮겨진 누름`, r.d?.shifted && r.d.item === String(c.id), r.d)
+      check(`  ${c.name}: 탭한 카드가 맨 앞 z`, Object.entries(r.z).every(([n, z]) => n === c.name || r.z[c.name] > z), r.z)
+      check(`  ${c.name}: 카드가 그대로 있음 · 콘솔 오류 없음`, r.alive && unexpectedErrors().length === errs, { r, errs: unexpectedErrors().slice(errs) })
+      info(`${c.name} 탭: pointerdown 대상 ${r.d?.target} (옮겨짐 ${r.d?.shifted}) · click ${JSON.stringify(r.clicks)} · 카드 내용 ${r.changed ? `바뀜 ${r.before} -> ${r.after}` : '그대로'} · 열린 팝업 ${JSON.stringify(r.popup)}`)
+    }
+  })
+
+  // ---- 대조: 고침을 뺀 코드에서 같은 자리
+  await closeT()
+  await step('대조(고침 뺀 코드): 같은 자리 가로 끌기는 끊기고, 탭의 click은 같음', async () => {
+    const { page: old, hit } = await openFold(a.state, 'grab-nofix', { nofix: true })
+    const fg = await fingers(old)
+    for (const c of cards) await patchCard(c.id, c.rect)
+    await go(old, LOW)
+    check('(준비) 대조 창에 고침을 끈 코드가 나감', hit.n === 1, hit)
+    for (const c of cards) {
+      const spot = spots[c.name]?.[0]
+      if (!spot) continue
+      const v = await drag(old, fg, c, spot, 1, 0)
+      check(`${c.name}: 고치기 전 = pointercancel, 카드가 끝까지 안 옴`, v.cancel && v.dx < (DIST / LOW) * 0.6, v)
+      info(`대조 ${c.name} 오른쪽 끌기: cancel ${v.cancel}, 옮겨진 양 ${v.dx},${v.dy}`)
+      if (c === term) {
+        const w = await drag(old, fg, c, spot, 0, 1)
+        info(`대조 terminal 아래 끌기: cancel ${w.cancel}, 옮겨진 양 ${w.dx},${w.dy}, 터미널 스크롤 ${JSON.stringify(w.t0)} -> ${JSON.stringify(w.t1)}`)
+      }
+    }
+    for (const c of cards) {
+      if (!spots[c.name]?.length) continue
+      const r = await tapSpot(old, fg, c)
+      check(`${c.name}: 탭의 click(대상) = 고치기 전과 같음`, clicks[c.name] !== undefined && JSON.stringify(clicks[c.name]) === JSON.stringify(r.clicks) && r.d?.shifted, { fixed: clicks[c.name], before: r.clicks, d: r.d })
+    }
+  })
+  await closeT()
+}
+
 // ===== 실행 =====
 const GROUPS = [
   ['tag', 'ct-tag', 'NL1(이름표로 끌기)', gTag],
   ['size', 'ct-size', 'TR1(두 손가락 크기 조절)', gSize],
+  ['grab', 'ct-grab', 'TD1(터치 헤더 바로 끌기)', gGrab],
 ]
 const unknown = ONLY.filter((k) => !GROUPS.some(([g]) => g === k))
 if (unknown.length) {
@@ -955,9 +1325,9 @@ for (const f of readdirSync(OUT5)) if (run.some(([, g]) => f.startsWith(`fail-${
 let signaled = false
 for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => (signaled = true))
 const hard = setTimeout(() => {
-  console.log('시간 초과(9분) — 중단하고 정리')
+  console.log('시간 초과(14분) — 중단하고 정리')
   process.kill(process.pid, 'SIGTERM')
-}, 9 * 60_000)
+}, 14 * 60_000)
 hard.unref()
 
 let leftKids = []

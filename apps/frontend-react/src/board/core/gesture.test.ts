@@ -983,3 +983,88 @@ describe('gesture 두 번 탭 옆 끌기 = 고르기', () => {
     })
   })
 })
+
+// TD1(터치 헤더 바로 끌기): 브라우저가 누름 대상을 옮긴 터치를 보드가 쥔 동안 touchmove를 막고 카드 안으로 안 보냄
+describe('TD1 옮겨진 터치 누름', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.stubGlobal('window', { setTimeout, clearTimeout })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+  })
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+  type Tv = { cancelable: boolean; prevented: boolean; stopped: boolean; preventDefault(): void; stopPropagation(): void }
+  const tv = (cancelable = true): Tv => ({ cancelable, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopPropagation() { this.stopped = true } })
+  class El extends FakeEl {
+    contains(o: unknown) {
+      for (let e = o as FakeEl | undefined; e; e = e.parent) if (e === this) return true
+      return false
+    }
+  }
+  // under = 손가락 자리의 요소(elementFromPoint), 이벤트의 target = 브라우저가 고른 요소
+  function make(under: () => El | null) {
+    vi.stubGlobal('Element', El)
+    const on = new Map<string, (e: unknown) => void>()
+    const host = {
+      addEventListener: (k: string, f: (e: unknown) => void, o?: boolean | { capture?: boolean }) => on.set(o === true || (typeof o === 'object' && o.capture) ? `${k}:c` : k, f), removeEventListener: () => {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100 }), setPointerCapture: () => {}, contains: () => true, offsetWidth: 100, ownerDocument: { elementFromPoint: under, defaultView: { addEventListener: (k: string, f: (e: unknown) => void) => on.set(`${k}:c`, f), removeEventListener: () => {} } }, // 터치 리스너는 창에 달림
+    }
+    const log: string[] = []
+    const h = {
+      down: () => {}, release: () => {}, pressStart: () => {}, pressEnd: () => {}, hold: () => false, holdMove: () => {}, holdEnd: () => {},
+      lift: (id: string) => log.push(`lift:${id}`), dragMove: () => log.push('dragMove'), drop: () => log.push('drop'), tap: (id?: string) => log.push(`tap:${id ?? '-'}`),
+      pan: () => log.push('pan'), panEnd: () => {}, zoom: () => {}, resizeStart: () => {}, resizeMove: () => {}, resizeEnd: () => {},
+    } as unknown as GestureHandlers
+    attachGestures(host as unknown as HTMLElement, h, { carry: () => true })
+    const pe = (x: number, y: number, target: unknown, id = 1) => ({ pointerId: id, clientX: x, clientY: y, target, pointerType: 'touch', button: 0, preventDefault: () => {}, stopPropagation: () => {} })
+    const fire = (k: string, e: unknown) => on.get(k)!(e)
+    const touch = (k: 'touchstart' | 'touchmove', cancelable = true) => {
+      const e = tv(cancelable)
+      fire(`${k}:c`, e)
+      return e
+    }
+    return { log, fire, pe, touch }
+  }
+  const card = new El({ 'data-board-item': 'c1' })
+  const head = new El({}, card) // 손가락 자리 = 머리 띠
+  const term = new El({ 'data-board-ui': '' }, card) // 브라우저가 고른 곳 = 터미널(쓸기 칸)
+
+  it('옮겨진 누름을 끄는 동안: touchstart는 멈추기만, touchmove는 막고 멈춤. 떼면 그대로 둠', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, term))
+    const s = g.touch('touchstart')
+    expect([s.prevented, s.stopped]).toEqual([false, true]) // click은 살림(막지 않음), 터미널 쓸기 처리만 못 받게
+    g.fire('pointermove', g.pe(40, 10, term))
+    expect(g.log).toEqual(['lift:c1', 'dragMove'])
+    const m = g.touch('touchmove')
+    expect([m.prevented, m.stopped]).toEqual([true, true])
+    expect(g.touch('touchmove', false).prevented).toBe(false) // 못 막는 이벤트는 건드리지 않음
+    g.fire('pointerup', g.pe(40, 10, term))
+    const after = g.touch('touchmove')
+    expect([after.prevented, after.stopped]).toEqual([false, false])
+  })
+  it('옮겨지지 않은 누름(손가락 자리 = 대상)은 건드리지 않음', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, head))
+    g.fire('pointermove', g.pe(40, 10, head))
+    const s = g.touch('touchstart'), m = g.touch('touchmove')
+    expect([s.stopped, m.prevented, m.stopped]).toEqual([false, false, false])
+  })
+  it('옮겨졌어도 보드가 안 가져간 누름(손가락 자리가 data-board-ui)은 건드리지 않음', () => {
+    const g = make(() => term)
+    g.fire('pointerdown', g.pe(10, 10, head)) // 손가락은 터미널 위, 브라우저가 머리 띠로 옮김 -> 보드는 터미널 누름으로 보고 무시
+    const s = g.touch('touchstart'), m = g.touch('touchmove')
+    expect([s.stopped, m.prevented, m.stopped]).toEqual([false, false, false])
+    expect(g.log).toEqual([])
+  })
+  it('취소(pointercancel)·다음 누름에서 기록이 남지 않음', () => {
+    const g = make(() => head)
+    g.fire('pointerdown', g.pe(10, 10, term))
+    g.fire('pointercancel', g.pe(10, 10, term))
+    expect(g.touch('touchmove').prevented).toBe(false)
+    g.fire('pointerdown', g.pe(10, 10, head, 2)) // 다음 누름은 안 옮겨짐
+    g.fire('pointermove', g.pe(40, 10, head, 2))
+    expect(g.touch('touchmove').prevented).toBe(false)
+  })
+})
+
