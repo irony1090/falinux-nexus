@@ -1,0 +1,38 @@
+# REF — 이름표 손질: NL3(이름표 오른쪽 위)·TR2(잡은 쪽 고정)·NL4(보이는 부분 오른쪽 위) (12-11, CT 파트)
+
+> → 이력 `history/card-touch-nametag.md` · 파트 `REF-card-touch.md`(번호-이름 표·NL1·TR1) · 진행 `CURRENT.md` · 코드 `feature/desk/component/CameraTools.tsx` `NameTags`·`tagPlace` · `board/view/Board.tsx` `sizeStart`·`viewVars` · `board/core/gesture.ts` `gripAnchor` · 깜빡임 규칙 `REF-pinch-flicker.md`·`REF-rest-flicker.md`
+
+## NL3(이름표 오른쪽 위) — 정한 것·구조 (12-11 오전, Opus)
+- 사용자 경위: "오른쪽 위에도 동작해야" -> 한 줄 채우기(머리 띠 단추를 가려 버림) -> 왼쪽 아래(터미널 마지막 줄을 가려 버림) -> **"위치는 우측상단, 내용은 이름 라벨과 현재상태(run 같은 것) 그리고 닫기 버튼"**. 왼쪽 위 이름표는 없앰(옮김)
+- 정한 것(Q-NL3, 사용자 "추천대로"): ① 상태는 터미널 카드만(다른 카드 = 이름 + 닫기) ② 닫기 = 머리 띠 닫기와 같은 동작(실행 중 터미널은 종료 확인 창, 나머지는 바로 닫힘, 닫기 권한이 없으면 X 없음) ③ 50% 아래에서는 머리 띠 오른쪽의 다른 단추(키보드 방식·단축키 끄기·크기 맞추기)가 이름표에 가려짐
+- 구조(`CameraTools.tsx` `NameTags`, `over` 층 그대로): 바깥 상자(`data-name-tag`) = 카드 오른쪽 위에 오른쪽 벽 고정(`left: x+w` + `translateX(-100%) scale(1/s)`, 원점 오른쪽 위), 최대 폭 = 카드 화면 폭(이름은 …), 모양 = 알약 좌우 반대(왼쪽 반원) · 잡는 곳 = 안쪽 상자(`data-board-grip`, 아이콘·이름·상태 칩) · 닫기 = `data-board-ui` 단추(`data-act="tag-close"`)라 보드가 안 잡음 — **닫기 단추를 잡는 상자(`data-board-grip`) 안에 넣으면 `gripTarget`이 머리 띠 누름으로 바꿔 버림**
+- 닫기 = 그 카드 머리 띠의 `[data-act="close"]`를 대신 `click()`(종류마다 다른 닫기 — 터미널 종료 확인 창 등 — 를 그대로). X를 보일지 = `Table.tsx` `tagClose`(renderItem의 닫기 규칙과 같게, 터미널은 늘·자리 카드 없음) — **renderItem의 닫기 규칙을 바꾸면 `tagClose`도 같이**
+- 상태 칩 = `TermCard.tsx`의 `pillOf`(내보냄)를 그대로, 칩 색 = 테마 success·warning·error, 없으면 흰 22%
+- 확인(임시 탁자, 30%, 개발 서버): 오른쪽·위가 카드와 맞음 · 폭 <= 카드 · 높이 26 · 마우스·터치(바로) 끌기 = 카드 이동 · 닫기 단추를 끌면 아무 일 없음 · 닫기 탭 = 카드 닫힘 · 60% = 없음 · 모아 보기(닫기 없음) = X 없음. 스크립트 = scratchpad `ct/smoke/nl3.mjs`
+- 시험(12-11 09:29~10:02, 칸 `nl3`, **중단** — 사용자가 TR2를 먼저 고치기로 함): `f6-cardtouch` `grab` 80/80 · `f2-desk` 229 중 1 실패 = `frame` 묶음이 처음 배율 0.318에서 머리 띠 닫기를 누르려다 **이름표가 덮어서**(Q-NL3c 약속대로, 시험 문제) -> 칸이 `f2-desk.mjs`를 고쳐(그 단추는 50%에서 누름) `frame` 27/27. `tag` 묶음 고친 결과·`f6-gesture`·`f5-size`·`f10-selmode`는 못 봄. 칸이 고친 시험 파일 `f6-cardtouch.mjs`·`f2-desk.mjs`는 작업 폴더에 커밋 전으로 남음(중간 상태일 수 있음 — 다음 시험 칸이 이어서 확인)
+
+## TR2(잡은 쪽 고정) — 정한 것 (12-11 10시, 구현 10:1x)
+- 사용자: 이름표를 오른쪽 위로 옮겼는데 두 손가락 크기 조절은 늘 왼쪽 위 고정이라, 잡고 있는 이름표가 손가락 밑에서 빠져나감 -> **"잡은 쪽을 고정으로 해야지"**(내 해석 ① 확인됨). TR1 정한 것 ②("왼쪽 위 고정, 오른쪽·아래 변이 늘고 줆")를 바꿈
+- 내 추천안(사용자 "잡은 쪽 고정"으로 답, 세부는 이대로 가정): 가로 = 첫 손가락이 카드 가로 가운데보다 오른쪽이면 **오른쪽 변 고정·왼쪽 변이 움직임**, 왼쪽이면 지금처럼 왼쪽 고정 · 세로 = 머리 띠·이름표를 잡으므로 늘 위 고정(아래 변이 움직임)
+- 고칠 곳(추정): `Board.tsx` `H.sizeStart`의 `setRsz({ corner: 'se' })` -> 잡은 쪽이면 `'sw'`(왼쪽 아래 꼭짓점 크기 조절 = 오른쪽·위 고정) · `gesture.ts` `startSize`의 `sizeSign`(둘째 손가락 방향 = 커지는 방향, `SIZE_SIDE`)이 꼭짓점과 맞는지 다시 봄 — 왼쪽 변이 움직일 때는 둘째 손가락을 왼쪽으로 벌리면 커져야 함 · 단위 시험 TR1 묶음 · `f6-cardtouch` `size` 묶음(왼쪽 위 고정을 보는 항목 2번 등)
+- 구현(12-11 10:1x): `gesture.ts` `startSize`가 첫 손가락 자리를 `sizeStart(id, at)`로 넘김 · `Board.tsx` `sizeStart`가 `toWorld(at).x > r0.x + r0.w/2`면 `corner: 'sw'` + `rszFlip = -1`(gesture가 주는 값 = "커진 양"이라 `sw`에선 가로 부호를 뒤집어 `resizedFrom`에 넘김), 아니면 `'se'` · 꼭짓점 손잡이 크기 조절(`resizeStart`)은 `rszFlip = 1`로 되돌림 · 단위 시험 `gesture.test.ts` TR2 한 줄(79/79)
+- 시험(12-11 10:2x~10:59, 칸 `tr2`, Sonnet xhigh): typecheck·vitest 517/517 · `f6-cardtouch` 375/380(`tag` 170/174 · `size` 124/125 · `grab` 77/77, TR2 새 항목 `size` 17~21) · `f2-desk` 234/234 · `f6-gesture` 303/305(GB3 알려진 것 + I1 흔들림, I 다시 37/37) · `ONLY=size f5-zones` 84/84 · `f10-selmode` 177/177. 실패(앱, 사용자에게 물음):
+  - T-NL3a(이동·선택 모드 이름표 X가 닫음) 4건: 두 모드에서 보드는 카드 안 누름만 가져가는데(`gesture.ts` 362~366) 이름표 X는 카드 밖이라 눌리고 `NameTags`가 머리 띠 닫기를 `click()`함 -> 머리 띠 X는 안 닫히는데 이름표 X는 닫힘
+  - T-TR2a(격자 밖 오른쪽 변 + 최소까지 좁힘 = 오른쪽 변 8px 밀림) 1건: `snapResize`(`layout.ts`) 하한이 종류 최소가 아니라 격자 한 칸 -> `w=360` 보냄, 서버 `card.go`가 x 둔 채 폭만 368로 -> 오른쪽 변 616 -> 624. 마우스 왼쪽 변 크기 조절도 같은 함수(전부터 있던 것으로 추정)
+  - 약속 밖: 최소 크기 터미널 카드는 30%에서 상태 칩이 닫기 단추를 10px(20%에서 42px) 가리고 이름 폭 0(X는 보이고 눌림)
+  - 칸이 고친 시험: `f6-cardtouch.mjs` 17~21 추가 · 30% 이름표 항목을 더 왼쪽에서 잡게 · `grab` 7 위치 확인. `f5-size.mjs`는 혼자 안 돌아 `ONLY=size node scripts/check/f5-zones.mjs`로
+- 고침(12-11 11:1x, Opus): T-NL3a = 사용자 "숨기기만" -> 이동(간이·Alt 포함)·선택 모드에서 이름표 X를 그리지 않음(`Table.tsx` `noClose`) · T-TR2a = 사용자 "최소 크기를 제한, 값은 추천대로" -> 값은 지금 종류별 최소(`kind.go` `Min` = 프론트 `sizeLimit`, 격자로 올림)를 그대로 쓰고 `snapResize(…, lim)`가 최소·최대(격자 안쪽으로 맞춘 값)를 지키게(`layout.ts`, Board 세 곳이 항목 `limit` 넘김) · 단위 517/517. 시험 칸의 `tag` 4건(이제 "X 없음"을 볼 것)·`size` 18 다시 돌리기 전
+- NL4(이름표를 보이는 부분 오른쪽 위에) = 12-11 11:1x 사용자 요청, 조율 중: 카드가 카메라 밖으로 일부 나가도 이름표를 보이는 부분의 오른쪽 위에 + 끌기·크기 조절 그대로
+- NL4 구현(12-11 11:4x, Fable, 사용자 "그대로 진행"): ① `Board.tsx` `applyCam`·over 층 style이 보이는 영역(보드 좌표)을 CSS 변수 `--board-vl`·`--board-vt`·`--board-vr`로 내줌(이동은 React 렌더 없이 DOM만 바꾸므로 변수도 거기서) ② `NameTags` = `left: max(min(오른쪽 변, vr), x + 최소 폭)` · `top: min(max(y, vt), 아래 변 - 이름표 높이)` · `maxWidth` = 보이는 폭(style, sx 금지) — 안 잘린 카드는 값이 지금과 같음 ③ 이름표로 잡은 크기 조절 = 늘 오른쪽 위 고정: 잡는 곳에 `data-board-grip-anchor="right"`, `gesture.ts`가 첫 손가락 누름 때 읽어 `sizeStart(id, at, anchor)`로. 화면 위·오른쪽엔 겹치는 UI가 없어 여백 없음(Q-NL4a 해당 없음). 지킬 것 = `REF-pinch-flicker.md`(크기는 묶인 배율 `s`만, 자주 바뀌는 값은 style)·`REF-rest-flicker.md`(보드 좌표 층에 will-change 추가 금지). 회귀에 `f3-tagfix`·`f3-layers SETTLE=1` 넣을 것
+  - 정한 것(Q-NL4b·c, 사용자 승인): 폭 = 보이는 폭까지, 보이는 폭이 64px(`TAG_MIN`)보다 좁으면 이름표는 카드 밖으로 안 나가고 카드와 같이 화면 끝에 잘림 · 이름표로 잡은 크기 조절 = 늘 오른쪽 위 고정
+  - 코드: `Board.tsx` `viewVars`(`toFixed(2)` — 지수 표기는 CSS에서 무효) · `CameraTools.tsx` `tagPlace` · `gesture.ts` `gripAnchor`(첫 손가락 누름 때 `under`에서 읽음, 카메라·선택 모드 누름은 비움)
+  - 직접 확인(개발 서버 30%, `~/.cache/nexus-claude/ct/smoke/nl4.mjs` 10/10): 오른쪽·위·왼쪽 잘림 자리 · 바탕 끌기 중(손 안 뗌) 화면 끝에 붙음 · 잘린 이름표로 끌기. typecheck·vitest 517
+  - 시험 = 칸 `tr2`(`w7:pF`, 컨텍스트 77% 남아 이어 씀)에 `~/.cache/nexus-claude/ct/nl4-test-instructions.md`(T-NL3a·T-TR2a 다시 + NL4 항목 + 회귀 + `f3-tagfix`·`f3-layers` + 이동 중 래스터 참고 측정), 11:5x 시작
+- NL4 시험 결과(칸 `tr2`, 12-11 11:2x~12:43, **전부 통과, 새 앱 결함 없음**): T-NL3a·T-TR2a 통과 · NL4 22(자리, 오차 1.5px 안)·23(이동 중 모든 프레임 오차 0.01px 이하)·24(잘린 이름표 조작)·25(잘린 이름표로 크기 조절) 통과 · 회귀 typecheck·vitest 517/517 · `f6-cardtouch` 576/576 · `f2-desk` 234/234 · `f10-selmode` 177/177 · `ONLY=size f5-zones` 84/84 · `f6-gesture` 303/305(GB3 알려진 것 + I1, I 묶음만 다시 37/37 — I1은 전체 실행에서만 위·아래 밀기 0, 혼자 돌리면 통과 = 앞 묶음과의 순서 영향 추정, NL4 전부터 같음) · 깜빡임 `f3-tagfix` 73/73 · `f3-layers SETTLE=1` 6/6
+  - 참고 측정(잘린 카드 4장 이동, 프레임당, 3회 중앙값, 소프트웨어 래스터): PC 래스터 작업 3.44(NL4) / 1.00(이름표 고정), 0.54 / 0.20ms, 메인 6.7 / 5.9ms · 폰 9.33 / 7.81, 1.67 / 1.52ms, 메인 7.2 / 6.5ms — 메인 차이는 회차 편차(약 1ms)와 겹침
+  - 칸이 고친 시험: `f6-cardtouch.mjs`(D·E 항목 추가, NL4 전 기대값 2곳을 새 약속으로, **761초 걸려 상한 14 -> 20분, 백그라운드로 돌릴 것**) · `f3-tagfix.mjs`(이름표를 `data-name-tag`로 찾게 — NL3부터 못 찾던 것). 진단용 `f3-tags.mjs`는 같은 문제 그대로(BACKLOG)
+  - 약속 밖: 폰에서 윗변이 화면 맨 아래 40px 안인 카드는 이름표가 하단 바에 가려 안 눌림(전부터 같은 자리, BACKLOG) · 못 본 것 = 폰 실기(사용자 확인 "동작 맘에든다"), 폰 키보드 열린 상태
+- ZM1(최대 배율 125%)·GT1(손님 터미널) 시험 결과(칸 `zm1`, 12-11 12:52~14:13, 설계·구현 = `CURRENT.md` "받아 둔 요청" · `REF-react-rework-s4.md` 초대-5): typecheck·vitest 517·go test 통과 · `invites.py` 467/0 · `f2-desk` 242/0 · `f3-term` 222/0 · `f3-tagfix` 73/0 · F5 layer·visitor·invite·fling·area·guest 695/0 · `f6-keyboard` 통과 · `f6-gesture` 321/1(GB3) · `f6-cardtouch` 572/0 · `f10-selmode` 177/0 · `f11-spots` 통과 · `f5-overlap` 40/1(낡은 시험) · `f7-admin` frame 107/6(낡은 시험: `축소` 단추 12-05 없어짐·새 카드 자리 규칙 12-06, 배율과 무관 — BACKLOG)
+  - 칸이 고친 시험: 125% 넘는 값 낮춤 = `f2-desk`·`f3-term`·`f3-tagfix`·`f5-layer`·`f5-area`·`f5-fling`·`f5-overlap`·`f6-lib`·`f6-cam`·`f6-cardtouch`·`f6-gesture`·`f7-frame`·`f11-spots` · 새 ZM1 항목(휠·핀치·단추·끌기·`?cam=0,0,2`·`aria-valuemax`·저장 위치·폰 키보드 맞춤) · 새 `f5-guest.mjs`(`f5-zones`의 `guest` 묶음, 회원 보기·조작 대조 포함)
+  - 긴 시험은 10분 제한 때문에 묶음을 나눠 돌림(`f6-cardtouch`는 `ONLY=tag` 등)
+  - 나온 것 = Q-ZM1b(위치 영역 크기가 배율 한도로 잘려 옛 영역이 커짐)·Q-GT1a(손님 화면 X 단추) -> `CURRENT.md` "열린 질문"

@@ -1,6 +1,6 @@
 # history — CT(카드 터치 손질) (12-10~)
 
-> → `REF-card-touch.md` · `CURRENT.md`
+> → `REF-card-touch.md` · `CURRENT.md` · 이름표 손질(NL3·TR2·NL4, 12-11 아침~) `history/card-touch-nametag.md`
 
 ## 12-10 밤
 - 사용자 요청 두 개(+ 하나): 작게 볼 때 이름표로도 끌기 · 폰에서 머리 띠를 누르자마자 끌면 끊김 · (추가) 머리 띠를 잡은 채 둘째 손가락으로 크기 조절
@@ -14,3 +14,5 @@
 - 시험 칸 `ct1`(Sonnet xhigh, `w7:pE`) 시작: 새 headless `f6-cardtouch.mjs`(tag·size 묶음) + 회귀(f6-gesture OWN=1·f5-zones·f10·f2-desk)
 - **12-11 00:23 시험 끝**(칸 `ct1`, 45분): `f6-cardtouch` 129/129 · 회귀 통과(남은 것 = GB3·I1 흔들림·낡은 overlap, CT와 무관) · 앱 결함 없음. 칸이 시험을 쓰며 고친 것은 모두 시험 쪽 잘못(화면 좌표 비교·맨 앞 올리기 요청·지운 카드 404). 상세 = `REF-card-touch.md` "시험"
 - **12-11 00:4x 커밋·머지**: `feat/card-touch` `8a0fcbb`(코드 7개 파일 + `f6-cardtouch.mjs`) -> dev `--no-ff` `7840952`. push 안 함(사용자 "dev까지만"). 이어서 TD1 원인 조사 시작
+- 12-11 아침 TD1 원인·고침·시험(09:21) → `history/card-touch-td1.md`
+- **12-11 오전 TD1 커밋·머지**(사용자 "추천대로 진행해도돼", 모델 Opus로 바뀜): `fix/touch-drag` `90a2892` -> dev `91914b5`. **NL3 구현**(Q-NL3 셋 다 추천대로): `feat/name-tag`, 임시 탁자 확인 11/11 -> 시험 칸 `nl3`
