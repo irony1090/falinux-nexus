@@ -12,6 +12,13 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-12 밤 터미널 오른쪽 빈 띠 없앰(V1) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261212-stretch/`(파일 175개, 50M): `build/261212-stretch-win`의 `supervisor.exe`(`SUPERVISOR-STRETCH-261212`) · `worker.exe`(`WORKER-STRETCH-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-D_txcnL-.js` = test3용과 같음) + `261212-killclose`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261212-stretch`(`3ad0346`): WebGL 터미널 화면을 DOM 폭만큼 가로로 늘림(V1) → `REF-term-webgl-build.md` "V1". **프론트만 바뀜, 마이그레이션·env 없음, 로그아웃 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-D_txcnL-.js`(nexus·direct), 직전 `index-ClxtFFq9.js` = `text/html` · 사용자: 서피스에서 터미널이 꽉 차는지
+- **test3 교체 = 12-12 23:23 끝**(Claude, 사용자 "배포도 같이"): `build/CURR/{supervisor,worker}` -> `261212-stretch`, 서비스 둘 active · 8013 `index-D_txcnL-.js` · API 401 · worker `접속 성공` · 보관 터미널(`261210-fling/worker -hold`) 그대로
+- `build/` 정리: `261210-fling`은 보관 터미널이 써서 남기고 `261211-webgl` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261212-stretch`·`261212-killclose`·`261210-fling`
+
 ## 12-12 낮 종료하고 닫기·목록 상태 칩 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261212-killclose/`(파일 175개, 50M): `build/261212-killclose-win`의 `supervisor.exe`(태그 `SUPERVISOR-KILLCLOSE-261212`) · `worker.exe`(`WORKER-KILLCLOSE-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-ClxtFFq9.js` = test3용 `build/261212-killclose`과 같음) + `261211-webgl`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
 - 내용 = master 태그 `supervisor-261212-killclose`(`4e5fac9`, 12-12 dev·master·태그 push 끝): 탁자 첫 종료 창 "종료하고 닫기" · 모아 보기 목록 터미널 상태 칩 · **서버 `procCard.go`·`process.go` 변경**(치운 종료 중 카드는 끝날 때까지 남김) → `REF-react-rework-s2.md` "닫기" · `history/process-kill.md` "12-12". **마이그레이션·env 없음, 로그아웃 없음**
