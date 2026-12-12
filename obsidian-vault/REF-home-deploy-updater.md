@@ -14,7 +14,7 @@
 
 ## 12-12 낮 종료하고 닫기·목록 상태 칩 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261212-killclose/`(파일 175개, 50M): `build/261212-killclose-win`의 `supervisor.exe`(태그 `SUPERVISOR-KILLCLOSE-261212`) · `worker.exe`(`WORKER-KILLCLOSE-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-ClxtFFq9.js` = test3용 `build/261212-killclose`과 같음) + `261211-webgl`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
-- 내용 = master 태그 `supervisor-261212-killclose`(`4e5fac9`, **push 안 함**): 탁자 첫 종료 창 "종료하고 닫기" · 모아 보기 목록 터미널 상태 칩 · **서버 `procCard.go`·`process.go` 변경**(치운 종료 중 카드는 끝날 때까지 남김) → `REF-react-rework-s2.md` "닫기" · `history/process-kill.md` "12-12". **마이그레이션·env 없음, 로그아웃 없음**
+- 내용 = master 태그 `supervisor-261212-killclose`(`4e5fac9`, 12-12 dev·master·태그 push 끝): 탁자 첫 종료 창 "종료하고 닫기" · 모아 보기 목록 터미널 상태 칩 · **서버 `procCard.go`·`process.go` 변경**(치운 종료 중 카드는 끝날 때까지 남김) → `REF-react-rework-s2.md` "닫기" · `history/process-kill.md` "12-12". **마이그레이션·env 없음, 로그아웃 없음**
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-ClxtFFq9.js`(nexus·direct), 직전 `index-BlpcICXN.js` = `text/html`(갈아치우기) · 사용자: X -> "종료하고 닫기"가 보이는지, 닫은 셸이 모아 보기 목록에 흐린 `종료 중`으로 있다가 사라지는지
 - **결과(12-12 13시대)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-ClxtFFq9.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-BlpcICXN.js` = `text/html`(갈아치우기) · `/api/users/session` 401(서버 뜸) — Claude가 curl로 확인
 - **test3 교체 = 12-12 13:11 끝**(Claude, 사용자 "test3는 새로바꿔주고"): `build/CURR/{supervisor,worker}` -> `261212-killclose`, 서비스 둘 active(실행 파일 = `261212-killclose`) · 8013 `index-ClxtFFq9.js` · API 401 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널(`261210-fling/worker -hold`) 그대로 돎
