@@ -16,6 +16,7 @@
 - `build/home-update/261212-stretch/`(파일 175개, 50M): `build/261212-stretch-win`의 `supervisor.exe`(`SUPERVISOR-STRETCH-261212`) · `worker.exe`(`WORKER-STRETCH-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-D_txcnL-.js` = test3용과 같음) + `261212-killclose`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
 - 내용 = master 태그 `supervisor-261212-stretch`(`3ad0346`): WebGL 터미널 화면을 DOM 폭만큼 가로로 늘림(V1) → `REF-term-webgl-build.md` "V1". **프론트만 바뀜, 마이그레이션·env 없음, 로그아웃 없음**
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-D_txcnL-.js`(nexus·direct), 직전 `index-ClxtFFq9.js` = `text/html` · 사용자: 서피스에서 터미널이 꽉 차는지
+- **결과(12-12 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-D_txcnL-.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-ClxtFFq9.js` = `text/html` · API 401 — Claude가 curl로 확인
 - **test3 교체 = 12-12 23:23 끝**(Claude, 사용자 "배포도 같이"): `build/CURR/{supervisor,worker}` -> `261212-stretch`, 서비스 둘 active · 8013 `index-D_txcnL-.js` · API 401 · worker `접속 성공` · 보관 터미널(`261210-fling/worker -hold`) 그대로
 - `build/` 정리: `261210-fling`은 보관 터미널이 써서 남기고 `261211-webgl` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261212-stretch`·`261212-killclose`·`261210-fling`
 
