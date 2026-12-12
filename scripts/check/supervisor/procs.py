@@ -791,9 +791,11 @@ def close_states():
     res = {}
     watch("종료 요청된(아직 실행 중) 카드 닫기", lambda: res.update(r=closec(cid2, tab=t.tab_id)), h, [t], [], want_ids=[cid2], by=t.tab_id)
     s, b = res["r"]
-    chk("종료 요청 뒤(아직 실행 중) 닫기 = 200 · 응답 {id, raised: []}", s == 200 and b == {"id": cid2, "raised": []}, (s, b))
-    chk("닫은 카드 GET = 404 · 탁자 목록에서도 빠짐", getc(cid2)[0] == 404 and cid2 not in cards_of(A, h), "")
+    chk("종료 요청 뒤(아직 실행 중) 닫기 = 200 · 응답 = 카드 JSON hidden true(끝날 때까지 남김, 12-12)", s == 200 and D(b).get("id") == cid2 and D(b).get("hidden") is True, (s, b))
+    chk("끝날 때까지 남김: 닫은 카드 GET = 200 hidden true · 탁자 목록에도 hidden true로 있음", getc(cid2)[0] == 200 and D(getc(cid2)[1]).get("hidden") is True and cards_of(A, h).get(cid2, {}).get("hidden") is True, getc(cid2))
     chk("process는 닫아도 아직 실행 중(유예 10초 안)", live_row(prow(uid2)), prow(uid2))
+    gone2 = wait_until(lambda: getc(cid2)[0] == 404 or None, 15, 0.2)
+    chk("유예 뒤 강제 종료로 끝나면 치운 카드가 지워짐(GET 404 · 탁자 목록에서도 빠짐)", bool(gone2) and cid2 not in cards_of(A, h) and not live_row(prow(uid2)), prow(uid2))
     r = must_run(E.s_trap, {"hash": h})
     cid3, uid3 = r["card"]["id"], r["process"]["uid"]
     kill(uid3)
@@ -828,7 +830,7 @@ def close_states():
     chk("없는 카드 show = 404 · 닫은 카드 show = 404", showc(2_000_000_000)[0] == 404 and showc(cid5)[0] == 404)
     B = E.B
     chk("남의 터미널 카드 닫기·show = 404", closec(cid6, c=B)[0] == 404 and showc(cid6, c=B)[0] == 404)
-    skip("다른 사람이 치운 카드·watchers > 0(주인에게 아직 보는 사람 수)", "볼 수 있는 사람이 여럿인 탁자는 S4(구역·방문자) 전이라 만들 수 없음 — 주인 혼자라 닫으면 늘 카드 행이 지워짐")
+    skip("다른 사람이 치운 카드·watchers > 0(주인에게 아직 보는 사람 수)", "볼 수 있는 사람이 여럿인 탁자는 S4(구역·방문자) 전이라 만들 수 없음 — 주인 혼자라 닫으면 카드 행이 지워짐(실행 중이면 끝날 때)")
 
 
 def close_hidden_state():
@@ -1103,7 +1105,7 @@ def kill_flow():
     chk("plain 스크립트: 끝난 카드는 남아 있음(hidden false)", getc(cid[3])[0] == 200 and D(getc(cid[3])[1]).get("hidden") is False, "")
     time.sleep(max(0.0, k1["t"] + 1 - time.time()))
     s, b = closec(cid[0], tab=tab.tab_id)
-    chk("trap 스크립트: 종료 요청 뒤 카드 닫기 = 200(카드 삭제)", s == 200 and b == {"id": cid[0], "raised": []}, (s, b))
+    chk("trap 스크립트: 종료 요청 뒤 카드 닫기 = 200 · 카드 JSON hidden true(끝날 때까지 남김)", s == 200 and D(b).get("id") == cid[0] and D(b).get("hidden") is True, (s, b))
     time.sleep(max(0.0, k1["t"] + 8 - time.time()))
     r1, r2, r3, r5 = prow(uid[0]), prow(uid[1]), prow(uid[2]), prow(uid[4])
     chk("종료 요청 8초 뒤에도 trap 스크립트 넷 다 아직 살아 있음(유예 10초)", all(live_row(r) and not r["forced"] for r in (r1, r2, r3, r5)), (r1, r2, r3, r5))
@@ -1120,6 +1122,8 @@ def kill_flow():
     chk("카드를 닫은 trap 스크립트: 요청 10초 뒤 주기 검사에서 강제 종료(FAILED · 137 · forced)", bool(r1) and r1["status"] == "FAILED" and r1["exit"] == "137" and r1["forced"], r1)
     r5 = prow(uid[4])
     chk("카드를 내가 치운(조작 이상이 모두 치움) trap 스크립트: 요청 10초 뒤 강제 종료(FAILED · 137 · forced)", bool(r5) and r5["status"] == "FAILED" and r5["exit"] == "137" and r5["forced"], r5)
+    gone = wait_until(lambda: all(getc(c)[0] == 404 for c in (cid[0], cid[2], k5["card"]["id"])) or None, 3, 0.1)
+    chk("치운 채 끝난 카드 셋(닫기 둘 · 치움 기록 하나)은 끝나면 지워짐(GET 404)", bool(gone), [getc(c)[0] for c in (cid[0], cid[2], k5["card"]["id"])])
     fin = float(E.sql(f"SELECT EXTRACT(EPOCH FROM finished_at - kill_requested_at) FROM processes WHERE uid = '{uid[0]}'") or 0)
     chk("그 강제 종료는 종료 요청 10초 이후에(9.5~13.5초)", 9.5 <= fin <= 13.5, f"{fin:.1f}초")
     chk("카드를 안 닫은 trap 스크립트: 13초가 지나도 살아 있음(주인이 아직 봄) · terminating true", live_row(r2) and not r2["forced"] and r2["requested"], r2)

@@ -410,7 +410,7 @@ func (r *supervisorRouter) publishHideAfterCommit(c echo.Context, b supervisordb
 	})
 }
 
-// closeProcCard: 터미널 카드 닫기 = 내 화면에서만 치움. 볼 수 있는 사람이 모두 치우면 카드 행을 지운다. ?all=1 = 모두에게서 치우기(주인만)
+// closeProcCard: 터미널 카드 닫기 = 내 화면에서만 치움. 볼 수 있는 사람이 모두 치우면 카드 행을 지운다(실행 중이면 끝날 때). ?all=1 = 모두에게서 치우기(주인만)
 // 조작 이상은 실행 중(종료 요청 전)에 못 닫는다 — 닫기와 종료는 따로(REF-process-kill.md "확정"). 보기 단계는 실행 중에도 자기 화면에서 치운다
 func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card supervisordb.Card, b supervisordb.Board, acc boardAccess) error {
 	q, ctx := TxQueries(c), c.Request().Context()
@@ -450,7 +450,8 @@ func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card supe
 			r.resyncSizeOwner(proc.Uid) // 치운 사람의 탭은 크기 주인 후보에서 빠짐
 		})
 	}
-	if !gone {
+	// 끝날 때까지 남김(12-12): 모두 치웠어도 실행 중이면 행을 두고 흐린 줄로 보임 -> 끝날 때 applyStatus가 sweepHiddenCard로 지움
+	if !gone || (live && !all) {
 		r.publishHideAfterCommit(c, b, userID, card.ID)
 		return c.JSON(http.StatusOK, cardView(c, userID, b, acc, card))
 	}
@@ -595,8 +596,10 @@ func (r *supervisorRouter) syncProcessViewers(uid string) {
 	}
 }
 
-// sweepHiddenCard: 볼 수 있는 사람이 줄어든 뒤 "모두 치웠나"를 다시 본다 — 남은 사람이 모두 치운 카드는 지운다(각자 닫음).
-// 주인은 늘 볼 수 있는 사람이라, 지워지는 것은 주인이 이미 치운(= 종료 요청됐거나 끝난) 카드뿐이다
+// sweepHiddenCard: 볼 수 있는 사람이 줄어든 뒤·process가 끝난 뒤 "모두 치웠나"를 다시 본다 — 모두 치웠고 끝난 카드는 지운다(각자 닫음).
+// 주인은 늘 볼 수 있는 사람이라, 지워지는 것은 주인이 이미 치운(= 종료 요청됐거나 끝난) 카드뿐이다.
+// 순서 의존: 실행 중 판정은 탁자 행을 잠근 뒤에 읽는다 — closeProcCard도 탁자 행을 먼저 잠그므로, 끝남(MarkProcessDone 커밋)과
+// 닫기가 엇갈려도 둘 중 뒤에 도는 쪽이 끝남을 보고 지운다(먼저 읽으면 닫기는 "실행 중"으로 남기고 여기선 "안 모두 치움"으로 남겨 행이 남음)
 func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), procCardTimeout)
 	defer cancel()
@@ -632,6 +635,15 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 		if err != nil || !board.AllHidden(audience, hidden) {
 			return err
 		}
+		if card.ProcessUid.Valid {
+			proc, err := q.GetProcess(ctx, card.ProcessUid.String)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if err == nil && processLive(proc) {
+				return nil // 끝날 때까지 남김 — 끝나면 applyStatus가 다시 부름
+			}
+		}
 		hash, zone = b.Hash, card.ZoneID
 		return q.DeleteCard(ctx, cardID)
 	})
@@ -646,4 +658,18 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 		}
 		r.publishCardsTo(hash, "", zones, cardID)
 	}
+}
+
+// sweepEndedCard: process가 끝난 뒤 그 카드를 모두 치웠으면 지운다(끝날 때까지 남김의 끝)
+func (r *supervisorRouter) sweepEndedCard(uid string) {
+	ctx, cancel := context.WithTimeout(context.Background(), procCardTimeout)
+	card, err := store.GetStorePool().Queries().GetCardByProcess(ctx, uid)
+	cancel()
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			log.Printf("[card] 끝난 터미널 카드 조회 실패 uid=%s: %v", uid, err)
+		}
+		return
+	}
+	r.sweepHiddenCard(card.ID)
 }
