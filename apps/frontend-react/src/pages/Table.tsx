@@ -29,7 +29,7 @@ import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBod
 import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '../feature/desk/nav'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
-import { TermCard, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
+import { TermCard, TermListPill, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
 import { keyBarOn, TermKeyBar } from '../feature/process/component/TermKeyBar'
 import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '../feature/process/store/kb.store'
 import { containCam } from '../feature/process/util/kbFit'
@@ -65,6 +65,7 @@ const isSeat = (c: Card) => !!c.hidden && (c.watchers ?? 0) > 0
 const tagClose = (c: Card) => (c.kind === 'terminal' ? !isSeat(c) : KINDS[c.kind].closable && (canOperate(c) || KINDS[c.kind].holdsProc))
 const noClose = () => false // 이동·선택 모드: 보드가 카드 안 누름만 가로채 이름표 X(카드 밖)는 눌리므로 숨김(T-NL3a) · 손님도 X 없음(GT1)
 const listTitle = (c: Card) => (c.kind === 'terminal' ? <TermListTitle card={c} /> : undefined)
+const listTail = (c: Card) => (c.kind === 'terminal' ? <TermListPill card={c} /> : undefined)
 // 종류 카드(스스로 CardFrame을 그림). 새 종류 = 한 줄 — F4(폴더·장비·이미지·영상 카드)
 const BODY: Partial<Record<CardKind, ComponentType<CardBodyProps>>> = { folder: FolderCard, device: DeviceCard, image: ImageCard, video: VideoCard, devinfo: DeskMemberCard, devnew: DeskMemberCard }
 // 고른 카드가 없을 때 화살표의 출발점 = 화면 가운데(크기 0)
@@ -330,7 +331,7 @@ function Desk() {
       if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={closable ? () => void closeCard(c.id) : undefined} />
       return (
         <CardFrame card={c} onClose={closable ? () => void closeCard(c.id) : undefined}>
-          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
+          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} tailFor={listTail} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
         </CardFrame>
       )
     },

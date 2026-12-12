@@ -59,6 +59,16 @@ export function TermListTitle({ card }: { card: Card }) {
   )
 }
 
+// 모아 보기 목록의 터미널 줄 끝 상태 칩(머리 띠 칩과 같은 모양) — 치운 카드도 상태 이벤트를 받아 바뀜
+export function TermListPill({ card }: { card: Card }) {
+  const pill = pillOf(useStore(termStore).procs[card.processUid ?? ''])
+  return (
+    <CtGroup data-list-pill="" size="sm" sx={{ height: 20, flex: 'none' }}>
+      <CtSeg tone={pill.color ?? 'txt'}>{pill.text}</CtSeg>
+    </CtGroup>
+  )
+}
+
 const headBtn = { minWidth: 32, px: 0.75, color: 'text.secondary', '&:hover': { bgcolor: 'action.selected' } } as const
 
 export function TermCard({ card, selected, onPick }: { card: Card; selected: boolean; onPick(): void }) {
@@ -166,7 +176,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
         <DialogTitle sx={{ fontSize: 16 }}>{ask === 'force' ? '종료 요청을 보냈지만 아직 실행 중입니다' : '이 터미널을 종료할까요?'}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            {ask === 'force' ? '강제 종료하면 프로그램이 저장하지 못한 내용을 잃을 수 있습니다. 닫기는 내 화면에서만 치웁니다.' : `${title.main} — 종료 요청을 보냅니다. 카드는 남습니다.`}
+            {ask === 'force' ? '강제 종료하면 프로그램이 저장하지 못한 내용을 잃을 수 있습니다. 닫기는 내 화면에서만 치웁니다.' : `${title.main} — 종료는 카드를 남깁니다. 종료하고 닫기는 카드를 바로 치우고, 10초 뒤에도 안 끝나면 강제 종료합니다.`}
           </Typography>
         </DialogContent>
         <CtActions>
@@ -176,6 +186,12 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
           {ask === 'force' && (
             <CtSeg big data-act="ask-close" onClick={() => (setAsk(null), void closeCard(card.id))}>
               닫기
+            </CtSeg>
+          )}
+          {/* 서버는 종료 요청 전의 실행 중 카드 닫기를 거절(400) -> 요청이 끝난 뒤 닫음. 안 끝나면 서버 유예 10초 뒤 강제 종료 */}
+          {ask === 'kill' && (
+            <CtSeg big data-act="ask-kill-close" onClick={() => (setAsk(null), void kill(uid).then(() => closeCard(card.id), fail('종료하지 못했습니다')))}>
+              종료하고 닫기
             </CtSeg>
           )}
           <CtSeg big tone="danger" data-act="ask-ok" onClick={() => (kill(uid, ask === 'force').catch(fail('종료하지 못했습니다')), ask === 'force' || setAsk(null))}>

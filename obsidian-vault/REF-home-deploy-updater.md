@@ -9,7 +9,17 @@
 - **다음 묶음부터** `steps.json`의 `"uses"` 다음 줄에 `"replace": ["nexus-steps", "web"]`를 넣어 만든다(지난 묶음 것을 승계할 때도 이 줄이 있는지 확인)
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
+- **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
+
+## 12-11 밤 터미널 WebGL 그리기 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261211-webgl/`(파일 175개, 50M): `build/261211-webgl-win`의 `supervisor.exe`(태그 `SUPERVISOR-WEBGL-261211`) · `worker.exe`(`WORKER-WEBGL-261211`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BlpcICXN.js` + 새 조각 `addon-webgl-C4fcoTfH.js` = test3용 `build/261211-webgl`과 같음) + `261211-nametag`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(web 밖 파일 목록 같음). `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261211-webgl`(`0a4bdb9`, 12-11 밤 dev·master·태그 push 끝): H2 터미널 WebGL 그리기 + 축소 지도 끌기 비용(G7) + 설정 "터미널 그리기" → `REF-term-webgl.md`·`REF-term-webgl-build.md`. **프론트만 바뀜(서버 Go 코드 변경 없음), 마이그레이션·env 없음, 로그아웃 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BlpcICXN.js`(nexus·direct), `addon-webgl-C4fcoTfH.js` 200, 직전 `index-CDj93mQw.js` = `text/html`(갈아치우기) · 사용자: 터미널이 WebGL로 그려지는지(설정 "터미널 그리기"가 보임)
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261211-webgl/supervisor supervisor && ln -sfn ../261211-webgl/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker` -> 8013 `index-BlpcICXN.js` · worker 로그 `접속 성공` · 보관 터미널(`261210-fling/worker -hold`) 다시 붙음
+- **결과(12-11 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-BlpcICXN.js`(nexus·direct) · 새 js·`addon-webgl-C4fcoTfH.js` 200 `text/javascript` · 직전 `index-CDj93mQw.js` = `text/html`(갈아치우기) · `/api/users/session` 401(서버 뜸) — Claude가 curl로 확인
+- **test3 교체 = 12-11 21시대 끝**(Claude, 사용자 "test3바로 적용해줘"): `build/CURR/{supervisor,worker}` -> `261211-webgl`, 서비스 둘 active(실행 파일 = `261211-webgl`) · 8013 `index-BlpcICXN.js` · `addon-webgl-C4fcoTfH.js` 200 · API 401 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app`
+- `build/` 정리: `261209-push` 세 벌 지움(쓰는 프로세스 0 확인) -> 남은 것 `261211-webgl`·`261211-nametag`·`261210-fling`
 
 ## 12-11 이름표·배율 125%·손님 터미널 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261211-nametag/`(파일 174개, 50M): `build/261211-nametag-win`의 `supervisor.exe`(태그 `SUPERVISOR-NAMETAG-261211`) · `worker.exe`(`WORKER-NAMETAG-261211`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-CDj93mQw.js` = test3용 `build/261211-nametag`과 같음) + `261210-fling`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음)

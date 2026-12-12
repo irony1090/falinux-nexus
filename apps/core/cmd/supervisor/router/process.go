@@ -264,6 +264,9 @@ func (r *supervisorRouter) applyStatus(uid string, status execute.CommandStatus,
 			log.Printf("[process] MarkProcessDone uid=%s: %v", uid, err)
 		}
 		r.releaseSizeOwner(uid)
+		if err == nil {
+			go r.sweepEndedCard(uid) // 모두 치운 채 끝나기를 기다리던 카드 지움(procCard.go sweepHiddenCard)
+		}
 		if !ok {
 			return
 		}

@@ -828,7 +828,7 @@ async function gClose() {
   await d.close.click()
   check('강제 종료 창의 `닫기` = 내 화면에서 카드가 사라짐', await waitFor(async () => !(await has(page, S(e.cardId))), 4000))
   const gc = await getCard(fx.A, e.cardId)
-  check('서버: 볼 사람이 나뿐이라 닫으면 카드 행이 지워짐(404, S2 "닫기")', gc.status === 404, fmt(gc))
+  check('서버: 볼 사람이 나뿐이라도 실행 중이면 카드 행은 hidden으로 남음(끝날 때까지 남김, 12-12)', gc.status === 200 && gc.body?.hidden === true, fmt(gc))
   const live = async () => { const r = await fx.A.call('GET', `/processes/lookup?uids=${e.uid}`); return Array.isArray(r.body) ? r.body[0] : null }
   const p0 = await live()
   check('닫은 직후 프로세스는 아직 실행 중(종료 요청됨·끝나지 않음)', !!p0 && /^(PROCESS|PENDING)$/.test(p0.status), fmt(p0 && { status: p0.status, terminating: p0.terminating }))
@@ -849,6 +849,8 @@ async function gClose() {
   // 강제 종료 ①: 종료 요청 10초 뒤, 그 카드를 보는 조작 이상 사람이 없으면 서버가 SIGKILL(S2 "종료·정리")
   const killedAuto = await waitFor(async () => { const r = await fx.A.call('GET', `/processes/lookup?uids=${e.uid}`); const p = Array.isArray(r.body) ? r.body[0] : null; return !!p && !/^(PROCESS|PENDING)$/.test(p.status) ? p : false }, 20000, 500)
   check('치운 카드의 프로세스는 종료 요청 10초 뒤 서버가 강제 종료함(강제 종료 ①)', !!killedAuto, fmt(killedAuto && killedAuto.status))
+  const goneAfter = await waitFor(async () => (await getCard(fx.A, e.cardId)).status === 404, 3000, 200)
+  check('서버: 치운 채 끝나면 카드 행이 지워짐(404, S2 "닫기")', !!goneAfter, fmt(await getCard(fx.A, e.cardId)))
 }
 
 // 11. 탁자 키(간이 Alt+화살표, 12-09 vault REF-move-mode.md) · 카드별 끄기
