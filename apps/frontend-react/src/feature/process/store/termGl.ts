@@ -1,6 +1,7 @@
 import type { WebglAddon } from '@xterm/addon-webgl'
 import type { Terminal } from '@xterm/xterm'
 import { settingsStore } from '@/feature/settings/settings.store'
+import { domWidth } from '../util/termFit'
 import { GL_AWAY_MS, GL_RETRY_MS, glAllowed, pickGl, type GlMode } from '../util/termGlPick'
 import { screenEl } from '../util/xtermDom'
 
@@ -79,6 +80,27 @@ const mark = (e: Entry) => {
   if (e.term.element) e.term.element.dataset.termGl = e.addon ? '1' : '0'
 }
 
+// V1(가로 늘림, 12-12): WebGL은 칸 폭을 기기 px로 내려(175%에서 8.402 -> 8.0) 칸 수(W-D2 = DOM 폭) x 칸 폭이 상자보다 좁다 -> 오른쪽 빈 띠.
+// 화면을 "DOM이었다면 그렸을 폭 / 그려진 폭"만큼 가로로 늘린다(배율은 따로 안 봄, 빈 띠가 없으면 1). 한글 조합 상자(.xterm-helpers)도 화면 안이라 같이 늘어남.
+// 마우스 칸은 scaleMouse가 가로·세로 비율을 따로 구해 맞춘다
+type Core = { _charSizeService?: { width: number }; _renderService?: { dimensions?: { css: { canvas: { width: number } } }; onDimensionsChange(fn: () => void): { dispose(): void } } }
+const coreOf = (term: Terminal) => (term as unknown as { _core?: Core })._core
+// 크기·칸 수 알림이 렌더러가 폭을 다시 계산하기 전에 올 수 있어(그때 읽으면 옛 칸 수의 폭) 다음 프레임에 계산한다
+const restretch = (e: Entry) => requestAnimationFrame(() => entries.get(e.term) === e && stretch(e))
+function stretch(e: Entry) {
+  const screen = screenEl(e.term.element)
+  if (!screen) return
+  const core = coreOf(e.term), charW = core?._charSizeService?.width ?? 0
+  // 그려진 폭 = 렌더러가 계산한 값(화면 요소의 style 폭은 크기 바뀜 알림보다 늦게 바뀔 수 있어 읽지 않음 — 80칸 폭으로 계산해 넘쳤음)
+  const drawn = core?._renderService?.dimensions?.css.canvas.width ?? screen.offsetWidth
+  const want = e.addon && charW > 0 ? domWidth({ boxW: 0, boxH: 0, charW, charH: 0, dpr: window.devicePixelRatio || 1, lineHeight: 1, letterSpacing: e.term.options.letterSpacing ?? 0 }, e.term.cols) : 0
+  const k = drawn > 0 && want > 0 ? want / drawn : 1
+  const css = Math.abs(k - 1) < 0.001 || !Number.isFinite(k) ? '' : `scaleX(${k.toFixed(5)})`
+  if (screen.style.transform === css) return
+  screen.style.transform = css
+  screen.style.transformOrigin = css ? '0 0' : ''
+}
+
 const glCanvas = (term: Terminal) => screenEl(term.element)?.querySelector<HTMLCanvasElement>('canvas:not(.xterm-link-layer)') ?? null
 
 function drop(e: Entry) {
@@ -92,6 +114,7 @@ function drop(e: Entry) {
     console.log('[TERM] webgl 떼기', err)
   }
   canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext() // 순서 의존: dispose 다음(위 주석)
+  stretch(e) // 늘림 풀기(DOM은 칸 폭 그대로)
   mark(e)
 }
 
@@ -102,6 +125,7 @@ function put(e: Entry) {
     a.onContextLoss(() => onLost(e, a))
     e.term.loadAddon(a)
     e.addon = a
+    restretch(e)
   } catch (err) {
     console.log('[TERM] webgl 붙이기 실패', err)
     e.blockedUntil = Infinity
@@ -187,6 +211,8 @@ export function trackGl(term: Terminal): () => void {
   byEl.set(el, e)
   watcher().observe(el)
   const wrote = term.onWriteParsed(() => void (e.lastOut = performance.now()))
+  const dims = coreOf(term)?._renderService?.onDimensionsChange(() => restretch(e)) // 배율(모니터 옮김)·글꼴이 바뀌면 다시
+  const resized = term.onResize(() => restretch(e)) // 칸 수가 바뀌면 다시
   const onFocus = () => schedule(SOON_MS)
   term.textarea?.addEventListener('focus', onFocus)
   mark(e)
@@ -195,6 +221,8 @@ export function trackGl(term: Terminal): () => void {
     byEl.delete(el)
     io?.unobserve(el)
     wrote.dispose()
+    dims?.dispose()
+    resized.dispose()
     term.textarea?.removeEventListener('focus', onFocus)
     // 애드온은 곧 이어지는 term.dispose가 없앤다. 컨텍스트는 그 뒤에 놓는다(위 "뗄 때"와 같은 이유, 닫을 때마다 하나씩 남지 않게)
     const canvas = e.addon ? glCanvas(term) : null

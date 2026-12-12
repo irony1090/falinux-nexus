@@ -1,0 +1,22 @@
+# REF — 집 서버 배포: updater 묶음 12-09 밤~12-10 (12-12 `REF-home-deploy-updater.md`에서 분리)
+
+> → 이력 `history/home-deploy-updater-1209.md` · 최근 묶음·묶음 규칙 `REF-home-deploy-updater.md` · 묶음 12-07~12-09 낮 `REF-home-deploy-updater-1207.md` · 진행 `CURRENT.md`
+> 아래 "test3 교체" 줄의 `CURR/desk`·`nexus-desk`는 그 전 이름. 지금 = `CURR/supervisor`·`nexus-supervisor` → `REF-test3-service.md`
+
+## 12-10 저녁 서버 이름·던져 맞추기 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261210-fling/`(파일 174개, 50M): `build/261210-fling-win`의 `supervisor.exe`(태그 `SUPERVISOR-FLING-261210`) · `worker.exe`(`WORKER-FLING-261210`) · `web/`(`index-BAUqT7SF.js` = test3용 `build/261210-fling`과 같음) + **`261209-label`의 `steps.json`·`nexus-steps/`**(`vapidenv` 단계·`02-vapid-env.ps1`·`vapid.env` 뺌 — 지난 묶음에서 정한 대로, 갈아치우기로 서버의 `vapid.env`도 지워짐). `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261210-fling`(`a271ab6`): RN(서버 이름 desk -> supervisor) → `history/rename-supervisor.md` · FL(던져 맞추기, FL-6 포함) → `REF-fling.md`·`REF-fling-area.md`
+- **마이그레이션 2개(00010 구역 나눔 방향·t/b 칸, 00011 카드 영역 기억, goose v9 -> v11)** — supervisor가 시작할 때 적용, `01-dbdump`가 먼저 덤프. 되돌리기는 파일만(DB는 v11로 남음, 더한 칸·제약만이라 옛 바이너리도 뜰 것으로 봄 — 못 봄)
+- **배포하면 모든 기기가 한 번 로그아웃됨**(RN: 쿠키 `desk_sid` -> `supervisor_sid`). env 키 이름은 그대로(`SUPERVISOR_*`는 시험용 PURGE·ORPHAN 값뿐이라 집 env에 없음)
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BAUqT7SF.js`(nexus·direct), 직전 `index-Dubd1gA7.js` = `text/html`(갈아치우기), 서버 `C:\Nexus\nexus-steps\vapid.env` 없어짐(사용자) · 푸시는 `supervisor.env`에 이미 키가 있어 그대로
+- **결과(12-10 19시대)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-BAUqT7SF.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-Dubd1gA7.js` = `text/html`(갈아치우기) · `/sw.js` 200 · `/api/users/session`·`/api/boards` 401(서버 뜸, 로그인 필요) — Claude가 curl로 확인. 집 DB goose 버전·`vapid.env` 지워짐은 이 PC에서 못 봄
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261210-fling/supervisor supervisor && ln -sfn ../261210-fling/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker` -> 8013 `index-BAUqT7SF.js` · goose v11(DB `nexus_build_supervisor`) 확인 · test3도 한 번 로그아웃됨. **12-10 22:30 교체 끝**(Claude, 사용자 요청): 서비스 둘 active · 8013 새 해시 · API 401 · goose 9 -> 11 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app`
+
+## 12-09 밤 웹 푸시·간이 이동 단추 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261209-push/`(파일 174개 -> 12-10 `vapidenv` 단계 넣어 176개, 50M): `build/261209-push-win`의 `supervisor.exe`(태그 `SUPERVISOR-PUSH-261209`) · `worker.exe`(`WORKER-PUSH-261209`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Dubd1gA7.js` = test3용 `build/261209-push`와 같음, `sw.js`·`manifest.webmanifest`·아이콘 새로 들어감) + `261209-label`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로(diff 같음). updater·deskmove 제외
+- 내용 = master 태그 `supervisor-261209-push`(`505dd2f`): 웹 푸시 알림(WP1~WP7) → `REF-web-push.md` · 간이 이동 단추 → `REF-quick-move.md`
+- **처음으로 마이그레이션 들어감(00009 push, goose v8 -> v9)** — supervisor가 시작할 때 적용. `01-dbdump`가 먼저 덤프함. 되돌리기(restore)는 파일만 옛것으로 — DB는 v9로 남음(옛 바이너리가 v9 DB에서 뜨는지 못 봄, 문제면 덤프로 되돌림)
+- **`vapidenv` 단계(12-10 0시, WP8 — K3(넣는 방법) = 묶음 단계)**: copy 뒤·start 앞 `nexus-steps/02-vapid-env.ps1`(ASCII만)이 staging의 `nexus-steps/vapid.env`(키 2줄 + `VAPID_SUBJECT=https://nexus.irony1090.app`)를 `C:\Nexus\supervisor.env`에 넣음 — 없는 줄은 덧붙이고 빈 값은 채움, **이미 다른 키 값이 있으면 안 바꾸고 그만둠**(키는 바꾸면 안 됨), 같으면 아무것도 안 함, 고치기 전 `supervisor.env.bak-<DEPLOY_ID>`, UTF-8 BOM 없이. **실패해도 WARN만 찍고 exit 0**(이 단계가 실패하면 서버가 꺼진 채 남으므로 — 그땐 웹 푸시만 "쓸 수 없음"). 이 PC에 PowerShell이 없어 실행 시험 못 함(`steps.json`은 `updstore.Check` 오류 0 · 스크립트 파일 있음 확인)
+- **키가 묶음 안(`nexus-steps/vapid.env`, 600)과 배포 뒤 서버 `C:\Nexus\nexus-steps\vapid.env`에 남음** — 묶음 폴더를 남에게 넘기지 말 것. **다음 묶음은 `vapidenv` 단계·`02-vapid-env.ps1`·`vapid.env`를 빼고 만든다**(단계는 `261209-label` 것을 승계) → 갈아치우기로 서버의 `vapid.env`도 지워짐
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-Dubd1gA7.js`(nexus·direct), 직전 `index-v3H109O-.js` = `text/html`(갈아치우기), `/sw.js`·`/manifest.webmanifest` 200 · 사용자: 종 → 설정에서 [받기]가 보이는지("쓸 수 없음"이면 updater 출력의 `vapidenv` WARN 줄을 봄)
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261209-push/supervisor desk && ln -sfn ../261209-push/worker worker` -> `systemctl --user restart nexus-desk nexus-worker` -> 8013 `index-Dubd1gA7.js` 확인 · goose v9 확인(DB `nexus_build_desk`) · test3 `build/desk.env`에 VAPID 3줄 넣음(12-10, 백업 `desk.env.bak-261210`, SUBJECT `https://test3.falinux.com`) = 교체하면 푸시 켜짐

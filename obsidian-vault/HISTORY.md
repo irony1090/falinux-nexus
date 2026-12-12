@@ -12,11 +12,10 @@
   - 2차 측정(사용자 작업 관리자·성능 기록 2개·기록기·WebGL 실험, 원인 확정) → `history/term-latency-trace.md` ↔ `REF-term-latency-trace.md`
   - H2(터미널 WebGL 그리기) 설계: 확인한 사실 W-F1~W-F8·정할 것 W-D1~W-D7 → `history/term-webgl.md` ↔ `REF-term-webgl.md`
   - H2 구현·시험·성능 전후(G0~G7, `feat/term-webgl`) → `history/term-webgl-build.md` ↔ `REF-term-webgl-build.md`
-- CT(카드 터치 손질, 12-10 밤~): 이름표로 끌기·두 손가락 크기 조절·이름표 오른쪽 위·잡은 쪽 고정 → `history/card-touch.md` ↔ `REF-card-touch.md` · 이름표 오른쪽 위·잡은 쪽 고정·보이는 부분 오른쪽 위(NL3·TR2·NL4) → `history/card-touch-nametag.md` ↔ `REF-card-touch-nametag.md` · 터치 머리 띠 끌기(TD1) → `history/card-touch-td1.md` ↔ `REF-card-touch-td1.md`
-- FL(던져 맞추기, 12-10~ 조율·구현·시험): 카드를 던져 카메라 끝·구역·위치 영역에 자석 배치 → `history/fling.md` ↔ `REF-fling.md` · FL-6(위치 영역을 구역처럼, 12-10) → `history/fling-area.md` ↔ `REF-fling-area.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **탁자 12-10~11 묶음(마감 12-12: FL 던져 맞추기·FL-6 위치 영역 · CT 카드 터치 손질 NL1·TR1·TD1·NL3·TR2·NL4·ZM1·GT1, 배포 `261210-fling`·`261211-nametag`)** → `INDEX-desk-1211.md` (fling·fling-area·card-touch·card-touch-nametag·card-touch-td1)
 - **탁자 12-09 묶음(마감 12-10: 12-08 뒤 고침·이동 모드·간이 이동·웹 푸시·RN, 배포 `261209-push`)** → `INDEX-desk-1209.md` (desk-1208·move-mode·quick-move·web-push·rename-supervisor)
 - 탁자 손질 12-08(마감: 작업Q 위치 판·큰 화면 키보드 기억·작업 7 탁자 이름·지우기·작업 9 휠 가속·작업 10 DECIDE_PX 16) → `INDEX-desk-1208.md` (desk-1208·cam-spots·kb-cam-memo)
 - 탁자 손질 12-06~07(마감: 작업I·작업K·L·M·N·작업J·작업O) → `INDEX-desk-1207.md` (pinch-flicker·desk-1207·kb-cam-memo·cam-spots)

@@ -44,4 +44,4 @@
 - 시험: typecheck · vitest 534 · `ONLY=close,seat f3-term` 44/44 · `ONLY=tag f6-cardtouch` 364/364 · 빠른 확인 `~/.cache/nexus-claude/ct/smoke/pill-smoke.mjs`(목록 칩 RUN -> 종료 중 -> FAIL 새로고침 없이 · 종료하고 닫기: 카드 바로 사라짐, `exec sleep` 143 즉시, bash는 9~14초 사이 137)
 - 이어서(같은 날, 사용자 "10초 카운트중인 카드는 못봐?" -> (가) 선택): **끝날 때까지 남김** — 서버 `procCard.go` closeProcCard가 모두 치웠어도 실행 중이면 행을 남기고(`!gone || (live && !all)`), `sweepHiddenCard`가 탁자 행 잠근 뒤 실행 중이면 안 지움, `process.go` applyStatus 끝남 뒤 `go sweepEndedCard(uid)`(`GetCardByProcess` -> `sweepHiddenCard`). 상태를 끝남으로 바꾸는 곳은 `MarkProcessDone` 하나(확인). 프론트는 그대로(치운 카드 = 목록 흐린 줄, `isSeat`는 `watchers > 0`일 때만이라 탁자엔 안 그림)
 - 시험(서버 변경 뒤): `procs.py` 전체 182 중 옛 약속 3개만 실패 -> 기대값을 새 약속으로(닫기 응답 = 카드 JSON hidden · 끝나면 404 확인 추가) -> `ONLY=close,kill` 63(통과 60·건너뜀 3) · `f3-term` close 기대값 한 줄 + "치운 채 끝나면 404" 추가 -> `ONLY=close,seat` 45/45 · `go test` supervisor·internal 통과 · `pill-smoke.mjs`: 종료하고 닫기 뒤 1~9초 목록에 흐린 줄(투명도 0.55) `종료 중`, 강제 종료(137) 순간 사라짐 · 개발 supervisor 8022 새 코드로 다시 켬(12:32)
-
+- 배포: 태그 `supervisor-261212-killclose` -> test3 교체(13:11)·집 서버(13시대, 사용자 배포) · 사용자 확인 "잘돼"(12-12)
