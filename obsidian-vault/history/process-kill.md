@@ -37,3 +37,11 @@
 
 ## 2026-10-19
 - 사용자 "터미널 종료가 타임아웃을 다 채우는 느낌" → DB 확인: 대화형 셸 노드만 10.4초 뒤 137, 일반 스크립트는 즉시 143 → 설계대로, 사용자 "그대로 둬" → REF 메모
+
+## 2026-12-12 — 탁자 첫 종료 창에 "종료하고 닫기" · 모아 보기 목록 상태 칩 (브랜치 `feat/root-list-pill`)
+- 발단: 사용자 "첫 종료하고 ctrl+c, 안 되면 강제종료?" -> Claude가 옛 보드 문서(`REF-process-kill`·`REF-board-close`)만 보고 "첫 창에 종료하고 닫기가 있다·닫은 터미널은 목록에 7일 흐리게 남는다"고 **잘못 답함** -> 칩 시험 중 실제 화면에서 바로잡음: 탁자 첫 창 = 취소·종료뿐, 혼자 보던 카드를 치우면 카드가 바로 지워짐(`procCard.go` closeCard `gone`), SIGTERM으로 끝나도(143) 칩 FAIL. 교훈 = 지금 화면 동작은 `REF-react-rework-*`와 코드로 확인
+- 고친 것: `TermCard.tsx` `TermListPill` + 첫 창 `ask-kill-close`("종료하고 닫기" = `kill(uid)` 끝난 뒤 `closeCard`) · `RootCardBody.tsx` `tailFor` · `Table.tsx` `listTail`. 시험 이름표는 `f3-term`의 "1차 창에 ask-close 없음" 확인과 안 겹치게 새 이름
+- 시험: typecheck · vitest 534 · `ONLY=close,seat f3-term` 44/44 · `ONLY=tag f6-cardtouch` 364/364 · 빠른 확인 `~/.cache/nexus-claude/ct/smoke/pill-smoke.mjs`(목록 칩 RUN -> 종료 중 -> FAIL 새로고침 없이 · 종료하고 닫기: 카드 바로 사라짐, `exec sleep` 143 즉시, bash는 9~14초 사이 137)
+- 이어서(같은 날, 사용자 "10초 카운트중인 카드는 못봐?" -> (가) 선택): **끝날 때까지 남김** — 서버 `procCard.go` closeProcCard가 모두 치웠어도 실행 중이면 행을 남기고(`!gone || (live && !all)`), `sweepHiddenCard`가 탁자 행 잠근 뒤 실행 중이면 안 지움, `process.go` applyStatus 끝남 뒤 `go sweepEndedCard(uid)`(`GetCardByProcess` -> `sweepHiddenCard`). 상태를 끝남으로 바꾸는 곳은 `MarkProcessDone` 하나(확인). 프론트는 그대로(치운 카드 = 목록 흐린 줄, `isSeat`는 `watchers > 0`일 때만이라 탁자엔 안 그림)
+- 시험(서버 변경 뒤): `procs.py` 전체 182 중 옛 약속 3개만 실패 -> 기대값을 새 약속으로(닫기 응답 = 카드 JSON hidden · 끝나면 404 확인 추가) -> `ONLY=close,kill` 63(통과 60·건너뜀 3) · `f3-term` close 기대값 한 줄 + "치운 채 끝나면 404" 추가 -> `ONLY=close,seat` 45/45 · `go test` supervisor·internal 통과 · `pill-smoke.mjs`: 종료하고 닫기 뒤 1~9초 목록에 흐린 줄(투명도 0.55) `종료 중`, 강제 종료(137) 순간 사라짐 · 개발 supervisor 8022 새 코드로 다시 켬(12:32)
+

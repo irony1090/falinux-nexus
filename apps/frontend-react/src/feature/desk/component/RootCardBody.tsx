@@ -21,7 +21,7 @@ import { ZoneNote } from './ZoneNote'
 // 모아 보기 카드: 탭 넷(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점) + 내 장비(내 장비 페이지 목록, REF-root-devices.md) + 환경 변수(REF-user-env.md)
 type Tab = 'cards' | 'root' | 'devices' | 'env'
 
-export function RootCardBody({ card, cards, onPick, titleFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
+export function RootCardBody({ card, cards, onPick, titleFor, tailFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; tailFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
   const [tab, setTab] = useState<Tab>('cards')
   return (
     <Box data-board-ui="" sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -55,7 +55,7 @@ export function RootCardBody({ card, cards, onPick, titleFor, copy = false }: { 
         </Box>
       ) : (
         <Box data-board-scroll="" sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-          {tab === 'cards' ? <CardList cards={cards} onPick={onPick} titleFor={titleFor} /> : <RootList card={card} />}
+          {tab === 'cards' ? <CardList cards={cards} onPick={onPick} titleFor={titleFor} tailFor={tailFor} /> : <RootList card={card} />}
         </Box>
       )}
     </Box>
@@ -146,8 +146,8 @@ export function listNumbers(cards: readonly Card[]): Card[] {
   return byKind(cards).flatMap((g) => g.list).filter((c) => !c.hidden).slice(0, 9)
 }
 
-// titleFor = 종류가 스스로 제목을 그릴 때(터미널 = 실행한 것의 이름). 없거나 undefined면 기본 제목
-function CardList({ cards, onPick, titleFor }: { cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined }) {
+// titleFor = 종류가 스스로 제목을 그릴 때(터미널 = 실행한 것의 이름). 없거나 undefined면 기본 제목 · tailFor = 줄 끝(터미널 = 상태 칩)
+function CardList({ cards, onPick, titleFor, tailFor }: { cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; tailFor?: (c: Card) => ReactNode | undefined }) {
   const groups = byKind(cards)
   const num = new Map(listNumbers(cards).map((c, i) => [c.id, i + 1]))
   if (!groups.length)
@@ -180,6 +180,7 @@ function CardList({ cards, onPick, titleFor }: { cards: readonly Card[]; onPick:
                 <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 13, textAlign: 'left' }}>
                   {own ?? <TitleText card={c} />}
                 </Typography>
+                {tailFor?.(c)}
               </ButtonBase>
             )
           })}

@@ -2,6 +2,8 @@
 
 > 2026-10-12 신설. 이력 → `history/process-kill.md` / 재접속 동기화 → `INDEX-process-wiring.md`(REF-process-reconnect) / 타일 저장·고아 안전망 → `INDEX-node-ui-link.md`(REF-node-ui-save) / 현재 진행 → `CURRENT.md`
 
+> **지금 탁자(React) 화면의 종료 흐름은 → `REF-react-rework-f3.md` "머리 띠·닫기"**(이 문서의 칩 메뉴·"종료하고 닫기" 화면은 옛 보드 기준)
+
 ## 확정 (2026-10-12 사용자)
 | 항목 | 결정 |
 |---|---|
