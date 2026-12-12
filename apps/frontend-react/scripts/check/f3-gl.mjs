@@ -203,7 +203,9 @@ const boxInfo = (page, uid) =>
     if (!view || !scr) return null
     const k = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform).a
     const w = scr.getBoundingClientRect().width / k
-    return { sw: view.scrollWidth, cw: view.clientWidth, sh: view.scrollHeight, ch: view.clientHeight, screenW: w, cell: w / window.__term.handleOf(u).term.cols, dpr: window.devicePixelRatio, owner: view.getAttribute('data-term-owner') }
+    const t = window.__term.handleOf(u).term
+    // drawCell = 렌더러가 그리는 칸 폭(WebGL은 기기 px로 내림) · cell = 화면에 보이는 칸 폭(V1(가로 늘림, 12-12) 뒤엔 DOM과 같음)
+    return { sw: view.scrollWidth, cw: view.clientWidth, sh: view.scrollHeight, ch: view.clientHeight, screenW: w, cell: w / t.cols, drawCell: t._core?._renderService?.dimensions?.css.cell.width, stretch: scr.style.transform, dpr: window.devicePixelRatio, owner: view.getAttribute('data-term-owner') }
   }, uid)
 
 async function clickTerm(page, uid, fx = 0.5, fy = 0.85) {
@@ -510,9 +512,10 @@ async function gSame() {
     check(`${tag}: off -> on -> off에 stty size 그대로(= 화면 rows cols)`, !!s1 && s1 === s2 && s1 === s3 && s1 === `${d1.rows} ${d1.cols}`, `${s1} / ${s2} / ${s3} / 화면 ${d1.rows} ${d1.cols}`)
     check(`${tag}: 서버가 아는 PTY 크기도 그대로`, [d1, g, d2].every((m) => m.proc?.cols === d1.cols && m.proc?.rows === d1.rows), fmt([d1, g, d2].map((m) => [m.proc?.cols, m.proc?.rows])))
     check(`${tag}: fit.proposeDimensions()가 두 방식에서 같고 = 현재 칸 수`, fmt(d1.propose) === fmt(g.propose) && g.propose?.cols === g.cols && g.propose?.rows === g.rows, `DOM ${fmt(d1.propose)} / WebGL ${fmt(g.propose)} (칸 ${cr(g)})`)
-    check(`${tag}: WebGL 화면 폭 < DOM 화면 폭(오른쪽 빈 띠)`, g.screenW < d1.screenW - 1, `DOM ${r3(d1.screenW)} / WebGL ${r3(g.screenW)} (칸 폭 ${r3(d1.cell)} / ${r3(g.cell)})`)
+    const gap = g.drawCell < d1.cell - 0.01 // 이 dpr에서 WebGL이 칸 폭을 내리는지(내리면 늘려야 함)
+    check(`${tag}: WebGL 보이는 화면 폭 = DOM 화면 폭(±1px, V1(가로 늘림)으로 오른쪽 빈 띠 없음)`, near(g.screenW, d1.screenW, 1) && (!gap || /^scaleX\(/.test(g.stretch ?? '')), `DOM ${r3(d1.screenW)} / WebGL ${r3(g.screenW)} (그리는 칸 폭 ${r3(g.drawCell)}, transform '${g.stretch}')`)
     check(`${tag}: DOM 칸 폭 = 약 ${CELL_DOM}px`, near(d1.cell, CELL_DOM, 0.1), `${r3(d1.cell)}`)
-    if (dpr === 1) check(`${tag}: WebGL 칸 폭 = ${CELL_GL}px(기기 px로 내림)`, near(g.cell, CELL_GL, 0.02), `${r3(g.cell)}`)
+    if (dpr === 1) check(`${tag}: WebGL이 그리는 칸 폭 = ${CELL_GL}px(기기 px로 내림, 늘리기 전)`, near(g.drawCell, CELL_GL, 0.02), `${r3(g.drawCell)}`)
     check(`${tag}: WebGL에서 상자가 가로로 안 넘침`, g.sw <= g.cw, `scrollWidth ${g.sw} / clientWidth ${g.cw}`)
     info(`${tag}: DOM ${cr(d1)} 화면 폭 ${r3(d1.screenW)} / WebGL ${cr(g)} 화면 폭 ${r3(g.screenW)} / 상자 ${g.cw}`)
 

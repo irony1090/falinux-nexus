@@ -65,3 +65,10 @@
 - 답(21시): "그래 머지하고 설정은 바꿀수있도록 계속 냅둬줘 며칠 써보게" -> `glAllowed(mode, gl)`에서 터치 기기 조건 뺌(auto = 하드웨어 GL이면 켬), 설정 안내 글 고침, `f3-gl` pick 폰 auto 기대 = WebGL · 보는 폰 장면은 `off`로(DOM 보는 쪽 안 넘침을 계속 보려고) -> `ONLY=pick,same` 127/127 -> 커밋 `d048fbf`(feat/term-webgl) -> dev 머지
 - (옛 물음 Q-W6) 폰 기본값도 켬으로 바꿀지(W-D1 바꾸기 — `glAllowed`의 auto에서 터치 기기 조건을 뺌, 소프트웨어 GL 가려내기는 그대로) · 발열은 더 써 봐야 앎 · 그다음 커밋·dev 머지
 - 사용자 물음(21시) "gpu말고도 포커스외 터미널은 좀 지연처리 같은것도 한거지?" -> **안 했음**: H1(포커스 없는 터미널 그리기 묶기)은 BACKLOG(H2 효과를 본 뒤에도 느리면). H2에 든 것 = 그리기를 GPU로 + 화면 밖은 xterm이 원래 안 그림 + 축소 지도. 할지 물음(Q-W7)
+
+## V1(가로 늘림, 12-12) — 오른쪽 빈 띠 없앰 (브랜치 `feat/term-gl-stretch`)
+- 신고: 사용자 서피스 프로(Windows 배율 175%)에서 터미널 오른쪽이 빔, 폰·다른 PC는 꽉 참, 설정 "터미널 그리기 = 끔"이면 꽉 참 -> W-F1(WebGL 칸 폭 내림 8.402 -> 8.0)이 W-D2(칸 수 = DOM 폭)와 만나 생기는 약 5% 띠(설계 때 받아들인 것)
+- 고친 것: `termGl.ts` `stretch`(WebGL일 때 `.xterm-screen`에 `scaleX(domWidth(cols) / 렌더러 css.canvas.width)`, 원점 왼쪽 위, 뗄 때 풂) — 계산 시점 = 붙인 뒤·`term.onResize`·`_renderService.onDimensionsChange`의 **다음 프레임**(`restretch`). 재발 방지: 크기 알림이 렌더러가 폭을 다시 계산하기 전에 와서 그때 읽으면 옛 칸 수(80칸 640px) 기준으로 1.077배 넘쳤음, 화면 요소 style 폭도 같은 이유로 안 읽음 · `scaleMouse.ts` 가로·세로 비율 따로(늘림은 가로만) · 한글 조합 상자(`.xterm-helpers`)는 화면 안이라 같이 늘어남(xterm `CoreBrowserTerminal` 구조 확인)
+- 시험: typecheck · vitest 534 · 빠른 확인 `~/.cache/nexus-claude/ct/smoke/stretch-smoke.mjs`(하드웨어 GL + 실제 배율 1.75 — Playwright 배율 흉내 말고 `--force-device-scale-factor` + `viewport: null`): WebGL 보이는 폭 689 = DOM 689, `scaleX(1.0503)`, 오른쪽 끝 단어 더블클릭 = 그 단어 · `f3-term` scale·drag·copy·wheel 66/66 · `f3-gl` 전체 261/265 -> 실패 4 = 빈 띠를 기대하던 옛 항목(`:513`·`:515`) -> 사용자 "고쳐줘" -> 보이는 폭 = DOM ±1·늘림 걸림 / 그리는 칸 폭(렌더러 내부) = 8.0으로 바꿈 -> `ONLY=same` 80/80
+- 사용자 확인(test1): "잘맞는다. 폰에서도 괜찮고 서피스도 괜찮"(12-12)
+

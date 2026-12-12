@@ -18,11 +18,12 @@ export function bindScaleMouse() {
     if (e.type === 'mouseup') dragged = null
     // Ctrl+휠은 탁자 확대·축소(보드가 원래 자리를 써야 함)
     if (!screen || !screen.offsetWidth || (e.type === 'wheel' && e.ctrlKey)) return
+    // 가로·세로 따로: WebGL 화면은 가로로만 더 늘어나 있을 수 있다(termGl.ts V1(가로 늘림))
     const r = screen.getBoundingClientRect()
-    const k = r.width / screen.offsetWidth
-    if (!(k > 0) || Math.abs(k - 1) < 0.001) return
-    Object.defineProperty(e, 'clientX', { value: r.left + (e.clientX - r.left) / k, configurable: true })
-    Object.defineProperty(e, 'clientY', { value: r.top + (e.clientY - r.top) / k, configurable: true })
+    const kx = r.width / screen.offsetWidth, ky = screen.offsetHeight ? r.height / screen.offsetHeight : kx
+    if (!(kx > 0) || !(ky > 0) || (Math.abs(kx - 1) < 0.001 && Math.abs(ky - 1) < 0.001)) return
+    Object.defineProperty(e, 'clientX', { value: r.left + (e.clientX - r.left) / kx, configurable: true })
+    Object.defineProperty(e, 'clientY', { value: r.top + (e.clientY - r.top) / ky, configurable: true })
   }
   TYPES.forEach((t) => window.addEventListener(t, fix as EventListener, true))
 }
