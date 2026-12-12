@@ -95,7 +95,7 @@ sqlc.yaml  README.md  .gitignore
 - **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 · **보드 세 층 will-change는 배율로만 정하고 터치 기기 0.75 미만에선 안 올림**(올리면 폰에서 멈춰 있어도 타일이 비는 깜빡임, `REF-rest-flicker.md`) · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → `INDEX-desk-1208.md`
 - **불변(이동 모드 12-09)**: "이동 모드" = 카메라 모드 + 위치 판 합친 것(Alt 길게·두 번), "간이 이동 모드" = Alt 누른 채 · 선택 모드 키 = Ctrl(길게는 뗄 때) · Ctrl+Alt 탁자 키 없음(리눅스 데스크톱 전환) · keyHold 창 capture 순서 의존 → `REF-move-mode.md`
 - **불변(웹 푸시 VAPID 키 12-10)**: 운영 키(test3·집 서버 같은 한 쌍)·개발 키는 **바꾸지 않는다**(바꾸면 구독 전부 죽음) · 원본 `~/.config/nexus/vapid-prod.env`·`vapid-dev.env`(git 밖) · 키를 화면·git·vault에 적지 않음 · 다음 집 서버 묶음에서는 `vapidenv` 단계·`vapid.env`를 뺌 → `REF-web-push.md` "VAPID 키"
-- **진행 중 파트**: LT(터미널 지연, 12-11~) `REF-term-latency.md` ↔ `history/term-latency.md` · 2차 측정(사용자 기록·WebGL 실험) `REF-term-latency-trace.md` ↔ `history/term-latency-trace.md` · H2(WebGL 그리기) 설계 `REF-term-webgl.md` ↔ `history/term-webgl.md` · 구현·시험 `REF-term-webgl-build.md` ↔ `history/term-webgl-build.md` / 폰 정지 깜빡임(고침·배포 끝, 실사용 확인 대기)·발열 조사 → `REF-rest-flicker.md` / 마감 파트(세션 시작 시 안 읽음, REF가 필요하면 INDEX부터) 목록·최근 순서 = `HISTORY.md` "마감 파트"
+- **진행 중 파트**: LT·H2(터미널 지연 -> WebGL 그리기, 12-11~, 사용자 며칠 써 봄) `REF-term-latency.md`·`REF-term-latency-trace.md`·`REF-term-webgl.md`·`REF-term-webgl-build.md`(history 짝 = `HISTORY.md` "진행 중") / 폰 정지 깜빡임·발열 조사 → `REF-rest-flicker.md` / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - 통신/PTY 상세 PLAN: `PLAN-agent-comm.md` / 구독 모델: `PLAN-subscription.md`
 - 현재 진행: `CURRENT.md` / 나중에 할 것: `BACKLOG.md`(세션 시작 시 안 읽음)
