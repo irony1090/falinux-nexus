@@ -2,13 +2,14 @@
 
 ## 세션 시작 시 먼저 할 것 (12-14 밤 — NJ·SG 마감, **`261214-guide` 빌드 끝 · master 태그 `supervisor-261214-guide` · dev·master·태그 push**. 지금 브랜치 = dev. 배포 상태: test3·집 서버 = `261214-guide`. 모델 = Opus)
 1. **배포 끝(12-14 밤)**: 집 서버 `261214-guide` 사용자 배포 끝 · Claude curl 확인(`index-Cd142dGI.js`, API 401) · **test3 교체 끝(22:28, `261214-guide`, DB v13)** — 보관 터미널 6개는 `261212-stretch/worker`로 돎(그 폴더 지우지 말 것) → `REF-home-deploy-updater.md` "12-14 밤". 마이그레이션 있음(v11 -> v13)
-2. 12-14 밤 마감: NJ(알림 눌러 카드로, `9f61051`) → `REF-push-jump.md` · SG(서비스 안내, `0318c39`: `NEXUS_SERVICE_GUIDE` = 공개 `/page/guide`, 기능별 안내는 그 md에 링크) → `REF-public-page.md` "SG" · 8022 개발 서버 22:13 NJ·SG 코드로 다시 켬
+2. **송신 키 변수 이름 `NEXUS_PUSH_KEY`로(12-14 밤 사용자 "네곳을 다 수정해줘")** — 브랜치 `feat/push-key-name`, 커밋 전. 고친 것 = `PushAddEnv.tsx` 기본 이름 · `push.util.ts` 보내기 예·Stop 훅 예(+`link: $NEXUS_PUSH_LINK`) · `PushSend.tsx` 안내 줄 · 단위 시험 · `f13-push`·`f15-jump` + **PK-B1(키 상자 닫으면 Esc 안 먹음) 고침**: 닫기 단추가 사라지며 포커스가 body로 빠져 패널 Popover가 Esc를 못 받음(MUI FocusTrap은 50ms 간격으로만 되돌림) -> 닫기 전에 "+ 송신 키"로 포커스(사용자 "원인 확인 후 고치기"). 시험: typecheck · vitest 562 · `f13-push` 전체 224/224(send 두 번 53/53) = BACKLOG "f13-push send 흔들림" 해결·지움. **마감 커밋·dev 머지를 묻는 중**. 집 서버 `/page/guide`·`push` 공개 확인 끝. 전역 푸시 규칙 = `NEXUS_SERVICE_GUIDE` 안내 읽기로 바꿈(CLAUDE.md·두 프로젝트 메모리)
+3. 12-14 밤 마감: NJ(알림 눌러 카드로, `9f61051`) → `REF-push-jump.md` · SG(서비스 안내, `0318c39`: `NEXUS_SERVICE_GUIDE` = 공개 `/page/guide`, 기능별 안내는 그 md에 링크) → `REF-public-page.md` "SG" · 8022 개발 서버 22:13 NJ·SG 코드로 다시 켬
 - 12-14 한 것: 파트 1(PP·AL·AU·NX·AR, `ef79c84`) · GE(전역 환경 변수)·AF(접으면 따라옴)·AM(관리 탁자 모드)·MB1(메뉴 클릭 샘) → `REF-global-env.md` · H2(터미널 WebGL) 마감 → `INDEX-term-webgl.md`
 - **개발 서버 켜 둠(12-14 17:20, 오늘 09:52 재부팅 뒤)**: 8022 개발 supervisor(이 브랜치 코드, 개발 DB goose **v13**)·개발 worker·8011 test1 vite. 사용자가 https://test1.falinux.com/admin 으로 직접 봄. 다시 켤 땐 `CLAUDE*`·`HERDR_*`·`NEXUS_PUSH_URL`·`PUSH_KEY`를 빼고(아래 "운영 상태" 방법). 코드를 고치면 vite는 바로, supervisor(Go)는 다시 켜야 반영
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): `~/.cache/nexus-claude/ct/smoke/` `ge-smoke.mjs`(GE 서버·셸 순서) · `ge-shot.mjs`(GE 화면 흐름) · `ge-zoom.mjs`(100% 모습) · `ar-shot.mjs`(AR) · `pp-smoke.mjs` · `al-shot.mjs`
 - **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/*`·`apps/core/cmd/worker/log/` 커밋(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
 - 시안: GE https://claude.ai/artifact/JLKeUYLPifV58im1yA3Xft(로컬 `~/.cache/nexus-claude/ct/ge-mockup/`) · PP https://claude.ai/artifact/BUcw5ptQtYtougkuwQj3z1
-- 웹 푸시 보내기(전역 CLAUDE.md 규칙): 본문 JSON을 파일로 만들고 `printf 'header = "Authorization: Bearer %s"\n' "$PUSH_KEY" | curl -K - ...`(키를 인자에 안 냄)
+- 웹 푸시 보내기(전역 CLAUDE.md 규칙, **12-14 밤 바뀜**): env `NEXUS_SERVICE_GUIDE`가 있으면 그 안내(`.md`)를 읽고 따름, 없으면 `NEXUS_PUSH_URL` + `NEXUS_PUSH_KEY`(없으면 `PUSH_KEY`). 키는 늘 `printf 'header = ...' | curl -K -`(인자에 안 냄). 지금 이 세션 = 옛 터미널이라 대체 방법(`PUSH_KEY`)
 - 교훈(12-12, 메모리 `feedback_check_current_ui`): **지금 화면 동작은 `REF-react-rework-*`와 코드로 확인**
 - herdr 칸: 내 세션 `w7:pE` · 옛 시험 칸 `w7:pH`(`pp2`, 입력줄에 사용자가 쓴 안 보낸 초안 "…고쳐줘"가 남아 있음 — 이미 고친 일, 건드리지 않음) · 칸 `w7:pJ`(`am2` AM 시험 끝, 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로). AM 확인 스크립트 = `~/.cache/nexus-claude/ct/smoke/am-shot.mjs`
 

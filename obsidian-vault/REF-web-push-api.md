@@ -91,3 +91,4 @@ curl -s -X POST "$NEXUS_PUSH_URL" -H "Authorization: Bearer $PUSH_KEY" \
   -H 'Content-Type: application/json' -d '{"title":"build done","body":"ok"}'
 ```
 (`PUSH_KEY`는 사용자가 환경 변수 프리셋에 넣은 송신 키. `NEXUS_`로 시작하는 이름은 프리셋에 못 씀)
+- **12-14 밤 사용자: 송신 키 변수 이름 = `NEXUS_PUSH_KEY`로 바꿈**(안내 페이지 `/page/push` 먼저 바뀜, 화면 기본 이름·보내기 예는 코드 수정 대기 → `CURRENT.md`). `NEXUS_`로 시작해도 서버가 넣는 이름이 아니라 프리셋에 쓸 수 있음(NX)

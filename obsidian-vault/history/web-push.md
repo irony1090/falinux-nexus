@@ -23,3 +23,4 @@
 - WP7(실기기, test1): 개발 VAPID 키 `~/.config/nexus/vapid-dev.env`(git 밖, `dev.env`엔 안 넣음) · 8022 다시 띄움(00009, push_key 채움) · 8021 vite(`NEXUS_PUSH_URL` = dev.env `PUBLIC_URL`). PC Edge·모바일 Edge(사용자는 Chrome 안 씀): 받기·curl 보내기·PC+폰 둘 다·종 숫자·알림 누름 → 읽음·화면 꺼진 폰·끄기 전부 통과. 아이폰 = BACKLOG
 - W1(차단 안내): PC Edge는 사이트 알림 "차단", 폰은 **휴대폰 설정의 Edge 앱 알림 꺼짐**이 원인 → `push.util` `deniedHint`(아이폰·안드로이드·PC) + `PushSettings` 차단 줄 hint, vitest 54·f13 settings 41/41
 - 코드 커밋 `ecff556`(feat/web-push) → 간이 이동 단추(`feat/quick-move`)와 같이 dev 머지·빌드(12-09 밤)
+- 12-14 밤(브랜치 `feat/push-key-name`): 송신 키 변수 이름 `PUSH_KEY` -> `NEXUS_PUSH_KEY`(화면 기본 이름·보내기 예·Stop 훅 예에 `NEXUS_PUSH_LINK` 추가) · PK-B1 = 키 상자 "닫기" 뒤 포커스가 body로 빠져 Esc가 패널을 못 닫음(12-10부터 `f13-push` send 흔들림의 원인) -> 닫기 전에 "+ 송신 키"로 포커스. f13-push 224/224

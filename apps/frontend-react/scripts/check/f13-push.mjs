@@ -563,18 +563,18 @@ async function gSend() {
     await p.waitForSelector('[data-push-target]', { timeout: 8000 })
     check('시작: 프리셋 0개', (await presets()).length === 0)
 
-    // 프리셋 0개 -> 새 프리셋 "알림" + PUSH_KEY
+    // 프리셋 0개 -> 새 프리셋 "알림" + NEXUS_PUSH_KEY
     const k1 = await newKey(p, '환경용')
     await p.locator('[data-act=newkey-env]').click()
     await p.waitForSelector('[data-dialog=push-add-env]', { timeout: 4000 })
     await sleep(500)
-    check('프리셋 0개: 변수 이름 기본값 PUSH_KEY', (await p.locator('[data-push-env-name]').inputValue()) === 'PUSH_KEY')
+    check('프리셋 0개: 변수 이름 기본값 NEXUS_PUSH_KEY', (await p.locator('[data-push-env-name]').inputValue()) === 'NEXUS_PUSH_KEY')
     check('프리셋 0개: 고를 것은 `새 프리셋 "알림" 만들기` 하나(고른 상태)', (await cnt(p, '[data-push-env-preset]')) === 1 && (await attr(p, '[data-push-env-preset=new]', 'aria-checked')) === 'true' && (await txt(p, '[data-push-env-preset=new]')).includes('새 프리셋 "알림" 만들기'), await txt(p, '[data-dialog=push-add-env]'))
     await p.locator('[data-dialog=push-add-env] [data-dialog-btn=ok]').click()
-    check('넣기 = 안내 창 "알림 프리셋에 PUSH_KEY 변수를 넣었습니다"', (await dialogText(p)).includes('알림 프리셋에 PUSH_KEY 변수를 넣었습니다'))
+    check('넣기 = 안내 창 "알림 프리셋에 NEXUS_PUSH_KEY 변수를 넣었습니다"', (await dialogText(p)).includes('알림 프리셋에 NEXUS_PUSH_KEY 변수를 넣었습니다'))
     await answer(p, 'ok')
     const ps = await presets()
-    check('env API: 프리셋 1개 "알림" · 변수 PUSH_KEY = 그 송신 키', ps.length === 1 && ps[0].name === '알림' && ps[0].vars.length === 1 && ps[0].vars[0].name === 'PUSH_KEY' && ps[0].vars[0].value === k1, ps.map((x) => [x.name, x.vars.map((v) => v.name)]))
+    check('env API: 프리셋 1개 "알림" · 변수 NEXUS_PUSH_KEY = 그 송신 키', ps.length === 1 && ps[0].name === '알림' && ps[0].vars.length === 1 && ps[0].vars[0].name === 'NEXUS_PUSH_KEY' && ps[0].vars[0].value === k1, ps.map((x) => [x.name, x.vars.map((v) => v.name)]))
     check('넣고 나면 환경 변수 창은 닫힘', (await cnt(p, '[data-dialog=push-add-env]')) === 0)
 
     // 프리셋 있음 -> 기본 프리셋이 골라져 있음
@@ -598,7 +598,7 @@ async function gSend() {
     await waitFor(async () => (await cnt(p, '[data-push-env-preset]')) === 3, 4000)
     const first = ps[0]
     await p.locator(`[data-push-env-preset="${first.id}"]`).click()
-    await p.locator('[data-push-env-name]').fill('PUSH_KEY')
+    await p.locator('[data-push-env-name]').fill('NEXUS_PUSH_KEY')
     check('같은 이름이 이미 있는 프리셋 = 넣기 꺼짐', await p.locator('[data-dialog=push-add-env] [data-dialog-btn=ok]').isDisabled())
     await p.locator('[data-push-env-name]').fill('MY_PUSH')
     await p.locator('[data-dialog=push-add-env] [data-dialog-btn=ok]').click()
@@ -606,12 +606,12 @@ async function gSend() {
     await answer(p, 'ok')
     const ps2 = await presets()
     const added = ps2.find((x) => x.id === first.id)
-    check('고른 프리셋("알림")에 MY_PUSH = 새 송신 키가 들어가고 기존 PUSH_KEY는 그대로', added?.vars.length === 2 && added.vars.find((v) => v.name === 'MY_PUSH')?.value === k2 && added.vars.find((v) => v.name === 'PUSH_KEY')?.value === k1, added?.vars.map((v) => v.name))
+    check('고른 프리셋("알림")에 MY_PUSH = 새 송신 키가 들어가고 기존 NEXUS_PUSH_KEY는 그대로', added?.vars.length === 2 && added.vars.find((v) => v.name === 'MY_PUSH')?.value === k2 && added.vars.find((v) => v.name === 'NEXUS_PUSH_KEY')?.value === k1, added?.vars.map((v) => v.name))
     check('안 고른 프리셋("기본용")은 변수 0', (ps2.find((x) => x.id === other.id)?.vars.length ?? -1) === 0)
 
     // 예·훅
     const ex = (await txt(p, '[data-push-example]')).replace(/\s+/g, ' ')
-    check('보내기 예: curl · NEXUS_PUSH_URL · Bearer $PUSH_KEY', ex.includes('curl') && ex.includes('$NEXUS_PUSH_URL') && ex.includes('Authorization: Bearer $PUSH_KEY'), ex)
+    check('보내기 예: curl · NEXUS_PUSH_URL · Bearer $NEXUS_PUSH_KEY', ex.includes('curl') && ex.includes('$NEXUS_PUSH_URL') && ex.includes('Authorization: Bearer $NEXUS_PUSH_KEY'), ex)
     await p.locator('[data-act=example-copy]').click()
     check('`예 복사` = 클립보드가 화면의 예와 같음 · `복사됨`', (await waitFor(async () => (await txt(p, '[data-act=example-copy]')) === '복사됨', 3000)) && (await clipboard(p)).trim() === (await p.locator('[data-push-example]').innerText()).trim())
     await p.locator('[data-act=example-hook]').evaluate((e) => e.click())
@@ -621,7 +621,7 @@ async function gSend() {
     try {
       parsed = JSON.parse(hook)
     } catch {}
-    check('훅 창: 제목 "Claude Stop 훅 예" · 내용이 올바른 JSON(hooks.Stop)이고 $NEXUS_PUSH_URL·$PUSH_KEY 사용', (await txt(p, '[data-dialog=push-hook]')).includes('Claude Stop 훅 예') && !!parsed?.hooks?.Stop && hook.includes('$NEXUS_PUSH_URL') && hook.includes('$PUSH_KEY'), hook.slice(0, 80))
+    check('훅 창: 제목 "Claude Stop 훅 예" · 내용이 올바른 JSON(hooks.Stop)이고 $NEXUS_PUSH_URL·$NEXUS_PUSH_KEY·$NEXUS_PUSH_LINK 사용', (await txt(p, '[data-dialog=push-hook]')).includes('Claude Stop 훅 예') && !!parsed?.hooks?.Stop && hook.includes('$NEXUS_PUSH_URL') && hook.includes('$NEXUS_PUSH_KEY') && hook.includes('$NEXUS_PUSH_LINK'), hook.slice(0, 80))
     await p.locator('[data-dialog=push-hook] [data-dialog-btn=copy]').click()
     check('훅 창 `복사` = 클립보드가 화면의 JSON과 같음', await waitFor(async () => (await clipboard(p)).trim() === hook.trim(), 3000))
     await p.locator('[data-dialog=push-hook] [data-dialog-btn=close]').click()
