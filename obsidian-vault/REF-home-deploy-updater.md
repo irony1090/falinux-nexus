@@ -12,6 +12,13 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-14 밤(23시) 송신 키 이름·키 상자 Esc 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261214-pushkey/`(파일 175개): `build/261214-pushkey-win`의 `supervisor.exe`(`SUPERVISOR-PUSHKEY-261214`) · `worker.exe`(`WORKER-PUSHKEY-261214`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-AwSGjhFD.js` = test3용과 같음) + `261214-guide`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261214-pushkey`(`b7dbe4c`): 송신 키 변수 이름 `NEXUS_PUSH_KEY`(화면 기본 이름·보내기 예·Stop 훅 예 + `NEXUS_PUSH_LINK`) · PK-B1(키 상자 닫으면 Esc 안 먹음) → `history/web-push.md` "12-14 밤". **프론트만 바뀜(서버 Go 변경 없음), 마이그레이션·env 없음, 로그아웃 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-AwSGjhFD.js`, 직전 `index-Cd142dGI.js` = `text/html`
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261214-pushkey/supervisor supervisor && ln -sfn ../261214-pushkey/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker`
+- `build/` 정리: `261212-killclose` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261214-pushkey`·`261214-guide`·`261212-stretch`(보관 터미널 5개가 `261212-stretch/worker`로 돎 = 지우지 말 것)
+
 ## 12-14 밤 공개 페이지·전역 환경 변수·알림 눌러 카드로·서비스 안내 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261214-guide/`(파일 175개, 52M): `build/261214-guide-win`의 `supervisor.exe`(`SUPERVISOR-GUIDE-261214`) · `worker.exe`(`WORKER-GUIDE-261214`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Cd142dGI.js` = test3용 `build/261214-guide`와 같음) + `261212-stretch`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로. `updstore.Check` 오류 0
 - 내용 = master 태그 `supervisor-261214-guide`(`c10de34`): PP(공개 페이지 `/page/{주소}`)·AL(관리 탁자 목록 셋)·AU(주소 기억)·NX(`NEXUS_` 허용)·AR(자리 되돌리기) → `REF-public-page.md` · GE(전역 환경 변수)·AF·AM·MB1 → `REF-global-env.md` · NJ(알림 눌러 카드로) → `REF-push-jump.md` · SG(서비스 안내 `/page/guide`) → `REF-public-page.md`. **서버 Go 변경 많음 + 마이그레이션 2개(00012 `site_pages`, 00013 `global_env`, goose v11 -> v13)** — supervisor가 시작할 때 적용, `01-dbdump`가 먼저 덤프. 되돌리기는 파일만(DB는 v13으로 남음, 새 표만 더해서 옛 바이너리도 뜰 것으로 봄 — 못 봄). env 새 줄 없음(`NEXUS_PUSH_URL` 자동은 지금 `PUBLIC_URL`). 로그아웃 없음
