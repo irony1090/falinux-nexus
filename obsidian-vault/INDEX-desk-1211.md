@@ -14,7 +14,7 @@ CT(카드 터치 손질) = NL1(이름표로 끌기)·TR1(두 손가락 크기 �
 | CT(카드 터치 손질) NL1·TR1 | `REF-card-touch.md` | `history/card-touch.md` |
 | CT 이름표 손질 NL3·TR2·NL4 + ZM1·GT1 | `REF-card-touch-nametag.md` | `history/card-touch-nametag.md` |
 | CT TD1(터치 머리 띠 끌기) | `REF-card-touch-td1.md` | `history/card-touch-td1.md` |
-| 배포 기록 | `REF-home-deploy-updater-1209.md` "12-10 저녁" · `REF-home-deploy-updater.md` "12-11 이름표" | — |
+| 배포 기록 | `REF-home-deploy-updater-1209.md` "12-10 저녁" · `REF-home-deploy-updater-1211.md` "12-11 이름표" | — |
 
 ## 이 파트에만 해당하는 결정
 - 없음 — 코드를 다시 건드릴 때 지킬 것(아래 "CURRENT 어기면 안 되는 것" 원문)은 다른 파트에서도 해당해 MEMORY에 한 줄 포인터("불변(FL·CT)")로 남김

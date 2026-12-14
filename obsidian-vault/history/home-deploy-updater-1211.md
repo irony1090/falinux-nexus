@@ -1,0 +1,6 @@
+# history — 집 서버 배포: updater 묶음 12-11~12-12 낮 (12-14 `history/home-deploy-updater.md`에서 분리)
+
+> → `REF-home-deploy-updater-1211.md` · 최근 `history/home-deploy-updater.md`
+
+## 2026-12-11 이름표·배율 125%·손님 터미널 묶음
+- 14:2x: `feat/name-tag` 커밋 `c15fd52` -> dev 머지 `2734a43` -> 태그 줄 `SUPERVISOR-NAMETAG-261211`·`WORKER-NAMETAG-261211` -> `scripts/build.sh 261211-nametag`(+ `-win --os windows`) -> 묶음 `build/home-update/261211-nametag/` -> test3 교체(14:25) -> `261209-move` 세 벌 지움 -> master 머지 + 태그 `supervisor-261211-nametag` + push. 집 서버 업로드·배포 = 사용자
