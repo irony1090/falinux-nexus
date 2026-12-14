@@ -31,3 +31,17 @@
 
 ## 12-14 `/vault` 때 CURRENT에서 내린 줄
 | LT(터미널 지연 원인 파악) | 원인 확정(12-11 16:3x): **xterm DOM 그리기가 탭 메인 스레드를 채움**(사용자 성능 기록 2개: 안 움직여도 76~110%, keydown 처리 기다림 최대 264ms) + 끌기 땐 축소 지도가 프레임마다 카드 표시 전부를 다시 씀. 전송·서버·herdr·Claude·GPU 아님. 브라우저 PC = herdr·e2e PC = 이 PC | **끝(원인 파악)** → 고치기 = H2 줄 | `REF-term-latency.md` ↔ `history/term-latency.md` · `REF-term-latency-trace.md` ↔ `history/term-latency-trace.md` |
+- (12-14 저녁 CURRENT에서 내림) 옛 하던 일 줄: | PP(공개 페이지)·AL·AU·NX → AR → GE(전역 환경 변수) → NJ(알림 눌러 카드로) | 파트 1 = PP·AL·AU·NX(+AR), 그 뒤 GE, 그 뒤 파트 2 NJ | **12-14 구현 끝(커밋 전), 시험 칸 `pp2` 결과 대기** → 위 "먼저 할 것" | `REF-public-page.md` ↔ `history/public-page.md` · `REF-push-jump.md` ↔ `history/push-jump.md` |
+
+
+## 12-14 밤 H2 마감 때 CURRENT에서 내린 줄
+| H2(터미널 WebGL 그리기) | 터미널을 WebGL로 + 칸 수는 DOM 칸 폭 + 설정 "터미널 그리기"(측정: 바쁠 때 탭 CPU 61~63% -> 24%) | **끝: test3·집 서버 배포(12-11 밤)**. 사용자가 며칠 써 봄(Q11) · H1은 그 뒤 | `REF-term-webgl.md` ↔ `history/term-webgl.md` · `REF-term-webgl-build.md` |
+| Q11(H2 마감) | (12-14 답: "조금만 더, 체감은 정말 좋아짐" — 열어 둠, 며칠 뒤 다시) "회사에서 스크롤·에코 시험은 어땠나요? H2를 마감할까요?" | 느리면 H1 계획, 괜찮으면 H2 마감·INDEX 접기(MEMORY 10k 넘음 해소) | 결과 듣고 정함 | `REF-term-webgl.md` · `BACKLOG.md` H1 |
+
+
+## 12-14 밤 GE 마감 때 CURRENT에서 내린 줄
+## 세션 시작 시 먼저 할 것 (12-14 저녁 `/vault` — 브랜치 **`feat/global-env`**(dev에서 나옴), **코드 커밋 전**. 파트 1은 `ef79c84`로 dev 머지 끝, push 안 함. 배포 상태는 12-12와 같음: test3·집 서버 = `261212-stretch`. 모델 = Opus)
+1. (12-14 19:00) f7 2차(칸 `am2`) **모두 통과** — mode 164·frame 128·pages 165·phone 38·f14-quick 166·f11-spots 254+171. AM-B1·AM-B2·MB1·작은 것 고침 → `REF-global-env.md`. **GE 파트 마감 커밋을 묻는 중**
+2. 그 뒤: GE 파트 마감(커밋 묻기, `feat/global-env` -> dev `--no-ff`) → NJ(알림 눌러 카드로) → `REF-push-jump.md`
+- 12-14 밤: Q14 = **빠른안**. AF(접으면 따라옴)·AM(관리 탁자 모드) 구현 끝(커밋 전) → `REF-global-env.md` "AF·AM" 구현 줄. 확인 = typecheck·vitest(admin)·`am-shot.mjs` 1280·390 통과
+- 12-14 저녁까지 한 것(커밋 전): GE 서버(`00013_global_env`·`globalEnv.go`·`shellEnv`)·화면(칸 `ge1`: `src/feature/globalEnv/*`)·[변수](GE-d)·새 카드 자리(`placeFree`) → `REF-global-env.md` "진행". 확인 = `ge-smoke.mjs` 32·`pp-smoke.mjs` 30·`ge-shot.mjs` 13 통과, vitest 557·typecheck·go test 통과
