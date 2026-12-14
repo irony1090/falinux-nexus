@@ -129,12 +129,12 @@ export const supervisorLog = () => readFileSync(T.env.supervisorLog, 'utf8')
 
 // ===== 주소(?t= = 키@x_y_w_h[@부모키], 쉼표) =====
 export const encodeT = (cards) =>
-  cards.map(([k, x, y, w, h, p]) => `${encodeURIComponent(k)}@${x}_${y}_${w}_${h}${p ? `@${encodeURIComponent(p)}` : ''}`).join(',')
+  cards.map(([k, x, y, w, h, p, f]) => `${encodeURIComponent(k)}@${x}_${y}_${w}_${h}${p || f ? `@${p ? encodeURIComponent(p) : ''}` : ''}${f ? '@f' : ''}`).join(',')
 export const parseT = (s) =>
   (s ?? '').split(',').filter(Boolean).map((part) => {
-    const [k, rect = '', p] = part.split('@')
+    const [k, rect = '', p, f] = part.split('@')
     const [x, y, w, h] = rect.split('_').map(Number)
-    return { key: decodeURIComponent(k), x, y, w, h, parent: p ? decodeURIComponent(p) : null }
+    return { key: decodeURIComponent(k), x, y, w, h, parent: p ? decodeURIComponent(p) : null, ...(f === 'f' && { folded: true }) }
   })
 export const rawT = (page) => new URL(page.url()).searchParams.get('t')
 export const layout = (page) => parseT(rawT(page))
@@ -147,6 +147,14 @@ export const pathOf = (page) => new URL(page.url()).pathname
 // 관리 탁자 카드 줄 [키, x, y, w, h, 부모]
 export const LIST = ['list', 0, 0, 416, 640]
 export const UPD_LIST = LIST
+// /admin 목록 카드 셋(AL)의 처음 자리: 회원 펼침, 장비·페이지는 그 아래 접혀 쌓임(접힌 높이 64 + 사이 16)
+export const LDEV = ['ldev', 0, 672, 416, 640, null, true]
+export const LPAGE = ['lpage', 0, 768, 416, 640, null, true]
+export const ADMIN_LISTS = [LIST, LDEV, LPAGE]
+export const ADMIN_T = 'list@0_0_416_640,ldev@0_672_416_640@@f,lpage@0_768_416_640@@f'
+export const LIST_KEYS = ['list', 'ldev', 'lpage']
+// 주소 순서(쌓임)를 무시하고 카드 줄을 비교
+export const sameCards = (t, want) => (t ?? '').split(',').sort().join(',') === want.split(',').sort().join(',')
 
 // ===== 화면 =====
 export const item = (key) => `[data-board-item="${String(key).replace(/["\\]/g, '\\$&')}"]`
@@ -159,20 +167,38 @@ export async function settle(page, ms = 350) {
   await settleCam(page)
 }
 // 관리 탁자를 열고 카드가 붙을 때까지. cam "0,0,1"이면 카드 좌표 = 화면 좌표. t = 카드 줄 배열 또는 글자
+// t를 안 주면 빈 `?t=`로 처음 배치를 연다(AU: ?t=가 아예 없으면 브라우저가 기억한 배치로 바뀜). t = null이면 ?t= 없이(기억 복원 시험)
 export async function go(page, path, { t, cam = '0,0,1', wait = ['list'] } = {}) {
   await Promise.all(shots) // 실패 스크린샷이 화면 이동과 겹치지 않게
   focus = page
   const q = new URLSearchParams()
-  if (t) q.set('t', typeof t === 'string' ? t : encodeT(t))
+  if (t !== null) q.set('t', Array.isArray(t) ? encodeT(t) : (t ?? ''))
   if (cam) q.set('cam', cam)
-  await page.goto(`${WEB_URL}${path}${q.size ? `?${q}` : ''}`)
-  await page.waitForSelector('[data-board-host]', { timeout: 20000 })
+  // 화면이 안 뜨는 드문 실패를 진단: 끝나지 않은 요청과 화면 상태를 남김
+  const pending = new Set()
+  const add = (r) => pending.add(r), done = (r) => pending.delete(r)
+  page.on('request', add).on('requestfinished', done).on('requestfailed', done)
+  try {
+    await page.goto(`${WEB_URL}${path}${q.size ? `?${q}` : ''}`)
+    await page.waitForSelector('[data-board-host]', { timeout: 20000 })
+  } catch (e) {
+    const state = await page.evaluate(() => ({ ready: document.readyState, root: document.getElementById('root')?.innerHTML.length, loaded: performance.getEntriesByType('resource').length })).catch((x) => String(x))
+    info(`화면이 안 뜸 ${path}: ${JSON.stringify(state)} · 안 끝난 요청 ${pending.size}: ${[...pending].slice(0, 8).map((r) => r.url().replace(WEB_URL, '').slice(0, 80)).join(' ')}`)
+    throw e
+  } finally {
+    page.off('request', add).off('requestfinished', done).off('requestfailed', done)
+  }
   for (const k of wait) await page.waitForSelector(item(k), { state: 'attached', timeout: 15000 })
   await settle(page)
 }
 export async function fit(page) {
   await page.locator('button[title="모든 카드가 보이게"]').click()
   await settle(page, 400)
+}
+// 배율 칸([data-zoom-seg])의 왼쪽 반 = 한 단계 축소
+export async function zoomOut(page) {
+  const b = await page.locator('[data-zoom-seg]').boundingBox()
+  await page.mouse.click(b.x + b.width * 0.15, b.y + b.height / 2)
 }
 export const rectOf = (page, key) =>
   page.evaluate((sel) => {
@@ -233,6 +259,48 @@ export const hits = (loc) =>
     const h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
     return !!h && (el === h || el.contains(h))
   })
+
+// ===== 빈 바탕 메뉴(AR(관리 탁자 자리 되돌리기)) =====
+// 카드·알약·지도가 없는 빈 바탕 점
+const blankPoint = (page) =>
+  page.evaluate(() => {
+    const free = (x, y) => {
+      const h = document.elementFromPoint(x, y)
+      return !!h?.closest('[data-board-host]') && !h.closest('[data-board-item], [data-board-ui]')
+    }
+    for (let y = 24; y < innerHeight - 80; y += 24)
+      for (let x = innerWidth - 24; x > 24; x -= 24) if ([[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].every(([dx, dy]) => free(x + dx, y + dy))) return { x, y }
+    return null
+  })
+export async function boardMenu(page, label = '자리 되돌리기') {
+  const at = await blankPoint(page)
+  if (!at) throw new Error('빈 바탕이 없음')
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  const row = page.locator('[data-row]').filter({ hasText: label })
+  await row.waitFor({ state: 'visible', timeout: 5000 })
+  await sleep(300)
+  return { row, dis: await row.evaluate((el) => el.classList.contains('dis')) }
+}
+// 메뉴 줄 누름(흐린 줄이면 아무 일 없어야 함) — 끝나면 메뉴를 닫음
+export async function pickRow(page, row) {
+  const b = await row.boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
+  await sleep(120)
+  await page.mouse.down()
+  await page.mouse.up()
+  await closeBoardMenu(page, row)
+  await settle(page, 900)
+}
+export async function closeBoardMenu(page, row) {
+  if (await row.count()) await page.keyboard.press('Escape')
+  await row.waitFor({ state: 'detached', timeout: 5000 })
+}
+// 모든 카드가 창 안
+export const allVisible = async (page) => {
+  const v = page.viewportSize()
+  const rects = await Promise.all(keysOn(page).map((k) => rectOf(page, k)))
+  return rects.every((r) => !!r && r.x >= -1 && r.y >= -1 && r.x + r.w <= v.width + 1 && r.y + r.h <= v.height + 1)
+}
 
 // ===== 창(확인·알림) =====
 export const APPDLG = '[data-app-dialog]'

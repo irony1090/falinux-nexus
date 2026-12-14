@@ -136,13 +136,13 @@ func checkPresetName(c echo.Context, userID, selfID int64, raw string) string {
 	return name
 }
 
-// checkVarName: 형식 + 막는 이름(NEXUS_*·TERM — supervisor·worker가 shell에 주는 값) + 프리셋 안 겹침(대소문자 무시)
+// checkVarName: 형식 + 막는 이름(TERM — worker가 강제) + 프리셋 안 겹침(대소문자 무시). NEXUS_*는 허용(NX-1: 서버 값과 겹치면 서버 값)
 func checkVarName(c echo.Context, presetID, selfID int64, name string) {
 	if !envVarNameRe.MatchString(name) {
 		panic(web.Err(400, "이름은 영문·숫자·_ 만 쓰고 숫자로 시작할 수 없습니다(128자까지)"))
 	}
-	if up := strings.ToUpper(name); strings.HasPrefix(up, "NEXUS_") || up == "TERM" {
-		panic(web.Err(400, "NEXUS_로 시작하는 이름과 TERM은 쓸 수 없습니다"))
+	if strings.ToUpper(name) == "TERM" {
+		panic(web.Err(400, "TERM은 쓸 수 없습니다"))
 	}
 	taken, err := TxQueries(c).EnvVarNameTaken(c.Request().Context(), supervisordb.EnvVarNameTakenParams{PresetID: presetID, ID: selfID, Name: name})
 	if err != nil {

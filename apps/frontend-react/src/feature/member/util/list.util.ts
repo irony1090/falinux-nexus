@@ -13,10 +13,11 @@ export const SIZES = [10, 20, 50]
 
 export type ListState = { tab: MemberTab; q: string; filter: string; page: number; size: number }
 
-export function sanitizeList(page: MemberPage, raw: unknown): ListState {
+// fixed = 탭이 정해진 목록 카드(AL(관리자 탁자 목록 셋): /admin 회원·장비 카드)
+export function sanitizeList(page: MemberPage, raw: unknown, fixed?: MemberTab): ListState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ListState>
   const tabs = PAGE_TABS[page]
-  const tab = r.tab && tabs[r.tab] ? r.tab : (Object.keys(tabs)[0] as MemberTab)
+  const tab = fixed && tabs[fixed] ? fixed : r.tab && tabs[r.tab] ? r.tab : (Object.keys(tabs)[0] as MemberTab)
   return {
     tab,
     q: typeof r.q === 'string' ? r.q : '',

@@ -69,9 +69,9 @@ describe('checkVarName', () => {
     expect(checkVarName('A'.repeat(128))).toBe('')
     expect(checkVarName('A'.repeat(129))).not.toBe('')
   })
-  it('NEXUS_*·TERM 금지(대소문자 무시)', () => {
-    for (const n of ['NEXUS_X', 'nexus_token', 'Nexus_', 'TERM', 'term']) expect(checkVarName(n)).toBe(RESERVED_TEXT)
-    for (const n of ['NEXUS', 'TERMINAL', 'MY_TERM', 'XNEXUS_A']) expect(checkVarName(n)).toBe('')
+  it('TERM만 금지(대소문자 무시), NEXUS_*는 허용', () => {
+    for (const n of ['TERM', 'term', 'Term']) expect(checkVarName(n)).toBe(RESERVED_TEXT)
+    for (const n of ['NEXUS_X', 'nexus_token', 'NEXUS_PUSH_URL', 'TERMINAL', 'MY_TERM']) expect(checkVarName(n)).toBe('')
   })
   it('같은 프리셋 안 겹침(대소문자 무시)', () => {
     expect(checkNewVarName(claude, 'notify_token')).not.toBe('')

@@ -177,6 +177,17 @@ type PushZoneMute struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type SitePage struct {
+	ID        int64
+	Slug      string
+	Title     string
+	Body      string
+	Public    bool
+	UpdatedBy pgtype.Int8
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type UpdateBundle struct {
 	ID        int64
 	Kind      string

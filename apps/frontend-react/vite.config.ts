@@ -25,7 +25,10 @@ export default defineConfig(({ mode }) => {
       port: Number(env.PORT) || 8021,
       strictPort: true,
       hmr: env.HMR_CLIENT_PORT ? { clientPort: Number(env.HMR_CLIENT_PORT) } : undefined,
-      proxy: { '/api': { target: env.SUPERVISOR_URL || 'http://127.0.0.1:8022', ws: true } },
+      proxy: {
+        '/api': { target: env.SUPERVISOR_URL || 'http://127.0.0.1:8022', ws: true },
+        '^/page/': { target: env.SUPERVISOR_URL || 'http://127.0.0.1:8022' }, // PP(공개 페이지) — 화면 라우터가 아니라 supervisor가 그림
+      },
     },
   }
 })

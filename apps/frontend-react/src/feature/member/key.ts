@@ -2,6 +2,7 @@
 export type MemberKind = 'user' | 'device' | 'new'
 
 export const NEW_KEY = 'new'
+export const DEV_LIST_KEY = 'ldev' // /admin 장비 목록 카드(AL(관리자 탁자 목록 셋)). 회원 목록 = LIST_KEY
 export const userKey = (id: number) => `m${id}`
 export const deviceKey = (mainKey: string) => `d${mainKey}`
 export const userIdOf = (key: string) => Number(key.slice(1))
