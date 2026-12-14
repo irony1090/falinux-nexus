@@ -15,7 +15,7 @@
 ## 12-14 밤(23시) 송신 키 이름·키 상자 Esc 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261214-pushkey/`(파일 175개): `build/261214-pushkey-win`의 `supervisor.exe`(`SUPERVISOR-PUSHKEY-261214`) · `worker.exe`(`WORKER-PUSHKEY-261214`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-AwSGjhFD.js` = test3용과 같음) + `261214-guide`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
 - 내용 = master 태그 `supervisor-261214-pushkey`(`b7dbe4c`): 송신 키 변수 이름 `NEXUS_PUSH_KEY`(화면 기본 이름·보내기 예·Stop 훅 예 + `NEXUS_PUSH_LINK`) · PK-B1(키 상자 닫으면 Esc 안 먹음) → `history/web-push.md` "12-14 밤". **프론트만 바뀜(서버 Go 변경 없음), 마이그레이션·env 없음, 로그아웃 없음**
-- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-AwSGjhFD.js`, 직전 `index-Cd142dGI.js` = `text/html`
+- **결과(12-14 23시대)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-AwSGjhFD.js`(js 안에 `NEXUS_PUSH_KEY`) · 직전 `index-Cd142dGI.js` = `text/html` · API 401 · `/page/guide` 200 — Claude가 curl로 확인. dev·master·태그 push 끝
 - test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261214-pushkey/supervisor supervisor && ln -sfn ../261214-pushkey/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker`
 - `build/` 정리: `261212-killclose` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261214-pushkey`·`261214-guide`·`261212-stretch`(보관 터미널 5개가 `261212-stretch/worker`로 돎 = 지우지 말 것)
 
