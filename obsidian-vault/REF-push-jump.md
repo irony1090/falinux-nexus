@@ -1,4 +1,4 @@
-# REF — NJ(알림 눌러 카드로) (2026-12-14~, 조율 끝·계획 대기)
+# REF — NJ(알림 눌러 카드로) (2026-12-14 마감, `feat/push-jump` → dev 머지)
 
 > → 이력 `history/push-jump.md` · → `CURRENT.md` · 앞 단계 = `REF-public-page.md`(사용법 페이지·NX) · 보내기 API = `REF-web-push-api.md`
 
@@ -23,3 +23,13 @@
 | NJ 서버: uid를 env 조립 전에 만들고 `NEXUS_PUSH_LINK`, 보낼 때 받는 사람마다 권한 확인해 링크 빼기 | 상 | Opus (직접) | 직접: 실행 순서·권한 |
 | NJ 화면: `Table.tsx`가 `?proc=` 읽어 그 카드로 카메라(같은 탁자여도) | 상 | Opus (직접) | 직접: 처음 카메라 순서 |
 | 시험: API 시험 + headless(알림 누름 → 카메라) | 중 | Sonnet xhigh (herdr 칸) | 에이전트 |
+
+## 구현 (12-14 밤, 빠른안 · 사용자 주의 "주소로 인해 뜻하지 않게 다시 그곳으로 돌아가는 일")
+- 서버 `pushJump.go`: `withPushLink` = 셸 env **맨 앞**에 `NEXUS_PUSH_LINK=/b/<hash>?proc=<uid>`(앞의 것이 이김 → 프리셋 같은 이름보다 셈). `Exec`·`ExecFile`이 uid가 생긴 뒤 launch 전에 붙임(인자 `linkBoard` = `spot.board.Hash`, 편집·편집기 = ""). 실제로는 uid가 worker로 보내기 전에 이미 있어 "순서 바꿈"이 필요 없었음
+- 보낼 때 `pushJumpLinks`: 링크가 `/b/<12자 hex>?proc=<uid>`(다른 쿼리·조각 없음)일 때만 — 카드 없음 = 모두 "", 카드가 있는 탁자로 hash 고침, 받는 사람마다 `loadBoardAccess`+`cardLevel` ≥ 보기일 때만 링크. 그 밖의 링크는 그대로
+- 화면 `Table.tsx` `Desk`: `?proc=`를 읽자마자 `setParams(replace)`로 주소에서 지움(**재발 방지: 남기면 새로고침·뒤로 가기마다 다시 튐**) → 카드가 있으면 보드 카메라가 생긴 뒤 `fitCardOn`(HD1 맞춤), 없으면 조용히. 같은 알림을 다시 누르면 새 요청 객체라 다시 감. 카드를 고르거나 포커스를 주지 않음
+- 확인: go test(`pushJump_test.go`)·typecheck·vitest 561·`~/.cache/nexus-claude/ct/smoke/nj-shot.mjs` 18 통과. 시험 함정: 휠 = 배율(판 이동 아님), 왼쪽 끌기 = 판 안 옮김 → "카드로 갔다"는 주소 cam이 HD1 값과 같은지로 판정
+- f15 시험: 칸 `nj1`(`w7:pJ`, 지시문 `~/.cache/nexus-claude/ct/nj-test-instructions.md`) — `scripts/check/f15-jump.mjs`
+- f15 1차(칸 `nj1`): api 30·화면 179/2 — **NJ-B1(입력 중인 터미널이 카메라를 도로 가져감)**: 알림 누름은 서비스 워커가 `win.focus()` 뒤 `postMessage` → 창 포커스로 옛 터미널에 focusin → 보드 250ms 포커스 당기기가 도착 뒤에 터짐. 고침(사용자 "고쳐줘", Opus 직접): 보드 handle `dropFocusReveal()` + 도착 때 대상 아닌 카드 안 포커스 blur. 버린 안 = `restoreCam`마다 타이머 취소(보드 공용·키보드 맞춤과 엮여 범위 넓음). `f13-push` 한 줄(금지 이름 예 `NEXUS_PUSH` -> `TERM`, NX 뒤 낡은 기대)
+- f15 2차: 칸 `nj2`(지시문 `nj-refocus-instructions.md`, Sonnet high) — 포커스 단계 + screen 전체
+

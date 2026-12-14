@@ -200,6 +200,14 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 	for _, a := range allowed {
 		byKey[a.PushKey] = a.ID
 	}
+	users := make([]int64, 0, len(allowed))
+	for _, a := range allowed {
+		users = append(users, a.ID)
+	}
+	links, err := pushJumpLinks(ctx, q, body.Link, users) // NJ-4: 그 카드를 볼 수 없는 사람은 링크 없이
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
 	out := pushSendResponse{Sent: []string{}, Rejected: []string{}}
 	deliveries := make([]pushDelivery, 0, len(allowed))
 	for _, k := range keys {
@@ -209,13 +217,13 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 			continue
 		}
 		id, err := q.CreatePushInbox(ctx, supervisordb.CreatePushInboxParams{
-			UserID: userID, SenderID: pgtype.Int8{Int64: sender.UserID, Valid: true}, SenderName: sender.Nickname, Title: title, Body: text, Link: body.Link,
+			UserID: userID, SenderID: pgtype.Int8{Int64: sender.UserID, Valid: true}, SenderName: sender.Nickname, Title: title, Body: text, Link: links[userID],
 		})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		out.Sent = append(out.Sent, k)
-		deliveries = append(deliveries, pushDelivery{userID: userID, payload: pushPayload(id, title, text, body.Link, sender.Nickname)})
+		deliveries = append(deliveries, pushDelivery{userID: userID, payload: pushPayload(id, title, text, links[userID], sender.Nickname)})
 	}
 	if err := q.TouchPushSendKey(ctx, sender.KeyID); err != nil {
 		panic(web.Err(500, "%v", err))

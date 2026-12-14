@@ -2,7 +2,7 @@ import { Box, Button, CircularProgress, Snackbar, Typography, useTheme } from '@
 import { alpha } from '@mui/material/styles'
 import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiSelectionMultiple, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type SizeTagSpec, type BoardEdge, type BoardExpand, type BoardHandle, type BoardItem, type Cam, type DragInfo, type ItemPatch, type KeyboardView, type MenuItem, type Pt, type TapInfo } from '../board'
 import { useStore, useStoreSel } from '../common/util/useStore'
 import { heldSize, type Card, type CardKind } from '../feature/desk/api/desk.api'
@@ -199,6 +199,37 @@ function Desk() {
     return shown.filter((c) => c.parentId !== null && ids.has(c.parentId)).map((c) => ({ id: `${c.parentId}-${c.id}`, from: String(c.parentId), to: String(c.id) }))
   }, [shown])
   const topZ = useMemo(() => Math.max(0, ...shown.map((c) => c.z)), [shown])
+
+  // NJ(알림 눌러 카드로, vault REF-push-jump.md): ?proc=<uid> = 그 터미널 카드로 카메라만(NJ-3, HD1 맞춤).
+  // 재발 방지(사용자 주의): proc는 읽자마자 주소에서 지움(replace) — 남기면 새로고침·뒤로 가기마다 그 카드로 다시 튐
+  const [params, setParams] = useSearchParams()
+  const proc = params.get('proc')
+  const [jump, setJump] = useState<{ uid: string } | null>(null)
+  useEffect(() => {
+    if (!proc) return
+    setJump({ uid: proc }) // 새 객체 = 같은 알림을 다시 눌러도 다시 감
+    const p = new URLSearchParams(window.location.search)
+    p.delete('proc')
+    setParams(p, { replace: true, preventScrollReset: true, state: window.history.state?.usr })
+  }, [proc, setParams])
+  useEffect(() => {
+    if (!jump) return
+    const c = shown.find((x) => x.processUid === jump.uid)
+    if (!c) return void setJump(null) // 닫힌 카드 = 탁자만(조용히)
+    let raf = 0, n = 0
+    const go = () => { // 보드가 화면 크기를 재고 처음 카메라를 맞춘 뒤에
+      if (board.current?.cam()) {
+        // 재발 방지(NJ-B1): 알림 누름은 창 포커스가 먼저 와 입력 중이던 다른 터미널이 250ms 뒤 카메라를 도로 당김 -> 그 포커스를 풀고 당기기 취소
+        const a = document.activeElement
+        if (a instanceof HTMLElement && a.closest('[data-board-item]')?.getAttribute('data-board-item') !== String(c.id) && a.closest('[data-board-item]')) a.blur()
+        board.current.dropFocusReveal()
+        fitCardOn(board.current, items.find((x) => x.id === String(c.id)) ?? c)
+        setJump(null)
+      } else if (n++ < 60) raf = requestAnimationFrame(go)
+    }
+    raf = requestAnimationFrame(go)
+    return () => cancelAnimationFrame(raf)
+  }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps -- 요청마다 한 번(그때의 카드 자리)
 
   useEffect(() => {
     if (sel && !desk.cards.has(Number(sel))) setSel(undefined)
