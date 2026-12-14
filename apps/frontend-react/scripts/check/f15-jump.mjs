@@ -13,7 +13,7 @@ import { PANEL, clearInboxOf, inboxOf, itemOf, openPanel, sendFrom } from './f13
 import { fitCenter } from './lib.mjs'
 
 // 순서 의존: startEnv 전에 지움 — 시험을 돌리는 셸에 이 값이 있으면 worker가 물려받아(장비 환경이 앞섬) 셸 값 판정이 틀어짐
-for (const k of ['NEXUS_PUSH_LINK', 'NEXUS_PUSH_URL', 'NEXUS_PUSH_GUIDE', 'PUSH_KEY']) delete process.env[k]
+for (const k of ['NEXUS_PUSH_LINK', 'NEXUS_PUSH_URL', 'NEXUS_SERVICE_GUIDE', 'PUSH_KEY']) delete process.env[k]
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out/f15')
 mkdirSync(OUT, { recursive: true })

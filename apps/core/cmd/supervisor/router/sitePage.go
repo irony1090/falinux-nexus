@@ -27,7 +27,7 @@ import (
 const (
 	sitePageBodyMax  = 262144 // 바이트, DB CHECK와 같음
 	sitePageTitleMax = 120
-	pushGuideSlug    = "push" // PP-4(사용법 주소): 공개면 셸에 NEXUS_PUSH_GUIDE
+	serviceGuideSlug = "guide" // SG(서비스 안내): 공개면 셸에 NEXUS_SERVICE_GUIDE, 기능별 안내는 이 페이지에서 링크
 )
 
 var sitePageSlugRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`) // DB CHECK와 같음

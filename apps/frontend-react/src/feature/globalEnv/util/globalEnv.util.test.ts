@@ -16,13 +16,17 @@ describe('global env name', () => {
   })
 
   it('rejects fixed and server names, ignoring case', () => {
-    for (const bad of ['TERM', 'term', 'NEXUS_PUSH_LINK', 'Nexus_Push_Url', 'NEXUS_PUSH_GUIDE']) expect(checkGlobalName(bad)).not.toBe('')
+    for (const bad of ['TERM', 'term', 'NEXUS_PUSH_LINK', 'Nexus_Push_Url', 'NEXUS_SERVICE_GUIDE']) expect(checkGlobalName(bad)).not.toBe('')
+  })
+
+  it('allows the retired NEXUS_PUSH_GUIDE as a plain name (SG)', () => {
+    expect(checkGlobalName('NEXUS_PUSH_GUIDE')).toBe('')
   })
 })
 
 describe('global env view', () => {
   it('summary counts variables, disabled ones and direct server values', () => {
-    const server = [{ name: 'NEXUS_PUSH_URL', value: null, auto: 'u' }, { name: 'NEXUS_PUSH_GUIDE', value: 'g', auto: null }]
+    const server = [{ name: 'NEXUS_PUSH_URL', value: null, auto: 'u' }, { name: 'NEXUS_SERVICE_GUIDE', value: 'g', auto: null }]
     expect(envSummary({ server, vars: [v(1, true), v(2, false), v(3, false)] })).toBe('관리자 변수 3 · 꺼짐 2 · 서버 값 직접 1')
     expect(envSummary({ server: [], vars: [] })).toBe('관리자 변수 0 · 꺼짐 0 · 서버 값 직접 0')
   })

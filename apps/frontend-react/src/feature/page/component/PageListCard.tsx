@@ -13,7 +13,7 @@ import { pageNumbers } from '@/feature/member/util/member.util'
 import { usePageList } from '../api/queries'
 import { usePageListState } from '../hook/usePageListState'
 import { PAGE_LIST_KEY, PAGE_NEW_KEY, pageKey } from '../pageKey'
-import { PAGE_FILTERS, PUSH_GUIDE_SLUG, pageUrl, savedText } from '../util/page.util'
+import { PAGE_FILTERS, SERVICE_GUIDE_SLUG, pageUrl, savedText } from '../util/page.util'
 
 const Q_DELAY = 500 // 검색어는 입력이 멈추고 이만큼 뒤에 보냄
 
@@ -162,7 +162,7 @@ function PageListBody({ copy, onPick }: { copy: boolean; onPick(): void }) {
           }
           tags={
             <>
-              {p.slug === PUSH_GUIDE_SLUG && <Tag tone="primary">푸시 사용법</Tag>}
+              {p.slug === SERVICE_GUIDE_SLUG && <Tag tone="primary">서비스 안내</Tag>}
               {!p.public && <Tag tone="dim">비공개</Tag>}
             </>
           }

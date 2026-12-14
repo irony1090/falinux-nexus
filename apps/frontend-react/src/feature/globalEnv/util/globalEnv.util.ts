@@ -3,7 +3,7 @@ import { FIXED_ENV, type GlobalEnv, type GlobalVarForm, type ServerEnv } from '.
 
 // GE 화면 순수 함수 — 이름 규칙은 서버를 미리 비춰 볼 뿐, 최종 판정(겹침 409 포함)은 서버
 
-const SERVER_NAMES = ['NEXUS_PUSH_URL', 'NEXUS_PUSH_GUIDE']
+const SERVER_NAMES = ['NEXUS_PUSH_URL', 'NEXUS_SERVICE_GUIDE']
 
 // 관리자 변수 이름: 문제가 없으면 ''
 export function checkGlobalName(name: string): string {
