@@ -28,3 +28,6 @@
 | KC(종료하고 닫기·목록 칩, 12-12) | 탁자 첫 종료 창에 "종료하고 닫기" + 모아 보기 목록 터미널 줄 끝 상태 칩 + 서버 "끝날 때까지 남김"(치운 종료 중 카드를 끝날 때까지 흐린 줄로) | **끝: dev `f19055a` -> master `4e5fac9`(태그 `supervisor-261212-killclose`, 12-12 push), test3 교체(12-12 13:11), 집 서버 배포 끝(12-12 13시대, 공개 해시 확인), 사용자 확인 "잘돼", dev·master·태그 push 끝(12-12)** |  `REF-react-rework-f3.md` "머리 띠·닫기" · `history/process-kill.md` "12-12" |
 | V1(터미널 WebGL 가로 늘림, 12-12 밤) | 서피스 175% 오른쪽 빈 띠 신고 -> WebGL 화면을 DOM 폭만큼 scaleX | **끝: dev `98e1229` -> master `3ad0346`(태그 `supervisor-261212-stretch`), test3 교체(23:23), 집 서버 배포 끝(공개 해시 확인). 사용자 test1 확인 "서피스·폰 괜찮"**. 남은 것 = push(요청 때) | `REF-term-webgl-build.md` "V1" · `REF-home-deploy-updater.md` "12-12 밤" |
 
+
+## 12-14 `/vault` 때 CURRENT에서 내린 줄
+| LT(터미널 지연 원인 파악) | 원인 확정(12-11 16:3x): **xterm DOM 그리기가 탭 메인 스레드를 채움**(사용자 성능 기록 2개: 안 움직여도 76~110%, keydown 처리 기다림 최대 264ms) + 끌기 땐 축소 지도가 프레임마다 카드 표시 전부를 다시 씀. 전송·서버·herdr·Claude·GPU 아님. 브라우저 PC = herdr·e2e PC = 이 PC | **끝(원인 파악)** → 고치기 = H2 줄 | `REF-term-latency.md` ↔ `history/term-latency.md` · `REF-term-latency-trace.md` ↔ `history/term-latency-trace.md` |
