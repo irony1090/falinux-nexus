@@ -358,7 +358,7 @@ export function CamFrame() {
           data-cam-hint={on ? '' : undefined}
           data-sel-hint={sel ? '' : undefined}
           data-quick-hint={quick ? '' : undefined}
-          sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, whiteSpace: 'nowrap', pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
+          sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', textAlign: 'center', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
         >
           {on ? '이동 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : quick ? '간이 이동 · 화살표 = 카드 고르기 · 가운데 끌기 = 옮기기' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
         </Typography>

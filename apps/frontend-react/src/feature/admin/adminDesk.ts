@@ -12,6 +12,9 @@ export interface AdminDeskApi {
   close(key: string): void // 그 카드를 연 곳으로 둔 카드는 연 곳을 지움(이음선만 사라짐)
   reveal(key: string): void // 그 카드를 고르고 화면 밖이면 보이게(배율 그대로)
   replace(from: string, to: string): void // 키가 바뀜(장비 이름 바꾸기 등): 자리·이음선 그대로 키만
+  folded(key: string): boolean // 목록 카드가 접혀 있나(없는 카드 = false)
+  fold(key: string, folded: boolean): void // 목록 카드 접기·펼치기(펼치면 아래에서 겹친 카드를 밂)
+  show(keys: readonly string[]): void // 그 카드들이 다 보이게 카메라 맞춤(바뀐 배치가 그려진 뒤, 배율 상한 1)
 }
 
 export const AdminDeskContext = createContext<AdminDeskApi | null>(null)

@@ -1,12 +1,15 @@
-import { Box, InputAdornment, TextField, Typography, type Theme } from '@mui/material'
+import { Box, ButtonBase, InputAdornment, TextField, Typography, type Theme } from '@mui/material'
+import { mdiVariable } from '@mdi/js'
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { CatchErrorResponse } from '@/common/api/api.util'
 import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
+import { MdiIcon } from '@/components/MdiIcon'
 import { useAdminDesk } from '@/feature/admin/adminDesk'
 import { AdminFrame } from '@/feature/admin/AdminFrame'
 import type { AdminCardProps } from '@/feature/admin/spec'
 import { ask, CardBody, CardFooter, Empty, ErrorLine } from '@/feature/member/component/parts'
+import { ENV_LIST_KEY } from '@/feature/globalEnv/globalEnvKey'
 import { authStore } from '@/feature/user/store/auth.store'
 import { createPage, deletePage, patchPage, type PageDoc } from '../api/page.api'
 import { dropPage, invalidatePageList, putPage, usePage } from '../api/queries'
@@ -33,6 +36,29 @@ const Name = ({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) 
     {children}
   </Typography>
 )
+
+// [변수](GE-1(참조 방식)): 환경 변수 목록 카드를 그 자리에서 펼치고 이 카드와 같이 보이게, 다시 누르면 접음
+function VarsButton({ cardKey }: { cardKey: string }) {
+  const { has, folded, fold, show } = useAdminDesk()
+  if (!has(ENV_LIST_KEY)) return null
+  const on = !folded(ENV_LIST_KEY)
+  const toggle = () => {
+    fold(ENV_LIST_KEY, on)
+    if (!on) show([cardKey, ENV_LIST_KEY])
+  }
+  return (
+    <ButtonBase
+      data-act="vars"
+      aria-pressed={on}
+      title={on ? '환경 변수 카드 접기' : '환경 변수 카드를 펼쳐 옆에 보기'}
+      onClick={toggle}
+      sx={(t) => ({ gap: 0.5, pl: 1.5, pr: 1.25, fontSize: 12, whiteSpace: 'nowrap', fontWeight: on ? 600 : 400, color: on ? t.palette.secondary.main : 'text.primary', bgcolor: on ? 'action.selected' : undefined, '&:hover': { bgcolor: 'action.selected' } })}
+    >
+      <MdiIcon path={mdiVariable} size={14} />
+      변수
+    </ButtonBase>
+  )
+}
 
 const colHead = { flex: 'none', height: 28, display: 'flex', alignItems: 'center', px: 1.5, fontSize: 12, color: 'text.secondary', bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' } as const
 
@@ -154,7 +180,7 @@ export function PageEditCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
   const note = slugShown ? slugBad : titleShown ? titleBad : emptyNew ? '주소와 제목을 넣으면 저장할 수 있습니다' : (invalid ?? '저장하면 바로 바뀝니다(이전 내용은 남지 않음)')
 
   return (
-    <AdminFrame cardKey={cardKey} title={isNew ? '새 페이지' : (doc?.slug ?? `#${id}`)} sub="페이지" onClose={requestClose}>
+    <AdminFrame cardKey={cardKey} title={isNew ? '새 페이지' : (doc?.slug ?? `#${id}`)} sub="페이지" actions={<VarsButton cardKey={cardKey} />} onClose={requestClose}>
       <Box onKeyDown={onKeyDown} sx={{ height: '100%' }}>
         <CardBody
           onPick={onPick}

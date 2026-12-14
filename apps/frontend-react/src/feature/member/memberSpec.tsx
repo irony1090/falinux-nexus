@@ -6,6 +6,9 @@ import { NewDeviceCard } from './component/NewDeviceCard'
 import { UserCard } from './component/UserCard'
 import { isPageKey, PAGE_LIST_KEY } from '@/feature/page/pageKey'
 import { pageKindOf, PageCard } from '@/feature/page/pageSpec'
+import { GlobalEnvCard } from '@/feature/globalEnv/component/GlobalEnvCard'
+import { ENV_LIST_KEY } from '@/feature/globalEnv/globalEnvKey'
+import { ENV_KIND } from '@/feature/globalEnv/globalEnvSpec'
 import { DEV_LIST_KEY, keyOkOn, kindOfKey, type MemberKind } from './key'
 import type { MemberPage } from './util/list.util'
 
@@ -27,19 +30,20 @@ const LISTS: Record<MemberPage, AdminKind> = {
 function Card(props: AdminCardProps) {
   if (props.cardKey === LIST_KEY || props.cardKey === DEV_LIST_KEY) return <ListCard {...props} />
   if (pageKindOf(props.cardKey)) return <PageCard {...props} />
+  if (props.cardKey === ENV_LIST_KEY) return <GlobalEnvCard {...props} />
   const kind = kindOfKey(props.cardKey)
   return kind === 'user' ? <UserCard {...props} /> : kind === 'new' ? <NewDeviceCard {...props} /> : <DeviceCard {...props} />
 }
 
 const DEV_LIST: AdminKind = { label: '장비 목록', icon: mdiFolderNetwork, color: (t) => t.palette.info.main, ...LIST_SIZE }
 
-// /admin = 목록 카드 셋(회원·장비·페이지, AL(관리자 탁자 목록 셋)) + 페이지 카드(PP(공개 페이지)). /devices = 목록 하나
+// /admin = 목록 카드 넷(회원·장비·페이지·환경 변수(GE), AL(관리자 탁자 목록 셋)) + 페이지 카드(PP(공개 페이지)). /devices = 목록 하나
 const spec = (page: MemberPage, title: string): AdminSpec => ({
   page,
   title,
-  lists: page === 'admin' ? [LIST_KEY, DEV_LIST_KEY, PAGE_LIST_KEY] : undefined,
+  lists: page === 'admin' ? [LIST_KEY, DEV_LIST_KEY, PAGE_LIST_KEY, ENV_LIST_KEY] : undefined,
   keyOk: (k) => keyOkOn(page, k) || (page === 'admin' && isPageKey(k)),
-  kindOf: (k) => (k === LIST_KEY ? LISTS[page] : k === DEV_LIST_KEY ? DEV_LIST : (pageKindOf(k) ?? KINDS[kindOfKey(k) ?? 'device'])),
+  kindOf: (k) => (k === LIST_KEY ? LISTS[page] : k === DEV_LIST_KEY ? DEV_LIST : k === ENV_LIST_KEY ? ENV_KIND : (pageKindOf(k) ?? KINDS[kindOfKey(k) ?? 'device'])),
   Card,
 })
 

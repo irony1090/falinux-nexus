@@ -285,15 +285,6 @@ func (r *supervisorRouter) isAdmin(c echo.Context) bool {
 	return err == nil && slices.Contains(u.Perms, permAdmin)
 }
 
-// pushGuideEnv: 사용법 페이지(push)가 공개면 그 주소 — base = pushURLEnv와 같은 바깥 주소
-func pushGuideEnv(c echo.Context, base string) []string {
-	ok, err := TxQueries(c).SitePagePublic(c.Request().Context(), pushGuideSlug)
-	if err != nil || !ok {
-		return nil
-	}
-	return []string{"NEXUS_PUSH_GUIDE=" + base + "/page/" + pushGuideSlug}
-}
-
 type sitePageView struct {
 	Title   string
 	Slug    string

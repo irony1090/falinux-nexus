@@ -363,16 +363,15 @@ func (r *supervisorRouter) sweepPush() {
 	r.pushLimit.prune(now)
 }
 
-// pushURLEnv: shell에 넣는 보내기 주소(PL2(주소 자동 주입)) + 사용법 페이지(PP-4) — PUBLIC_URL, 없으면 실행 요청의 Origin. 둘 다 없으면 안 넣음
-func pushURLEnv(c echo.Context) []string {
+// pushBase: 셸에 넣는 자동 서버 값의 바깥 주소(PL2(주소 자동 주입)) — PUBLIC_URL, 없으면 실행 요청의 Origin. 둘 다 없으면 ""
+func pushBase(c echo.Context) string {
 	base := constants.GetEnv().PublicURL
 	if base == "" {
 		base = c.Request().Header.Get("Origin")
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return nil
+		return ""
 	}
-	base = u.Scheme + "://" + u.Host
-	return append([]string{"NEXUS_PUSH_URL=" + base + APIPrefix + "/push/send"}, pushGuideEnv(c, base)...)
+	return u.Scheme + "://" + u.Host
 }

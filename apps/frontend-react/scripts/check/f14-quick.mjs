@@ -861,7 +861,7 @@ async function gP() {
     info(`P10: 좁은 창에서 당겨진 뒤 저장값 = ${fmt(await readQuick(page))}`)
   })
 
-  await step('P11(관리 탁자): [이동] 단추·십자키 없음', async () => {
+  await step('P11(관리 탁자): [이동] 있음 · 길게 = 간이 이동 모드 · 위치 판 없음(AM(관리 탁자 모드))', async () => {
     const page = await open()
     try {
       await page.goto(`${WEB_URL}/devices`)
@@ -871,8 +871,16 @@ async function gP() {
       info(`P11: 관리 탁자(/devices)를 못 열어 건너뜀: ${String(e).split('\n')[0]}`)
       return
     }
-    const n = await page.evaluate(() => ({ toggle: document.querySelectorAll('[data-cam-toggle]').length, pad: document.querySelectorAll('[data-quick-pad]').length, zoom: document.querySelectorAll('[data-zoom-seg]').length }))
-    check('P11 관리 탁자: 배율 칸은 있고 [이동] 단추·십자키는 없음', n.zoom >= 1 && n.toggle === 0 && n.pad === 0, n)
+    const n = await page.evaluate(() => ({ toggle: document.querySelectorAll('[data-cam-toggle]').length, pad: document.querySelectorAll('[data-quick-pad]').length, zoom: document.querySelectorAll('[data-zoom-seg]').length, panel: document.querySelectorAll('[data-spot-panel]').length }))
+    check('P11 관리 탁자 평소: 배율 칸 + [이동] 단추 1개, 십자키·위치 판 없음', n.zoom >= 1 && n.toggle === 1 && n.pad === 0 && n.panel === 0 && normal(await ui(page)), { ...n, ...brief(await ui(page)) })
+    const on = await enterQuick(page)
+    await sleep(500)
+    if (!check('P11 관리 탁자: [이동] 길게 = 간이 이동 모드(십자키·파란 알약·테두리), 위치 판·이동 모드 알약 없음', on && quickOn(await ui(page)), brief(await ui(page)))) return
+    const pad = await padRect(page)
+    const host = await deskRect(page)
+    check('P11 관리 탁자: 십자키 전체가 탁자 영역 안', !!pad && inside(pad, host), { pad, host })
+    await look(page, 'p11-admin')
+    check('P11 관리 탁자: Esc = 평소 알약', await endByEsc(page), brief(await ui(page)))
   })
 }
 

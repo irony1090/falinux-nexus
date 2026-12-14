@@ -135,7 +135,7 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 	}, nil)
 	var userEnv []string
 	if protocol.ExecType(body.Type) != protocol.ExecTypeEdit {
-		userEnv = append(pushURLEnv(c), requireRunEnv(c, sess.Data.ID, body.PresetIDs)...) // 서버 값이 앞 = 프리셋과 겹치면 서버 값(NX-1, worker addOnlyEnv는 앞의 것을 남김)
+		userEnv = shellEnv(c, sess.Data.ID, body.PresetIDs) // 서버 값 > 프리셋 > 관리자 변수(GE-4)
 	}
 	EndTx(c) // 인가 끝 — worker를 기다리는 동안 DB 연결을 잡지 않고, 방금 만든 기본 탁자가 카드 넣는 트랜잭션에 보이게
 
