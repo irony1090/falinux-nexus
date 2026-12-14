@@ -4,7 +4,7 @@ export type PageForm = { slug: string; title: string; body: string; public: bool
 export type PageDraft = Partial<PageForm> // 저장 안 한 고친 칸만
 
 export const EMPTY_FORM: PageForm = { slug: '', title: '', body: '', public: false }
-export const PUSH_GUIDE_SLUG = 'push' // PP-4(사용법 주소)
+export const SERVICE_GUIDE_SLUG = 'guide' // SG(서비스 안내)
 export const SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/
 export const TITLE_MAX = 120 // 글자(rune) 수
 export const BODY_MAX = 262144 // UTF-8 바이트

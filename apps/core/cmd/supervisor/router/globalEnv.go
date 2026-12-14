@@ -17,13 +17,13 @@ import (
 // GE(전역 환경 변수) — 관리자가 정하는 모든 회원 셸의 환경 변수와 서버 값 직접 값. 결정 → REF-global-env.md
 
 const (
-	envPushURL   = "NEXUS_PUSH_URL"
-	envPushGuide = "NEXUS_PUSH_GUIDE"
+	envPushURL      = "NEXUS_PUSH_URL"
+	envServiceGuide = "NEXUS_SERVICE_GUIDE"
 )
 
 var (
-	serverEnvNames = []string{envPushURL, envPushGuide}  // 서버 값: 직접 값이 없으면 자동(GE-3)
-	fixedEnvNames  = []string{"TERM", "NEXUS_PUSH_LINK"} // 관리하지 않는 값(worker·카드가 정함)
+	serverEnvNames = []string{envPushURL, envServiceGuide} // 서버 값: 직접 값이 없으면 자동(GE-3)
+	fixedEnvNames  = []string{"TERM", "NEXUS_PUSH_LINK"}   // 관리하지 않는 값(worker·카드가 정함)
 )
 
 type serverEnvItem struct {
@@ -105,7 +105,7 @@ func listGlobalEnv(c echo.Context) []supervisordb.GlobalEnv {
 	return rows
 }
 
-// serverEnvOf: 서버 값마다 직접 값(행)과 자동 값. 자동 = PUBLIC_URL, 없으면 요청의 Origin 기준(PL2(주소 자동 주입)), 사용법은 push 페이지가 공개일 때만(PP-4)
+// serverEnvOf: 서버 값마다 직접 값(행)과 자동 값. 자동 = PUBLIC_URL, 없으면 요청의 Origin 기준(PL2(주소 자동 주입)), 안내는 guide 페이지가 공개일 때만(SG)
 func serverEnvOf(c echo.Context, rows []supervisordb.GlobalEnv) []serverEnvItem {
 	base := pushBase(c)
 	out := make([]serverEnvItem, len(serverEnvNames))
@@ -121,9 +121,9 @@ func serverEnvOf(c echo.Context, rows []supervisordb.GlobalEnv) []serverEnvItem 
 		case envPushURL:
 			a := base + APIPrefix + "/push/send"
 			out[i].Auto = &a
-		case envPushGuide:
-			if ok, err := TxQueries(c).SitePagePublic(c.Request().Context(), pushGuideSlug); err == nil && ok {
-				a := base + "/page/" + pushGuideSlug
+		case envServiceGuide:
+			if ok, err := TxQueries(c).SitePagePublic(c.Request().Context(), serviceGuideSlug); err == nil && ok {
+				a := base + "/page/" + serviceGuideSlug
 				out[i].Auto = &a
 			}
 		}

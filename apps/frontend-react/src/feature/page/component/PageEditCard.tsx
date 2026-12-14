@@ -16,7 +16,7 @@ import { dropPage, invalidatePageList, putPage, usePage } from '../api/queries'
 import { PAGE_NEW_KEY, pageIdOf, pageKey } from '../pageKey'
 import { draftId, draftOf, draftStore, dropDraft, errorStore, setDraft, setError } from '../store/draft.store'
 import {
-  bodyError, changedFields, editDraft, EMPTY_FORM, PUSH_GUIDE_SLUG, pageUrl, settleDraft, slugError, titleError, toPatch, type PageForm,
+  bodyError, changedFields, editDraft, EMPTY_FORM, SERVICE_GUIDE_SLUG, pageUrl, settleDraft, slugError, titleError, toPatch, type PageForm,
 } from '../util/page.util'
 import { PagePreview } from './PagePreview'
 
@@ -188,9 +188,9 @@ export function PageEditCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
           top={
             ready && (
               <Box sx={{ flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
-                {form.slug.trim() === PUSH_GUIDE_SLUG && (
-                  <Box data-push-note="" sx={{ px: 1.5, py: 0.75, fontSize: 12, color: 'primary.main', bgcolor: 'action.selected', borderBottom: 1, borderColor: 'divider' }}>
-                    푸시 사용법 주소입니다 — 공개면 새로 여는 터미널에 <Box component="span" sx={(t) => ({ fontFamily: t.mono })}>NEXUS_PUSH_GUIDE</Box>로 이 주소가 들어갑니다
+                {form.slug.trim() === SERVICE_GUIDE_SLUG && (
+                  <Box data-guide-note="" sx={{ px: 1.5, py: 0.75, fontSize: 12, color: 'primary.main', bgcolor: 'action.selected', borderBottom: 1, borderColor: 'divider' }}>
+                    서비스 안내 주소입니다 — 공개면 새로 여는 터미널에 <Box component="span" sx={(t) => ({ fontFamily: t.mono })}>NEXUS_SERVICE_GUIDE</Box>로 이 주소가 들어갑니다. 기능별 안내 페이지는 여기에 링크해 두세요
                   </Box>
                 )}
                 <Box sx={{ display: 'grid', gridTemplateColumns: '52px minmax(0, 1fr)', alignItems: 'center', columnGap: 1, rowGap: 1, pl: 1.5, py: 1.25 }}>

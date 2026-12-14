@@ -6,7 +6,7 @@ import {
 } from './f7-lib.mjs'
 
 const URL_NAME = 'NEXUS_PUSH_URL'
-const GUIDE_NAME = 'NEXUS_PUSH_GUIDE'
+const GUIDE_NAME = 'NEXUS_SERVICE_GUIDE'
 const AUTO_URL = `${SUPERVISOR_URL}/api/push/send`
 // 환경 변수 카드만 화면 왼쪽 위에 펼쳐 두는 배치(목록 셋은 왼쪽 화면 밖에 접어 둠)
 const OPEN = [['list', -448, 0, 416, 640, null, true], ['ldev', -448, 96, 416, 640, null, true], ['lpage', -448, 192, 416, 640, null, true], ['lenv', 0, 0, 560, 640]]
@@ -33,7 +33,7 @@ const dropPage = async (slug) => {
 async function clean() {
   for (const v of (await envApi()).vars) await A().call('DELETE', `/admin/env/${v.id}`)
   for (const n of [URL_NAME, GUIDE_NAME]) await A().call('PUT', `/admin/env/server/${n}`, { value: null })
-  await dropPage('push')
+  await dropPage('guide')
   await dropPage('f7-env-vars')
 }
 // 새 변수 폼을 열고 채움
@@ -71,7 +71,7 @@ export async function gEnv() {
     await expect('안내 띠: 새로 여는 터미널 · 비밀 값 금지', () => textOf(L(p).locator('[data-env-note]')), (v) => v.includes('새로 여는') && v.includes('비밀 값'))
     check('서버 값 줄 둘(URL · GUIDE)', (await L(p).locator('[data-server]').count()) === 2 && (await server(p, URL_NAME).count()) === 1 && (await server(p, GUIDE_NAME).count()) === 1)
     await expect('URL = 자동(PUBLIC_URL + /api/push/send)', async () => ({ m: await attr(server(p, URL_NAME), 'data-mode'), t: await value(server(p, URL_NAME)) }), (v) => v.m === 'auto' && v.t === AUTO_URL)
-    await expect('GUIDE = 자동으로는 안 들어감(공개 push 페이지 없음)', async () => ({ m: await attr(server(p, GUIDE_NAME), 'data-mode'), t: await value(server(p, GUIDE_NAME)) }), (v) => v.m === 'none' && v.t === '자동으로는 안 들어감')
+    await expect('GUIDE = 자동으로는 안 들어감(공개 guide 페이지 없음)', async () => ({ m: await attr(server(p, GUIDE_NAME), 'data-mode'), t: await value(server(p, GUIDE_NAME)) }), (v) => v.m === 'none' && v.t === '자동으로는 안 들어감')
     check('고정 줄 = TERM · NEXUS_PUSH_LINK, 고치기 없음', (await L(p).locator('[data-fixed]').count()) === 2 && (await L(p).locator('[data-fixed="TERM"]').count()) === 1 && (await L(p).locator('[data-fixed="NEXUS_PUSH_LINK"]').count()) === 1 && (await L(p).locator('[data-fixed] button, [data-fixed] [data-act]').count()) === 0)
     check('변수 없음 안내', (await textOf(L(p))).includes('아직 없습니다') && (await varNames(p)).length === 0)
     await look(p, 'env-empty')
@@ -217,10 +217,10 @@ export async function gEnv() {
     await server(p, GUIDE_NAME).locator('[data-act="edit-server"]').click()
     await formAct(p, 'reset-auto').click()
     await expect('GUIDE 되돌리기 = 자동으로는 안 들어감', () => attr(server(p, GUIDE_NAME), 'data-mode'), (v) => v === 'none')
-    const made = await A().must('POST', '/admin/pages', { slug: 'push', title: 'f7 push', body: '# push\n' })
+    const made = await A().must('POST', '/admin/pages', { slug: 'guide', title: 'f7 guide', body: '# guide\n' })
     await A().must('PATCH', `/admin/pages/${made.id}`, { public: true })
     await openEnv(p)
-    await expect('공개 push 페이지가 있으면 GUIDE = 자동(/page/push)', async () => ({ m: await attr(server(p, GUIDE_NAME), 'data-mode'), t: await value(server(p, GUIDE_NAME)) }), (v) => v.m === 'auto' && v.t === `${SUPERVISOR_URL}/page/push`)
+    await expect('공개 guide 페이지가 있으면 GUIDE = 자동(/page/guide)', async () => ({ m: await attr(server(p, GUIDE_NAME), 'data-mode'), t: await value(server(p, GUIDE_NAME)) }), (v) => v.m === 'auto' && v.t === `${SUPERVISOR_URL}/page/guide`)
     await A().call('DELETE', `/admin/pages/${made.id}`)
   })
 
