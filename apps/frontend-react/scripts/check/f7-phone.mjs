@@ -134,7 +134,7 @@ export async function gPhone() {
     await D.locator('[data-dialog-btn="close"]').tap()
     await D.waitFor({ state: 'detached' })
     await head(p, `m${m.uid}`).locator('[data-act="close"]').tap()
-    await expect('관리자: 닫기', () => keysOn(p), (v) => JSON.stringify(v) === '["list"]')
+    await expect('관리자: 닫기', () => keysOn(p), (v) => [...v].sort().join() === 'ldev,list,lpage')
 
     allowStatus(404)
     await A().must('POST', '/admin/updates/devices', { mainKey: 'f7ph-upd' })

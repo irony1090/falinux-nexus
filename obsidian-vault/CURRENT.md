@@ -1,17 +1,22 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-12 밤 `/vault` — 브랜치 dev = 원격과 같음(dev·master·태그 `supervisor-261212-stretch` push), 코드 깨끗. 12-12에 KC(종료하고 닫기·목록 칩)·V1(WebGL 오른쪽 빈 띠 없앰) 배포 끝: test3·집 서버 = `261212-stretch`. 모델 = Opus)
-1. 없음 — 사용자 지시를 기다린다(FL·CT는 12-12 마감·`INDEX-desk-1211.md`로 접음)
-2. 사용자가 며칠 H2를 써 봄(12-11 밤 "며칠써볼게") — 사용자가 꺼내면: 발열·깜빡임 결과 듣기 -> 바쁠 때 아직 늦으면 H1(포커스 없는 터미널 그리기 묶기, `BACKLOG.md`·`REF-term-latency.md` "고칠 후보") 계획 표 제시 / 문제 없으면 설정 "터미널 그리기" 스위치를 남길지·H2 파트 마감을 물음
-- 결정(12-11): 폰 기본값도 WebGL 켬(사용자 폰 확인 "깜빡임 없음", W-D1 바꿈) · 설정 "이 브라우저에서만 > 터미널 그리기"(자동/켬/끔)는 **사용자가 며칠 써 보게 그대로 둠**("설정은 바꿀수있도록 계속 냅둬줘") · H1은 안 함(며칠 뒤 정함)
-- 할 수 없는 것(12-11 확인): Claude in Chrome으로 집 서버 updater에 묶음 올리기 — 올리기 도구가 한 번에 10MB까지라 exe 28MB를 못 올림 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 집 서버 묶음은 사용자가 올림
-- 측정 도구(다시 쓸 때): `~/.cache/nexus-claude/ct/smoke/lt-pan.mjs`(`GPU=1 PREVIEW=1 TRACE=0 SEC=5 DIST=<빌드>`, 시험 포트 5051을 써서 e2e와 동시에 못 돌림 — 부하는 vitest 반복으로) · `gl-smoke.mjs`·`lt-cols.mjs` · 빌드 비교용 scratchpad `dist-lt`(전)·`dist-h2`(후)는 지워질 수 있음 · 사용자 성능 기록 `obsidian-vault/성능/*.json.gz`는 **커밋에 넣지 않음**(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
-- 교훈(12-12, 메모리 `feedback_check_current_ui`): **지금 화면 동작은 `REF-react-rework-*`와 코드로 확인** — 옛 보드 문서(`REF-process-kill`·`REF-board-close`)로 답해 "첫 창에 종료하고 닫기가 있다"고 틀리게 말함
-- herdr 칸: 내 세션 `w7:pE` · `w7:pF`(G0 시험, 세션 닫음, 빈 셸) · `w7:pG`(`g3` Sonnet xhigh, 일 끝·쉬는 중 — 다시 쓰기 전 컨텍스트 확인)
+## 세션 시작 시 먼저 할 것 (12-14 오후 `/vault` — 파트 1 커밋·dev 머지 끝(`ef79c84`), push 안 함. 배포 상태는 12-12와 같음: test3·집 서버 = `261212-stretch`. 모델 = Opus)
+1. **파트 1(PP·AL·AU·NX·AR) 마감·커밋 끝(12-14, `ef79c84`, dev에 `--no-ff` 머지, push 안 함)**. 다음 = GE(전역 환경 변수) 계획 표를 보여 주고 승인 받기 → `REF-public-page.md` "GE"(GE-1~4 결정 끝). 옛 칸 `w7:pH` 입력줄의 사용자 초안은 건드리지 않음 · 칸 `w7:pJ`(`ar1`) 일 끝(다시 쓰기 전 컨텍스트 확인)
+2. 그 뒤: NJ(알림 눌러 카드로) → `REF-push-jump.md`
+- 12-14 오후 끝낸 것: f7 결과(701 통과·화면 문제 2) → 사용자 "추천대로" → `LIST_GAP` 32·펼침 밀기·AR 구현(`REF-public-page.md` "AR"), vitest 548·typecheck 통과, `ar-shot.mjs` 모두 통과
+- 12-14 한 일(코드): NX·PP 서버·PP 화면(칸 `pp1`)·AL·AU 구현 끝 → `REF-public-page.md` "진행"·"API 약속". 확인 스크립트 `~/.cache/nexus-claude/ct/smoke/pp-smoke.mjs`(서버 30항목)·`al-shot.mjs`(화면 눈 확인) — **돌릴 때 `env -u NEXUS_PUSH_URL -u PUSH_KEY -u CLAUDECODE`**
+- **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write`(프로젝트에 설정 없음 → 파일 전체가 80칸으로 바뀜, 12-14 한 번 되돌림) · goldmark `WithUnsafe`
+- 시안 https://claude.ai/artifact/BUcw5ptQtYtougkuwQj3z1 — 로컬 사본 `~/.cache/nexus-claude/ct/pp-mockup/`(Main·Reader)
+- 웹 푸시 보내기(전역 CLAUDE.md 규칙): 본문 JSON을 파일로 만들고 `printf 'header = "Authorization: Bearer %s"\n' "$PUSH_KEY" | curl -K - ...`(키를 인자에 안 냄)
+- 할 수 없는 것(12-11 확인): Claude in Chrome으로 집 서버 updater에 묶음 올리기(10MB 한도, exe 28MB) -> 집 서버 묶음은 사용자가 올림
+- 측정 도구(다시 쓸 때): `~/.cache/nexus-claude/ct/smoke/lt-pan.mjs`(`GPU=1 PREVIEW=1 TRACE=0 SEC=5 DIST=<빌드>`, 시험 포트 5051 — e2e와 동시에 못 돌림) · `gl-smoke.mjs`·`lt-cols.mjs` · 사용자 성능 기록 `obsidian-vault/성능/*.json.gz`는 **커밋에 넣지 않음**(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
+- 교훈(12-12, 메모리 `feedback_check_current_ui`): **지금 화면 동작은 `REF-react-rework-*`와 코드로 확인**
+- herdr 칸: 내 세션 `w7:pE` · 시험 칸 `w7:pH`(`pp2`, 일 끝나면 다시 쓰기 전 컨텍스트 확인 또는 `/exit` 뒤 새로). 옛 `pF`·`pG`는 없어짐
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
+| Q11(H2 마감) | (12-14 답: "조금만 더, 체감은 정말 좋아짐" — 열어 둠, 며칠 뒤 다시) "회사에서 스크롤·에코 시험은 어땠나요? H2를 마감할까요?" | 느리면 H1 계획, 괜찮으면 H2 마감·INDEX 접기(MEMORY 10k 넘음 해소) | 결과 듣고 정함 | `REF-term-webgl.md` · `BACKLOG.md` H1 |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
 ## 고치지 않고 모아 둔 문제
@@ -24,8 +29,8 @@
 ## 하던 일 / 다음 한 걸음 (12-12 밤 — 12-12에 끝난 KC·V1 줄은 `history/current-archive-15.md` 끝으로 내림)
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
-| LT(터미널 지연 원인 파악) | 원인 확정(12-11 16:3x): **xterm DOM 그리기가 탭 메인 스레드를 채움**(사용자 성능 기록 2개: 안 움직여도 76~110%, keydown 처리 기다림 최대 264ms) + 끌기 땐 축소 지도가 프레임마다 카드 표시 전부를 다시 씀. 전송·서버·herdr·Claude·GPU 아님. 브라우저 PC = herdr·e2e PC = 이 PC | **끝(원인 파악)** → 고치기 = H2 줄 | `REF-term-latency.md` ↔ `history/term-latency.md` · `REF-term-latency-trace.md` ↔ `history/term-latency-trace.md` |
-| H2(터미널 WebGL 그리기) | 터미널을 WebGL로(보이는 8개·화면 밖 10초면 뗌·잃으면 DOM·소프트웨어 GL은 DOM) + 칸 수는 DOM 칸 폭 + 설정 "터미널 그리기" + 축소 지도 끌기 비용(G7). 측정: 바쁠 때 탭 CPU 61~63% -> 24%(무거운 부하 98~102% -> 55~61%, 끌기 처리 4배) | **끝: master 태그 `supervisor-261211-webgl` push, test3·집 서버 배포(12-11 밤)**. 남은 것 = 사용자가 며칠 써 봄 · H1은 그 뒤 | `REF-term-webgl.md` ↔ `history/term-webgl.md` · `REF-term-webgl-build.md` ↔ `history/term-webgl-build.md` |
+| H2(터미널 WebGL 그리기) | 터미널을 WebGL로 + 칸 수는 DOM 칸 폭 + 설정 "터미널 그리기"(측정: 바쁠 때 탭 CPU 61~63% -> 24%) | **끝: test3·집 서버 배포(12-11 밤)**. 사용자가 며칠 써 봄(Q11) · H1은 그 뒤 | `REF-term-webgl.md` ↔ `history/term-webgl.md` · `REF-term-webgl-build.md` |
+| PP(공개 페이지)·AL·AU·NX → AR → GE(전역 환경 변수) → NJ(알림 눌러 카드로) | 파트 1 = PP·AL·AU·NX(+AR), 그 뒤 GE, 그 뒤 파트 2 NJ | **12-14 구현 끝(커밋 전), 시험 칸 `pp2` 결과 대기** → 위 "먼저 할 것" | `REF-public-page.md` ↔ `history/public-page.md` · `REF-push-jump.md` ↔ `history/push-jump.md` |
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
   - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈
@@ -57,6 +62,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-11
+2026-12-14
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.

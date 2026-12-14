@@ -1,4 +1,5 @@
-import { Box, InputAdornment, TextField, Typography } from '@mui/material'
+import { Box, ButtonBase, InputAdornment, TextField, Typography } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import { mdiChevronLeft, mdiChevronRight, mdiFolderNetwork, mdiMagnify, mdiPlus, mdiServerNetwork } from '@mdi/js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '@/common/util/useStore'
@@ -13,7 +14,7 @@ import { authStore } from '@/feature/user/store/auth.store'
 import type { AdminUserResponse, DeviceResponse } from '../api/device.api'
 import { useAdminDevices, useAdminUsers, useDeviceSignals, useMemberDeviceList, useMyDevices } from '../api/queries'
 import { useListState } from '../hook/useListState'
-import { deviceKey, kindOfKey, mainKeyOf, NEW_KEY, userKey } from '../key'
+import { DEV_LIST_KEY, deviceKey, kindOfKey, mainKeyOf, NEW_KEY, userKey } from '../key'
 import { PAGE_TABS, SIZES, type MemberPage, type MemberTab } from '../util/list.util'
 import { dayText, deviceState, deviceStateText, pageNumbers } from '../util/member.util'
 import { DeviceMoveDialog } from './DeviceMoveDialog'
@@ -23,7 +24,8 @@ import { CardBody, Empty, ErrorLine, inputSx, Row, Tag } from './parts'
 
 const Q_DELAY = 500 // 검색어는 입력이 멈추고 이만큼 뒤에 보냄
 
-export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
+// /admin = 회원(LIST_KEY)·장비(DEV_LIST_KEY) 카드 둘(AL(관리자 탁자 목록 셋), 탭 없음), /devices = 내 장비 하나. 접으면 요약 한 줄
+export function ListCard({ cardKey, copy, onPick, folded, onFold }: AdminCardProps) {
   const { spec, cards } = useAdminDesk()
   const admin = spec.page === 'admin'
   const auth = useStore(authStore).auth
@@ -31,10 +33,45 @@ export function ListCard({ cardKey, copy, onPick }: AdminCardProps) {
   // 주소 일괄 변경 대상 = 열린 장비 카드(이동-Q1(대상), REF-device-move.md)
   const openMains = cards.filter((c) => kindOfKey(c.key) === 'device').map((c) => mainKeyOf(c.key)).sort()
   const openDevices = useMemberDeviceList(openMains, admin)
+  const move: MoveTarget = { devices: openDevices, label: '열린 장비 supervisor 주소 변경', offTitle: '열린 장비 카드에 접속 중인 instance가 없습니다' }
+  const tab: MemberTab = cardKey === DEV_LIST_KEY ? 'devices' : 'users'
+  const userCounts = useAdminUsers({ size: 1 }, admin && tab === 'users').data?.counts // 머리 띠 개수·접힘 요약 = 검색과 무관한 전체
+  const devCounts = useAdminDevices({ size: 1 }, admin && tab === 'devices').data?.counts
+  if (!admin) {
+    const mine = `${myCount} / ${auth?.workerLimit ?? 0}`
+    return (
+      <AdminFrame cardKey={cardKey} title="내 장비" sub={mine} folded={folded} onFold={onFold} summary={`등록 ${mine}`}>
+        <MemberListBody copy={copy} onPick={onPick} move={move} />
+      </AdminFrame>
+    )
+  }
+  const c = tab === 'users' ? userCounts : devCounts
+  const summary = !c ? '불러오는 중…' : tab === 'users' ? `관리자 ${c.admin ?? 0} · 정지 ${c.suspended ?? 0} · 등록 막힘 ${c.noreg ?? 0}` : `접속 중 ${c.on ?? 0} · 꺼짐 ${c.off ?? 0} · 기록 없음 ${c.none ?? 0}`
   return (
-    <AdminFrame cardKey={cardKey} title={admin ? '목록' : '내 장비'} sub={admin ? undefined : `${myCount} / ${auth?.workerLimit ?? 0}`}>
-      <MemberListBody copy={copy} onPick={onPick} move={{ devices: openDevices, label: '열린 장비 supervisor 주소 변경', offTitle: '열린 장비 카드에 접속 중인 instance가 없습니다' }} />
+    <AdminFrame cardKey={cardKey} title={tab === 'users' ? '회원' : '장비'} sub={c ? String(c.all ?? 0) : undefined} folded={folded} onFold={onFold} summary={summary} actions={tab === 'devices' && <DeviceHeadActions move={move} copy={copy} />}>
+      <MemberListBody copy={copy} onPick={onPick} move={move} tab={tab} />
     </AdminFrame>
+  )
+}
+
+// /admin 장비 목록 카드 머리 띠: [주소 변경][대신 등록](AL-2(주소 변경) — 탭이 있던 몸통 맨 위 줄에서 옮김)
+function DeviceHeadActions({ move, copy }: { move: MoveTarget; copy: boolean }) {
+  const { open } = useAdminDesk()
+  const [moving, setMoving] = useState(false)
+  const moveOn = move.devices.some((d) => d.instances.some((i) => i.online))
+  const btn = { gap: 0.5, px: 1.25, fontSize: 12, whiteSpace: 'nowrap', '&:hover': { bgcolor: 'action.selected' }, ...offTitleSx } as const
+  return (
+    <>
+      <ButtonBase data-act="move" aria-label={move.label} title={moveOn ? move.label : move.offTitle} disabled={!moveOn} onClick={() => setMoving(true)} sx={{ ...btn, pl: 1.5, color: moveOn ? 'text.primary' : 'text.disabled' }}>
+        <MdiIcon path={mdiServerNetwork} size={14} />
+        주소 변경
+      </ButtonBase>
+      <ButtonBase data-act="add" title="상한·권한과 상관없이 등록" onClick={() => open(NEW_KEY, DEV_LIST_KEY)} sx={(t) => ({ ...btn, fontWeight: 600, bgcolor: t.palette.primary.main, color: t.palette.primary.contrastText, '&:hover': { bgcolor: alpha(t.palette.primary.main, 0.85) } })}>
+        <MdiIcon path={mdiPlus} size={14} />
+        대신 등록
+      </ButtonBase>
+      {moving && !copy && <DeviceMoveDialog admin devices={move.devices} onClose={() => setMoving(false)} />}
+    </>
   )
 }
 
@@ -46,12 +83,13 @@ const offTitleSx = { '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default
 
 // 목록 몸통(탭·검색·필터·줄 수·쪽 + 줄). 관리 탁자 목록 카드와 모아 보기 카드 `내 장비` 탭이 같이 씀.
 // lead = 맨 위 줄 왼쪽(탭 대신 넣을 것), onDir = 장비 줄 끝의 장비 디렉토리 열기(탁자에서만)
-export function MemberListBody({ copy, onPick, lead, move, onDir }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void }) {
+// tab = 탭이 정해진 카드(/admin 회원·장비): 탭·맨 위 줄 없음(버튼은 카드 머리 띠)
+export function MemberListBody({ copy, onPick, lead, move, onDir, tab }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void; tab?: MemberTab }) {
   const { spec, has, open } = useAdminDesk()
   const page = spec.page as MemberPage
   const admin = page === 'admin'
   const auth = useStore(authStore).auth
-  const [s, patch] = useListState(page)
+  const [s, patch] = useListState(page, tab)
   const usersTab = admin && s.tab === 'users'
   useDeviceSignals()
 
@@ -108,7 +146,7 @@ export function MemberListBody({ copy, onPick, lead, move, onDir }: { copy: bool
         onPick={onPick}
         top={
           <Box sx={{ flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
-            <Box sx={{ display: 'flex', alignItems: 'stretch', height: 36, borderBottom: 1, borderColor: 'divider' }}>
+            {!tab && <Box sx={{ display: 'flex', alignItems: 'stretch', height: 36, borderBottom: 1, borderColor: 'divider' }}>
               {lead}
               {admin && (
                 <CtGroup edge="l" role="group" aria-label="목록 종류" sx={{ height: 'auto' }}>
@@ -133,7 +171,7 @@ export function MemberListBody({ copy, onPick, lead, move, onDir }: { copy: bool
                 )}
               </CtGroup>
               {moving && !copy && <DeviceMoveDialog admin={admin} devices={move.devices} what={move.what} onClose={() => setMoving(false)} />}
-            </Box>
+            </Box>}
             <Box sx={{ px: 1.25, pt: 1.25 }}>
               <TextField
                 type="search"
@@ -215,7 +253,7 @@ export function MemberListBody({ copy, onPick, lead, move, onDir }: { copy: bool
                 }
               />
             ))
-          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey))} onDir={onDir && (() => onDir(d))} />)}
+          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey), tab === 'devices' ? DEV_LIST_KEY : undefined)} onDir={onDir && (() => onDir(d))} />)}
         {!cur.isPending && !cur.isError && !items.length && (
           <Empty>{s.q || s.filter !== 'all' ? '조건에 맞는 항목이 없습니다' : usersTab ? '회원이 없습니다' : '등록된 장비가 없습니다'}</Empty>
         )}

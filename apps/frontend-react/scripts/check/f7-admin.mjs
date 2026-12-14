@@ -1,6 +1,6 @@
 // F7 시험: 관리 탁자(/devices·/admin·/updater)·업데이트·계정 창을 실제 supervisor + 시험용 worker(장비 f4-chk)에 붙여 headless Chrome으로 확인한다.
 // 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f6 시험과 동시에 돌리지 않음.
-// 실행: node scripts/check/f7-admin.mjs   환경변수: ONLY=frame,mine,admin,account,settings,updater,phone SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f7/look-*.png) SHOT_DIR=폴더(settings 묶음 스크린샷)
+// 실행: node scripts/check/f7-admin.mjs   환경변수: ONLY=frame,mine,admin,pages,account,settings,updater,phone SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1 SHOTS=1(눈으로 볼 스크린샷 out/f7/look-*.png) SHOT_DIR=폴더(settings 묶음 스크린샷)
 // 기준 = vault REF-react-rework-f7.md. 헤드리스로 못 보는 것: 실기기 터치·가상 키보드, 접속한 updater(배포·되돌리기·단계 실행은 확인 창까지만), 실제 메일 발송
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
@@ -11,6 +11,7 @@ import { ERR, FIVE, unexpectedErrors } from './f4-lib.mjs'
 import { OUT7, T, WEB_URL, account, accounts, check, closeAll, info, results, setGroup, sleep, waitFor } from './f7-lib.mjs'
 import { gFrame } from './f7-frame.mjs'
 import { gAdmin, gMine } from './f7-member.mjs'
+import { gPages } from './f7-pages.mjs'
 import { gAccount } from './f7-account.mjs'
 import { gSettings } from './f7-settings.mjs'
 import { gUpdater } from './f7-updater.mjs'
@@ -22,6 +23,7 @@ const GROUPS = [
   ['frame', '관리 탁자 틀', gFrame],
   ['mine', '내 장비', gMine],
   ['admin', '관리자', gAdmin],
+  ['pages', '목록 카드 셋·공개 페이지·주소 기억', gPages],
   ['account', '계정 창', gAccount],
   ['settings', '설정·계정 창 보강', gSettings],
   ['updater', '업데이트', gUpdater],
@@ -34,11 +36,11 @@ if (unknown.length) {
 }
 
 const hard = setTimeout(async () => {
-  console.log('시간 초과(20분) — 중단하고 정리')
+  console.log('시간 초과(25분) — 중단하고 정리')
   await T.browser?.close().catch(() => {})
   await T.env?.stop().catch(() => {})
   process.exit(2)
-}, 20 * 60_000)
+}, 25 * 60_000)
 hard.unref()
 
 let leftKids = []
@@ -58,7 +60,7 @@ try {
   // 새 vite가 처음 의존성을 다듬으며 새로고침하는 것을 시험 밖에서 끝냄
   const warm = await T.browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: a.state })
   const wp = await warm.newPage()
-  for (const path of ['/', '/devices', '/updater']) {
+  for (const path of ['/', '/devices', '/admin', '/updater']) {
     await wp.goto(WEB_URL + path)
     await wp.waitForSelector('[data-board-host]', { timeout: 30000 })
     await sleep(1200)

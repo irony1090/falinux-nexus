@@ -1,6 +1,6 @@
 // F7 시험 묶음 mine(내 장비 /devices)·admin(관리자 /admin) — F7-2(내 장비·관리자 카드). 시험 회원·장비는 격리 DB에만 만듦
 import {
-  A, APPDLG, LIST, PW, account, accounts, allowStatus, answer, apiLoginStatus, attr, card, cardAt, check, clipboard, supervisorLog, dialogText, edges, ensureDevices, expect, fakeInstance, fit, go, info,
+  A, APPDLG, LIST, LIST_KEYS, PW, account, accounts, allowStatus, answer, apiLoginStatus, attr, card, cardAt, check, clipboard, supervisorLog, dialogText, edges, ensureDevices, expect, fakeInstance, fit, go, headBlank, info,
   keysOn, layout, look, open, parentOf, rawT, rs, settle, sleep, sql, step, textOf, waitFor,
 } from './f7-lib.mjs'
 
@@ -23,6 +23,21 @@ async function closeCard(page, key) {
   await settle(page, 200)
 }
 const addTitle = (page) => attr(card(page, 'list').locator('[data-act="add"]'), 'title') // title은 버튼 자신에 붙음(꺼져도)
+const onlyLists = (keys) => [...keys].sort().join() === [...LIST_KEYS].sort().join() // /admin: 목록 카드 셋만
+// 접힌 목록 카드 펼치기 / 접기(AL)
+async function foldCard(page, key, folded) {
+  await fit(page)
+  await card(page, key).locator(`[data-act="${folded ? 'fold' : 'unfold'}"]`).click()
+  await waitFor(() => !!cardAt(page, key)?.folded === folded)
+  await settle(page)
+}
+// 머리 띠 빈 자리를 눌러 그 카드를 맨 위로(펼친 장비 카드는 아래에 있던 접힌 페이지 카드가 덮음 — 사람도 머리 띠를 눌러 올려야 함)
+async function raise(page, key) {
+  await fit(page)
+  const at = await headBlank(page, key)
+  await page.mouse.click(at.x, at.y)
+  await settle(page, 300)
+}
 
 // ===== mine =====
 export async function gMine() {
@@ -45,7 +60,8 @@ export async function gMine() {
     await act(p, 'list', 'add').click()
     await card(p, 'new').waitFor()
     await settle(p)
-    check('등록 카드 = 목록 옆(448,0) · 부모 = 목록', rs(cardAt(p, 'new')) === '448,0,480,432' && parentOf(p, 'new') === 'list', cardAt(p, 'new'))
+    // 새 카드 = 화면 가운데 쪽(12-06 작업D): 목록 중심(208,320) -> 화면 가운데(640,400) 선 위, 목록과 32 떨어진 곳
+    check('등록 카드 = 목록에서 화면 가운데 쪽(448,193) · 부모 = 목록', rs(cardAt(p, 'new')) === '448,193,480,432' && parentOf(p, 'new') === 'list', cardAt(p, 'new'))
     check('이름이 비면 등록 꺼짐', await act(p, 'new', 'create').isDisabled())
     await card(p, 'new').locator('#nf-name').fill('f7 bad')
     check('쓸 수 없는 글자 안내 + 등록 꺼짐', (await textOf(card(p, 'new'))).includes('쓸 수 없는 글자') && (await act(p, 'new', 'create').isDisabled()))
@@ -60,7 +76,7 @@ export async function gMine() {
     await act(p, 'new', 'create').click()
     await card(p, 'df7m-1').waitFor()
     await settle(p)
-    check('등록 카드가 같은 자리·같은 부모의 장비 카드로 바뀜', !keysOn(p).includes('new') && rs(cardAt(p, 'df7m-1')) === '448,0,480,432' && parentOf(p, 'df7m-1') === 'list', layout(p))
+    check('등록 카드가 같은 자리·같은 부모의 장비 카드로 바뀜', !keysOn(p).includes('new') && rs(cardAt(p, 'df7m-1')) === '448,193,480,432' && parentOf(p, 'df7m-1') === 'list', layout(p))
     await expect('방금 만든 키·env 두 줄이 펼쳐짐', () => card(p, 'df7m-1').locator('[data-env]').innerText(), (v) => /^NAME="f7m-1"\nAPI_KEY="nxk_[\w-]+"$/.test(v.trim()))
     await expect('목록에 줄 + 1 / 3', async () => ({ n: await row(p, 'list', 'df7m-1').count(), t: await title(p, 'list') }), (v) => v.n === 1 && v.t.includes('1 / 3'))
     check('열린 장비의 목록 줄 표시', (await attr(row(p, 'list', 'df7m-1'), 'data-open')) === '')
@@ -248,16 +264,16 @@ export async function gAdmin() {
   const NEWPW = 'pw-f7-new-5678'
   let p, U
 
-  await step('목록(회원/장비 탭)', async () => {
+  await step('회원 목록 카드(탭 없음)', async () => {
     p = await open({ state: a.state, who: 'admin' })
     U = () => card(p, cKey)
     await go(p, '/admin')
-    await expect('탭 = 회원·장비', () => card(p, 'list').locator('[data-tab]').count(), (v) => v === 2)
+    await expect('목록 카드 셋(회원·장비·페이지) · 탭 없음', async () => ({ n: await Promise.all(LIST_KEYS.map((k) => card(p, k).count())), tabs: await p.locator('[data-board-item] [data-tab]').count() }), (v) => v.n.join() === '1,1,1' && v.tabs === 0)
     await expect('회원 줄: 나·c', async () => ({ me: await row(p, 'list', `m${a.uid}`).count(), c: await row(p, 'list', cKey).count() }), (v) => v.me === 1 && v.c === 1)
     await expect('내 줄 표시 = 나 · 관리자', () => textOf(row(p, 'list', `m${a.uid}`)), (v) => v.includes('나') && v.includes('관리자'))
     const total = (await A().must('GET', '/admin/users?size=0')).total
-    await expect('회원 탭 개수 = 서버', () => textOf(card(p, 'list').locator('[data-tab="users"]')), (v) => v.replace(/\D/g, '') === String(total))
-    check('회원 탭에는 "대신 등록" 없음', (await act(p, 'list', 'add').count()) === 0)
+    await expect('회원 카드 제목 = 회원 + 서버 전체 수', () => title(p, 'list'), (v) => v.includes('회원') && v.replace(/\D/g, '') === String(total))
+    check('회원 카드에는 "대신 등록"·"주소 변경" 없음', (await act(p, 'list', 'add').count()) === 0 && (await act(p, 'list', 'move').count()) === 0)
     await search(p).fill(c.name)
     await expect('회원 검색(아이디·닉네임)', async () => ({ n: await rows(p).count(), c: await row(p, 'list', cKey).count() }), (v) => v.n === 1 && v.c === 1)
     await search(p).fill('')
@@ -362,18 +378,21 @@ export async function gAdmin() {
     await expect('삭제하면 카드 닫힘 · 목록 줄 없음', async () => ({ keys: keysOn(p), r: await row(p, 'list', `m${del.uid}`).count() }), (v) => !v.keys.includes(`m${del.uid}`) && v.r === 0)
     check('삭제한 회원 404 · 로그인 안 됨', (await A().call('GET', `/admin/users/${del.uid}`)).status === 404 && (await apiLoginStatus(del.name, PW)) !== 200)
     await go(p, '/admin', { t: [LIST, [`m${del.uid}`, 448, 0, 480, 528, 'list']] })
-    await expect('지워진 회원 카드를 주소로 열면 닫힘', () => keysOn(p), (v) => JSON.stringify(v) === '["list"]', 10000)
+    await expect('지워진 회원 카드를 주소로 열면 닫힘', () => keysOn(p), onlyLists, 10000)
     delete accounts.del
   })
 
-  await step('장비 탭 · 대신 등록(주인 고르기)', async () => {
+  await step('장비 목록 카드 · 대신 등록(주인 고르기)', async () => {
     await go(p, '/admin')
-    await card(p, 'list').locator('[data-tab="devices"]').click()
-    await expect('장비 탭: 시험 장비 줄에 주인', () => textOf(row(p, 'list', 'df4-chk')), (v) => v.includes(`주인 ${a.name}`))
-    await expect('"대신 등록" 버튼', () => textOf(act(p, 'list', 'add')), (v) => v.includes('대신 등록'))
-    await act(p, 'list', 'add').click()
+    await foldCard(p, 'ldev', false)
+    await expect('장비 카드: 시험 장비 줄에 주인', () => textOf(row(p, 'ldev', 'df4-chk')), (v) => v.includes(`주인 ${a.name}`))
+    await expect('머리 띠 "대신 등록" 버튼', () => textOf(act(p, 'ldev', 'add')), (v) => v.includes('대신 등록'))
+    await fit(p)
+    await act(p, 'ldev', 'add').click()
     await card(p, 'new').waitFor()
     await settle(p)
+    check('등록 카드의 부모 = 장비 목록 카드', parentOf(p, 'new') === 'ldev', layout(p))
+    const at = rs(cardAt(p, 'new'))
     await fit(p)
     const N = card(p, 'new')
     await N.locator('#nf-name').fill('f7a-1')
@@ -383,12 +402,12 @@ export async function gAdmin() {
     await N.locator('[data-act="create"]').click()
     await card(p, 'df7a-1').waitFor()
     await settle(p)
-    await expect('고른 주인으로 등록 · 같은 자리의 장비 카드', async () => ({ owner: await card(p, 'df7a-1').locator('[data-owner] input').inputValue(), srv: (await A().must('GET', '/admin/devices/f7a-1')).ownerId, at: rs(cardAt(p, 'df7a-1')) }), (v) => v.owner === NICK && v.srv === c.uid && v.at === '448,0,480,432')
+    await expect('고른 주인으로 등록 · 같은 자리의 장비 카드', async () => ({ owner: await card(p, 'df7a-1').locator('[data-owner] input').inputValue(), srv: (await A().must('GET', '/admin/devices/f7a-1')).ownerId, at: rs(cardAt(p, 'df7a-1')), parent: parentOf(p, 'df7a-1') }), (v) => v.owner === NICK && v.srv === c.uid && v.at === at && v.parent === 'ldev')
     await closeCard(p, 'df7a-1')
+    await foldCard(p, 'ldev', true)
   })
 
   await step('회원 카드 안 장비 줄 -> 이음선 장비 카드 · 주인 바꾸기', async () => {
-    await card(p, 'list').locator('[data-tab="users"]').click()
     await openRow(p, cKey)
     await expect('회원 카드에 그 회원 장비 줄', () => row(p, cKey, 'df7a-1').count(), (v) => v === 1)
     await openRow(p, 'df7a-1', cKey)
@@ -420,22 +439,27 @@ export async function gAdmin() {
     await expect('옛 주인 회원 카드의 장비 줄에서 빠짐', () => row(p, cKey, 'df7a-1').count(), (v) => v === 0)
   })
 
-  await step('목록 탭·필터가 새로고침에 유지 · 관리자 장비 삭제', async () => {
-    await fit(p)
-    await card(p, 'list').locator('[data-tab="devices"]').click()
-    await card(p, 'list').locator('[data-filter="none"]').click()
+  await step('목록 카드마다 필터·접힘이 새로고침에 유지 · 관리자 장비 삭제', async () => {
+    await foldCard(p, 'ldev', false)
+    await raise(p, 'ldev')
+    await card(p, 'ldev').locator('[data-filter="none"]').click()
+    await raise(p, 'list')
+    await card(p, 'list').locator('[data-filter="admin"]').click()
     await sleep(500)
     await p.reload()
     await card(p, 'df7a-1').waitFor()
     await settle(p)
-    await expect('새로고침해도 장비 탭 + "기록 없음" 필터', async () => ({ t: await attr(card(p, 'list').locator('[data-tab="devices"]'), 'aria-pressed'), f: await attr(card(p, 'list').locator('[data-filter="none"]'), 'aria-pressed') }), (v) => v.t === 'true' && v.f === 'true')
+    await expect('새로고침해도 장비 카드 펼침 + "기록 없음" 필터, 회원 카드는 따로 "관리자" 필터', async () => ({ f: !!cardAt(p, 'ldev')?.folded, d: await attr(card(p, 'ldev').locator('[data-filter="none"]'), 'aria-pressed'), u: await attr(card(p, 'list').locator('[data-filter="admin"]'), 'aria-pressed') }), (v) => !v.f && v.d === 'true' && v.u === 'true')
+    await raise(p, 'ldev')
+    await card(p, 'ldev').locator('[data-filter="all"]').click()
+    await raise(p, 'list')
     await card(p, 'list').locator('[data-filter="all"]').click()
     allowStatus(404)
-    await fit(p)
+    await raise(p, 'df7a-1')
     await card(p, 'df7a-1').locator('[data-act="delete"]').click()
     await answer(p, 'ok')
     await expect('삭제하면 장비 카드가 닫힘 · 서버 404', async () => ({ keys: keysOn(p), s: (await A().call('GET', '/admin/devices/f7a-1')).status }), (v) => !v.keys.includes('df7a-1') && v.s === 404)
-    await card(p, 'list').locator('[data-tab="users"]').click()
+    await foldCard(p, 'ldev', true)
   })
 
   info(`supervisor 로그 ${supervisorLog().split('\n').length}줄`)

@@ -1,9 +1,10 @@
 import { Box, Menu, MenuItem as MuiMenuItem, Typography, useTheme } from '@mui/material'
-import { mdiChevronDown, mdiFitToScreenOutline } from '@mdi/js'
+import { mdiChevronDown, mdiFitToScreenOutline, mdiViewDashboardOutline } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type ItemPatch, type MenuItem, type TapInfo } from '@/board'
 import { MdiIcon } from '@/components/MdiIcon'
+import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { useStore } from '@/common/util/useStore'
 import { DESK_ZOOM } from '@/feature/desk/deskZoom'
 import { camStore, fitCardOn, MiniMap, watchAltChord, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
@@ -16,6 +17,7 @@ import { isDeskKey } from '@/feature/process/util/keysOff'
 import { authStore } from '@/feature/user/store/auth.store'
 import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
+import { FOLD_H, pushBelow, resetLayout, sameLayout, shownOf, withLists } from './adminLayout'
 import { adminLinks } from './adminLinks'
 import { decodeCards, encodeCards, URL_KEY, type AdminCard } from './adminUrl'
 import { LIST_KEY, type AdminSpec } from './spec'
@@ -23,11 +25,28 @@ import { LIST_KEY, type AdminSpec } from './spec'
 // 관리 탁자(F7-1(관리 탁자 틀), vault REF-react-rework-f7.md): 서버 탁자와 같은 보드·카드 모양, 카드 목록·자리는 주소 ?t=, 카메라는 ?cam=.
 // 목록 카드(LIST_KEY)는 늘 있고 닫을 수 없음. 새 카드 자리 = 서버 탁자와 같은 자리 규칙(연 곳 옆 + 이음선)
 const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
+const URL_WARN = 2000 // 주소 길이 안내 기준(AU-2)
 const inHead = (t: Element | null) => !!t?.closest(`[${HEAD_ATTR}]`) && !t.closest('[data-board-ui]')
 
 export function AdminDesk({ spec }: { spec: AdminSpec }) {
+  const [params] = useSearchParams()
+  const memo = `admin.layout.${spec.page}`
+  // AU-1(기억 범위): 배치(?t=)·카메라(?cam=)를 이 브라우저에 페이지마다 기억 -> 빈 주소로 들어오면 그것으로 바꿔 엶
+  const saved = params.has(URL_KEY) ? null : readUserPref<string | null>(memo, null)
+  useEffect(() => {
+    if (!params.has(URL_KEY)) return
+    const keep = new URLSearchParams([...params].filter(([k]) => k === URL_KEY || k === 'cam'))
+    writeUserPref(memo, '?' + keep.toString())
+  }, [params, memo])
+  if (saved) return <Navigate replace to={{ search: saved }} />
+  const long = window.location.href.length > URL_WARN // AU-2(길이): 안내만, 막지 않음
   return (
     <Box sx={{ position: 'fixed', inset: 0, bgcolor: (t) => t.color.ground }}>
+      {long && (
+        <Box data-url-warn="" role="status" sx={(t) => ({ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 2, px: 1.5, py: 0.5, borderRadius: 999, fontSize: 12, bgcolor: t.palette.warning.light, color: t.palette.warning.contrastText, pointerEvents: 'none' })}>
+          열린 카드가 많습니다. 안 쓰는 카드를 닫아 주세요
+        </Box>
+      )}
       <DeskBody key={spec.page} spec={spec} />
       <Box data-desk-foot="" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
         <PagePill spec={spec} />
@@ -42,12 +61,12 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const url = useBoardUrl()
   const [params, setParams] = useSearchParams()
   const board = useRef<BoardHandle>(null)
-  const listCard = (): AdminCard => ({ key: LIST_KEY, x: 0, y: 0, ...spec.kindOf(LIST_KEY).def, parent: null })
-  const ok = (k: string) => k === LIST_KEY || spec.keyOk(k)
-  const [cards, setCards] = useState<AdminCard[]>(() => {
-    const cs = decodeCards(params.get(URL_KEY), ok, (k) => spec.kindOf(k).min)
-    return cs.some((c) => c.key === LIST_KEY) ? cs : [listCard(), ...cs]
-  })
+  const lists = spec.lists ?? [LIST_KEY] // 늘 있고 닫을 수 없는 목록 카드들
+  const isList = (k: string) => lists.includes(k)
+  const ok = (k: string) => isList(k) || spec.keyOk(k)
+  const [cards, setCards] = useState<AdminCard[]>(() =>
+    withLists(decodeCards(params.get(URL_KEY), ok, (k) => spec.kindOf(k).min).map((c) => (c.folded && !isList(c.key) ? { ...c, folded: undefined } : c)), lists, (k) => spec.kindOf(k).def),
+  )
   const [sel, setSel] = useState<string>()
   const cardsRef = useRef(cards)
   cardsRef.current = cards
@@ -75,8 +94,9 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   // 그 카드를 고르고, 화면 밖이면 보이는 만큼만 카메라를 옮김(배율 유지). 연 직후엔 카드가 아직 안 그려져 다음 렌더에서
   const pending = useRef<string | null>(null)
   const pick = useCallback((key: string) => {
-    const c = cardsRef.current.find((x) => x.key === key), h = board.current, k = h?.cam(), v = h?.view()
-    if (!c) return
+    const found = cardsRef.current.find((x) => x.key === key), h = board.current, k = h?.cam(), v = h?.view()
+    if (!found) return
+    const c = shownOf(found)
     setSel(key)
     if (!h || !k || !v) return
     const d = revealShift(c, v, REVEAL_MARGIN / k.s, 0)
@@ -102,14 +122,14 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         if (!ok(key)) return
         setCards((cs) => {
           if (cs.some((c) => c.key === key)) return front(cs, key)
-          const size = spec.kindOf(key).def, par = cs.find((c) => c.key === (from ?? LIST_KEY)) ?? null
-          const at = place(size, par, null, cs, board.current?.viewCenter() ?? null)
+          const shown = cs.map(shownOf), size = spec.kindOf(key).def, par = shown.find((c) => c.key === (from ?? lists[0])) ?? null
+          const at = place(size, par, null, shown, board.current?.viewCenter() ?? null)
           return [...cs, { key, ...at, ...size, parent: par?.key ?? null }]
         })
         pending.current = key
       },
       close: (key) => {
-        if (key === LIST_KEY) return
+        if (isList(key)) return
         setCards((cs) => {
           const gone = cs.find((c) => c.key === key)
           if (!gone) return cs
@@ -131,19 +151,20 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
 
   const items = useMemo<BoardItem[]>(
     // 재발 방지: 쌓임은 z로만. 그리는 순서까지 바꾸면 누른 카드의 DOM이 pointerdown과 click 사이에 옮겨져 마우스 첫 클릭이 사라진다(F7 칸 둘이 찾음)
-    () => cards.map((c, i) => { const m = spec.kindOf(c.key).min; return { id: c.key, x: c.x, y: c.y, w: c.w, h: c.h, z: i + 1, limit: { minW: m.w, minH: m.h, maxW: 4000, maxH: 4000 } } }).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    () => cards.map((c, i) => { const m = spec.kindOf(c.key).min, s = shownOf(c); return { id: c.key, x: c.x, y: c.y, w: c.w, h: s.h, z: i + 1, limit: { minW: m.w, minH: c.folded ? FOLD_H : m.h, maxW: 4000, maxH: c.folded ? FOLD_H : 4000 } } }).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     [cards, spec],
   )
   const edges = useMemo<BoardEdge[]>(() => {
     const keys = new Set(cards.map((c) => c.key))
     return cards.filter((c) => c.parent && keys.has(c.parent)).map((c) => ({ id: `${c.parent}>${c.key}`, from: c.parent!, to: c.key }))
   }, [cards])
-  const mapCards = useMemo<MapCard[]>(() => cards.map((c) => ({ id: c.key, x: c.x, y: c.y, w: c.w, h: c.h, kind: 'admin', color: spec.kindOf(c.key).color(theme) })), [cards, spec, theme])
+  const mapCards = useMemo<MapCard[]>(() => cards.map(shownOf).map((c) => ({ id: c.key, x: c.x, y: c.y, w: c.w, h: c.h, kind: 'admin', color: spec.kindOf(c.key).color(theme) })), [cards, spec, theme])
 
   const onItemsChange = (ps: ItemPatch[]) =>
     setCards((cs) => {
       let out = cs
       for (const { id, z, ...rect } of ps) {
+        if (out.find((c) => c.key === id)?.folded) delete rect.h // 접힌 카드의 h = 펼칠 때 높이 — 보드가 보낸 FOLD_H로 덮지 않음
         if (Object.keys(rect).length) out = out.map((c) => (c.key === id ? { ...c, ...rect } : c))
         else if (z !== undefined) out = [...out.filter((c) => c.key !== id), ...out.filter((c) => c.key === id)]
       }
@@ -158,12 +179,12 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(서버 탁자 초점-1과 같음)
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? cardsRef.current.find((x) => x.key === t.id) : undefined
-    if (c && inHead(t.target)) fitCardOn(board.current, c)
+    if (c && inHead(t.target)) fitCardOn(board.current, shownOf(c))
   }
 
   // Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = 그 방향 가장 가까운 카드(사용자 탁자 CM4와 같음, vault REF-move-mode.md). 받는 조건·순서는 keyHold.ts
   const navRef = useRef({ sel, cards })
-  navRef.current = { sel, cards }
+  navRef.current = { sel, cards: cards.map(shownOf) }
   useEffect(
     () =>
       watchAltChord((e) => {
@@ -183,13 +204,27 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const Card = spec.Card
   const renderItem = useCallback(
     (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => (
-      <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={it.id === LIST_KEY ? undefined : () => api.close(it.id)} />
+      isList(it.id) ? (
+        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} folded={!!api.cards.find((c) => c.key === it.id)?.folded} onFold={(f) => setCards((cs) => { const n = cs.map((c) => (c.key === it.id ? { ...c, folded: f || undefined } : c)); return f ? n : pushBelow(n, it.id) })} />
+      ) : (
+        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={() => api.close(it.id)} />
+      )
     ),
     [Card, api],
   )
-  const menuFor = (id: string | undefined): MenuItem[] => (id ? [] : [{ id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> }])
+  const reset = () => resetLayout(cardsRef.current, lists, (k) => spec.kindOf(k).def)
+  const menuFor = (id: string | undefined): MenuItem[] =>
+    id
+      ? []
+      : [
+          { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
+          { id: 'reset', label: '자리 되돌리기', icon: <MdiIcon path={mdiViewDashboardOutline} />, disabled: sameLayout(cardsRef.current, reset()) },
+        ]
   const onPick = (_id: string | undefined, item: string) => {
-    const b = item === 'fit' ? bounds(cardsRef.current) : undefined
+    const cs = item === 'reset' ? reset() : item === 'fit' ? cardsRef.current : undefined
+    if (!cs) return
+    if (item === 'reset') setCards(cs) // AR(관리 탁자 자리 되돌리기)
+    const b = bounds(cs.map(shownOf))
     if (b) board.current?.show(b, 1)
   }
 

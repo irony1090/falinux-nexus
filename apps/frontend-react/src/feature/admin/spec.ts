@@ -22,6 +22,8 @@ export interface AdminCardProps {
   copy: boolean // 끄는 동안 보드가 한 번 더 그린 사본: 조회는 같은 캐시를 쓰고, 상태를 바꾸는 일(저장·요청)을 하지 말 것
   onPick(): void // 몸통을 누르면 고름(몸통은 data-board-ui라 보드가 누름을 안 봄)
   onClose?: () => void // 목록 카드는 없음
+  folded?: boolean // 목록 카드만(AL(관리자 탁자 목록 셋)): 접힘 = 머리 띠 + 요약 한 줄
+  onFold?: (folded: boolean) => void // 목록 카드만. AdminFrame에 그대로 넘긴다
 }
 
 export interface AdminSpec {
@@ -31,5 +33,6 @@ export interface AdminSpec {
   kindOf(key: string): AdminKind // LIST_KEY 포함
   Card: ComponentType<AdminCardProps> // LIST_KEY 포함 모든 키
   frameNote?(key: string): ReactNode // 틀 머리 띠 아래 알림(서버 탁자: 구역에 놓인 주인 전용 카드)
+  lists?: readonly string[] // 목록 카드 키들(늘 있고 닫을 수 없음, 접기 가능). 없으면 [LIST_KEY] — AL(관리자 탁자 목록 셋)
   frameKind?(key: string): string // 카드 틀 data-card-kind(없으면 'admin'). 서버 탁자에 놓인 내 장비 카드 = 그 탁자 종류
 }

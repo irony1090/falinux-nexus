@@ -4,7 +4,9 @@ import { DeviceCard } from './component/DeviceCard'
 import { ListCard } from './component/ListCard'
 import { NewDeviceCard } from './component/NewDeviceCard'
 import { UserCard } from './component/UserCard'
-import { keyOkOn, kindOfKey, type MemberKind } from './key'
+import { isPageKey, PAGE_LIST_KEY } from '@/feature/page/pageKey'
+import { pageKindOf, PageCard } from '@/feature/page/pageSpec'
+import { DEV_LIST_KEY, keyOkOn, kindOfKey, type MemberKind } from './key'
 import type { MemberPage } from './util/list.util'
 
 // 내 장비(/devices)·관리자(/admin) 관리 탁자 약속(F7-2(내 장비·관리자 카드), 옛 Vue feature/member). 키 = 옛 타일 키 그대로: m<id> 회원 / d<메인키> 장비 / new 장비 등록
@@ -19,20 +21,25 @@ const KINDS: Record<MemberKind, AdminKind> = {
 const LIST_SIZE = { def: { w: 416, h: 640 }, min: { w: 320, h: 320 } }
 const LISTS: Record<MemberPage, AdminKind> = {
   mine: { label: '목록', icon: mdiFormatListBulleted, color: (t) => t.palette.primary.main, ...LIST_SIZE },
-  admin: { label: '목록', icon: mdiAccountMultipleOutline, color: (t) => t.palette.primary.main, ...LIST_SIZE },
+  admin: { label: '회원 목록', icon: mdiAccountMultipleOutline, color: (t) => t.palette.primary.main, ...LIST_SIZE },
 }
 
 function Card(props: AdminCardProps) {
-  if (props.cardKey === LIST_KEY) return <ListCard {...props} />
+  if (props.cardKey === LIST_KEY || props.cardKey === DEV_LIST_KEY) return <ListCard {...props} />
+  if (pageKindOf(props.cardKey)) return <PageCard {...props} />
   const kind = kindOfKey(props.cardKey)
   return kind === 'user' ? <UserCard {...props} /> : kind === 'new' ? <NewDeviceCard {...props} /> : <DeviceCard {...props} />
 }
 
+const DEV_LIST: AdminKind = { label: '장비 목록', icon: mdiFolderNetwork, color: (t) => t.palette.info.main, ...LIST_SIZE }
+
+// /admin = 목록 카드 셋(회원·장비·페이지, AL(관리자 탁자 목록 셋)) + 페이지 카드(PP(공개 페이지)). /devices = 목록 하나
 const spec = (page: MemberPage, title: string): AdminSpec => ({
   page,
   title,
-  keyOk: (k) => keyOkOn(page, k),
-  kindOf: (k) => (k === LIST_KEY ? LISTS[page] : KINDS[kindOfKey(k) ?? 'device']),
+  lists: page === 'admin' ? [LIST_KEY, DEV_LIST_KEY, PAGE_LIST_KEY] : undefined,
+  keyOk: (k) => keyOkOn(page, k) || (page === 'admin' && isPageKey(k)),
+  kindOf: (k) => (k === LIST_KEY ? LISTS[page] : k === DEV_LIST_KEY ? DEV_LIST : (pageKindOf(k) ?? KINDS[kindOfKey(k) ?? 'device'])),
   Card,
 })
 

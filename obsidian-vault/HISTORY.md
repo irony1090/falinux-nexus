@@ -8,6 +8,8 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
+- PP(공개 페이지)·AL(관리자 탁자 목록 셋)·AU(관리 탁자 주소 기억)·NX(NEXUS_ 허용) (12-14~) → `history/public-page.md` ↔ `REF-public-page.md`
+- NJ(알림 눌러 카드로) (12-14~) → `history/push-jump.md` ↔ `REF-push-jump.md`
 - LT(터미널 지연 원인 파악, 12-11~): 구간별 측정·결론(브라우저 그리기)·고칠 후보 → `history/term-latency.md` ↔ `REF-term-latency.md`
   - 2차 측정(사용자 작업 관리자·성능 기록 2개·기록기·WebGL 실험, 원인 확정) → `history/term-latency-trace.md` ↔ `REF-term-latency-trace.md`
   - H2(터미널 WebGL 그리기) 설계: 확인한 사실 W-F1~W-F8·정할 것 W-D1~W-D7 → `history/term-webgl.md` ↔ `REF-term-webgl.md`
