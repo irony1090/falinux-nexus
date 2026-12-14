@@ -1,7 +1,7 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-14 밤 — NJ·SG 마감, **`261214-guide` 빌드 끝 · master 태그 `supervisor-261214-guide` · dev·master·태그 push**. 지금 브랜치 = dev. 배포 상태: test3 = `261214-guide`(22:28) · 집 서버 = 아직 `261212-stretch`. 모델 = Opus)
-1. **배포 대기(12-14 밤)**: 집 서버 묶음 `build/home-update/261214-guide/` = 사용자가 updater로 올림 → 끝났다고 하면 Claude가 curl 확인(`index-Cd142dGI.js`) · **test3 교체 끝(22:28, `261214-guide`, DB v13)** — 보관 터미널 6개는 `261212-stretch/worker`로 돎(그 폴더 지우지 말 것) → `REF-home-deploy-updater.md` "12-14 밤". 마이그레이션 있음(v11 -> v13)
+## 세션 시작 시 먼저 할 것 (12-14 밤 — NJ·SG 마감, **`261214-guide` 빌드 끝 · master 태그 `supervisor-261214-guide` · dev·master·태그 push**. 지금 브랜치 = dev. 배포 상태: test3·집 서버 = `261214-guide`. 모델 = Opus)
+1. **배포 끝(12-14 밤)**: 집 서버 `261214-guide` 사용자 배포 끝 · Claude curl 확인(`index-Cd142dGI.js`, API 401) · **test3 교체 끝(22:28, `261214-guide`, DB v13)** — 보관 터미널 6개는 `261212-stretch/worker`로 돎(그 폴더 지우지 말 것) → `REF-home-deploy-updater.md` "12-14 밤". 마이그레이션 있음(v11 -> v13)
 2. 12-14 밤 마감: NJ(알림 눌러 카드로, `9f61051`) → `REF-push-jump.md` · SG(서비스 안내, `0318c39`: `NEXUS_SERVICE_GUIDE` = 공개 `/page/guide`, 기능별 안내는 그 md에 링크) → `REF-public-page.md` "SG" · 8022 개발 서버 22:13 NJ·SG 코드로 다시 켬
 - 12-14 한 것: 파트 1(PP·AL·AU·NX·AR, `ef79c84`) · GE(전역 환경 변수)·AF(접으면 따라옴)·AM(관리 탁자 모드)·MB1(메뉴 클릭 샘) → `REF-global-env.md` · H2(터미널 WebGL) 마감 → `INDEX-term-webgl.md`
 - **개발 서버 켜 둠(12-14 17:20, 오늘 09:52 재부팅 뒤)**: 8022 개발 supervisor(이 브랜치 코드, 개발 DB goose **v13**)·개발 worker·8011 test1 vite. 사용자가 https://test1.falinux.com/admin 으로 직접 봄. 다시 켤 땐 `CLAUDE*`·`HERDR_*`·`NEXUS_PUSH_URL`·`PUSH_KEY`를 빼고(아래 "운영 상태" 방법). 코드를 고치면 vite는 바로, supervisor(Go)는 다시 켜야 반영
