@@ -113,16 +113,16 @@ export const presetNameFor = (taken: readonly string[], base = '알림'): string
   for (let i = 2; ; i++) if (!used.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`
 }
 
-// 보내기 예(화면에 그대로) — NEXUS_PUSH_URL은 shell에 자동, PUSH_KEY는 환경 변수 프리셋
+// 보내기 예(화면에 그대로) — NEXUS_PUSH_URL·NEXUS_PUSH_LINK는 shell에 자동, NEXUS_PUSH_KEY는 환경 변수 프리셋
 export const CURL_EXAMPLE = String.raw`curl -s -X POST "$NEXUS_PUSH_URL" \
-  -H "Authorization: Bearer $PUSH_KEY" \
+  -H "Authorization: Bearer $NEXUS_PUSH_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"title":"빌드 끝","body":"ok"}'`
 
 export const STOP_HOOK_EXAMPLE = String.raw`{
   "hooks": {
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "curl -s -X POST \"$NEXUS_PUSH_URL\" -H \"Authorization: Bearer $PUSH_KEY\" -H 'Content-Type: application/json' -d '{\"title\":\"Claude 응답 끝\"}' >/dev/null" } ] }
+      { "hooks": [ { "type": "command", "command": "curl -s -X POST \"$NEXUS_PUSH_URL\" -H \"Authorization: Bearer $NEXUS_PUSH_KEY\" -H 'Content-Type: application/json' -d \"{\\\"title\\\":\\\"Claude 응답 끝\\\",\\\"link\\\":\\\"$NEXUS_PUSH_LINK\\\"}\" >/dev/null" } ] }
     ]
   }
 }`

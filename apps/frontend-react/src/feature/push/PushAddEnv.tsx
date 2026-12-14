@@ -12,7 +12,7 @@ import { presetNameFor } from './push.util'
 
 // 환경 변수에 넣기 창(시안 ④): 만든 송신 키를 고른 프리셋의 변수 하나로 넣는다. 새 프리셋이면 "알림"(겹치면 "알림 2"…)
 
-const DEFAULT_NAME = 'PUSH_KEY'
+const DEFAULT_NAME = 'NEXUS_PUSH_KEY'
 
 // 이름이 겹쳐 409면 다음 번호로 다시(다른 탭이 먼저 만든 경우)
 const makePreset = async (taken: readonly string[]): Promise<EnvPreset> => {

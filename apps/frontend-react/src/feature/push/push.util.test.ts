@@ -155,14 +155,14 @@ describe('presetNameFor', () => {
 describe('보내기 예', () => {
   it('curl 예 = 주소·키 변수를 씀', () => {
     expect(CURL_EXAMPLE).toContain('"$NEXUS_PUSH_URL"')
-    expect(CURL_EXAMPLE).toContain('Bearer $PUSH_KEY')
+    expect(CURL_EXAMPLE).toContain('Bearer $NEXUS_PUSH_KEY')
   })
   it('Stop 훅 예 = 올바른 JSON, 명령에 같은 변수', () => {
     const j = JSON.parse(STOP_HOOK_EXAMPLE) as { hooks: { Stop: { hooks: { type: string; command: string }[] }[] } }
     const cmd = j.hooks.Stop[0].hooks[0]
     expect(cmd.type).toBe('command')
     expect(cmd.command).toContain('"$NEXUS_PUSH_URL"')
-    expect(cmd.command).toContain('Bearer $PUSH_KEY')
-    expect(cmd.command).toContain('{"title":"Claude 응답 끝"}')
+    expect(cmd.command).toContain('Bearer $NEXUS_PUSH_KEY')
+    expect(cmd.command).toContain('-d "{\\"title\\":\\"Claude 응답 끝\\",\\"link\\":\\"$NEXUS_PUSH_LINK\\"}"') // 알림 누르면 그 카드로(NJ)
   })
 })

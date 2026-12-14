@@ -1,6 +1,6 @@
 // F15 시험(NJ 알림 눌러 카드로): 셸의 NEXUS_PUSH_LINK(NJ-5) · 보낼 때 받는 사람별 링크 판정(NJ-4) · 링크로 도착하면 카메라만 카드로(NJ-3)
 // 임시 DB(nexus_f4cards_tmp) + supervisor(5051) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f14 시험과 동시에 돌리지 않음.
-// 실행: env -u NEXUS_PUSH_URL -u PUSH_KEY -u CLAUDECODE node scripts/check/f15-jump.mjs   환경변수: ONLY=api,screen STEP=<단계 이름 일부> SHOTS=1(도착 화면 out/f15/) KEEP=1 SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀)
+// 실행: env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE node scripts/check/f15-jump.mjs   환경변수: ONLY=api,screen STEP=<단계 이름 일부> SHOTS=1(도착 화면 out/f15/) KEEP=1 SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀)
 // 판정은 앱 상수를 읽지 않고 셸 환경(/proc·터미널 글)·받은 알림 API·주소·카메라·화면 상자로만 한다. 기기 알림 누름 = 서비스 워커 message 사건을 흉내
 import { chromium } from 'playwright-core'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { PANEL, clearInboxOf, inboxOf, itemOf, openPanel, sendFrom } from './f13
 import { fitCenter } from './lib.mjs'
 
 // 순서 의존: startEnv 전에 지움 — 시험을 돌리는 셸에 이 값이 있으면 worker가 물려받아(장비 환경이 앞섬) 셸 값 판정이 틀어짐
-for (const k of ['NEXUS_PUSH_LINK', 'NEXUS_PUSH_URL', 'NEXUS_SERVICE_GUIDE', 'PUSH_KEY']) delete process.env[k]
+for (const k of ['NEXUS_PUSH_LINK', 'NEXUS_PUSH_URL', 'NEXUS_SERVICE_GUIDE', 'PUSH_KEY', 'NEXUS_PUSH_KEY']) delete process.env[k]
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out/f15')
 mkdirSync(OUT, { recursive: true })
