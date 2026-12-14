@@ -1181,6 +1181,21 @@ export function Board(p: BoardProps) {
     }
     // 마우스 오른쪽 클릭 = 드래그 유지 메뉴를 눌러서 고르는 방식으로 연다: 마우스를 옮기면 줄 강조, 누르면 고름, Esc·오른쪽 클릭 = 닫힘
     let ctxOff: (() => void) | undefined
+    // 메뉴를 고른 누름의 click 하나를 삼킴: 뗀 뒤 잠깐(click은 pointerup 바로 뒤에 옴) 또는 다음 누름까지
+    const eatClick = () => {
+      let t = 0
+      const eat = (ev: MouseEvent) => (ev.preventDefault(), ev.stopPropagation(), off())
+      const up = () => void (t = window.setTimeout(off, 300))
+      const off = () => {
+        clearTimeout(t)
+        window.removeEventListener('click', eat, true)
+        window.removeEventListener('pointerup', up, true)
+        window.removeEventListener('pointerdown', off, true)
+      }
+      window.addEventListener('click', eat, true)
+      window.addEventListener('pointerup', up, true)
+      window.setTimeout(() => window.addEventListener('pointerdown', off, true)) // 지금 누름이 끝난 뒤부터
+    }
     const ctxMenu = (e: MouseEvent) => {
       const s = S.current, type = (e as PointerEvent).pointerType
       if (ctxOff || !s.cam || !s.p.menuFor || (s.p.selecting && !s.p.selectGrab) || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
@@ -1206,6 +1221,7 @@ export function Board(p: BoardProps) {
       const down = (ev: PointerEvent) => {
         ev.preventDefault()
         ev.stopPropagation() // 이 누름은 메뉴 고르기(보드 누름으로 안 넘김)
+        eatClick() // 재발 방지(MB1): pointerdown만 막으면 뒤따르는 click이 메뉴 밑 단추를 누름
         press.current?.move(at(ev))
         close(ev.button !== 0)
       }

@@ -1,5 +1,5 @@
 import { Box, Menu, MenuItem as MuiMenuItem, Typography, useTheme } from '@mui/material'
-import { mdiChevronDown, mdiFitToScreenOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiCameraOutline, mdiChevronDown, mdiFitToScreenOutline, mdiSelectionMultiple, mdiViewDashboardOutline } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type BoardItem, type ItemPatch, type MenuItem, type TapInfo } from '@/board'
@@ -7,17 +7,19 @@ import { MdiIcon } from '@/components/MdiIcon'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { useStore } from '@/common/util/useStore'
 import { DESK_ZOOM } from '@/feature/desk/deskZoom'
-import { camStore, fitCardOn, MiniMap, watchAltChord, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, fitArea, fitCardOn, MiniMap, setCamMode, setSelMode, watchModeKeys, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
+import { QuickPad } from '@/feature/desk/component/QuickPad'
+import { bindDeskFocus } from '@/feature/desk/deskFocus'
+import { addPicks, clearPicks, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '@/feature/desk/deskMode'
 import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
-import { ARROW, nearestInDir, revealCam, revealShift } from '@/feature/desk/nav'
-import { place } from '@/feature/desk/place'
+import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '@/feature/desk/nav'
 import { isDeskKey } from '@/feature/process/util/keysOff'
 import { authStore } from '@/feature/user/store/auth.store'
 import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
-import { FOLD_H, pushBelow, resetLayout, sameLayout, shownOf, withLists } from './adminLayout'
+import { FOLD_H, placeFree, pullBelow, pushBelow, resetLayout, sameLayout, shownOf, withLists } from './adminLayout'
 import { adminLinks } from './adminLinks'
 import { decodeCards, encodeCards, URL_KEY, type AdminCard } from './adminUrl'
 import { LIST_KEY, type AdminSpec } from './spec'
@@ -71,6 +73,26 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const cardsRef = useRef(cards)
   cardsRef.current = cards
 
+  // AM(관리 탁자 모드, vault REF-global-env.md "AF·AM"): 사용자 탁자(Table.tsx)와 같은 이동·선택·간이 이동 모드, 위치 판 없음. 떠나면 끔, Esc = 끔(입력칸 밖)
+  const camMode = useStore(camModeStore)
+  const selMode = useStore(selModeStore)
+  const quick = useStore(quickModeStore).on
+  const hold = useStore(keyHoldStore)
+  const camAlt = hold.key === 'alt' && hold.held
+  useEffect(() => () => setDeskMode('normal'), [])
+  useEffect(() => bindDeskFocus({ kbOpen: () => false, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
+  useEffect(() => {
+    if (!camMode.on && !selMode.on && !quick) return
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : null
+      if (e.key !== 'Escape' || e.defaultPrevented || t?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
+      setDeskMode('normal')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [camMode.on, selMode.on, quick])
+  useEffect(() => keepPicks((id) => cards.some((c) => c.key === id)), [cards]) // 닫힌 카드는 고름에서 뺌
+
   // 배치를 주소에(기록 대상 아님 = replace). 카메라는 useBoardUrl이 따로 쓰므로 지금 주소를 읽어 t만 바꾼다
   useEffect(() => {
     const p = new URLSearchParams(window.location.search), v = encodeCards(cards)
@@ -109,6 +131,16 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     pick(key)
   }, [cards, pick])
 
+  // show: 접기·펼치기 직후엔 새 배치가 아직 안 들어와 다음 렌더에서 맞춤(pick과 같음)
+  const showing = useRef<readonly string[] | null>(null)
+  useEffect(() => {
+    const keys = showing.current
+    if (!keys) return
+    showing.current = null
+    const b = bounds(cards.filter((c) => keys.includes(c.key)).map(shownOf))
+    if (b) board.current?.show(b, 1)
+  }, [cards])
+
   const api = useMemo<AdminDeskApi>(() => {
     const front = (cs: AdminCard[], key: string) => {
       const c = cs.find((x) => x.key === key)
@@ -123,7 +155,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         setCards((cs) => {
           if (cs.some((c) => c.key === key)) return front(cs, key)
           const shown = cs.map(shownOf), size = spec.kindOf(key).def, par = shown.find((c) => c.key === (from ?? lists[0])) ?? null
-          const at = place(size, par, null, shown, board.current?.viewCenter() ?? null)
+          const at = placeFree(size, par, shown, board.current?.viewCenter() ?? null)
           return [...cs, { key, ...at, ...size, parent: par?.key ?? null }]
         })
         pending.current = key
@@ -140,6 +172,18 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
       reveal: (key) => {
         setCards((cs) => front(cs, key))
         pending.current = key
+      },
+      folded: (key) => !!cardsRef.current.find((c) => c.key === key)?.folded,
+      fold: (key, f) => {
+        if (!isList(key)) return
+        setCards((cs) => {
+          const n = (f ? pullBelow(cs, key) : cs).map((c) => (c.key === key ? { ...c, folded: f || undefined } : c)) // 순서: 당기기는 펼친 높이로 재므로 접기 전에
+          return f ? n : pushBelow(n, key)
+        })
+      },
+      show: (keys) => {
+        showing.current = keys
+        setCards((cs) => [...cs]) // 바뀐 게 없어도 맞춤이 돌게
       },
       replace: (from, to) => {
         if (from === to || !ok(to)) return
@@ -175,37 +219,44 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     if (id) setCards((cs) => (cs[cs.length - 1]?.key === id ? cs : [...cs.filter((c) => c.key !== id), ...cs.filter((c) => c.key === id)]))
   }
   const selectRef = useRef(onSelect)
-  selectRef.current = (id) => id !== sel && onSelect(id) // 몸통은 data-board-ui라 보드가 누름을 안 봄 -> 카드가 onPick으로 알림
+  selectRef.current = (id) => !camActive() && !selModeStore.get().on && id !== sel && onSelect(id) // 몸통은 data-board-ui라 보드가 누름을 안 봄 -> 카드가 onPick으로 알림
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(서버 탁자 초점-1과 같음)
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? cardsRef.current.find((x) => x.key === t.id) : undefined
     if (c && inHead(t.target)) fitCardOn(board.current, shownOf(c))
   }
 
-  // Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = 그 방향 가장 가까운 카드(사용자 탁자 CM4와 같음, vault REF-move-mode.md). 받는 조건·순서는 keyHold.ts
+  // Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표·간이 이동 십자키 = 그 방향 가장 가까운 카드(사용자 탁자 CM4와 같음, vault REF-move-mode.md)
   const navRef = useRef({ sel, cards })
   navRef.current = { sel, cards: cards.map(shownOf) }
+  const stepDir = useCallback(
+    (dir: Dir) => {
+      const { sel: s, cards: list } = navRef.current
+      const v = board.current?.view()
+      const from = list.find((c) => c.key === s) ?? (v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined)
+      const to = from && nearestInDir(from, list.filter((c) => c.key !== s), dir)
+      if (to) pick(to.key)
+    },
+    [pick],
+  )
+  // 순서 의존: 의존(stepDir)이 바뀌면 키 감시를 다시 등록함 -> stepDir은 navRef로 읽어 안 바뀌게(REF-move-mode.md "순서 의존"). 받는 조건·순서는 keyHold.ts
   useEffect(
     () =>
-      watchAltChord((e) => {
+      watchModeKeys((e) => {
         const dir = isDeskKey(e) ? ARROW[e.code] : undefined
         if (!dir) return false
         if (e.repeat) return true
-        const { sel: s, cards: list } = navRef.current
-        const v = board.current?.view()
-        const from = list.find((c) => c.key === s) ?? (v ? { x: v.x + v.w / 2, y: v.y + v.h / 2, w: 0, h: 0 } : undefined)
-        const to = from && nearestInDir(from, list.filter((c) => c.key !== s), dir)
-        if (to) pick(to.key)
+        stepDir(dir)
         return true
       }),
-    [pick],
+    [stepDir],
   )
 
   const Card = spec.Card
   const renderItem = useCallback(
     (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => (
       isList(it.id) ? (
-        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} folded={!!api.cards.find((c) => c.key === it.id)?.folded} onFold={(f) => setCards((cs) => { const n = cs.map((c) => (c.key === it.id ? { ...c, folded: f || undefined } : c)); return f ? n : pushBelow(n, it.id) })} />
+        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} folded={!!api.cards.find((c) => c.key === it.id)?.folded} onFold={(f) => api.fold(it.id, f)} />
       ) : (
         <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={() => api.close(it.id)} />
       )
@@ -219,8 +270,12 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
       : [
           { id: 'fit', label: '전체 보기', icon: <MdiIcon path={mdiFitToScreenOutline} /> },
           { id: 'reset', label: '자리 되돌리기', icon: <MdiIcon path={mdiViewDashboardOutline} />, disabled: sameLayout(cardsRef.current, reset()) },
+          { id: 'camera', label: camModeStore.get().on ? '이동 모드 끝내기' : '이동 모드', icon: <MdiIcon path={mdiCameraOutline} /> },
+          { id: 'select', label: selModeStore.get().on ? '선택 모드 끝내기' : '선택 모드', icon: <MdiIcon path={mdiSelectionMultiple} /> },
         ]
   const onPick = (_id: string | undefined, item: string) => {
+    if (item === 'camera') return setCamMode(!camModeStore.get().on)
+    if (item === 'select') return setSelMode(!selModeStore.get().on)
     const cs = item === 'reset' ? reset() : item === 'fit' ? cardsRef.current : undefined
     if (!cs) return
     if (item === 'reset') setCards(cs) // AR(관리 탁자 자리 되돌리기)
@@ -258,12 +313,29 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         shapeOf={cardShape}
         menuFor={menuFor}
         onPick={onPick}
-        pressHint={(id) => (id ? undefined : { tap: false, dbl: false, hold: '탁자' })}
+        camMode={camMode.on || camAlt || quick}
+        areaArmed={camMode.arm}
+        onArea={(r) => fitArea(board.current, r)}
+        selecting={selMode.on ? selMode.picked : undefined}
+        selectGrab
+        canSelect={() => true}
+        onToggle={togglePick}
+        onSelectNone={clearPicks}
+        dblSelect
+        onSelectRect={(ids) => {
+          setSelMode(true)
+          addPicks(ids)
+        }}
+        pressHint={(id) => (id ? undefined : { tap: selMode.on, dbl: false, hold: '탁자' })}
         style={{ width: '100%', height: '100%' }}
       />
+      <CamFrame />
       <MiniMap board={board} cards={mapCards} />
-      <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
-        <ZoomPill board={board} cards={mapCards} />
+      <Box data-desk-tools="" sx={{ display: 'contents' }}>{/* 십자키가 자리 기준으로 찾는 상자(QuickPad.tsx hostOf) */}
+        <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
+          <ZoomPill board={board} cards={mapCards} camera />
+        </Box>
+        <QuickPad onDir={stepDir} />
       </Box>
     </AdminDeskContext.Provider>
   )
@@ -281,7 +353,7 @@ function PagePill({ spec }: { spec: AdminSpec }) {
     <>
       <CornerPill side="l" label="관리 페이지 고르기" onClick={setEl}>
         <PillLogo />
-        <Typography data-admin-page={spec.page} sx={{ fontSize: 12, fontWeight: 600 }}>
+        <Typography data-admin-page={spec.page} sx={{ fontSize: 12, fontWeight: 600, display: { xs: 'none', sm: 'block' } }}>{/* 좁은 폭 = 로고 + ▾만(AM-B2, 가운데 알약과 겹침) */}
           {spec.title}
         </Typography>
         <MdiIcon path={mdiChevronDown} />

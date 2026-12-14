@@ -48,6 +48,9 @@ function useMemberHost(self: Card): AdminDeskApi {
       spec,
       cards,
       has: (key) => cards.some((c) => c.key === key),
+      folded: () => false, // 사용자 탁자엔 목록 카드 접기가 없음
+      fold: () => {},
+      show: () => {},
       open: (key) => {
         const same = findKey(key)
         if (same) return revealCard(same.id)

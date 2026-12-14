@@ -1,4 +1,4 @@
-// F7 시험 묶음 pages(/admin 목록 카드 셋 AL · 장비 카드 머리 띠 AL-2 · 공개 페이지 PP · 관리 탁자 주소 기억 AU). 기준 = vault REF-public-page.md
+// F7 시험 묶음 pages(/admin 목록 카드 넷 AL·GE · 접으면 따라옴 AF · 장비 카드 머리 띠 AL-2 · 공개 페이지 PP · 관리 탁자 주소 기억 AU). 기준 = vault REF-public-page.md
 // 페이지는 격리 DB에만 만듦. SHOTS=1이면 out/f7/look-pages-*.png
 import {
   A, ADMIN_LISTS, ADMIN_T, APPDLG, LIST_KEYS, WEB_URL, account, allVisible, allowStatus, answer, attr, boardMenu, camOf, card, cardAt, check, closeBoardMenu, dialogText, dragBy, edges, expect, fit, go, headBlank, headPoint,
@@ -10,8 +10,8 @@ const TITLE = 'f7 시험 페이지'
 const BODY = '# 큰 제목\n\n**굵게** 글\n\n<script>window.__pp = 1</script>\n\n[나쁜 링크](javascript:alert(1))\n\n| 가 | 나 |\n|---|---|\n| 1 | 2 |\n'
 const WARN = '[data-url-warn]'
 const DEFAULT_T = ADMIN_T
-// 목록(펼침) 옆에 편집 카드를 둔 배치 — 서로 안 겹침(회원·장비는 왼쪽 화면 밖)
-const EDITING = (key) => [['list', -448, 0, 416, 640], ['ldev', -448, 672, 416, 640, null, true], ['lpage', 0, 0, 416, 640], [key, 448, 0, 832, 640, 'lpage']]
+// 목록(펼침) 옆에 편집 카드를 둔 배치 — 서로 안 겹침(회원·장비·환경 변수는 왼쪽 화면 밖)
+const EDITING = (key) => [['list', -448, 0, 416, 640], ['ldev', -448, 672, 416, 640, null, true], ['lpage', 0, 0, 416, 640], ['lenv', -448, 768, 560, 640, null, true], [key, 448, 0, 832, 640, 'lpage']]
 
 const act = (page, key, name) => card(page, key).locator(`[data-act="${name}"]`)
 const rows = (page) => card(page, 'lpage').locator('[data-row]')
@@ -84,20 +84,20 @@ export async function gPages() {
   }
   let p, id
 
-  await step('처음 /admin = 목록 카드 셋', async () => {
+  await step('처음 /admin = 목록 카드 넷', async () => {
     p = await open({ state: a.state, who: 'pages' })
     await go(p, '/admin', { t: null })
-    check('처음 주소 = 회원 펼침, 장비·페이지 접혀 아래로 쌓임', rawT(p) === DEFAULT_T, rawT(p))
+    check('처음 주소 = 회원 펼침, 장비·페이지·환경 변수 접혀 아래로 쌓임', rawT(p) === DEFAULT_T, rawT(p))
     const r = await Promise.all(LIST_KEYS.map(async (k) => round(await rectOf(p, k))))
-    check('화면 자리: 회원 416x640, 장비·페이지 높이 64, 사이 32', JSON.stringify(r.map((x) => [x.x, x.y, x.w, x.h])) === '[[0,0,416,640],[0,672,416,64],[0,768,416,64]]', r)
-    check('회원 = [접기], 장비·페이지 = [펼치기]', (await act(p, 'list', 'fold').count()) === 1 && (await act(p, 'ldev', 'unfold').count()) === 1 && (await act(p, 'lpage', 'unfold').count()) === 1)
-    check('목록 카드 셋에 닫기 버튼 없음', (await p.locator('[data-board-item] [data-act="close"]').count()) === 0)
+    check('화면 자리: 회원 416x640, 장비·페이지 416x64, 환경 변수 560x64, 사이 32', JSON.stringify(r.map((x) => [x.x, x.y, x.w, x.h])) === '[[0,0,416,640],[0,672,416,64],[0,768,416,64],[0,864,560,64]]', r)
+    check('회원 = [접기], 장비·페이지·환경 변수 = [펼치기]', (await act(p, 'list', 'fold').count()) === 1 && (await act(p, 'ldev', 'unfold').count()) === 1 && (await act(p, 'lpage', 'unfold').count()) === 1 && (await act(p, 'lenv', 'unfold').count()) === 1)
+    check('목록 카드 넷에 닫기 버튼 없음', (await p.locator('[data-board-item] [data-act="close"]').count()) === 0)
     const dev = (await A().must('GET', '/admin/devices?size=1')).counts
     const pg = (await list('size=1')).counts
     await expect('장비 요약 = 접속 중·꺼짐·기록 없음(서버 수)', () => summary(p, 'ldev'), (v) => v === `접속 중 ${dev.on ?? 0} · 꺼짐 ${dev.off ?? 0} · 기록 없음 ${dev.none ?? 0}`)
     await expect('페이지 요약 = 공개·비공개(서버 수)', () => summary(p, 'lpage'), (v) => v === `공개 ${pg.public ?? 0} · 비공개 ${pg.private ?? 0}`)
     await expect('머리 띠 개수(장비·페이지)', async () => [await title(p, 'ldev'), await title(p, 'lpage')], (v) => v[0].replace(/\s/g, '') === `장비${dev.all}` && v[1].replace(/\s/g, '') === `페이지${pg.all ?? 0}`)
-    check('접힌 카드에는 줄·검색칸 없음', (await card(p, 'ldev').locator('[data-row], input').count()) === 0 && (await card(p, 'lpage').locator('[data-row], input').count()) === 0)
+    check('접힌 카드에는 줄·검색칸 없음', (await card(p, 'ldev').locator('[data-row], input').count()) === 0 && (await card(p, 'lpage').locator('[data-row], input').count()) === 0 && (await card(p, 'lenv').locator('[data-var], [data-server], input').count()) === 0)
     // 진짜 첫 진입 = 배치 기억 없는 새 창 + 주소 /admin 그대로(?t=·?cam= 없음)
     const f = await open({ state: a.state, who: 'first' })
     const had = (await f.context().storageState()).origins.some((o) => o.localStorage.some((x) => x.name === 'nexus.user.admin.layout.admin'))
@@ -105,12 +105,12 @@ export async function gPages() {
     await card(f, 'lpage').waitFor()
     await settle(f, 800)
     await look(f, 'pages-first')
-    const lp = await rectOf(f, 'lpage')
+    const lp = await rectOf(f, 'lpage'), le = await rectOf(f, 'lenv')
     const pills = await f.locator('[data-desk-foot] > *').evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect()
       return { x: r.x, y: r.y, w: r.width, h: r.height }
     }))
-    check('첫 진입(기억·cam 없음): 페이지 카드가 아래 왼쪽 관리자 알약·오른쪽 계정 알약과 안 겹침', !had && !!lp && pills.length === 2 && pills.every((x) => !overlap(lp, x)), { had, cam: round(await camOf(f)), lp: round(lp), pills: pills.map(round) })
+    check('첫 진입(기억·cam 없음): 페이지·환경 변수 카드가 아래 왼쪽 관리자 알약·오른쪽 계정 알약과 안 겹침', !had && !!lp && !!le && pills.length === 2 && pills.every((x) => !overlap(lp, x) && !overlap(le, x)), { had, cam: round(await camOf(f)), lp: round(lp), le: round(le), pills: pills.map(round) })
   })
 
   await step('접기·펼치기 · 새로고침 유지 · 접힌 카드 끌기·크기', async () => {
@@ -130,10 +130,10 @@ export async function gPages() {
     await look(p, 'pages-unfold-ldev')
     const reach = await Promise.all(['input[aria-label="검색"]', '[data-filter="all"]', '[data-act="size"][data-size="20"]'].map((s) => hits(card(p, 'ldev').locator(s))))
     check('처음 배치에서 장비 카드를 펼쳐도 검색칸·필터·줄 수 단추가 다른 카드에 안 가려짐', reach.every(Boolean), { '검색·필터·줄수 눌림': reach, 장비: rs(cardAt(p, 'ldev')), '페이지(접힘)': rs(cardAt(p, 'lpage')) })
-    check('장비 펼침 = 페이지 카드가 아래로 밀림(y = 672 + 640 + 32 = 1344, 접힘 유지)', cardAt(p, 'lpage').y === 1344 && cardAt(p, 'lpage').folded, rawT(p))
+    check('장비 펼침 = 페이지·환경 변수 카드가 아래로 밀림(y = 672 + 640 + 32 = 1344 · 1440, 접힘 유지)', cardAt(p, 'lpage').y === 1344 && cardAt(p, 'lpage').folded && cardAt(p, 'lenv').y === 1440 && cardAt(p, 'lenv').folded, rawT(p))
     await foldCard(p, 'ldev', true)
     check('다시 접으면 @f · 닫기 버튼 여전히 없음', cardAt(p, 'ldev').folded && (await p.locator('[data-board-item] [data-act="close"]').count()) === 0, rawT(p))
-    check('다시 접어도 페이지 카드는 1344 그대로(안 당김)', cardAt(p, 'lpage').y === 1344, rawT(p))
+    check('AF: 다시 접으면 밀렸던 카드가 따라 올라옴(페이지 768 · 환경 변수 864)', cardAt(p, 'lpage').y === 768 && cardAt(p, 'lenv').y === 864, rawT(p))
 
     await foldCard(p, 'list', true)
     await foldCard(p, 'lpage', false)
@@ -154,6 +154,44 @@ export async function gPages() {
     const r2 = await rectOf(p, 'ldev')
     await dragBy(p, { x: r2.x + r2.w / 2, y: r2.y + r2.h + 3 }, 0, 96)
     check('접힌 카드 아래 변을 끌어도 높이 64·저장 높이 640', cardAt(p, 'ldev').h === 640 && near((await rectOf(p, 'ldev')).h, 64, 1), cardAt(p, 'ldev'))
+  })
+
+  await step('AF: 목록 카드를 접으면 아래에 딱 붙은 카드가 따라 올라옴', async () => {
+    const ys = () => ['ldev', 'lpage', 'lenv'].map((k) => cardAt(p, k).y).join()
+    // ① 처음 배치에서 회원 카드 접기·펼치기
+    await go(p, '/admin')
+    await foldCard(p, 'list', true)
+    check('AF ① 회원 카드 접기 = 장비 96 · 페이지 192 · 환경 변수 288(사슬, 640 - 64 = 576 올라옴)', ys() === '96,192,288', rawT(p))
+    check('AF ① 올라온 카드의 x·너비·높이·접힘은 그대로', ['ldev', 'lpage', 'lenv'].every((k) => cardAt(p, k).x === 0 && cardAt(p, k).h === 640 && cardAt(p, k).folded) && cardAt(p, 'lenv').w === 560 && cardAt(p, 'lpage').w === 416, rawT(p))
+    await foldCard(p, 'list', false)
+    check('AF ① 다시 펼치면 672 · 768 · 864(펼침 밀기) = 처음 배치', ys() === '672,768,864' && sameCards(rawT(p), ADMIN_T), rawT(p))
+
+    // ② 머리 띠로 옮겨 그 자리를 벗어난 카드는 안 따라옴. cam ty -300 = 끄는 곳이 화면 아래 끝에 닿지 않게
+    await go(p, '/admin', { cam: '0,-300,1' })
+    await dragBy(p, await headPoint(p, 'lpage'), 992, 0)
+    check('AF ② (전제) 페이지 카드를 오른쪽으로 옮김(992,768)', rs(cardAt(p, 'lpage')) === '992,768,416,640', rawT(p))
+    await foldCard(p, 'ldev', false)
+    check('AF ② 장비 펼치기: 안 겹치는 페이지 카드는 그대로, 환경 변수만 1344', rs(cardAt(p, 'lpage')) === '992,768,416,640' && cardAt(p, 'lenv').y === 1344, rawT(p))
+    await foldCard(p, 'ldev', true)
+    check('AF ② 장비 접기: 옮긴 페이지 카드는 그대로(992,768)', rs(cardAt(p, 'lpage')) === '992,768,416,640' && cardAt(p, 'lpage').folded, rawT(p))
+    check('AF ② 붙어 있던 환경 변수 카드는 올라옴(1344 - 576 = 768)', cardAt(p, 'lenv').y === 768, rawT(p))
+
+    // ③ 새로고침해도 접은 결과 그대로
+    const t = rawT(p)
+    await p.reload()
+    await card(p, 'lenv').waitFor()
+    await settle(p)
+    check('AF ③ 새로고침해도 접은 결과 그대로', rawT(p) === t, { before: t, after: rawT(p) })
+
+    // ④ 16 어긋남 · x 안 겹침 = 안 움직임
+    await go(p, '/admin', { t: [ADMIN_LISTS[0], ['ldev', 0, 688, 416, 640, null, true], ['lpage', 992, 672, 416, 640, null, true], ['lenv', 0, 880, 560, 640, null, true]] })
+    await foldCard(p, 'list', true)
+    check('AF ④ 딱 붙지 않았거나(16 아래) x가 안 겹치면 안 움직임', ys() === '688,672,880', rawT(p))
+
+    // ⑤ 목록이 아닌 카드도 딱 붙어 있으면 따라옴
+    await go(p, '/admin', { t: [ADMIN_LISTS[0], ['new', 0, 672, 480, 432, 'list'], ['ldev', 992, 0, 416, 640, null, true], ['lpage', 992, 96, 416, 640, null, true], ['lenv', 992, 192, 560, 640, null, true]], wait: ['list', 'new'] })
+    await foldCard(p, 'list', true)
+    check('AF ⑤ 목록 아래에 붙은 일반 카드(새 장비)도 올라옴(96), 옆 목록 카드는 그대로', cardAt(p, 'new').y === 96 && ys() === '0,96,192', rawT(p))
   })
 
   await step('장비 카드 머리 띠: 주소 변경 · 대신 등록(AL-2)', async () => {
@@ -443,12 +481,13 @@ export async function gPages() {
     await reset('크기 바꾼 뒤')
     await foldCard(q, 'ldev', false)
     await foldCard(q, 'ldev', true)
-    check('(전제) 접었다 펴서 빈틈(페이지 카드 1344)', cardAt(q, 'lpage').y === 1344, rawT(q))
-    await reset('펼쳤다 접어 빈틈 생긴 뒤')
+    check('AF: 펼쳤다 접으면 빈틈 없이 처음 자리(페이지 768 · 환경 변수 864)', cardAt(q, 'lpage').y === 768 && cardAt(q, 'lenv').y === 864, rawT(q))
+    await still('펼쳤다 접은 뒤')
 
     // 섞은 배치: 회원 접힘·장비 펼침, 카드 연 곳 = 페이지 목록(편집·새 페이지) / 편집 카드(장비) / 없음(장비 등록). 자리 = 손계산
-    const messy = [['df4-chk', -900, -500, 600, 500, key], [key, 1500, 900, 704, 496, 'lpage'], ['list', 200, 128, 496, 704, null, true], ['new', -704, 304, 400, 304], ['ldev', 896, 48, 704, 896], ['lpage', 48, 2000, 496, 704, null, true], ['pnew', 2000, -896, 608, 448, 'lpage']]
-    const want = `df4-chk@1344_768_480_432@${key},${key}@448_768_864_640@lpage,list@0_0_416_640@@f,new@448_0_480_432,ldev@0_96_416_640,lpage@0_768_416_640@@f,pnew@-896_768_864_640@lpage`
+    const messy = [['df4-chk', -900, -500, 600, 500, key], [key, 1500, 900, 704, 496, 'lpage'], ['list', 200, 128, 496, 704, null, true], ['new', -704, 304, 400, 304], ['ldev', 896, 48, 704, 896], ['lpage', 48, 2000, 496, 704, null, true], ['pnew', 2000, -896, 608, 448, 'lpage'], ['lenv', 2600, 40, 560, 640, null, true]]
+    // 환경 변수(560폭)가 페이지 목록 아래를 막아 편집 카드는 왼쪽(-896,768). 새 페이지는 부모 둘레 네 곳이 다 막혀 placeFree가 가장 오른쪽 카드(장비 등록, 끝 928)의 오른쪽 (960,768)
+    const want = `df4-chk@-896_1440_480_432@${key},${key}@-896_768_864_640@lpage,list@0_0_416_640@@f,new@448_0_480_432,ldev@0_96_416_640,lpage@0_768_416_640@@f,pnew@960_768_864_640@lpage,lenv@0_864_560_640@@f`
     await go(q, '/admin', { t: messy, wait: messy.map((c) => c[0]) })
     const lines = await edges(q)
     await reset('섞은 배치(편집·새 카드·장비)', want)
@@ -468,6 +507,7 @@ export async function gPages() {
     await go(q, '/admin', { t: null, cam: null })
     await foldCard(q, 'list', true)
     await foldCard(q, 'ldev', false)
+    await fit(q)
     await dragBy(q, await headPoint(q, 'lpage'), 200, 0)
     await zoomOut(q)
     await settle(q, 900)
@@ -512,7 +552,7 @@ export async function gPages() {
     check('짧은 주소에는 안내 없음', (await q.locator(WARN).count()) === 0, q.url().length)
     await go(q, '/admin', { t, wait: ['lpage', `p${made.at(-1).id}`] })
     await settle(q, 1500)
-    check('페이지 카드 120개 열림', pageCards(q).length === 120 && (await q.locator('[data-board-item]').count()) === 123, pageCards(q).length)
+    check('페이지 카드 120개 열림', pageCards(q).length === 120 && (await q.locator('[data-board-item]').count()) === 124, pageCards(q).length)
     await expect('주소 2000자 넘음 -> 안내', async () => ({ n: q.url().length, w: await textOf(q.locator(WARN)) }), (v) => v.n > 2000 && v.w === '열린 카드가 많습니다. 안 쓰는 카드를 닫아 주세요')
     check('안내는 누름을 가로채지 않음', (await q.locator(WARN).evaluate((e) => getComputedStyle(e).pointerEvents)) === 'none')
     await look(q, 'pages-url-warn')
@@ -539,14 +579,16 @@ export async function gPages() {
     for (const x of made) await drop(x.id)
   })
 
-  await step('옛 주소(list만) -> 장비·페이지 카드가 아래에 접혀 붙음', async () => {
+  await step('옛 주소(list만·목록 셋) -> 빠진 목록 카드가 아래에 접혀 붙음', async () => {
     const q = await open({ state: a.state, who: 'old-url' })
     await go(q, '/admin', { t: 'list@0_0_416_640' })
-    check('장비·페이지가 회원 카드 아래에 접혀 붙음', rawT(q) === 'ldev@0_672_416_640@@f,lpage@0_768_416_640@@f,list@0_0_416_640', rawT(q))
+    check('장비·페이지·환경 변수가 회원 카드 아래에 접혀 붙음', rawT(q) === 'ldev@0_672_416_640@@f,lpage@0_768_416_640@@f,lenv@0_864_560_640@@f,list@0_0_416_640', rawT(q))
     await go(q, '/admin', { t: 'list@320_128_416_640' })
-    check('옮겨 둔 회원 카드면 그 아래에', rawT(q) === 'ldev@320_800_416_640@@f,lpage@320_896_416_640@@f,list@320_128_416_640', rawT(q))
+    check('옮겨 둔 회원 카드면 그 아래에', rawT(q) === 'ldev@320_800_416_640@@f,lpage@320_896_416_640@@f,lenv@320_992_560_640@@f,list@320_128_416_640', rawT(q))
     await go(q, '/admin', { t: 'list@0_0_416_640@@f' })
-    check('접힌 회원 카드면 접힌 높이 바로 아래', rawT(q) === 'ldev@0_96_416_640@@f,lpage@0_192_416_640@@f,list@0_0_416_640@@f', rawT(q))
+    check('접힌 회원 카드면 접힌 높이 바로 아래', rawT(q) === 'ldev@0_96_416_640@@f,lpage@0_192_416_640@@f,lenv@0_288_560_640@@f,list@0_0_416_640@@f', rawT(q))
+    await go(q, '/admin', { t: 'list@0_0_416_640,ldev@0_672_416_640@@f,lpage@0_768_416_640@@f' })
+    check('GE 전에 기억한 목록 셋 주소 -> 환경 변수 카드만 맨 아래에 접혀 붙음', rawT(q) === 'lenv@0_864_560_640@@f,list@0_0_416_640,ldev@0_672_416_640@@f,lpage@0_768_416_640@@f', rawT(q))
   })
 
   await step('비관리자', async () => {
@@ -556,8 +598,8 @@ export async function gPages() {
     await settle(q)
     check('보통 회원 /admin -> /(탁자)', pathOf(q) === '/' && (await q.locator('[data-admin-page]').count()) === 0, pathOf(q))
     check('보통 회원의 페이지 API = 403', (await m.api.call('GET', '/admin/pages')).status === 403)
-    await go(q, '/devices', { t: 'list@0_0_416_640,ldev@448_0_416_640,lpage@896_0_416_640,pnew@0_672_864_640,p1@0_0_864_640' })
-    await expect('/devices는 장비·페이지 목록·페이지 카드 키를 버림', async () => rawT(q), (v) => v === 'list@0_0_416_640')
+    await go(q, '/devices', { t: 'list@0_0_416_640,ldev@448_0_416_640,lpage@896_0_416_640,pnew@0_672_864_640,p1@0_0_864_640,lenv@0_0_560_640' })
+    await expect('/devices는 장비·페이지·환경 변수 목록·페이지 카드 키를 버림', async () => rawT(q), (v) => v === 'list@0_0_416_640')
   })
 
   info(`남은 페이지 ${(await list()).total} · 마지막 카드 ${layout(p).length}`)

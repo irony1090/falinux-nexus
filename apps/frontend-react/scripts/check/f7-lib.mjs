@@ -147,12 +147,13 @@ export const pathOf = (page) => new URL(page.url()).pathname
 // 관리 탁자 카드 줄 [키, x, y, w, h, 부모]
 export const LIST = ['list', 0, 0, 416, 640]
 export const UPD_LIST = LIST
-// /admin 목록 카드 셋(AL)의 처음 자리: 회원 펼침, 장비·페이지는 그 아래 접혀 쌓임(접힌 높이 64 + 사이 16)
+// /admin 목록 카드 넷(AL + GE(전역 환경 변수))의 처음 자리: 회원 펼침, 장비·페이지·환경 변수는 그 아래 접혀 쌓임(접힌 높이 64 + 사이 32)
 export const LDEV = ['ldev', 0, 672, 416, 640, null, true]
 export const LPAGE = ['lpage', 0, 768, 416, 640, null, true]
-export const ADMIN_LISTS = [LIST, LDEV, LPAGE]
-export const ADMIN_T = 'list@0_0_416_640,ldev@0_672_416_640@@f,lpage@0_768_416_640@@f'
-export const LIST_KEYS = ['list', 'ldev', 'lpage']
+export const LENV = ['lenv', 0, 864, 560, 640, null, true]
+export const ADMIN_LISTS = [LIST, LDEV, LPAGE, LENV]
+export const ADMIN_T = 'list@0_0_416_640,ldev@0_672_416_640@@f,lpage@0_768_416_640@@f,lenv@0_864_560_640@@f'
+export const LIST_KEYS = ['list', 'ldev', 'lpage', 'lenv']
 // 주소 순서(쌓임)를 무시하고 카드 줄을 비교
 export const sameCards = (t, want) => (t ?? '').split(',').sort().join(',') === want.split(',').sort().join(',')
 
@@ -191,8 +192,25 @@ export async function go(page, path, { t, cam = '0,0,1', wait = ['list'] } = {})
   for (const k of wait) await page.waitForSelector(item(k), { state: 'attached', timeout: 15000 })
   await settle(page)
 }
+// 전체 보기 = 빈 바탕 오른쪽 누름 메뉴(AM(관리 탁자 모드): 알약 [전체] 단추 자리는 [이동]). 화면에 빈 바탕이 없으면 배율을 낮춰 만듦
 export async function fit(page) {
-  await page.locator('button[title="모든 카드가 보이게"]').click()
+  let at = await blankPoint(page)
+  for (let i = 0; !at && i < 6; i++) {
+    await zoomOut(page)
+    await settle(page, 300)
+    at = await blankPoint(page)
+  }
+  if (!at) throw new Error('전체 보기: 빈 바탕이 없음')
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  const row = page.locator('[data-row]').filter({ hasText: '전체 보기' })
+  await row.waitFor({ state: 'visible', timeout: 5000 })
+  await sleep(150)
+  const b = await row.boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
+  await sleep(100)
+  await page.mouse.down()
+  await page.mouse.up()
+  await row.waitFor({ state: 'detached', timeout: 5000 })
   await settle(page, 400)
 }
 // 배율 칸([data-zoom-seg])의 왼쪽 반 = 한 단계 축소
@@ -262,7 +280,7 @@ export const hits = (loc) =>
 
 // ===== 빈 바탕 메뉴(AR(관리 탁자 자리 되돌리기)) =====
 // 카드·알약·지도가 없는 빈 바탕 점
-const blankPoint = (page) =>
+export const blankPoint = (page) =>
   page.evaluate(() => {
     const free = (x, y) => {
       const h = document.elementFromPoint(x, y)

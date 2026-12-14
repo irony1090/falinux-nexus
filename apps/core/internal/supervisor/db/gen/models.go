@@ -100,6 +100,16 @@ type EnvVar struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type GlobalEnv struct {
+	ID        int64
+	Name      string
+	Value     string
+	Enabled   bool
+	UpdatedBy pgtype.Int8
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Node struct {
 	ID          int64
 	OwnerUserID int64

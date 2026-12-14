@@ -23,7 +23,7 @@ async function closeCard(page, key) {
   await settle(page, 200)
 }
 const addTitle = (page) => attr(card(page, 'list').locator('[data-act="add"]'), 'title') // title은 버튼 자신에 붙음(꺼져도)
-const onlyLists = (keys) => [...keys].sort().join() === [...LIST_KEYS].sort().join() // /admin: 목록 카드 셋만
+const onlyLists = (keys) => [...keys].sort().join() === [...LIST_KEYS].sort().join() // /admin: 목록 카드 넷만
 // 접힌 목록 카드 펼치기 / 접기(AL)
 async function foldCard(page, key, folded) {
   await fit(page)
@@ -268,7 +268,7 @@ export async function gAdmin() {
     p = await open({ state: a.state, who: 'admin' })
     U = () => card(p, cKey)
     await go(p, '/admin')
-    await expect('목록 카드 셋(회원·장비·페이지) · 탭 없음', async () => ({ n: await Promise.all(LIST_KEYS.map((k) => card(p, k).count())), tabs: await p.locator('[data-board-item] [data-tab]').count() }), (v) => v.n.join() === '1,1,1' && v.tabs === 0)
+    await expect('목록 카드 넷(회원·장비·페이지·환경 변수) · 탭 없음', async () => ({ n: await Promise.all(LIST_KEYS.map((k) => card(p, k).count())), tabs: await p.locator('[data-board-item] [data-tab]').count() }), (v) => v.n.join() === '1,1,1,1' && v.tabs === 0)
     await expect('회원 줄: 나·c', async () => ({ me: await row(p, 'list', `m${a.uid}`).count(), c: await row(p, 'list', cKey).count() }), (v) => v.me === 1 && v.c === 1)
     await expect('내 줄 표시 = 나 · 관리자', () => textOf(row(p, 'list', `m${a.uid}`)), (v) => v.includes('나') && v.includes('관리자'))
     const total = (await A().must('GET', '/admin/users?size=0')).total

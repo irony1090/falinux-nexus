@@ -1372,24 +1372,43 @@ async function gQ() {
 
   await step('Q12(관리 탁자·단축키 끈 터미널)', async () => {
     const page = await open()
+    // AM(관리 탁자 모드): 관리 탁자에도 [이동]·이동·선택·간이 이동 모드가 있음. 위치 판은 없음
     for (const path of ['/devices', '/admin']) {
       await page.goto(WEB_URL + path)
       await page.waitForSelector('[data-board-host]', { timeout: 20000 })
       await sleep(1000)
-      check(`Q12 ${path}: [data-spot-btn] 없음 + 알약 [전체]는 그대로`, (await page.locator('[data-spot-btn]').count()) === 0 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 1)
+      check(`Q12 ${path}: [data-spot-btn] 없음 · 알약 [전체] 없음 · [이동] 있음`, (await page.locator('[data-spot-btn]').count()) === 0 && (await page.getByRole('button', { name: '전체', exact: true }).count()) === 0 && (await page.locator(MOVE).count()) === 1)
       const [s10] = await holdKeys(page, CA, 1100, [1000])
       await sleep(600)
       const s = await ui(page)
-      check(`Q12 ${path}: Ctrl+Alt 길게 = 게이지·판 없음`, !s10.gauge && !s.panel, { held: brief(s10), after: brief(s) })
-      for (const [label, key] of [['Alt', 'Alt'], ['Ctrl', 'Control']]) {
+      check(`Q12 ${path}: Ctrl+Alt 길게 = 게이지·판·모드 없음`, noMode(s10) && noMode(s), { held: brief(s10), after: brief(s) })
+      for (const [label, key, on] of [
+        ['Alt', 'Alt', (v) => v.cam && v.camFrame && !v.camAlt && !v.sel],
+        ['Ctrl', 'Control', (v) => v.sel && !v.cam],
+      ]) {
         const [g] = await holdKeys(page, [key], 1100, [450])
         await sleep(600)
         const h = await ui(page)
+        check(`Q12 ${path}: ${label} 길게 = 게이지 뒤 ${label === 'Alt' ? '이동' : '선택'} 모드, 위치 판 없음`, !!g.gauge && !g.panel && on(h) && !h.panel, { held: brief(g), after: brief(h) })
         await keyTwice(page, key)
         await sleep(600)
         const t = await ui(page)
-        check(`Q12 ${path}: ${label} 길게·두 번 = 게이지·모드·판 없음(관리 탁자에는 모드가 없음)`, noMode(g) && noMode(h) && noMode(t), { held: brief(g), after: brief(h), twice: brief(t) })
+        check(`Q12 ${path}: ${label} 두 번 = 그 모드 끔, 위치 판 없음`, noMode(t), brief(t))
       }
+      const b = await rectOf(page.locator(MOVE))
+      await page.mouse.move(b.x + b.w / 2, b.y + b.h / 2)
+      await page.mouse.down()
+      await sleep(700)
+      await page.mouse.up()
+      const quickNow = () => page.evaluate(() => ({ pill: !!document.querySelector('[data-quick-pill]'), pad: !!document.querySelector('[data-quick-pad]:not([data-quick-ghost])'), panel: !!document.querySelector('[data-spot-panel]') }))
+      await waitFor(async () => (await quickNow()).pad, 2500, 80)
+      await sleep(400)
+      const q = await quickNow()
+      check(`Q12 ${path}: [이동] 길게 = 간이 이동 모드(파란 알약·십자키), 위치 판 없음`, q.pill && q.pad && !q.panel, { ...q, ...brief(await ui(page)) })
+      await page.keyboard.press('Escape')
+      await waitFor(async () => !(await quickNow()).pill, 2500, 80)
+      const off = await quickNow()
+      check(`Q12 ${path}: Esc = 간이 이동 모드 끔`, !off.pill && !off.pad && noMode(await ui(page)), { ...off, ...brief(await ui(page)) })
     }
 
     const fx = await mkFix('f11-off', { term: true })

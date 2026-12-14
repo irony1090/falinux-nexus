@@ -1,5 +1,5 @@
 // F7 시험 묶음 phone(390x844, 터치): 세 페이지 열기 · 목록 줄 -> 카드 · 화면 안으로 옴 · 닫기 · 카드 맞춤(HD1) · 스크롤 · 끌기 · 이동 메뉴 · 계정 창
-import { A, LIST, account, allowStatus, camOf, card, cardAt, check, ensureDevices, expect, fakeInstance, go, headBlank, keysOn, layout, look, near, open, parentOf, pathOf, rectOf, round, rs, settle, sleep, step, textOf, touchOf, waitFor } from './f7-lib.mjs'
+import { A, LIST, account, allowStatus, camOf, card, cardAt, check, ensureDevices, expect, fakeInstance, fit, go, headBlank, keysOn, layout, look, near, open, parentOf, pathOf, rectOf, round, rs, settle, sleep, step, textOf, touchOf, waitFor } from './f7-lib.mjs'
 import { fitCenter } from './lib.mjs'
 
 const W = 390, H = 844
@@ -21,7 +21,7 @@ async function fitHead(page, key) {
   await settle(page, 700)
 }
 async function showAll(page) {
-  await page.locator('button[title="모든 카드가 보이게"]').tap()
+  await fit(page)
   await settle(page, 600)
 }
 
@@ -35,11 +35,12 @@ export async function gPhone() {
 
   await step('세 페이지 열기 · 목록 카드가 화면 안', async () => {
     p = await open({ phone: true, state: a.state, who: 'phone' })
-    for (const [path, name] of [['/devices', '내 장비'], ['/admin', '관리자'], ['/updater', '업데이트']]) {
+    for (const [path, name] of [['/devices', 'mine'], ['/admin', 'admin'], ['/updater', 'updater']]) {
       await go(p, path, { cam: null })
       const r = await rectOf(p, 'list')
       check(`${path}: 목록 카드가 화면 안(가로·세로)`, r.x >= -1 && r.x + r.w <= W + 1 && r.y >= -1 && r.y + r.h <= H + 1, round(r))
-      check(`${path}: 아래 알약 글자 "${name}" · 배율 알약`, (await textOf(p.locator('[data-admin-page]'))) === name && (await p.locator('button[title="모든 카드가 보이게"]').count()) === 1, await textOf(p.locator('[data-admin-page]')))
+      const label = p.locator('[data-admin-page]')
+      check(`${path}: 왼쪽 알약 = ${name} 페이지(폰에서는 이름 글자 숨김, AM-B2) · [이동] · 배율 알약`, (await label.getAttribute('data-admin-page')) === name && !(await label.isVisible()) && (await p.locator('[data-cam-toggle]').count()) === 1 && (await p.locator('[data-zoom-seg]').count()) === 1, { page: await label.getAttribute('data-admin-page'), visible: await label.isVisible() })
       check(`${path}: 폰에서는 축소 지도 숨김`, !(await p.locator('[title="탁자 전체 — 눌러서 이동"]').isVisible().catch(() => false)))
       const doc = await p.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }))
       check(`${path}: 페이지 자체는 스크롤 없음`, doc.w <= W && doc.h <= H, doc)
@@ -134,7 +135,7 @@ export async function gPhone() {
     await D.locator('[data-dialog-btn="close"]').tap()
     await D.waitFor({ state: 'detached' })
     await head(p, `m${m.uid}`).locator('[data-act="close"]').tap()
-    await expect('관리자: 닫기', () => keysOn(p), (v) => [...v].sort().join() === 'ldev,list,lpage')
+    await expect('관리자: 닫기', () => keysOn(p), (v) => [...v].sort().join() === 'ldev,lenv,list,lpage')
 
     allowStatus(404)
     await A().must('POST', '/admin/updates/devices', { mainKey: 'f7ph-upd' })
