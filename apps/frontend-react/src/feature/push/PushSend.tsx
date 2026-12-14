@@ -117,7 +117,14 @@ export function PushSend() {
               <CtSeg tone="primary" data-act="newkey-env" onClick={() => setDlg({ type: 'env', key: fresh.key })}>
                 환경 변수에 넣기…
               </CtSeg>
-              <CtSeg data-act="newkey-close" onClick={() => setFresh(null)}>
+              <CtSeg
+                data-act="newkey-close"
+                onClick={(e) => {
+                  // 누른 단추가 사라지면 포커스가 body로 빠져 패널이 Esc를 못 받음(FocusTrap은 50ms 뒤에야 되돌림) -> 먼저 패널 안으로
+                  e.currentTarget.closest('[data-push-send]')?.querySelector<HTMLElement>('[data-act=sendkey-add]')?.focus()
+                  setFresh(null)
+                }}
+              >
                 닫기
               </CtSeg>
             </CtGroup>
@@ -198,7 +205,7 @@ export function PushSend() {
         <Box component="pre" data-push-example="" sx={(t) => ({ ...pre(t), borderRadius: '10px 0 0 10px' })}>
           {CURL_EXAMPLE}
         </Box>
-        <LineSub sx={{ pt: 0.75, pr: 1.5 }}>NEXUS_PUSH_URL은 shell에 자동으로 들어감 · PUSH_KEY = 환경 변수 프리셋</LineSub>
+        <LineSub sx={{ pt: 0.75, pr: 1.5 }}>NEXUS_PUSH_URL은 shell에 자동으로 들어감 · NEXUS_PUSH_KEY = 환경 변수 프리셋</LineSub>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.75 }}>
           <CtGroup edge="r">
             <CtSeg data-act="example-copy" onClick={() => copy('example', CURL_EXAMPLE)}>
