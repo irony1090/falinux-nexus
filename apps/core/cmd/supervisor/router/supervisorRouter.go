@@ -172,6 +172,8 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountViewers(api)
 	router.mountInvites(api)
 	router.mountPush(api)
+	router.mountSitePages(api, e) // /api/admin/pages + /page/{slug}
+	router.mountGlobalEnv(api)    // /api/admin/env(GE)
 
 	return e, router
 }

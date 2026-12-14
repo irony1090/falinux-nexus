@@ -100,6 +100,16 @@ type EnvVar struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type GlobalEnv struct {
+	ID        int64
+	Name      string
+	Value     string
+	Enabled   bool
+	UpdatedBy pgtype.Int8
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Node struct {
 	ID          int64
 	OwnerUserID int64
@@ -175,6 +185,17 @@ type PushZoneMute struct {
 	UserID    int64
 	ZoneID    int64
 	CreatedAt pgtype.Timestamptz
+}
+
+type SitePage struct {
+	ID        int64
+	Slug      string
+	Title     string
+	Body      string
+	Public    bool
+	UpdatedBy pgtype.Int8
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
 }
 
 type UpdateBundle struct {

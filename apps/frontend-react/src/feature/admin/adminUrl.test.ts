@@ -8,6 +8,8 @@ describe('관리 탁자 주소(?t=)', () => {
     const cards: AdminCard[] = [
       { key: 'list', x: 0, y: 0, w: 416, h: 640, parent: null },
       { key: 'tbdev~1.0~a%2Fb@c,d', x: -48, y: 32, w: 480, h: 720, parent: 'list' },
+      { key: 'ldev', x: 0, y: 656, w: 416, h: 640, parent: null, folded: true },
+      { key: 'p3', x: 480, y: 0, w: 864, h: 640, parent: 'ldev', folded: true },
     ]
     expect(decodeCards(encodeCards(cards), ok, min)).toEqual(cards)
   })

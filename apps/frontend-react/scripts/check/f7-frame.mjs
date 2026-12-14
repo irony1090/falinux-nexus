@@ -1,8 +1,8 @@
 // F7 시험 묶음 frame(F7-1(관리 탁자 틀)): 라우트·권한 · 주소 복원/쓰기 · 자리 · 이음선 · 닫기 · 끌기·크기 · 첫 클릭 · 이동 메뉴 · 단축키 · 카메라.
-// 기준 = vault REF-react-rework-f7.md. 자리 값은 약속(오른쪽 -> 아래 -> 왼쪽 -> 위, 간격 32, 다 막히면 계단)으로 손계산해 적음
+// 기준 = vault REF-react-rework-f7.md. 자리 값은 약속(오른쪽 -> 아래 -> 왼쪽 -> 위, 간격 32, 다 막히면 가장 오른쪽 카드의 오른쪽)으로 손계산해 적음
 import {
-  A, APPDLG, LIST, PC, WEB_URL, account, allowStatus, attr, camOf, card, cardAt, check, clickAt, dragBy, edges, encodeT, ensureDevices, expect, fit, go, headBlank, headPoint, info, item,
-  keysOn, layout, look, near, newCtx, onTop, open, parentOf, pathOf, rawT, rectOf, round, rs, selectedKey, settle, sleep, step, textOf, waitFor, zIndexes,
+  A, ADMIN_LISTS, ADMIN_T, APPDLG, LIST, LIST_KEYS, PC, WEB_URL, account, allVisible, allowStatus, attr, boardMenu, camOf, card, cardAt, check, clickAt, closeBoardMenu, dragBy, edges, encodeT, ensureDevices, expect, fit, go, headBlank, headPoint, info, item,
+  keysOn, layout, look, near, newCtx, onTop, open, parentOf, pathOf, pickRow, rawT, rectOf, round, rs, sameCards, selectedKey, settle, sleep, step, textOf, waitFor, zIndexes, zoomOut,
 } from './f7-lib.mjs'
 import { altKey, fitCenter } from './lib.mjs'
 
@@ -15,13 +15,6 @@ const closeMenu = async (page) => {
   await page.waitForSelector('[role="menu"]', { state: 'detached' }).catch(() => {})
 }
 const row = (page, key, rowKey) => card(page, key).locator(`[data-row="${rowKey}"]`)
-// 줄을 눌러 카드를 열고 주소에 반영될 때까지
-async function openRow(page, rowKey, from = 'list') {
-  await fit(page)
-  await row(page, from, rowKey).click()
-  await waitFor(() => keysOn(page).includes(rowKey))
-  await settle(page)
-}
 const visible = (r, v = PC.viewport) => !!r && r.x >= -1 && r.y >= -1 && r.x + r.w <= v.width + 1 && r.y + r.h <= v.height + 1
 
 export async function gFrame() {
@@ -58,10 +51,10 @@ export async function gFrame() {
     for (const [path, page] of [['/devices', 'mine'], ['/admin', 'admin'], ['/updater', 'updater']]) {
       await go(ad, path, { cam: null })
       check(`관리자: ${path} 열림(${page})`, pathOf(ad) === path && (await attr(ad.locator('[data-admin-page]'), 'data-admin-page')) === page, pathOf(ad))
-      const t = layout(ad)
-      check(`${path}: 처음 주소 ?t= = 목록 카드 하나(0,0,416,640)`, t.length === 1 && t[0].key === 'list' && rs(t[0]) === '0,0,416,640' && !t[0].parent, rawT(ad))
-      check(`${path}: 목록 카드에 닫기 버튼 없음`, (await card(ad, 'list').locator('[data-card-head] [data-act="close"]').count()) === 0)
-      check(`${path}: 축소 지도·배율 알약 있음`, (await ad.locator('[title="탁자 전체 — 눌러서 이동"]').count()) === 1 && (await ad.locator('button[title="모든 카드가 보이게"]').count()) === 1)
+      const want = page === 'admin' ? ADMIN_T : 'list@0_0_416_640'
+      check(`${path}: 처음 주소 ?t= = ${page === 'admin' ? '목록 카드 넷(회원 말고는 접힘)' : '목록 카드 하나(0,0,416,640)'}`, rawT(ad) === want, rawT(ad))
+      for (const k of page === 'admin' ? LIST_KEYS : ['list']) check(`${path}: 목록 카드(${k})에 닫기 버튼 없음`, (await card(ad, k).count()) === 1 && (await card(ad, k).locator('[data-card-head] [data-act="close"]').count()) === 0)
+      check(`${path}: 축소 지도·배율 알약 있음`, (await ad.locator('[title="탁자 전체 — 눌러서 이동"]').count()) === 1 && (await ad.locator('[data-zoom-seg]').count()) === 1 && (await ad.locator('[data-cam-toggle]').count()) === 1)
     }
     await look(ad, 'frame-updater')
   })
@@ -94,7 +87,7 @@ export async function gFrame() {
     await p.locator('[role="menu"]').waitFor()
     check('관리자 페이지 알약 메뉴 = 탁자로·내 장비·관리자·업데이트', JSON.stringify(await navNames(p)) === '["desk","mine","admin","updater"]', await navNames(p))
     await p.locator('[role="menu"] [data-nav="admin"]').click()
-    await expect('알약 메뉴 "관리자" -> /admin(목록 카드, 탭 둘)', async () => ({ path: pathOf(p), tabs: await card(p, 'list').locator('[data-tab]').count() }), (v) => v.path === '/admin' && v.tabs === 2)
+    await expect('알약 메뉴 "관리자" -> /admin(목록 카드 넷, 탭 없음)', async () => ({ path: pathOf(p), cards: await Promise.all(LIST_KEYS.map((k) => card(p, k).count())), tabs: await p.locator('[data-board-item] [data-tab]').count() }), (v) => v.path === '/admin' && v.cards.join() === '1,1,1,1' && v.tabs === 0)
     await pagePill(p).click()
     await p.locator('[role="menu"] [data-nav="updater"]').click()
     await expect('알약 메뉴 "업데이트" -> /updater', async () => ({ path: pathOf(p), add: await card(p, 'list').locator('[data-act="add-device"]').count() }), (v) => v.path === '/updater' && v.add === 1)
@@ -129,10 +122,10 @@ export async function gFrame() {
 
   await step('주소 ?t= 복원·새로고침·주소 복사', async () => {
     const p = await open({ state: a.state, who: 'url' })
-    const t = encodeT([LIST, ['new', 448, 0, 480, 432, 'list'], ['df4-chk', 448, 464, 480, 432, 'new']])
+    const t = encodeT([...ADMIN_LISTS, ['new', 448, 0, 480, 432, 'list'], ['df4-chk', 448, 464, 480, 432, 'new']])
     await go(p, '/admin', { t, wait: ['list', 'new', 'df4-chk'] })
     const rects = [await rectOf(p, 'list'), await rectOf(p, 'new'), await rectOf(p, 'df4-chk')].map(round)
-    check('주소로 카드 셋 복원(cam 0,0,1에서 화면 자리 = 주소 자리)', JSON.stringify(rects.map(rs2)) === '["0,0,416,640","448,0,480,432","448,464,480,432"]', rects)
+    check('주소로 카드 복원(cam 0,0,1에서 화면 자리 = 주소 자리)', JSON.stringify(rects.map(rs2)) === '["0,0,416,640","448,0,480,432","448,464,480,432"]', rects)
     check('이음선 = 목록->new, new->장비', JSON.stringify(await edges(p)) === JSON.stringify(['list>new', 'new>df4-chk']), await edges(p))
     check('복원한 주소는 그대로', rawT(p) === t, rawT(p))
     check('쌓임 = 주소 순서(뒤가 위)', await onTop(p, 'df4-chk'), await zIndexes(p))
@@ -153,25 +146,32 @@ export async function gFrame() {
     const p = await open({ state: a.state, who: 'url-bad' })
     const bad = ['list@0_0_416_640', 'zz@0_0_100_100', 'new@a_b_c_d', `m${b.uid}@448_0_10_10@nothing`, 'df4-chk@960_0_480_432@zz', 'df4-chk@0_700_480_432', '%E0%A4%A@0_0_1_1', '@0_0_1_1', 'new@1_2_3'].join(',')
     await go(p, '/admin', { t: bad, wait: ['list', `m${b.uid}`, 'df4-chk'] })
-    const want = `list@0_0_416_640,m${b.uid}@448_0_368_288,df4-chk@960_0_480_432`
+    // 빠진 목록 카드(장비·페이지·환경 변수)는 접혀서 있는 목록 카드 아래에 붙고, 주소(쌓임)에서는 맨 앞
+    const want = `ldev@0_672_416_640@@f,lpage@0_768_416_640@@f,lenv@0_864_560_640@@f,list@0_0_416_640,m${b.uid}@448_0_368_288,df4-chk@960_0_480_432`
     await expect('잘못된 조각·모르는 키·같은 키는 버리고, 작은 크기는 최소로, 틀린 부모는 비움', async () => rawT(p), (v) => v === want)
-    check('버린 뒤 카드 셋', (await p.locator('[data-board-item]').count()) === 3, await p.locator('[data-board-item]').count())
+    check('버린 뒤 카드 = 목록 넷 + 둘', (await p.locator('[data-board-item]').count()) === 6, await p.locator('[data-board-item]').count())
     await go(p, '/admin', { t: 'new@448_0_480_432', wait: ['list', 'new'] })
-    check('주소에 목록 카드가 없어도 (0,0)에 늘 생김', rawT(p) === 'list@0_0_416_640,new@448_0_480_432', rawT(p))
+    check('주소에 목록 카드가 없어도 (0,0)부터 넷이 늘 생김', rawT(p) === `${ADMIN_T},new@448_0_480_432`, rawT(p))
     await go(p, '/devices', { t: `list@0_0_416_640,m${a.uid}@448_0_480_432@list` })
     await expect('내 장비 페이지는 회원 카드 키를 버림', async () => rawT(p), (v) => v === 'list@0_0_416_640')
   })
 
-  await step('새 카드 자리 = 오른쪽 -> 아래 -> 왼쪽 -> 위 -> 계단', async () => {
+  // 4방향 규칙은 화면 가운데가 연 곳(목록) 안일 때만. 밖이면 화면 가운데 쪽에 놓음(12-06 작업D, place.ts towardView) -> 목록을 화면 가운데에 두고 누름
+  await step('새 카드 자리 = 오른쪽 -> 아래 -> 왼쪽 -> 위 -> 가장 오른쪽 옆', async () => {
     const p = await open({ state: a.state, who: 'place' })
     await go(p, '/devices')
-    const want = [['df7d1', '448,0,480,432', '오른쪽'], ['df7d2', '0,672,480,432', '아래'], ['df7d3', '-512,0,480,432', '왼쪽'], ['df7d4', '0,-464,480,432', '위'], ['df7d5', '480,32,480,432', '계단(오른쪽 카드에서 +32,+32)']]
+    const want = [['df7d1', '448,0,480,432', '오른쪽'], ['df7d2', '0,672,480,432', '아래'], ['df7d3', '-512,0,480,432', '왼쪽'], ['df7d4', '0,-464,480,432', '위'], ['df7d5', '960,0,480,432', '4방향이 다 막히면 가장 오른쪽 카드의 오른쪽(겹침 없음)']]
     for (const [key, rect, where] of want) {
-      await openRow(p, key)
+      await go(p, '/devices', { t: rawT(p), cam: '432,80,1' }) // 화면 가운데(640,400) = 목록 중심(208,320)
+      await row(p, 'list', key).click()
+      await waitFor(() => keysOn(p).includes(key))
+      await settle(p)
       check(`${where} 자리 = ${rect} · 부모 = 목록`, rs(cardAt(p, key)) === rect && parentOf(p, key) === 'list', { got: rs(cardAt(p, key)), parent: parentOf(p, key) })
       check(`연 카드(${key})는 고른 카드 · 맨 위`, (await selectedKey(p)) === key && (await onTop(p, key)), { sel: await selectedKey(p), z: await zIndexes(p) })
       check(`연 카드(${key})는 화면 안으로 옴`, visible(await rectOf(p, key)), round(await rectOf(p, key)))
     }
+    const all = layout(p)
+    check('연 카드 다섯과 목록 카드가 서로 안 겹침(placeFree)', all.every((x, i) => all.slice(i + 1).every((y) => !(x.x < y.x + y.w && y.x < x.x + x.w && x.y < y.y + y.h && y.y < x.y + x.h))), all.map((c) => `${c.key} ${rs(c)}`))
     check('이음선 다섯(목록 -> 카드)', JSON.stringify(await edges(p)) === JSON.stringify(want.map(([k]) => `list>${k}`).sort()), await edges(p))
     check('열린 항목의 목록 줄 표시(data-open)', (await card(p, 'list').locator('[data-row][data-open]').count()) === 5, await card(p, 'list').locator('[data-row][data-open]').count())
     await look(p, 'frame-place')
@@ -189,12 +189,14 @@ export async function gFrame() {
 
   await step('화면 밖 자리면 카메라가 따라감(배율 그대로)', async () => {
     const p = await open({ state: a.state, who: 'reveal' })
-    await go(p, '/devices', { t: [LIST, ['df7d1', 448, 0, 480, 432, 'list'], ['df7d2', 0, 672, 480, 432, 'list']], wait: ['list', 'df7d1', 'df7d2'] })
+    // 창 900 + 최대 배율 1.25: 화면 가운데가 목록 안(360,320) -> 4방향 규칙, 왼쪽 자리(-512..-32)는 화면 밖
+    await p.setViewportSize({ width: 900, height: 800 })
+    await go(p, '/devices', { t: [LIST, ['df7d1', 448, 0, 480, 432, 'list'], ['df7d2', 0, 672, 480, 432, 'list']], cam: '0,0,1.25', wait: ['list', 'df7d1', 'df7d2'] })
     await row(p, 'list', 'df7d3').click() // 왼쪽 자리(-512,0) = 화면 밖
     await waitFor(() => keysOn(p).includes('df7d3'))
     await settle(p, 600)
     const k = await camOf(p), r = await rectOf(p, 'df7d3')
-    check('왼쪽(화면 밖)에 연 카드가 보이게 카메라 이동, 배율 1 그대로', rs(cardAt(p, 'df7d3')) === '-512,0,480,432' && near(k.s, 1, 0.001) && visible(r) && near(r.x, 24, 2), { cam: round(k), rect: round(r) })
+    check('왼쪽(화면 밖)에 연 카드가 보이게 카메라 이동, 배율 1.25 그대로', rs(cardAt(p, 'df7d3')) === '-512,0,480,432' && near(k.s, 1.25, 0.001) && visible(r, { width: 900, height: 800 }) && near(r.x, 24, 2), { cam: round(k), rect: round(r) })
   })
 
   await step('카드 안에서 연 카드 = 그 카드 옆 + 이음선 · 닫으면 자식은 연 곳의 연 곳으로', async () => {
@@ -212,7 +214,7 @@ export async function gFrame() {
     await expect('이음선 = 목록->장비 하나', () => edges(p), (v) => JSON.stringify(v) === '["list>df7bd1"]')
     await fit(p)
     await card(p, 'df7bd1').locator('[data-card-head] [data-act="close"]').click()
-    await expect('마저 닫으면 목록 카드만, 이음선 없음', async () => ({ t: rawT(p), e: await edges(p) }), (v) => v.t === 'list@0_0_416_640' && v.e.length === 0)
+    await expect('마저 닫으면 목록 카드 넷만, 이음선 없음', async () => ({ t: rawT(p), e: await edges(p) }), (v) => sameCards(v.t, ADMIN_T) && v.e.length === 0)
   })
 
   await step('머리 띠 끌기 = 이동(16 단위) · 몸통 끌기는 안 움직임', async () => {
@@ -338,13 +340,50 @@ export async function gFrame() {
     check('옮겨 간 카드가 화면 안으로(df4-chk)', visible(await rectOf(p, 'df4-chk')), round(await rectOf(p, 'df4-chk')))
   })
 
+  await step('AR: /devices·/updater에서도 자리 되돌리기', async () => {
+    const UPD = 'f7arupd'
+    await A().must('POST', '/admin/updates/devices', { mainKey: UPD, memo: '' })
+    try {
+      const p = await open({ state: a.state, who: 'ar-other' })
+      for (const [path, key] of [['/devices', 'df7d1'], ['/updater', `u${UPD}`]]) {
+        await go(p, path)
+        const first = await boardMenu(p)
+        check(`${path}: 처음 배치 = "자리 되돌리기" 흐림`, first.dis, rawT(p))
+        await closeBoardMenu(p, first.row)
+        await row(p, 'list', key).click()
+        await card(p, key).waitFor({ state: 'attached' })
+        await settle(p)
+        await fit(p)
+        await dragBy(p, await headPoint(p, 'list'), -64, 192)
+        await dragBy(p, await headPoint(p, key), 160, 128)
+        check(`${path}: (전제) 목록 카드와 연 카드를 옮김`, cardAt(p, 'list').y !== 0 && rs(cardAt(p, key)) !== '448,0,480,432', rawT(p))
+        const order = keysOn(p)
+        const m = await boardMenu(p)
+        if (!check(`${path}: 옮긴 뒤 = 메뉴 켜짐`, !m.dis, rawT(p))) {
+          await closeBoardMenu(p, m.row)
+          continue
+        }
+        await pickRow(p, m.row)
+        const want = order.map((k) => (k === 'list' ? 'list@0_0_416_640' : `${k}@448_0_480_432@list`)).join(',')
+        await expect(`${path}: 목록 (0,0) · 연 카드 = 목록 오른쪽(448,0,480,432) · 순서 그대로`, () => rawT(p), (v) => v === want)
+        await expect(`${path}: 되돌린 뒤 모든 카드가 화면 안 · 배율 1 이하`, async () => ({ all: await allVisible(p), s: (await camOf(p)).s }), (v) => v.all && v.s <= 1.001)
+        await look(p, `ar-${path.slice(1)}`)
+        const last = await boardMenu(p)
+        check(`${path}: 되돌린 뒤 = 메뉴 흐림`, last.dis, rawT(p))
+        await closeBoardMenu(p, last.row)
+      }
+    } finally {
+      await A().call('DELETE', `/admin/updates/devices/${UPD}`)
+    }
+  })
+
   await step('카메라는 ?cam=에 · 새로고침에 유지 · 배율 알약', async () => {
     const p = await open({ state: a.state, who: 'cam' })
     await go(p, '/devices', { t: [LIST, ['new', 448, 0, 480, 432, 'list']], wait: ['list', 'new'] })
-    await p.locator('button[aria-label="축소"]').click()
+    await zoomOut(p)
     await settle(p, 800)
     const k = await camOf(p)
-    check('축소 버튼 = 배율 80%', near(k.s, 0.8, 0.002), round(k))
+    check('배율 칸 왼쪽 = 한 단계 아래(90%)', near(k.s, 0.9, 0.002), round(k))
     await expect('주소 ?cam= 갱신', async () => new URL(p.url()).searchParams.get('cam'), (v) => !!v && Math.abs(Number(v.split(',')[2]) - k.s) < 0.002)
     await p.reload()
     await p.waitForSelector(item('new'), { state: 'attached' })

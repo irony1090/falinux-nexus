@@ -10,7 +10,7 @@ export const PRESET_NAME_MAX = 40
 export const PRESET_MAX = 32
 export const VAR_MAX = 64
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
-export const RESERVED_TEXT = 'NEXUS_로 시작하는 이름과 TERM은 쓸 수 없습니다'
+export const RESERVED_TEXT = 'TERM은 쓸 수 없습니다'
 
 const chars = (s: string) => [...s].length // 서버는 글자(rune) 수
 
@@ -19,8 +19,7 @@ export function checkVarName(name: string): string {
   if (!name) return '이름을 입력하세요'
   if (chars(name) > NAME_MAX) return `이름은 ${NAME_MAX}자까지입니다`
   if (!NAME_RE.test(name)) return '이름은 영문·숫자·_만 쓰고 숫자로 시작할 수 없습니다'
-  const up = name.toUpperCase()
-  if (up.startsWith('NEXUS_') || up === 'TERM') return RESERVED_TEXT
+  if (name.toUpperCase() === 'TERM') return RESERVED_TEXT // NEXUS_*는 허용(NX-1)
   return ''
 }
 

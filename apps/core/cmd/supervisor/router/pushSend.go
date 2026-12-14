@@ -200,6 +200,14 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 	for _, a := range allowed {
 		byKey[a.PushKey] = a.ID
 	}
+	users := make([]int64, 0, len(allowed))
+	for _, a := range allowed {
+		users = append(users, a.ID)
+	}
+	links, err := pushJumpLinks(ctx, q, body.Link, users) // NJ-4: 그 카드를 볼 수 없는 사람은 링크 없이
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
 	out := pushSendResponse{Sent: []string{}, Rejected: []string{}}
 	deliveries := make([]pushDelivery, 0, len(allowed))
 	for _, k := range keys {
@@ -209,13 +217,13 @@ func (r *supervisorRouter) pushSend(c echo.Context) error {
 			continue
 		}
 		id, err := q.CreatePushInbox(ctx, supervisordb.CreatePushInboxParams{
-			UserID: userID, SenderID: pgtype.Int8{Int64: sender.UserID, Valid: true}, SenderName: sender.Nickname, Title: title, Body: text, Link: body.Link,
+			UserID: userID, SenderID: pgtype.Int8{Int64: sender.UserID, Valid: true}, SenderName: sender.Nickname, Title: title, Body: text, Link: links[userID],
 		})
 		if err != nil {
 			panic(web.Err(500, "%v", err))
 		}
 		out.Sent = append(out.Sent, k)
-		deliveries = append(deliveries, pushDelivery{userID: userID, payload: pushPayload(id, title, text, body.Link, sender.Nickname)})
+		deliveries = append(deliveries, pushDelivery{userID: userID, payload: pushPayload(id, title, text, links[userID], sender.Nickname)})
 	}
 	if err := q.TouchPushSendKey(ctx, sender.KeyID); err != nil {
 		panic(web.Err(500, "%v", err))
@@ -363,15 +371,15 @@ func (r *supervisorRouter) sweepPush() {
 	r.pushLimit.prune(now)
 }
 
-// pushURLEnv: shell에 넣는 보내기 주소(PL2(주소 자동 주입)) — PUBLIC_URL, 없으면 실행 요청의 Origin. 둘 다 없으면 안 넣음
-func pushURLEnv(c echo.Context) []string {
+// pushBase: 셸에 넣는 자동 서버 값의 바깥 주소(PL2(주소 자동 주입)) — PUBLIC_URL, 없으면 실행 요청의 Origin. 둘 다 없으면 ""
+func pushBase(c echo.Context) string {
 	base := constants.GetEnv().PublicURL
 	if base == "" {
 		base = c.Request().Header.Get("Origin")
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return nil
+		return ""
 	}
-	return []string{"NEXUS_PUSH_URL=" + u.Scheme + "://" + u.Host + APIPrefix + "/push/send"}
+	return u.Scheme + "://" + u.Host
 }

@@ -18,3 +18,30 @@
 - 남은 흔적(정리 여부 사용자 미정): DB `nexus_keep`·`nexus_fv_tmp`·`nexus_member_tmp`·`nexus_api_tmp`·`nexus_td_tmp`·`nexus_vv_tmp` · 확인용 노드 irony `test` 등 · VM `nexus-win`(시험할 때만 켬, → `REF-windows-vm.md`)
 - **지금 떠 있는 것**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, DB `nexus_build_supervisor`, 빌드 **`build/261210-fling` = master `a271ab6`(태그 `supervisor-261210-fling`), 12-10 22:30 교체**(그 전 `261209-push`), goose v11) · 옛 supervisor(서비스·DB `nexus_build`) = 12-10 지움(RN O1) · `nexus-worker`(이 PC) = `261210-fling/worker`(12-10 22:30 재시작), 집 서버 `wss://nexus.irony1090.app`에 붙음 · 보관 터미널 = 12-10 09:56 재부팅으로 옛 `261208-focus/worker -hold` 끝남(그 폴더는 다음 정리 때 지워도 됨, `/proc/*/exe` 확인 먼저) · 집 서버 = **`261210-fling` 묶음(12-10 19시대 배포)** · 개발 supervisor 8022(위 "개발 환경" 줄, 로그 `cmd/supervisor/log/supervisor.log`) · 개발 worker(`-env local.env`, 로그 `cmd/worker/log/worker.log`) · test1 vite 8011(12-10 다시 켬, 로그 scratchpad `dev/vite-8011.log`). **`build/`**: 12-08 오후 `261208-panel`(+`-win`·home-update) 추가 / 12-07 17:0x 정리 때 남김 `261207-spots`·`261207-pinchrel`·`261206-pinch`(각 -win·home-update 묶음) + `261124-pin`(_win, 옛 supervisor 되돌리기), 지움 = userenv·rootdev·camfont·gesture·261204-desk(+_win·-b·-c), 지우기 전 `/proc/*/exe` 확인(쓰는 것 없음). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(12-07 밤 사용자, MEMORY "git 브랜치"). **로컬 dev = `fb3c7be`(RN·FL 머지 + vault) · master = `a271ab6`(태그 `supervisor-261210-fling`, 12-10 19시) — 모두 push 끝(dev는 그 뒤 vault 커밋 `c71a215`까지)** · **12-10 push: GitHub dev = `4d1f73c` · master = `505dd2f` · 태그 `supervisor-261209-push` (모두 push 끝)** · 태그(그 전 것은 push됨) `desk-261204`·`desk-261207-spots`·`supervisor-261208-panel`·`-layer`·`-focus`·**`supervisor-261209-move`(= `882dfb0`, 지금 집 서버 빌드)**. 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`(사용자 스크래치)·`cmd/worker/test.env`·user vault
+
+## 12-12 밤 `/vault`·push 전 정리 때 내린 줄 (KC·V1 끝)
+> 상세 → KC = `history/process-kill.md` "12-12" · `REF-react-rework-s2.md` "닫기" / V1 = `REF-term-webgl-build.md` "V1" / 배포 = `REF-home-deploy-updater.md` "12-12"
+- 결정(12-12, KC): 탁자 첫 종료 창 = 취소·종료하고 닫기·종료(강제 종료하고 닫기는 안 넣음, 사용자 "종료하고 닫기만") · 치운 종료 중 카드는 끝날 때까지 모아 보기 목록에 흐린 줄 + 상태 칩(서버 규칙 바꿈 → `REF-react-rework-s2.md` "닫기") · 종료 신호로 끝나도(143) 칩은 FAIL(그대로 둠)
+
+| 번호(이름) | 내용 | 상태 | 문서 |
+|---|---|---|---|
+| KC(종료하고 닫기·목록 칩, 12-12) | 탁자 첫 종료 창에 "종료하고 닫기" + 모아 보기 목록 터미널 줄 끝 상태 칩 + 서버 "끝날 때까지 남김"(치운 종료 중 카드를 끝날 때까지 흐린 줄로) | **끝: dev `f19055a` -> master `4e5fac9`(태그 `supervisor-261212-killclose`, 12-12 push), test3 교체(12-12 13:11), 집 서버 배포 끝(12-12 13시대, 공개 해시 확인), 사용자 확인 "잘돼", dev·master·태그 push 끝(12-12)** |  `REF-react-rework-f3.md` "머리 띠·닫기" · `history/process-kill.md` "12-12" |
+| V1(터미널 WebGL 가로 늘림, 12-12 밤) | 서피스 175% 오른쪽 빈 띠 신고 -> WebGL 화면을 DOM 폭만큼 scaleX | **끝: dev `98e1229` -> master `3ad0346`(태그 `supervisor-261212-stretch`), test3 교체(23:23), 집 서버 배포 끝(공개 해시 확인). 사용자 test1 확인 "서피스·폰 괜찮"**. 남은 것 = push(요청 때) | `REF-term-webgl-build.md` "V1" · `REF-home-deploy-updater.md` "12-12 밤" |
+
+
+## 12-14 `/vault` 때 CURRENT에서 내린 줄
+| LT(터미널 지연 원인 파악) | 원인 확정(12-11 16:3x): **xterm DOM 그리기가 탭 메인 스레드를 채움**(사용자 성능 기록 2개: 안 움직여도 76~110%, keydown 처리 기다림 최대 264ms) + 끌기 땐 축소 지도가 프레임마다 카드 표시 전부를 다시 씀. 전송·서버·herdr·Claude·GPU 아님. 브라우저 PC = herdr·e2e PC = 이 PC | **끝(원인 파악)** → 고치기 = H2 줄 | `REF-term-latency.md` ↔ `history/term-latency.md` · `REF-term-latency-trace.md` ↔ `history/term-latency-trace.md` |
+- (12-14 저녁 CURRENT에서 내림) 옛 하던 일 줄: | PP(공개 페이지)·AL·AU·NX → AR → GE(전역 환경 변수) → NJ(알림 눌러 카드로) | 파트 1 = PP·AL·AU·NX(+AR), 그 뒤 GE, 그 뒤 파트 2 NJ | **12-14 구현 끝(커밋 전), 시험 칸 `pp2` 결과 대기** → 위 "먼저 할 것" | `REF-public-page.md` ↔ `history/public-page.md` · `REF-push-jump.md` ↔ `history/push-jump.md` |
+
+
+## 12-14 밤 H2 마감 때 CURRENT에서 내린 줄
+| H2(터미널 WebGL 그리기) | 터미널을 WebGL로 + 칸 수는 DOM 칸 폭 + 설정 "터미널 그리기"(측정: 바쁠 때 탭 CPU 61~63% -> 24%) | **끝: test3·집 서버 배포(12-11 밤)**. 사용자가 며칠 써 봄(Q11) · H1은 그 뒤 | `REF-term-webgl.md` ↔ `history/term-webgl.md` · `REF-term-webgl-build.md` |
+| Q11(H2 마감) | (12-14 답: "조금만 더, 체감은 정말 좋아짐" — 열어 둠, 며칠 뒤 다시) "회사에서 스크롤·에코 시험은 어땠나요? H2를 마감할까요?" | 느리면 H1 계획, 괜찮으면 H2 마감·INDEX 접기(MEMORY 10k 넘음 해소) | 결과 듣고 정함 | `REF-term-webgl.md` · `BACKLOG.md` H1 |
+
+
+## 12-14 밤 GE 마감 때 CURRENT에서 내린 줄
+## 세션 시작 시 먼저 할 것 (12-14 저녁 `/vault` — 브랜치 **`feat/global-env`**(dev에서 나옴), **코드 커밋 전**. 파트 1은 `ef79c84`로 dev 머지 끝, push 안 함. 배포 상태는 12-12와 같음: test3·집 서버 = `261212-stretch`. 모델 = Opus)
+1. (12-14 19:00) f7 2차(칸 `am2`) **모두 통과** — mode 164·frame 128·pages 165·phone 38·f14-quick 166·f11-spots 254+171. AM-B1·AM-B2·MB1·작은 것 고침 → `REF-global-env.md`. **GE 파트 마감 커밋을 묻는 중**
+2. 그 뒤: GE 파트 마감(커밋 묻기, `feat/global-env` -> dev `--no-ff`) → NJ(알림 눌러 카드로) → `REF-push-jump.md`
+- 12-14 밤: Q14 = **빠른안**. AF(접으면 따라옴)·AM(관리 탁자 모드) 구현 끝(커밋 전) → `REF-global-env.md` "AF·AM" 구현 줄. 확인 = typecheck·vitest(admin)·`am-shot.mjs` 1280·390 통과
+- 12-14 저녁까지 한 것(커밋 전): GE 서버(`00013_global_env`·`globalEnv.go`·`shellEnv`)·화면(칸 `ge1`: `src/feature/globalEnv/*`)·[변수](GE-d)·새 카드 자리(`placeFree`) → `REF-global-env.md` "진행". 확인 = `ge-smoke.mjs` 32·`pp-smoke.mjs` 30·`ge-shot.mjs` 13 통과, vitest 557·typecheck·go test 통과
