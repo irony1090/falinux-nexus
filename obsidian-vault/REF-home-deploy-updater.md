@@ -12,6 +12,13 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-14 밤 공개 페이지·전역 환경 변수·알림 눌러 카드로·서비스 안내 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261214-guide/`(파일 175개, 52M): `build/261214-guide-win`의 `supervisor.exe`(`SUPERVISOR-GUIDE-261214`) · `worker.exe`(`WORKER-GUIDE-261214`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Cd142dGI.js` = test3용 `build/261214-guide`와 같음) + `261212-stretch`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로. `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261214-guide`(`c10de34`): PP(공개 페이지 `/page/{주소}`)·AL(관리 탁자 목록 셋)·AU(주소 기억)·NX(`NEXUS_` 허용)·AR(자리 되돌리기) → `REF-public-page.md` · GE(전역 환경 변수)·AF·AM·MB1 → `REF-global-env.md` · NJ(알림 눌러 카드로) → `REF-push-jump.md` · SG(서비스 안내 `/page/guide`) → `REF-public-page.md`. **서버 Go 변경 많음 + 마이그레이션 2개(00012 `site_pages`, 00013 `global_env`, goose v11 -> v13)** — supervisor가 시작할 때 적용, `01-dbdump`가 먼저 덤프. 되돌리기는 파일만(DB는 v13으로 남음, 새 표만 더해서 옛 바이너리도 뜰 것으로 봄 — 못 봄). env 새 줄 없음(`NEXUS_PUSH_URL` 자동은 지금 `PUBLIC_URL`). 로그아웃 없음
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-Cd142dGI.js`(nexus·direct), 직전 `index-D_txcnL-.js` = `text/html`(갈아치우기) · `/page/guide` = 404(페이지 만들기 전) · 사용자: `/admin`에 목록 셋(회원·장비·페이지)·환경 변수 카드, 알림 눌러 카드로 이동
+- test3 교체(사용자 요청 때) = `cd build/CURR && ln -sfn ../261214-guide/supervisor supervisor && ln -sfn ../261214-guide/worker worker` -> `systemctl --user restart nexus-supervisor nexus-worker` -> 8013 `index-Cd142dGI.js` · worker 로그 `접속 성공` · test3 DB `nexus_build_supervisor`도 v11 -> v13
+- `build/` 정리: `261210-fling` 세 벌 지움(보관 터미널이 더는 안 씀 = 쓰는 프로세스 0 확인) -> 남은 것 `261214-guide`·`261212-stretch`·`261212-killclose`
+
 ## 12-12 밤 터미널 오른쪽 빈 띠 없앰(V1) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261212-stretch/`(파일 175개, 50M): `build/261212-stretch-win`의 `supervisor.exe`(`SUPERVISOR-STRETCH-261212`) · `worker.exe`(`WORKER-STRETCH-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-D_txcnL-.js` = test3용과 같음) + `261212-killclose`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
 - 내용 = master 태그 `supervisor-261212-stretch`(`3ad0346`): WebGL 터미널 화면을 DOM 폭만큼 가로로 늘림(V1) → `REF-term-webgl-build.md` "V1". **프론트만 바뀜, 마이그레이션·env 없음, 로그아웃 없음**
