@@ -26,7 +26,8 @@ import (
 // 상태 생성은 ProcessManager, 여기는 라우팅·전송만: worker 조회 -> 등록 -> 본문 선배치 -> 구독 -> relay -> MsgExec
 
 // Exec: 실행·편집 진입점. 성공하면 tabID가 크기 소유자. 소유 = 노드 소유자, startedBy = 실행 계정 — SH9(받은 쪽이 실행한 process의 소유)
-func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.ExecType, node supervisordb.Node, tabID string, userEnv []string) (string, error) {
+// linkBoard = 터미널 카드가 놓일 탁자 hash(NJ-5 NEXUS_PUSH_LINK, "" = 안 넣음)
+func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.ExecType, node supervisordb.Node, tabID string, userEnv []string, linkBoard string) (string, error) {
 	worker, _ := r.workers.Get(authKey)
 
 	// 1. 상태 등록 — UID·spec·Inter는 manager가 만든다
@@ -39,6 +40,7 @@ func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.E
 		return "", err
 	}
 	uid := entry.Record.Uid
+	userEnv = withPushLink(userEnv, linkBoard, uid)
 
 	// 2. 본문 선배치 — spec과 같은 WorkerNodePath. EXEC = 0755 / EDIT = 0644, 실패하면 등록 롤백
 	destPath := process.WorkerNodePath(node, *entry.Record)
@@ -59,14 +61,14 @@ func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.E
 
 // ExecFile: 장비 디렉토리 파일 실행(폴더-4(실행)) — 본문 선배치 없이 Exec의 3~5단계만. 소유 = 폴더 주인(ownerID), 실행 = startedBy.
 // root = 방문자의 공유 뿌리(PathRoot, 주인 ""). dirNodeID = 장비 카드를 연 폴더(NULL = 폴더 없는 주인 전용)
-func (r *supervisorRouter) ExecFile(ownerID, startedBy int64, authKey, cmd string, args []string, cwd, root string, dirNodeID pgtype.Int8, tabID string, userEnv []string) (string, error) {
+func (r *supervisorRouter) ExecFile(ownerID, startedBy int64, authKey, cmd string, args []string, cwd, root string, dirNodeID pgtype.Int8, tabID string, userEnv []string, linkBoard string) (string, error) {
 	worker, _ := r.workers.Get(authKey)
 	entry, err := r.processManager.ExecFile(worker, authKey, cmd, args, cwd, dirNodeID, ownerID, startedBy)
 	if err != nil {
 		return "", err
 	}
 	uid := entry.Record.Uid
-	return uid, r.launch(worker, entry, tabID, "", root, userEnv)
+	return uid, r.launch(worker, entry, tabID, "", root, withPushLink(userEnv, linkBoard, uid))
 }
 
 // launch: 등록된 process를 worker에서 시작한다. 실패하면 FAILED로 닫는다. label = 스크립트 노드 이름(미등록 process 표시용)

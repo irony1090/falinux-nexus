@@ -43,6 +43,7 @@ export interface BoardHandle {
   show(r: Rect, maxS?: number): void // 보드 좌표 영역이 화면에 다 보이게 카메라 이동(자석 아닐 때도). 배율 상한 기본 1
   cam(): Cam | undefined // 지금 카메라(움직이는 중 포함). 처음 맞춘 카메라는 onCamChange로 오지 않으므로 여기서 읽음
   restoreCam(k: Cam): void // cam()으로 받아 둔 카메라로 부드럽게 되돌림(여백 맞춤 없음)
+  dropFocusReveal(): void // 입력칸 포커스로 걸어 둔 '그 칸을 화면 안으로'(250ms 뒤)를 취소 — 사용처가 카메라를 다른 데로 옮긴 직후(Nexus NJ-B1)
   keepKeyboardCam(): void // 이번 키보드가 닫혀도 열기 전 카메라로 안 돌아감(N7, Nexus 작업K: 모드에 들어가며 포커스를 풀 때)
   refitKeyboard(): boolean // 키보드가 열려 있으면 포커스 입력칸에 다시 맞춤(열기 전 카메라는 그대로 둠). 맞췄으면 true(Nexus 작업J: 기억을 지운 뒤)
   panBy(dx: number, dy: number): void // 화면 px만큼 카메라를 부드럽게 옮김(보드 밖 화면 층을 화면 안으로 들일 때)
@@ -629,6 +630,7 @@ export function Board(p: BoardProps) {
     if (magnet && vp && cam && !kb.current.open) settle()
   }, [unitsKey])
 
+  const focusDrop = useRef(() => {}) // 포커스 당기기 타이머 취소(focusin 효과가 채움)
   useImperativeHandle(p.ref, () => ({
     goTo: (id, o) => goTo(id, undefined, o?.follow ?? S.current.p.camera?.follow),
     viewCenter: () => {
@@ -659,6 +661,7 @@ export function Board(p: BoardProps) {
       kb.current.fit = undefined
       animateTo(k)
     },
+    dropFocusReveal: () => focusDrop.current(),
     keepKeyboardCam: () => {
       kb.current.saved = undefined
       kb.current.fit = undefined
@@ -1146,6 +1149,7 @@ export function Board(p: BoardProps) {
     const leave = () => setHover(undefined)
     // 입력칸 포커스. 터치 = N7(열리기 직전 카메라 저장, 맞춤은 키보드가 열린 뒤) / 마우스 = 자석은 그 카드로, 아니면 H5(잘린 카드만 화면 안쪽으로, 배율 그대로)
     let focusTimer = 0
+    focusDrop.current = () => clearTimeout(focusTimer)
     const onFocus = (e: FocusEvent) => {
       const tg = boardInput(e.target instanceof Element ? e.target : null)
       const id = tg?.closest('[data-board-item]')?.getAttribute('data-board-item')

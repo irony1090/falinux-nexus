@@ -10,7 +10,7 @@
 ## 진행 중
 - PP(공개 페이지)·AL(관리자 탁자 목록 셋)·AU(관리 탁자 주소 기억)·NX(NEXUS_ 허용)·AR(자리 되돌리기) (12-14 마감, 커밋 `ef79c84`) → `history/public-page.md` ↔ `REF-public-page.md`
 - GE(전역 환경 변수)·AF(접으면 따라옴)·AM(관리 탁자 모드)·MB1(메뉴 클릭 샘) (12-14 마감, 커밋 `243fc0d`) → `history/global-env.md` ↔ `REF-global-env.md`
-- NJ(알림 눌러 카드로) (12-14~) → `history/push-jump.md` ↔ `REF-push-jump.md`
+- NJ(알림 눌러 카드로) (12-14 마감) → `history/push-jump.md` ↔ `REF-push-jump.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)

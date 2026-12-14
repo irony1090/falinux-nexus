@@ -587,7 +587,7 @@ async function gSend() {
     check('프리셋 있음: 선택지 = 알림 · 기본용 · 새 프리셋(3개)', (await cnt(p, '[data-push-env-preset]')) === 3, await txt(p, '[data-dialog=push-add-env]'))
     check('프리셋 있음: 기본 프리셋("기본용")이 골라져 있고 `기본` 표시', (await attr(p, `[data-push-env-preset="${other.id}"]`, 'aria-checked')) === 'true' && (await txt(p, '[data-dialog=push-add-env]')).includes('기본'), await txt(p, '[data-dialog=push-add-env]'))
     check('새 프리셋 선택지 이름이 겹치지 않음("알림 2")', (await txt(p, '[data-push-env-preset=new]')).includes('"알림 2"'), await txt(p, '[data-push-env-preset=new]'))
-    for (const bad of ['1bad', 'NEXUS_PUSH', '이름']) {
+    for (const bad of ['1bad', 'TERM', '이름']) { // NEXUS_*는 허용(NX-1), TERM만 금지
       await p.locator('[data-push-env-name]').fill(bad)
       check(`변수 이름 "${bad}" = 넣기 꺼짐(이름 규칙)`, await p.locator('[data-dialog=push-add-env] [data-dialog-btn=ok]').isDisabled())
     }

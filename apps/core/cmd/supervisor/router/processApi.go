@@ -134,12 +134,14 @@ func (r *supervisorRouter) execProcess(c echo.Context) error {
 		return cardKind(parent).NodeRoot && parent.RootNodeID.Valid && nodeUnder(c, node.ID, parent.RootNodeID.Int64)
 	}, nil)
 	var userEnv []string
+	linkBoard := ""
 	if protocol.ExecType(body.Type) != protocol.ExecTypeEdit {
 		userEnv = shellEnv(c, sess.Data.ID, body.PresetIDs) // 서버 값 > 프리셋 > 관리자 변수(GE-4)
+		linkBoard = spot.board.Hash
 	}
 	EndTx(c) // 인가 끝 — worker를 기다리는 동안 DB 연결을 잡지 않고, 방금 만든 기본 탁자가 카드 넣는 트랜잭션에 보이게
 
-	uid, err := r.Exec(sess.Data.ID, body.AuthKey, protocol.ExecType(body.Type), node, tabID, userEnv)
+	uid, err := r.Exec(sess.Data.ID, body.AuthKey, protocol.ExecType(body.Type), node, tabID, userEnv, linkBoard)
 	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}

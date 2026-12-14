@@ -53,12 +53,14 @@ func (r *supervisorRouter) execWorkerFile(c echo.Context) error {
 			parent.Instance.String == mainKey+"#"+subKey && board.PathUnder(parent.RootPath.String, body.Cwd)
 	}, sameFolderRoute(body.FolderID))
 	var userEnv []string
+	linkBoard := ""
 	if body.Cmd != protocol.PlaceholderWorkerEditor {
 		userEnv = shellEnv(c, sess.Data.ID, body.PresetIDs) // 서버 값 > 프리셋 > 관리자 변수(GE-4)
+		linkBoard = spot.board.Hash
 	}
 	EndTx(c) // 인가 끝 — worker 실행 응답을 기다리는 동안 DB 연결을 잡지 않게
 
-	uid, err := r.ExecFile(grant.ownerID, sess.Data.ID, mainKey+"#"+subKey, body.Cmd, body.Args, body.Cwd, root, dirNode(body.FolderID), tabID, userEnv)
+	uid, err := r.ExecFile(grant.ownerID, sess.Data.ID, mainKey+"#"+subKey, body.Cmd, body.Args, body.Cwd, root, dirNode(body.FolderID), tabID, userEnv, linkBoard)
 	if errors.Is(err, errExecOutside) {
 		panicDirErr(protocol.DirErrOutside, "")
 	}

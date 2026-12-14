@@ -86,7 +86,7 @@ sqlc.yaml  README.md  .gitignore
 - **React 탁자 프론트(마감 12-04, 지금 코드의 설계 문서)** → `INDEX-react-rework.md`(REF 목록) · 문서마다 무엇이 있나 = `REF-react-rework.md` "문서 지도"
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
-- **진행 중(12-14~)**: NJ(알림 눌러 카드로) → `REF-push-jump.md` · 12-14 마감 = PP·AL·AU·NX·AR → `REF-public-page.md` · GE·AF·AM → `REF-global-env.md`
+- **진행 중(12-14~)**: SG(서비스 안내) → `REF-public-page.md` · 12-14 마감 = NJ(알림 눌러 카드로) → `REF-push-jump.md` · PP·AL·AU·NX·AR → `REF-public-page.md` · GE·AF·AM → `REF-global-env.md`
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
 - **탁자 손질(마감)**: 12-04~06 → `INDEX-desk-1205.md` / 12-06~07 → `INDEX-desk-1207.md` / 12-08 → `INDEX-desk-1208.md` / 12-08 뒤~12-10(이동 모드·웹 푸시·RN) → `INDEX-desk-1209.md` / 12-10~11(FL·CT) → `INDEX-desk-1211.md` (묶음별 내용 = `HISTORY.md` "마감 파트")
 - **불변(FL·CT 12-10~11)**: 구역 맞춘 카드 칸 식은 Go·프론트 같이(`testdata/fling.json`) · 이름표에 `data-board-item` 금지(카드 찾기 속성) · 보드 좌표 층에 will-change 추가 금지 · 탁자 배율 한도 = `deskZoom.ts` `DESK_ZOOM` 한 곳 · 손님 API는 `requireVisitor`로 일부러만 → `INDEX-desk-1211.md` "어기면 안 되는 것"
