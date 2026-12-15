@@ -1390,8 +1390,8 @@ async function gRowdir() {
     const n0 = (await dirCards()).length
     await rowReady()
     await dirBtn(p, rootId, MAIN).click()
-    await sleep(1500)
-    info(`디렉토리 카드가 이미 있을 때 같은 줄 버튼 다시 -> device 카드 ${n0} -> ${(await dirCards()).length}장(약속에 없는 경우)`)
+    // 12-15 사용자 안 1(늘 새로): 이미 있어도 누를 때마다 새 카드
+    await expect(`디렉토리 카드가 이미 있을 때 같은 줄 버튼 다시 = 새 카드(${n0} -> ${n0 + 1})`, async () => (await dirCards()).length, (v) => v === n0 + 1)
     for (const c of await cards(hash)) if (c.kind !== 'root') await A().call('DELETE', `/cards/${c.id}`)
   })
 

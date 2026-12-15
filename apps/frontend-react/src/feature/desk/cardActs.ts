@@ -137,7 +137,7 @@ export async function openDeviceDir(card: Card, folder: { id: number; name: stri
 }
 
 // 모아 보기 카드 `내 장비` 탭: 내 장비의 디렉토리 카드를 폴더 없이 엶(nodeId 없음 = 주인 전용, REF-root-devices.md).
-// 접속 중 인스턴스 1개 = 바로, 여럿 = 고르기 창. 이미 연 카드가 있으면 그 카드로
+// 접속 중 인스턴스 1개 = 바로, 여럿 = 고르기 창. 누를 때마다 새 카드(12-15 사용자, 폴더 카드 메뉴와 같게)
 export async function openOwnDeviceDir(card: Card, d: { mainKey: string; instances: WorkerInstanceResponse[] }): Promise<unknown> {
   const workers = d.instances.filter((i) => i.online)
   if (!workers.length) return
@@ -147,9 +147,6 @@ export async function openOwnDeviceDir(card: Card, d: { mainKey: string; instanc
     key = await new Promise((resolve) => pick.set({ title: `장비 디렉토리 열기: ${d.mainKey}`, workers, offline: d.instances.filter((i) => !i.online), resolve }))
   }
   if (!key) return
-  // 이 모아 보기 카드에서 그 instance로 이미 연 카드가 있으면 그 카드로(장비 상세 카드와 같음)
-  const same = [...deskStore.get().cards.values()].find((c) => c.kind === 'device' && c.nodeId === null && c.instance === key && c.parentId === card.id)
-  if (same) return revealCard(same.id)
   return openFrom(card, { kind: 'device', instance: key, path: '' })
 }
 
