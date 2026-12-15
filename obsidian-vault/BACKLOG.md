@@ -117,3 +117,4 @@
 - **폰 WebGL 기본값** · 12-11 · H2 배포 뒤 사용자가 폰에서 스위치 `on`으로 써 보고 깜빡임 없음·발열 줄어듦을 확인하면 · `REF-term-webgl.md` W-D1
 - **H1(포커스 없는 터미널 그리기 묶기)** · 12-11 · H2 효과를 본 뒤에도 느리면(12-11 밤 사용자 "며칠써볼게" — H2 배포 뒤 며칠 써 보고 다시 물음) · `REF-term-latency.md` "고칠 후보"
 - **한글 조합 위치 재기의 강제 배치**(xterm `updateCompositionElements` -> `getBoundingClientRect`, 타자 구간 7.6%) · 12-11 · H2 뒤에도 타자가 늦으면(DOM이 줄면 같이 싸질 것) · `REF-term-latency-trace.md` L11
+- **공개 안내 `/page/push`에 herdr 한계 한 줄** · 12-15 · 사용자가 꺼낼 때 · herdr 칸 안 셸은 서버를 띄운 카드의 `NEXUS_PUSH_LINK`를 물려받음, 우리는 도우미 `~/.claude/tools/nexus-push-link.py`로 고름(크기 같은 카드 둘은 못 가림) → `REF-push-jump.md` "herdr 칸"
