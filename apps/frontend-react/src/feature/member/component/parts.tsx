@@ -127,7 +127,7 @@ export function Row({ rowKey, opened, dot, main, sub, tags, end, onClick }: { ro
       data-row={rowKey}
       data-open={opened ? '' : undefined}
       onClick={onClick}
-      sx={[{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 52, py: 0.75, pl: 1.5, textAlign: 'left' }, end ? { flex: 1, minWidth: 0, pr: 1 } : { width: '100%' }, !end && paint]}
+      sx={[{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 52, py: 0.75, pl: 1.5, textAlign: 'left' }, end ? { flex: `1 1 ${END_WRAP_AT}px`, minWidth: 0, pr: 1 } : { width: '100%' }, !end && paint]}
     >
       {dot}
       <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
@@ -144,13 +144,15 @@ export function Row({ rowKey, opened, dot, main, sub, tags, end, onClick }: { ro
     </ButtonBase>
   )
   if (!end) return row
+  // 줄 버튼이 END_WRAP_AT보다 좁아지면 end 묶음이 아랫줄 오른쪽 벽으로 내려감(12-15 사용자)
   return (
-    <Box sx={[{ display: 'flex', alignItems: 'stretch' }, paint]}>
+    <Box data-row-wrap="" sx={[{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', '& > :last-child': { ml: 'auto' } }, paint]}>
       {row}
       {end}
     </Box>
   )
 }
+const END_WRAP_AT = 170 // 점 + 이름 칸이 이보다 좁으면 이름이 너무 잘림
 
 // 되돌리기 어려운 일의 확인 창 — Enter로는 안 눌림(옛 Vue와 같이 Esc = 취소만)
 export const ask = (title: string, lines: string[], ok: string, tone: 'warning' | 'error' = 'warning') =>

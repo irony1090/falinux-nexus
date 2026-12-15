@@ -1,6 +1,6 @@
 import { Box, ButtonBase, InputAdornment, TextField, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import { mdiChevronLeft, mdiChevronRight, mdiFolderNetwork, mdiMagnify, mdiPlus, mdiServerNetwork } from '@mdi/js'
+import { mdiChevronLeft, mdiChevronRight, mdiConsoleNetworkOutline, mdiFolderNetwork, mdiMagnify, mdiPlus, mdiServerNetwork } from '@mdi/js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
@@ -82,9 +82,9 @@ export type MoveTarget = { devices: DeviceResponse[]; label: string; offTitle: s
 const offTitleSx = { '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default' } } as const
 
 // 목록 몸통(탭·검색·필터·줄 수·쪽 + 줄). 관리 탁자 목록 카드와 모아 보기 카드 `내 장비` 탭이 같이 씀.
-// lead = 맨 위 줄 왼쪽(탭 대신 넣을 것), onDir = 장비 줄 끝의 장비 디렉토리 열기(탁자에서만)
+// lead = 맨 위 줄 왼쪽(탭 대신 넣을 것), onDir·onUnreg = 장비 줄 끝의 장비 디렉토리 열기·미등록 process(탁자에서만)
 // tab = 탭이 정해진 카드(/admin 회원·장비): 탭·맨 위 줄 없음(버튼은 카드 머리 띠)
-export function MemberListBody({ copy, onPick, lead, move, onDir, tab }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void; tab?: MemberTab }) {
+export function MemberListBody({ copy, onPick, lead, move, onDir, onUnreg, tab }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void; onUnreg?(d: DeviceResponse): void; tab?: MemberTab }) {
   const { spec, has, open } = useAdminDesk()
   const page = spec.page as MemberPage
   const admin = page === 'admin'
@@ -253,7 +253,7 @@ export function MemberListBody({ copy, onPick, lead, move, onDir, tab }: { copy:
                 }
               />
             ))
-          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey), tab === 'devices' ? DEV_LIST_KEY : undefined)} onDir={onDir && (() => onDir(d))} />)}
+          : (items as DeviceResponse[]).map((d) => <DeviceRow key={d.mainKey} d={d} admin={admin} opened={has(deviceKey(d.mainKey))} onClick={() => open(deviceKey(d.mainKey), tab === 'devices' ? DEV_LIST_KEY : undefined)} onDir={onDir && (() => onDir(d))} onUnreg={onUnreg && (() => onUnreg(d))} />)}
         {!cur.isPending && !cur.isError && !items.length && (
           <Empty>{s.q || s.filter !== 'all' ? '조건에 맞는 항목이 없습니다' : usersTab ? '회원이 없습니다' : '등록된 장비가 없습니다'}</Empty>
         )}
@@ -262,8 +262,8 @@ export function MemberListBody({ copy, onPick, lead, move, onDir, tab }: { copy:
   )
 }
 
-// 장비 줄 — 목록 카드와 회원 카드가 같이 씀. onDir가 있으면 줄 끝 = 상태 + 장비 디렉토리 열기 한 묶음(찰떡: 줄 끝 묶음은 쪼개지 않음)
-export function DeviceRow({ d, admin, owner = admin, opened, onClick, onDir }: { d: DeviceResponse; admin: boolean; owner?: boolean; opened?: boolean; onClick(): void; onDir?(): void }) {
+// 장비 줄 — 목록 카드와 회원 카드가 같이 씀. onDir가 있으면 줄 끝 = 상태 + 장비 디렉토리 열기 + 미등록 process 한 묶음(찰떡: 줄 끝 묶음은 쪼개지 않음)
+export function DeviceRow({ d, admin, owner = admin, opened, onClick, onDir, onUnreg }: { d: DeviceResponse; admin: boolean; owner?: boolean; opened?: boolean; onClick(): void; onDir?(): void; onUnreg?(): void }) {
   const labels = d.instances.map((i) => i.label).filter(Boolean)
   const sub = [owner && `주인 ${d.ownerNickname ?? d.ownerId}`, labels.length ? labels.join(', ') : `인스턴스 ${d.instances.length}`].filter(Boolean).join(' · ')
   const state = deviceState(d.instances)
@@ -285,6 +285,11 @@ export function DeviceRow({ d, admin, owner = admin, opened, onClick, onDir }: {
             <CtSeg data-act="dir" aria-label="장비 디렉토리 열기" title={state === 'on' ? '장비 디렉토리 열기' : '접속 중인 instance가 없습니다'} disabled={state !== 'on'} onClick={onDir} sx={offTitleSx}>
               <MdiIcon path={mdiFolderNetwork} size={16} />
             </CtSeg>
+            {onUnreg && (
+              <CtSeg data-act="unregistered" aria-label="미등록 process" title={state === 'on' ? '미등록 process' : '접속 중인 instance가 없습니다'} disabled={state !== 'on'} onClick={onUnreg} sx={offTitleSx}>
+                <MdiIcon path={mdiConsoleNetworkOutline} size={16} />
+              </CtSeg>
+            )}
           </CtGroup>
         )
       }

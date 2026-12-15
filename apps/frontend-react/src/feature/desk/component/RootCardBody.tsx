@@ -5,6 +5,8 @@ import { useStore } from '@/common/util/useStore'
 import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import { EnvTab } from '@/feature/env/EnvTab'
+import { UnregisteredDialog } from '@/feature/device/UnregisteredDialog'
+import type { DeviceResponse } from '@/feature/member/api/device.api'
 import { useMemberDeviceList, useMyDevices } from '@/feature/member/api/queries'
 import { MemberListBody, type MoveTarget } from '@/feature/member/component/ListCard'
 import { useListChildren } from '@/feature/node/api/node.api'
@@ -12,7 +14,7 @@ import { authStore } from '@/feature/user/store/auth.store'
 import { openScriptEdit } from '@/feature/folder/store/scriptEdit'
 import { levelOf } from '@/feature/folder/util/rules'
 import type { Card, CardKind } from '../api/desk.api'
-import { openFrom, openOwnDeviceDir } from '../cardActs'
+import { openFrom, openOwnDeviceDir, pickOwnInstance } from '../cardActs'
 import { KINDS, LEVEL } from '../kinds'
 import { MemberHost } from './MemberCards'
 import { useCardTitle } from '../useCardTitle'
@@ -62,7 +64,8 @@ export function RootCardBody({ card, cards, onPick, titleFor, tailFor, copy = fa
   )
 }
 
-// 내 장비 탭: 목록 몸통 + 맨 위 줄 왼쪽 개수 "N / 상한" + 줄 끝의 장비 디렉토리 열기.
+// 내 장비 탭: 목록 몸통 + 맨 위 줄 왼쪽 개수 "N / 상한" + 줄 끝의 장비 디렉토리 열기·미등록 process.
+// 미등록 process 창 = 이 카드에 고른 instance를 얹어 폴더 없이(주인 전용) 엶 -> 가져온 터미널 카드는 이 카드 옆(12-15 사용자)
 // 주소 변경 대상(작업B-Q1(주소 변경 대상)) = 탁자에 열린 장비 상세 카드의 장비(접속 중 instance 전부) + 열린 장비 디렉토리 카드의 instance
 function DeviceTab({ card, cards, copy }: { card: Card; cards: readonly Card[]; copy: boolean }) {
   const dirs = useMemo(() => new Set(cards.filter((c) => c.kind === 'device' && c.instance).map((c) => c.instance!)), [cards])
@@ -71,19 +74,28 @@ function DeviceTab({ card, cards, copy }: { card: Card; cards: readonly Card[]; 
   const devices = useMemberDeviceList(mains, false).map((d) => (infos.has(d.mainKey) ? d : { ...d, instances: d.instances.filter((i) => dirs.has(i.instanceKey)) }))
   const count = useMyDevices({ size: 1 }, true).data?.total ?? 0
   const limit = useStore(authStore).auth?.workerLimit ?? 0
+  const [unreg, setUnreg] = useState<Card>()
   const move: MoveTarget = { devices, label: '열린 장비 supervisor 주소 변경', offTitle: '열린 장비 상세·장비 디렉토리 카드에 접속 중인 instance가 없습니다', what: '열린 장비 상세·장비 디렉토리 카드' }
+  const openUnreg = async (d: DeviceResponse) => {
+    const key = await pickOwnInstance(d, '미등록 process')
+    if (key) setUnreg({ ...card, instance: key, nodeId: null })
+  }
   return (
-    <MemberListBody
-      copy={copy}
-      onPick={() => {}}
-      move={move}
-      onDir={(d) => void openOwnDeviceDir(card, d)}
-      lead={
-        <Typography data-device-count="" noWrap sx={{ flex: '0 1 auto', minWidth: 0, alignSelf: 'center', pl: 1.5, pr: 0.5, fontSize: 12, color: 'text.secondary' }}>
-          {count} / {limit}
-        </Typography>
-      }
-    />
+    <>
+      <MemberListBody
+        copy={copy}
+        onPick={() => {}}
+        move={move}
+        onDir={(d) => void openOwnDeviceDir(card, d)}
+        onUnreg={(d) => void openUnreg(d)}
+        lead={
+          <Typography data-device-count="" noWrap sx={{ flex: '0 1 auto', minWidth: 0, alignSelf: 'center', pl: 1.5, pr: 0.5, fontSize: 12, color: 'text.secondary' }}>
+            {count} / {limit}
+          </Typography>
+        }
+      />
+      {unreg && <UnregisteredDialog card={unreg} onClose={() => setUnreg(undefined)} />}
+    </>
   )
 }
 
