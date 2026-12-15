@@ -43,4 +43,4 @@
 | 여는 곳 | `cardActs.ts` `openOwnDeviceDir(card, device)`: 접속 중 instance 1개 = 바로, 여럿 = instance 고르기 창(`pickStore`) |
 | 목록 | `MemberListBody({move, onDir, lead})`: `move: MoveTarget`(대상·이름표·꺼짐 안내) = 맨 위 줄 오른쪽 묶음의 첫 칸, `onDir` = 줄 끝 묶음 `[상태][디렉토리]`(`parts.tsx` `Row`의 `end` — 줄 버튼의 형제, 버튼 안에 버튼 금지). 꺼진 칸에도 title이 뜨게 `.Mui-disabled`의 pointer-events를 되살림 |
 | 터미널 | 폴더 없는 카드에서 연 터미널 카드는 **따로 숨기지 않음**(사용자 결정 (나), 12-05): 기존 터미널 규칙 그대로 — 카드가 놓인 구역의 사람에게 보이고, 입력·크기·종료는 조작 단계 이상만(`router/input.go:29`). 버린 안: 숨김(DB 함수 `process_permission` 변경 필요) |
-| 구역 띠·다시 누름 | `CardFrame.tsx`: 폴더 없는 카드(`kinds.ts` `folderless`)가 구역 위면 주인에게 "구역 사람에게 보이지 않는 카드입니다" 띠 · `openOwnDeviceDir`: 같은 모아 보기 카드에서 같은 instance로 연 카드가 있으면 그 카드로 |
+| 구역 띠·다시 누름 | `CardFrame.tsx`: 폴더 없는 카드(`kinds.ts` `folderless`)가 구역 위면 주인에게 "구역 사람에게 보이지 않는 카드입니다" 띠 · `openOwnDeviceDir`: ~~같은 모아 보기 카드에서 같은 instance로 연 카드가 있으면 그 카드로~~ → **12-15 MD1(내 장비 탭 늘 새로)**: 누를 때마다 새 카드(사용자 안 1, 폴더 카드 메뉴·끌어 놓기와 같게, 두 번 누르면 둘 생기는 것은 감수) |
