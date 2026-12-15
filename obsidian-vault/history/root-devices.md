@@ -36,3 +36,11 @@
 - 고침(Opus 직접): `cardActs.ts` `openOwnDeviceDir`에서 같은 카드 찾아 `revealCard` 하던 3줄 지움 · `f8-rootdev.mjs` "새로고침 뒤 · 같은 버튼 다시"를 기록(`info`) → 판정(`n0+1`)으로
 - 시험: typecheck 통과 · `ONLY=rowdir` 47/48(새 판정 2 -> 3장 통과). 실패 1 = "내 장비 페이지·관리자 목록에는 디렉토리 버튼 없음"(`[data-board-item="list"] [data-act="move"]` 15초 대기 초과) — **변경 전 코드로도 같은 실패(2 -> 2장, 51/52)** = 이번 일과 무관, 안 고침. 커밋 전
 - 사용자 test1 확인(12-15): "좋아 잘된다"
+
+## 2026-12-15 — MD2(내 장비 탭 미등록 버튼)
+- 사용자 "미등록 process는 항상 장비 디렉토리를 열어야 하잖아, 내 장비 탭에서 바로 할 수 없을까" → 줄 끝 묶음에 칸 하나 더하기(사용자 "더하자, 잘리면 오른쪽 버튼들을 장비 밑으로") · 가져온 터미널은 모아 보기 카드 옆(사용자 "괜찮아") · 같은 장비에 instance가 여럿이면 고르기(사용자 요구)
+- 서버는 안 고침: 미등록 API 3종이 이미 `folderId 0`(`ownerRoute`)을 받음
+- 고침(Opus 직접): `ListCard.tsx` `DeviceRow`·`MemberListBody`에 `onUnreg`(`[data-act="unregistered"]`, 꺼짐 조건·title = 📁와 같음) · `parts.tsx` `Row` = end 있으면 `flex-wrap`, 줄 버튼 `flex-basis 170px`(`END_WRAP_AT`) 밑이면 묶음이 아랫줄 오른쪽 벽으로 · `cardActs.ts` `pickOwnInstance`로 고르기를 떼어 📁와 같이 씀 · `RootCardBody.tsx` 모아 보기 카드에 고른 instance를 얹은 사본(`nodeId null`)으로 `UnregisteredDialog`
+- 시험 `ONLY=rowdir` 64/65: 새 확인(줄 끝 세 칸·꺼짐·instance 1개 = 바로 창·`folderId 0`·여럿 = 고르기 창 "미등록 process: 장비"·240px 줄바꿈) 통과. 실패 1 = F8R1(예전부터). 가져오기는 시험 환경에 미등록 process를 못 만들어 자동 시험 안 함 → test1에서 사용자 확인
+- NW1(240px 탭·필터 넘침): 처음 넣은 240px 확인이 368px용 `overflowOf`를 써서 탭 줄·필터 줄의 설계된 가로 스크롤을 넘침으로 잡음 → 시험을 장비 줄·줄 끝 버튼만 보게(`rowsOutOf`) 고침, 화면은 그대로
+- 커밋 `f3403f9`(dev)
