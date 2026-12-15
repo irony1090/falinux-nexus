@@ -884,7 +884,8 @@ async function gPhone() {
     check('240px 카드: 맨 위 줄(개수·주소 변경·장비 등록) 겹침 없음·카드 안', top.bad.length === 0, top)
     await search(p, rootId, MAIN)
     const end = await rowEndOf(p, rootId, MAIN)
-    check('240px 카드: 줄 끝 묶음이 카드 안·줄 버튼과 안 겹침', end.inside && end.apart && end.rowW > 40, end)
+    // 12-15 MD2: 좁으면 묶음이 줄 버튼 아래로 내려감(겹치지 않는 다른 모양)
+    check('240px 카드: 줄 끝 묶음이 카드 안·줄 버튼과 안 겹침(옆 또는 아래)', end.inside && (end.apart || end.wrapped) && end.rowW > 40, end)
     await shot(p, 'phone-tab-min240')
   })
 }
