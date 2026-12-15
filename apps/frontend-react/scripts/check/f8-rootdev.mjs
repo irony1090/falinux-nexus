@@ -229,6 +229,17 @@ const overflowOf = (page, rootId) =>
     if (n && n.height / s > 24) out.push(`개수 글자 줄 바꿈 높이 ${Math.round(n.height / s)}`)
     return out
   })
+// 장비 줄과 줄 끝 버튼이 카드 밖으로 나간 것
+const rowsOutOf = (page, rootId) =>
+  page.locator(item(rootId)).first().evaluate((card) => {
+    const c = card.getBoundingClientRect()
+    const out = []
+    for (const e of card.querySelectorAll('[data-row], [data-act="dir"], [data-act="unregistered"]')) {
+      const r = e.getBoundingClientRect()
+      if (r.width && (r.left < c.left - 1 || r.right > c.right + 1)) out.push(`${e.dataset.act ?? e.dataset.row} ${Math.round(r.left - c.left)}~${Math.round(r.right - c.left)} / ${Math.round(c.width)}`)
+    }
+    return out
+  })
 const pageOverflow = (page) => page.evaluate(() => ({ doc: document.documentElement.scrollWidth, body: document.body.scrollWidth, win: window.innerWidth }))
 
 // ===== 묶음 =====
@@ -932,7 +943,7 @@ const topRowOf = (page, rootId) =>
       countCut: label.scrollWidth > label.clientWidth + 1,
     }
   })
-// 장비 줄 끝 묶음 `[상태][디렉토리]` — 줄 버튼의 형제
+// 장비 줄 끝 묶음 `[상태][디렉토리][미등록]` — 줄 버튼의 형제
 const rowEndOf = (page, rootId, main) =>
   el(page, rootId, `[data-row="d${main}"]`).first().evaluate((row) => {
     const wrap = row.parentElement, grp = row.nextElementSibling
@@ -951,10 +962,12 @@ const rowEndOf = (page, rootId, main) =>
       square: grp ? `${getComputedStyle(grp).borderTopRightRadius} ${getComputedStyle(grp).borderBottomRightRadius}` : '',
       inside: !!grp && r(grp).right <= r(board).right + 1 && r(grp).left >= r(board).left - 1 && !!dir && r(dir).right <= rightWall + 1,
       apart: !!grp && r(row).right <= r(grp).left + 0.5,
+      wrapped: !!grp && r(grp).top >= r(row).bottom - 0.5,
       rowW: px(r(row).width),
     }
   })
 const dirBtn = (page, rootId, main) => el(page, rootId, `[data-row="d${main}"] + * [data-act="dir"]`)
+const unregBtn = (page, rootId, main) => el(page, rootId, `[data-row="d${main}"] + * [data-act="unregistered"]`)
 
 // 장비에 worker를 하나 더 붙임(sqlite가 다르면 서브키가 새로 생김). env.stop()이 같이 정리한다
 async function extraWorker(ownerApi, mainKey, name) {
@@ -1224,12 +1237,14 @@ async function gRowdir() {
     await goBoard(p, hash)
     await devTab(p, rootId)
     const n = await rows(p, rootId).count()
-    check('보이는 줄마다 디렉토리 버튼 1개', n === 10 && (await el(p, rootId, '[data-act="dir"]').count()) === n, { rows: n, dir: await el(p, rootId, '[data-act="dir"]').count() })
+    const nu = await el(p, rootId, '[data-act="unregistered"]').count()
+    check('보이는 줄마다 디렉토리·미등록 버튼 1개씩', n === 10 && (await el(p, rootId, '[data-act="dir"]').count()) === n && nu === n, { rows: n, dir: await el(p, rootId, '[data-act="dir"]').count(), unreg: nu })
     check('카드 안에 버튼 속 버튼 없음', (await el(p, rootId, 'button button').count()) === 0)
     await shot(p, 'rowdir-list')
     await search(p, rootId, 'f8-d01')
     const e1 = await rowEndOf(p, rootId, 'f8-d01')
-    check('줄 끝 묶음 = [상태][디렉토리], 줄 버튼의 형제', e1.sibling && e1.nested === 0 && JSON.stringify(e1.parts) === '["기록 없음","dir"]', e1)
+    check('줄 끝 묶음 = [상태][디렉토리][미등록], 줄 버튼의 형제', e1.sibling && e1.nested === 0 && JSON.stringify(e1.parts) === '["기록 없음","dir","unregistered"]', e1)
+    check('420px 카드 = 묶음이 줄 옆(아래로 안 내려감)', !e1.wrapped, e1)
     check('묶음이 목록 오른쪽 벽에 붙음(벽 쪽 끝 곧음)', Math.abs(e1.wall) <= 1 && e1.square === '0px 0px' && e1.apart, e1)
     check('상태 글자는 줄 버튼 안에 없음', !e1.rowText.includes('기록 없음'), e1.rowText)
     const h = await hitOf(dirBtn(p, rootId, 'f8-d01'))
@@ -1243,11 +1258,11 @@ async function gRowdir() {
     await devTab(p, rootId)
     await search(p, rootId, 'f8-d02')
     const e2 = await rowEndOf(p, rootId, 'f8-d02')
-    check('끊긴 instance만 있는 줄 = [꺼짐][디렉토리 꺼짐]', JSON.stringify(e2.parts) === '["꺼짐","dir"]' && (await dirBtn(p, rootId, 'f8-d02').isDisabled()) && (await attr(dirBtn(p, rootId, 'f8-d02'), 'title')) === DIR_OFF, e2)
+    check('끊긴 instance만 있는 줄 = [꺼짐][디렉토리 꺼짐][미등록 꺼짐]', JSON.stringify(e2.parts) === '["꺼짐","dir","unregistered"]' && (await dirBtn(p, rootId, 'f8-d02').isDisabled()) && (await attr(dirBtn(p, rootId, 'f8-d02'), 'title')) === DIR_OFF && (await unregBtn(p, rootId, 'f8-d02').isDisabled()) && (await attr(unregBtn(p, rootId, 'f8-d02'), 'title')) === DIR_OFF, e2)
     dropFake('f8-d02', 'gone')
     await search(p, rootId, MAIN)
     const e3 = await rowEndOf(p, rootId, MAIN)
-    check('접속 중인 줄 = [접속 1][디렉토리 켜짐]', JSON.stringify(e3.parts) === '["접속 1","dir"]' && (await dirBtn(p, rootId, MAIN).isEnabled()), e3)
+    check('접속 중인 줄 = [접속 1][디렉토리 켜짐][미등록 켜짐]', JSON.stringify(e3.parts) === '["접속 1","dir","unregistered"]' && (await dirBtn(p, rootId, MAIN).isEnabled()) && (await unregBtn(p, rootId, MAIN).isEnabled()), e3)
   })
 
   await step('내 장비 페이지·관리자 목록에는 디렉토리 버튼 없음', async () => {
@@ -1259,7 +1274,7 @@ async function gRowdir() {
       await waitFor(async () => (await list.locator(`[data-row="d${MAIN}"]`).count()) === 1, 8000)
       const row1 = list.locator(`[data-row="d${MAIN}"]`)
       const end = await row1.evaluate((r) => ({ next: !!r.nextElementSibling && r.nextElementSibling.querySelector?.('[data-act]') != null, text: r.textContent }))
-      check(`${path}: [data-act="dir"] 없음 · 상태 라벨은 줄 안 그대로`, (await list.locator('[data-act="dir"]').count()) === 0 && !end.next && end.text.includes('접속 1'), end)
+      check(`${path}: [data-act="dir"]·[data-act="unregistered"] 없음 · 상태 라벨은 줄 안 그대로`, (await list.locator('[data-act="dir"], [data-act="unregistered"]').count()) === 0 && !end.next && end.text.includes('접속 1'), end)
       if (path === '/admin') {
         await list.locator('[data-tab="users"]').click()
         await sleep(600)
@@ -1430,6 +1445,66 @@ async function gRowdir() {
       await w2.stop()
       dropFake(MAIN, 'f8off')
     }
+  })
+
+  // 12-15 사용자: 내 장비 탭에서 바로 미등록 process 창(폴더 없음 = folderId 0), instance 여럿 = 고르기 창, 가져온 터미널은 모아 보기 카드 옆
+  await step('미등록 process 버튼', async () => {
+    const unregDlg = p.locator('[data-dialog="unregistered"]')
+    const closeUnreg = async () => {
+      await p.keyboard.press('Escape')
+      await waitFor(async () => (await count(unregDlg)) === 0, 5000)
+    }
+    await goBoard(p, hash)
+    await rowReady()
+    const n0 = (await cards(hash)).length
+    const r0 = apiReqs.length
+    await unregBtn(p, rootId, MAIN).click()
+    await unregDlg.waitFor({ timeout: 8000 })
+    await expect('instance 1개 = 고르기 없이 창이 열림, 그 instance 표시', () => textOf(unregDlg), (v) => v.includes(T.env.instKey) && (v.includes('미등록 process가 없습니다') || v.includes('가져오기')))
+    check('창에 오류 줄 없음(주인 전용 길 통과)', !(await textOf(unregDlg)).includes('주인만'), await textOf(unregDlg))
+    const reqs = apiReqs.slice(r0).filter((q) => q.what === 'unregistered')
+    check('목록 요청 = folderId 0', reqs.length > 0 && reqs.every((q) => q.fid === '0'), reqs)
+    check('창만 열림(카드 안 생김)', (await cards(hash)).length === n0 && (await count(pickDlg)) === 0, (await cards(hash)).map(pick))
+    await shot(p, 'rowdir-unreg')
+    await closeUnreg()
+
+    const w2 = await extraWorker(A(), MAIN, 'wrk-unreg')
+    fakeOffline(MAIN, 'f8off')
+    try {
+      await goBoard(p, hash)
+      await rowReady()
+      await expect('줄 = 접속 2', async () => (await rowEndOf(p, rootId, MAIN)).parts[0], (v) => v === '접속 2')
+      await unregBtn(p, rootId, MAIN).click()
+      await pickDlg.locator('[data-instance]').first().waitFor()
+      const text = await textOf(pickDlg)
+      check('instance 여럿 = 고르기 창(제목 "미등록 process: 장비", 끊긴 것 흐림)', text.includes(`미등록 process: ${MAIN}`) && text.includes('#f8off · 끊김') && (await pickDlg.locator('[data-instance]').count()) === 2, text)
+      await pickDlg.getByRole('button', { name: '취소' }).click()
+      await waitFor(async () => (await count(pickDlg.locator('[data-instance]'))) === 0, 5000)
+      await sleep(500)
+      check('취소 = 창 안 열림', (await count(unregDlg)) === 0)
+      await unregBtn(p, rootId, MAIN).click()
+      await pickDlg.locator(`[data-instance="${w2.instKey}"]`).click()
+      await unregDlg.waitFor({ timeout: 8000 })
+      await expect('고른 instance의 미등록 창', () => textOf(unregDlg), (v) => v.includes(w2.instKey) && !v.includes(T.env.instKey))
+      await closeUnreg()
+      check('카드 안 생김', (await cards(hash)).length === n0, (await cards(hash)).map(pick))
+    } finally {
+      await w2.stop()
+      dropFake(MAIN, 'f8off')
+    }
+  })
+
+  await step('좁은 모아 보기 카드(240px) = 줄 끝 묶음이 이름 아래로', async () => {
+    await patchCard(rootId, { x: 16, y: 16, w: 240, h: 480 })
+    await goBoard(p, hash)
+    await rowReady()
+    const e = await rowEndOf(p, rootId, MAIN)
+    check('240px: 묶음이 줄 버튼 아래 + 오른쪽 벽에 붙음 + 카드 안', e.wrapped && Math.abs(e.wall) <= 1 && e.square === '0px 0px' && e.inside, e)
+    // 탭 줄·필터 줄은 좁으면 가로 스크롤이 설계(overflowOf는 368px용) -> 여기선 장비 줄과 줄 끝 버튼만 봄
+    const out = await rowsOutOf(p, rootId)
+    check('240px: 장비 줄·디렉토리·미등록 버튼이 카드 밖으로 안 나감', out.length === 0, out)
+    await shot(p, 'rowdir-narrow')
+    await patchCard(rootId, { x: 16, y: 16, w: 420, h: 480 })
   })
 
   await step('줄 누름은 그대로 상세 카드', async () => {
