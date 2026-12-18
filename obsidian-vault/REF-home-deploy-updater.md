@@ -18,7 +18,8 @@
 - 내용 = master 태그 `supervisor-261218-wheel`(머지 `a83529e`): HP(길게 눌러 첫 방향 고르기) · WP(휠 카메라 이동) · DZ(100% 걸림) · 영역 맞춤 가운데 · robots.txt 되살림 → `INDEX-desk-1218.md`. **프론트만 바뀜, 마이그레이션·env 없음**
 - 머지 전 시험: 단위 597 · 휠·걸림·HP 관련 headless 묶음(`REF-wheel-pan.md`·`REF-hold-pick.md`). dev·master·태그 push 끝(12-18 저녁)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-DiBnGnWQ.js`(nexus·direct), 직전 `index-BlNxv1Lx.js` = `text/html` · `/robots.txt` 200 · 사용자: 휠 이동·100% 걸림·길게 누름 메뉴
-- `build/`가 네 벌(`261218-wheel`·`261215-unreg`·`261214-pushkey`·`261214-guide`) -> 가장 옛 `261214-guide`는 쓰는 프로세스 0(12-18 확인), **지울지 사용자 답 대기** · `261214-pushkey`는 보관 터미널이 씀 = 지우지 말 것 · test3(8013)는 아직 `261215-unreg`(바꿀지 사용자 답 대기)
+- `build/` 정리(사용자 "옛빌드는 지워줘"): `261214-guide` 두 벌 지움(쓰는 프로세스 0) -> 남은 것 `261218-wheel`·`261215-unreg`·`261214-pushkey`. **보관 터미널 3개는 이제 `261215-unreg/worker -hold`**(12-18 아침 재부팅 뒤) = 그 폴더 지우지 말 것, `261214-pushkey`는 쓰는 프로세스 0
+- **test3 교체 = 12-18 저녁 끝**(사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261218-wheel`, 서비스 둘 active · 8013 `index-DiBnGnWQ.js` · API 401 · `/robots.txt` 200 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널 3개 재시작 뒤에도 살아 있음(`KillMode=process`)
 
 ## 12-15 저녁 내 장비 탭 미등록 버튼 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261215-unreg/`(파일 175개, 52M): `build/261215-unreg-win`의 `supervisor.exe`(`SUPERVISOR-UNREG-261215`) · `worker.exe`(`WORKER-UNREG-261215`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BlNxv1Lx.js` = linux `build/261215-unreg`와 같음) + `261214-pushkey`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0
