@@ -5,12 +5,13 @@
 
 ## 상황 색인 (INDEX — 그 상황일 때만 연다)
 - 빌드·배포(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`
-- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 11개)을 찾을 때 → `INDEX-current-archive.md`
+- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 18개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **탁자 12-18 묶음(마감 12-18: HP 길게 눌러 첫 방향 고르기 · 영역 맞춤 가운데 · WP 휠 카메라 이동 · DZ 100% 걸림 + 몸짓 규칙 문서)** → `INDEX-desk-1218.md` (hold-pick·wheel-pan·gesture-rules·camera-mode 끝 절)
 - **12-14 묶음(마감: PP·AL·AU·NX·AR · GE·AF·AM·MB1 · NJ · SG, 배포 `261214-guide`)** → `INDEX-desk-1214.md` (public-page·global-env·push-jump)
 - **LT·H2(터미널 지연 -> WebGL 그리기, 마감 12-14, 배포 12-11 밤)** → `INDEX-term-webgl.md` (term-latency·term-latency-trace·term-webgl·term-webgl-build)
 - **탁자 12-10~11 묶음(마감 12-12: FL 던져 맞추기·FL-6 위치 영역 · CT 카드 터치 손질 NL1·TR1·TD1·NL3·TR2·NL4·ZM1·GT1, 배포 `261210-fling`·`261211-nametag`)** → `INDEX-desk-1211.md` (fling·fling-area·card-touch·card-touch-nametag·card-touch-td1)
@@ -101,7 +102,8 @@
 | `history/windows-vm.md` | Windows VM `nexus-win`(2026-10-23 `windows-worker`에서 분할) | 10-23 경로 직접 입력 확인, win-dev를 test3에 다시 붙임 |
 | `history/demo.md` | 시연 데이터(2026-10-16 신설) | 10-16 안 C(생산 지그 시나리오) 등록, 브라우저 경유 실행 미확인 |
 | `history/design-chaltteok.md` | 찰떡 규칙(디자인 규칙, 2026-10-25 신설) | 11-12 알림 drawer·토스트·전송 찰떡(`feat/notice-chaltteok`), `.tile-btn-row-end` 빠뜨림 정정 |
-| `history/worker-screen.md` | worker 화면 송출(아이디어) | 10-15 나(VNC 터널 + noVNC) 추천 · 10-25 VNC 서버 준비 방식(내려받기·설치) 재논의, 보류 |
+| `history/worker-screen.md` | worker 화면 송출(아이디어) | 10-15 나(VNC 터널 + noVNC) 추천 · 10-25 VNC 서버 준비 방식(내려받기·설치) 재논의, 보류 · 12-16 VNC 질의응답(NAT·성능·RDP·로그인) |
+| `history/worker-screen-plan.md` | worker 화면 송출: VNC 구현 그림(12-16 분리) ↔ `REF-worker-screen-plan.md` | 12-16 고칠 곳 표·열린 결정, 색인만(착수 안 함) |
 | `history/node-ui.md` | node 카탈로그 UI 컨셉 | 08-10 그리드 직접 제작 확정, termspace 영감 피벗 |
 | `history/node-ui-overview.md` | 전체보기 · 화면 내비게이션 | 10-06 active 타일 표시 = 나(약하게 흐림) + 위치 번호 단축키 |
 | `history/frontend.md` | 프론트엔드 | 10-13 헤더 전체 화면 버튼 · vue-query queryKey 읽기 규칙 |
