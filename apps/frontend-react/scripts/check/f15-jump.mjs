@@ -380,7 +380,9 @@ async function panAway(page, phone) {
     await t.end()
   } else {
     await page.mouse.move(at.x, at.y)
+    await page.keyboard.down('Control') // Ctrl+휠 = 축소(WP: Ctrl 없는 휠은 이동만)
     for (let i = 0; i < 4; i++) (await page.mouse.wheel(0, 400), await sleep(60))
+    await page.keyboard.up('Control')
   }
   await settleCam(page)
   await sleep(700) // 주소 cam 쓰기

@@ -302,6 +302,21 @@ async function gTab() {
     await expect('필터 "전체" = 10줄', () => count(rows(p, rootId)), (v) => v === 10)
   })
   await step('탭 오가기·휠', async () => {
+    const picked = () => p.locator(`${item(rootId)}[data-board-sel]`).count()
+    const host = await p.locator('[data-board-host]').boundingBox()
+    await p.mouse.click(host.x + host.width - 80, host.y + host.height / 2) // 바탕 탭 = 고름 풀기
+    await sleep(400)
+    // WP: 카드를 누르면 골라짐 — 목록 몸통(맨 위 줄의 "N / 상한" 글자)을 눌러 봄
+    await el(p, rootId, '[data-device-count]').click()
+    await sleep(400)
+    check('(WP) 루트 카드 목록 몸통 누름 = 카드 골라짐', (await picked()) === 1, { sel: await picked() })
+    // 몸통으로 안 골라져도 목록 휠은 볼 수 있게 머리 띠로 고름
+    if (!(await picked())) {
+      const h = await el(p, rootId, '[data-card-head]').boundingBox()
+      await p.mouse.click(h.x + h.width * 0.3, h.y + h.height / 2)
+      await sleep(400)
+    }
+    check('(WP 준비) 루트 카드가 골라져 있음', (await picked()) === 1)
     const cam = await camOf(p)
     const list = await boxOf(rows(p, rootId).first())
     await p.mouse.move(list.x + 100, list.y + 20)

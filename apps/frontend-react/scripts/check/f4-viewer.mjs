@@ -109,6 +109,9 @@ export async function gViewer() {
     await waitFor(async () => (await pct('big')) === fitBig, 5000)
 
     const s0 = await scale()
+    // WP: 휠이 이미지로 가려면 고른 카드여야 함 — 위의 '누르기만'이 몸통 가운데 누름이라 이미 골라짐
+    check('(WP 준비) 큰 이미지 카드가 골라져 있음(몸통 가운데 누름)', (await el('big').and(page.locator('[data-board-sel]')).count()) === 1)
+    const card0 = await rect(el('big'))
     const r0 = await rect(img('big'))
     const m = { x: bb.x + bb.w * 0.3, y: bb.y + bb.h * 0.35 }
     const frac = (r) => ({ fx: (m.x - r.x) / r.w, fy: (m.y - r.y) / r.h })
@@ -121,7 +124,8 @@ export async function gViewer() {
     const a = frac(r0), b = frac(r1)
     check('휠 = 확대', p1 > p0 * 2, `${p0}% -> ${p1}%`)
     check('휠 확대는 커서 밑 지점을 지킴', Math.abs(a.fx - b.fx) < 0.005 && Math.abs(a.fy - b.fy) < 0.005, { a, b })
-    check('휠은 탁자를 확대하지 않음', (await scale()) === s0, `${s0} -> ${await scale()}`)
+    const card1 = await rect(el('big'))
+    check('휠은 탁자를 확대·이동하지 않음', (await scale()) === s0 && card1.x === card0.x && card1.y === card0.y, { s: [s0, await scale()], card0, card1 })
     await page.mouse.wheel(0, 100000)
     check('축소 바닥 5%', await waitFor(async () => (await pct('big')) === '5%', 3000), await pct('big'))
     await page.mouse.wheel(0, -100000)
@@ -188,10 +192,12 @@ export async function gViewer() {
       const s = await vstate('video')
       return !s.paused && s.t > 0.3
     }, 5000), await vstate('video'))
-    const vs = await scale()
+    const vs = await scale(), vb0 = await rect(vid('video'))
+    check('(WP 준비) 영상 카드가 골라져 있음(몸통 누름)', (await el('video').and(page.locator('[data-board-sel]')).count()) === 1)
     await page.mouse.wheel(0, -400)
     await sleep(500)
-    check('영상 위 휠은 탁자에 아무 일 없음', (await scale()) === vs)
+    const vb1 = await rect(vid('video'))
+    check('고른 영상 위 휠은 탁자에 아무 일 없음(배율·자리 그대로)', (await scale()) === vs && vb1.x === vb0.x && vb1.y === vb0.y, { vb0, vb1 })
     await vid('video').evaluate((e) => e.pause())
     check('정지 = 위치 저장', await waitFor(async () => Math.abs((await posOf(f('x.mp4'))) - (await vstate('video')).t) < 0.6, 3000), await posOf(f('x.mp4')))
     await vid('video').evaluate((e) => (e.currentTime = 12))

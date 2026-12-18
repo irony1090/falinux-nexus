@@ -93,13 +93,23 @@ export async function gOverlap() {
     const box = page.locator(`${item(c2.id)} [data-image-box]`)
     await waitFor(async () => (await box.getAttribute('data-status')) === 'ok', 8000)
     const pct = async () => parseInt((await page.locator(`${item(c2.id)} [data-zoom]`).innerText()).match(/(\d+)%/)?.[1])
-    const p0 = await pct(), k0 = await camOf(page)
-    const r = await rectOf(box)
+    const p0 = await pct(), kA = await camOf(page)
+    let r = await rectOf(box)
+    // WP: 고르지 않은 카드 위 휠 = 카메라 이동(이미지 자체 휠 리스너보다 보드가 먼저)
     await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2)
+    await page.mouse.wheel(0, -40)
+    await sleep(400)
+    const kB = await camOf(page)
+    check('(WP) 고르지 않은 이미지 카드 위 휠 = 카메라 이동(배율 그대로), 이미지 % 그대로', (await pct()) === p0 && Math.abs(kB.s - kA.s) < 0.001 && Math.abs(kB.ty - kA.ty - 12.8) < 2, { p0, p1: await pct(), kA, kB })
+    // 몸통 가운데를 눌러 고름
+    r = await rectOf(box)
+    await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2)
+    check('(WP) 몸통 누름 = 카드 골라짐', await waitFor(async () => (await page.locator(`${item(c2.id)}[data-board-sel]`).count()) === 1, 2000))
+    const k0 = await camOf(page)
     await page.mouse.wheel(0, -300)
     await sleep(400)
     const p1 = await pct(), k1 = await camOf(page)
-    check('휠 = 이미지 확대(탁자는 그대로)', p1 > p0 && Math.abs(k1.s - k0.s) < 0.001, { p0, p1, k0, k1 })
+    check('고른 카드: 휠 = 이미지 확대(탁자는 그대로)', p1 > p0 && Math.abs(k1.s - k0.s) < 0.001 && Math.abs(k1.tx - k0.tx) < 0.5 && Math.abs(k1.ty - k0.ty) < 0.5, { p0, p1, k0, k1 })
     await page.locator(`${item(c2.id)} [data-act="actual"]`).click()
     check('버튼 "실제 크기" = 100%', await waitFor(async () => (await pct()) === 100, 3000), await pct())
     await page.locator(`${item(c2.id)} [data-act="fit"]`).click()
@@ -129,7 +139,7 @@ export async function gOverlap() {
     crumbs: await text(tp, `${item(folder.id)} [data-crumbs]`),
   })
   const fresh = async () => {
-    await camSet(tp, hp, '0,0,1')
+    await camSet(tp, hp, '0,0,0.7') // 100%에서는 작은 벌리기가 걸림(DZ)에 잡힘
     await waitFor(async () => (await box.getAttribute('data-status')) === 'ok', 8000)
     await sleep(500)
   }
@@ -149,8 +159,12 @@ export async function gOverlap() {
     await touch.two(a1, a2, da, db)
     await sleep(500)
     const k1 = await camOf(tp)
-    const ratio = k1.s / k0.s, want = Math.min(d1 / d0, 1.25 / k0.s) // 최대 배율 125%(ZM1)에서 멈춤
-    check(`${name} = 탁자 확대·축소(손가락 거리 비율 ${want.toFixed(2)})`, Math.abs(ratio - want) / want < 0.2 && Math.abs(ratio - 1) > 0.1, { ratio, want, k0, k1 })
+    // 100%를 지나면(100%에서 시작 포함) 걸림 DZ(1.08^2)만큼 덜 감(12-18. 터치 감도는 그대로) · 최대 배율 125%(ZM1)에서 멈춤
+    const DZ = 1.2 // Board.tsx DZ_LOG = ln(1.2)
+    const v = (k0.s * d1) / d0
+    const eff = v > 1 && k0.s <= 1.0005 ? Math.max(1, v / DZ) : v < 1 && k0.s >= 0.9995 ? Math.min(1, v * DZ) : v
+    const ratio = k1.s / k0.s, want = Math.min(eff, 1.25) / k0.s
+    check(`${name} = 탁자 확대·축소(손가락 거리 비율 ${want.toFixed(2)})`, Math.abs(ratio - want) / want < 0.2 && Math.abs(ratio - 1) > 0.03, { ratio, want, k0, k1 })
     const after = await snapshot()
     check(`${name}: 카드·메뉴·창·이미지 배율은 그대로`, JSON.stringify(after) === JSON.stringify(before), { before, after })
   }
@@ -179,7 +193,7 @@ export async function gOverlap() {
     await fresh()
     await pinch('첫 손가락 이미지 + 둘째 바탕', { x: i.x + 100, y: i.y + 100 }, { x: 360, y: 760 }, { x: -40, y: -40 }, { x: 10, y: 30 })
     await fresh()
-    await pinch('카드 몸 위에서 오므리기', { x: f.x + 40, y: f.y + 150 }, { x: f.x + 220, y: f.y + 150 }, { x: 50, y: 0 }, { x: -50, y: 0 })
+    await pinch('카드 몸 위에서 오므리기', { x: f.x + 20, y: f.y + 150 }, { x: f.x + 170, y: f.y + 150 }, { x: 50, y: 0 }, { x: -50, y: 0 })
     await fresh()
     const k0 = await camOf(tp)
     await touch.two({ x: f.x + 80, y: f.y + 160 }, { x: i.x + 160, y: i.y + 80 }, { x: 40, y: -80 }, { x: 40, y: -80 })
@@ -233,7 +247,7 @@ export async function gOverlap() {
     check('구역 서버 값 그대로', same(pick(after), { x: 32, y: 288, w: 320, h: 320 }), pick(after))
     const scr = await zoneRect(tp, z.id)
     check('화면 구역도 그대로(미리보기 안 남음)', Math.abs(scr.w - 320 * k1.s) < 2 && Math.abs(scr.x - (32 * k1.s + k1.tx)) < 2 && Math.abs(scr.y - (288 * k1.s + k1.ty)) < 2, { scr, k1 })
-    check('탁자는 확대됨', k1.s > k0.s * 1.15, { k0, k1 })
+    check('탁자는 확대됨', k1.s > k0.s * 1.03, { k0, k1 }) // 100%에서 시작하면 걸림(DZ)만큼 덜 감
   })
   // 실행 중 실제로 본 멈춤: 확대 애니메이션의 첫 프레임 시각이 시작 때 읽은 performance.now보다 앞서면(-72ms 관측)
   // 진행도가 음수 -> 배율이 음수 -> 바탕 점 계산이 끝나지 않음. 그 조건을 만들어 확인(performance.now를 100ms 앞당김)

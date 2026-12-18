@@ -315,11 +315,13 @@ export async function gFolder() {
     check('좁은 줄: 도구 묶음이 넘침', !!before, before)
     const hb = await hs.boundingBox()
     const itemBefore = await card(c1).boundingBox()
+    // WP: 휠이 카드 안으로 가려면 고른 카드여야 함 — 위의 ⋮ 메뉴 '복사'가 몸통 누름이라 이미 골라짐
+    check('(WP 준비) 좁은 카드가 골라져 있음(몸통의 ⋮ 누름)', (await page.locator(`${item(c1)}[data-board-sel]`).count()) === 1)
     await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
     await page.mouse.wheel(0, 200)
     const left = await waitFor(async () => (await hs.evaluate((e) => e.scrollLeft)) > (before?.left ?? 0), 3000)
     const itemAfter = await card(c1).boundingBox()
-    check('좁은 줄: 세로 휠 = 가로 스크롤(탁자는 안 움직임)', left && itemBefore.width === itemAfter.width && itemBefore.x === itemAfter.x, { before, scrollLeft: await hs.evaluate((e) => e.scrollLeft), itemBefore, itemAfter })
+    check('좁은 줄: 세로 휠 = 가로 스크롤(탁자는 안 움직임)', left && itemBefore.width === itemAfter.width && itemBefore.x === itemAfter.x && itemBefore.y === itemAfter.y, { before, scrollLeft: await hs.evaluate((e) => e.scrollLeft), itemBefore, itemAfter })
     check('좁은 줄: 넘친 쪽 흐림', !!before && before.mask !== 'none', before)
     const inCard = async (loc) => {
       const a = await loc.boundingBox(), b = await card(c1).boundingBox()

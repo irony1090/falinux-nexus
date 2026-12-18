@@ -36,7 +36,8 @@
 - 공개 도메인(test*.falinux.com·집 서버 직통)으로 열려 있어 **검색에 잡히면 안 된다**. 두 겹으로 막는다(robots.txt만으로는 이미 알려진 URL 색인을 못 막음)
 | 곳 | 방법 |
 |---|---|
-| `apps/frontend/index.html` | `<meta name="robots" content="noindex, nofollow">` — vite 개발·모든 빌드본 화면 |
+| `apps/frontend-react/index.html`(12-04 전 `apps/frontend`) | `<meta name="robots" content="noindex, nofollow">` — vite 개발·모든 빌드본 화면 |
 | `apps/core/cmd/supervisor/main.go` | **`e.Pre`**로 모든 응답에 `X-Robots-Tag: noindex, nofollow` — 화면(정적)·API·SPA 경로 전부. `Use`가 아니라 `Pre`인 이유 = 정적 서빙(`middleware.StaticWithConfig`)도 Pre라서, Pre가 직접 내보내는 파일에는 Use 헤더가 안 붙는다 |
-| `apps/frontend/public/robots.txt` | `User-agent: * / Allow: /`(2026-11-02 고침) — `Disallow`면 크롤러가 noindex를 못 읽어 알려진 URL이 주소만 색인될 수 있다. 빌드본에 자동 포함 |
+| `apps/frontend-react/public/robots.txt` | `User-agent: * / Allow: /`(2026-11-02 고침) — `Disallow`면 크롤러가 noindex를 못 읽어 알려진 URL이 주소만 색인될 수 있다. 빌드본에 자동 포함. **M-5(옛 것 지우기, 12-04)에서 옛 파일과 같이 빠졌다가 12-16 되살림**(빠진 동안 `/robots.txt` = SPA HTML -> 크롤러는 전부 허용으로 처리, 색인은 ① 헤더가 막음) |
+- 12-16 확인: test3·집 서버 `/`·`/page/push`·`/api/me`·`/robots.txt` 모두 `X-Robots-Tag` 있음. 공개 안내 `/page/*`도 noindex(검색에 내지 않음 = 지금 의도)
 - 확인 = `go run ./cmd/supervisor -env dev.env` 뒤 `curl -sI localhost:8012/`·`/api/me` 둘 다 `X-Robots-Tag: noindex, nofollow` (2026-10-30)

@@ -645,9 +645,9 @@ async function gCam() {
   // 축소 지도: 누르면 그곳이 화면 가운데로
   await gotoBoard(page, hash, '0,0,1', 4)
   const mini = page.locator('[title="탁자 전체 — 눌러서 이동"]')
-  // PC 미니맵(작업Q) = 카메라가 움직일 때만 -> 바탕에서 휠 한 칸 확대·축소로 띄우고 올려 둠(올려 둔 동안 유지)
+  // PC 미니맵(작업Q) = 카메라가 움직일 때만 -> 바탕에서 휠 한 칸 이동·되돌림으로 띄우고 올려 둠(올려 둔 동안 유지)
   await page.mouse.move(900, 600)
-  await page.mouse.wheel(0, -100)
+  await page.mouse.wheel(0, -100) // WP: 그냥 휠 = 이동, 반대 한 칸 = 정확히 제자리
   await sleep(60)
   await page.mouse.wheel(0, 100)
   await mini.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})

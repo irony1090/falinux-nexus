@@ -1,6 +1,7 @@
 # REF — worker 화면 송출 (아이디어)
 
 > 2026-10-15 신설. **아이디어 단계(사용자 "갑자기 떠오른 생각") — 계획·코드 없음, 파트 후보.** 이력 → `history/worker-screen.md` / 현재 진행 → `CURRENT.md`
+> **12-16: VNC로 붙일 때 고칠 곳 표(W1(화면 가능 보고)·W2(터널 열기)·S1(가능 여부 저장·노출)·S2(터널 짝짓기)·F1(화면 카드)·T1(시험))·열린 결정 SC3(누가 화면을 보나)·SC4(보기 전용을 어디서 막나)·SC5(카드 위치) → `REF-worker-screen-plan.md`.** 이 파일 끝 "배경 지식(12-16)" = 그 전제가 나온 질의응답
 
 ## 요구 (2026-10-15 사용자)
 - worker 장비의 **데스크톱 화면(GUI)** 을 브라우저에서 보기 + **조작(마우스·키보드)까지**
@@ -47,6 +48,7 @@ browser(noVNC) --WS(tunnel)--> supervisor --WS(tunnel)--> worker --TCP--> localh
 - **터널마다 별도 WebSocket**(브라우저-supervisor, supervisor-worker 모두) — 기존 소켓에 얹으면 터미널 출력이 밀림
 
 ## 생명주기 (worker가 VNC 서버를 자식 프로세스로)
+> 12-16 전제(장비는 켤 때 한 번 로그인)에서는 이 안 대신 **VNC 서버 상주 + worker 중계만**을 씀(worker가 로그인 전에 뜨면 화면 정보가 없음) → `REF-worker-screen-plan.md` "전제"
 | 시점 | worker | x11vnc 예 |
 |---|---|---|
 | 첫 열기 요청 | 서버 없으면 실행, 빈 포트 + 루프백만 | `-localhost -rfbport <port> -display :0 -shared -nopw` |
@@ -85,3 +87,19 @@ SC2(못 쓰는 장비) 세부(제안, 시작할 때 확정):
 - 설치 없는 대안: 동봉(설치 없이 실행되는 VNC 서버를 worker 빌드에 넣음 — Windows TightVNC·UltraVNC 단일 실행 파일, Linux x11vnc 정적 빌드) / worker 내장(Go로 캡처 + RFB 서버 + 입력 주입, 구현량 최대, Wayland 동의 창은 그대로)
 - 제안(미확정): ①② 안내 + 내려받기로 시작 -> 장비가 늘면 동봉. ③ 원격 자동 설치는 비추천
 - 사용자: "쉽진 않네, 나중에 정하자" — 다시 시작할 때 SC1 방향부터 정하고, 이어서 대상 장비 형태·첫 시험 대상(Xvfb + x11vnc / Windows VM `nexus-win` + TightVNC / 실제 장비)·진입점(장비 타일 ⋮ "화면 보기" -> 새 종류 `screen` 제안)
+
+## 배경 지식 (2026-12-16 질의응답, 사용자는 VNC를 잘 모름)
+| 질문 | 답 요지 |
+|---|---|
+| noVNC는 서버 없이 브라우저로 바로? | noVNC = 브라우저 VNC 클라이언트(JS), WebSocket만 받음 -> WebSocket<->TCP 바꾸는 단계가 늘 필요. 브라우저가 장비에 닿으면(같은 망) 장비의 websockify로 직접, **Nexus 장비는 NAT 뒤라 supervisor 경유**(supervisor·worker가 websockify 역할) |
+| NAT | 공유기가 안->밖 패킷의 출발지를 공인 IP:포트로 바꿔 적고 변환표에 둠. 밖에서 먼저 시작한 연결은 표에 없어 버려짐 -> worker가 먼저 supervisor에 접속하는 이유. 예외 = 포트 포워딩(집 서버 iptime 443) |
+| WebSocket으로 VNC를 따라가나 | 됨. 머리글 2~14바이트. 속도는 망·압축·noVNC 해석·같은 소켓 섞임이 정함. VNC는 **클라이언트가 요청해야 다음 화면**을 보냄 -> 느리면 큐가 쌓이지 않고 fps가 줆 |
+| 여럿이 볼 때(사용자 해석 A) | 직접이든 VNC 터널이든 worker가 보는 사람 수만큼 보냄(VNC는 클라이언트마다 상태가 달라 중간 복사 불가). **영상 스트리밍(안 다)이면 worker 한 번 + supervisor가 N명에게 복사** -> 여럿·움직임 화면은 서버 경유가 오히려 유리 |
+| 직접 연결이 낫나 | 지연은 한 구간(가까우면 수 ms, 돌면 수십 ms) 늘지만, 직접은 NAT 뒤 장비에서 안 되고 인가가 흩어짐 -> 경유 유지 |
+| 로그인한 사용자가 있어야 | 로그인 화면에 머묾 = 세션 없음(VNC 불가) / **잠금 화면 = 세션 있음**(VNC로 비번 쳐서 풂) / 자동 로그인 = 됨 |
+| 집 Windows는 로그인 안 해도 원격 됐는데 | RDP(`mstsc`) = 접속 때 세션을 만들거나 다시 붙음(로그인 = RDP 안에서). VNC = 있는 화면 캡처. RDP 서버는 Windows Pro 이상. 브라우저로 RDP = 보통 Guacamole(guacd) 변환 서버, 또는 WASM 클라이언트(IronRDP 등) |
+| RDP 브라우저 성능 | 업무 화면은 원래 클라이언트와 큰 차이 없음. Guacamole = guacd가 RDP를 이미지로 다시 인코딩 -> **세션마다 supervisor 옆 CPU**, 움직임 많으면 대역폭·끊김 |
+| VNC 성능 | 픽셀 전송이라 RDP보다 대역폭 많음, 해석 = 브라우저라 **supervisor 부담 거의 없음**, x11vnc는 화면 비교 CPU 조금(wayvnc·GNOME은 OS가 바뀐 영역 알려 줌). 약점 = 요청-응답이라 RTT가 fps 상한(RTT 50ms ~ 20fps), continuous updates 확장은 양쪽 지원 필요 |
+| RDP로 로그인 후 VNC | Windows = 원격 세션에서 `tscon <세션번호> /dest:console`(관리자)로 모니터 쪽으로 옮기면 VNC가 봄 / GNOME 원격 로그인 = 모니터 없는 별도 세션(모니터 VNC로 안 보임, 확인 필요) / xrdp = 설정에 따라 세션이 Xvnc. **더 간단한 대안 = 자동 로그인 + 로그인 직후 잠금 + VNC로 풂** |
+- 위 성능 수치·체감은 일반적으로 알려진 수준, 착수하면 이 PC·`nexus-win`으로 직접 잴 것
+- 결론 흐름: 사용자 "VNC로, 장비는 켤 때 한 번 로그인" 가정 -> `REF-worker-screen-plan.md`
