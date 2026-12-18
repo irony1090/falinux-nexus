@@ -9,3 +9,4 @@
 
 ## 2026-12-15 묶음
 - 저녁 `261215-unreg`(MD1·MD2, 프론트만) 묶음 만듦 · 회귀 통과 · master 태그 `supervisor-261215-unreg` push → `REF-home-deploy-updater.md` "12-15 저녁"
+- 12-18 저녁 `261218-wheel`(HP·WP·DZ·영역 맞춤·robots.txt, 프론트만) 묶음 만듦 · master 태그 `supervisor-261218-wheel` push → `REF-home-deploy-updater.md` "12-18 저녁"
