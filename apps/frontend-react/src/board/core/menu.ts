@@ -59,6 +59,12 @@ export function activeLevel(levels: (LevelGeo | undefined)[], p: Pt, p0: Pt, sid
   return -1
 }
 
+/** HP(REF-hold-pick.md): 누른 점 a에서 b로 옮긴 방향이 첫 목록 쪽인가 = 목록 쪽 90도 부채꼴(경계 포함). 위 목록 = 위, 옆 목록 = side 쪽 */
+export const towardMenu = (a: Pt, b: Pt, side: Side, dir: Dir) => {
+  const dx = b.x - a.x, dy = b.y - a.y
+  return dir === 'up' ? -dy >= Math.abs(dx) : side * dx >= Math.abs(dy)
+}
+
 /** y 높이의 줄 번호, 없으면 -1 */
 export function rowAt(lv: LevelGeo, y: number): number {
   return lv.rows.findIndex((r) => y >= lv.top + r.top - MENU.slack && y < lv.top + r.top + r.h + MENU.slack)

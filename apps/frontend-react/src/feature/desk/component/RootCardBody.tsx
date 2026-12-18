@@ -23,10 +23,10 @@ import { ZoneNote } from './ZoneNote'
 // 모아 보기 카드: 탭 넷(모음-2) = 카드 목록(종류별, 모음-3, 누르면 그 카드로 = 모음-4) + 내 루트 목록(폴더 카드를 여는 출발점) + 내 장비(내 장비 페이지 목록, REF-root-devices.md) + 환경 변수(REF-user-env.md)
 type Tab = 'cards' | 'root' | 'devices' | 'env'
 
-export function RootCardBody({ card, cards, onPick, titleFor, tailFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; titleFor?: (c: Card) => ReactNode | undefined; tailFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
+export function RootCardBody({ card, cards, onPick, onSelect, titleFor, tailFor, copy = false }: { card: Card; cards: readonly Card[]; onPick: (id: number) => void; onSelect?: () => void; titleFor?: (c: Card) => ReactNode | undefined; tailFor?: (c: Card) => ReactNode | undefined; copy?: boolean }) {
   const [tab, setTab] = useState<Tab>('cards')
   return (
-    <Box data-board-ui="" sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <Box data-board-ui="" onPointerDownCapture={onSelect} sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {/* 탭 넷이 좁은 폭(240px)에 다 안 들어가면 가로 스크롤 */}
       <Box data-board-scroll="" sx={(t) => ({ flex: 'none', height: 28, display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none', borderBottom: `1px solid ${t.palette.divider}` })}>
         <CtGroup edge="l" data-root-tabs="" sx={{ height: 28 }}>

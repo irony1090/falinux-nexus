@@ -1,5 +1,5 @@
 // F10 시험: 선택 모드 + 키 길게 눌러 모드 토글(작업E 6번, vault REF-select-mode.md · 12-09 선택 모드 키 = Ctrl, REF-move-mode.md CM8)
-// K 키 길게 누르기 · S 고르기 · M 같이 옮기기 · D 기본 모드 두 번 누르기 · T 터치 · R 회귀 · L 모양
+// K 키 길게 누르기 · S 고르기 · M 같이 옮기기 · D 기본 모드 누르고 있기 뒤 사각형(HP 12-18)·두 번 누르기 확대 · T 터치 · R 회귀 · L 모양
 // 임시 DB(nexus_f4cards_tmp) + supervisor(5051, 작업 트리 서버 코드) + worker(장비 f4-chk) + 두 번째 vite(5062)를 스크립트가 띄우고 끝나면 자기 것만 정리한다(f4-env.mjs). f2~f9 시험과 동시에 돌리지 않음.
 // 실행: node scripts/check/f10-selmode.mjs   환경변수: ONLY=K,S,M,D,T,R,L SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 // 스크린샷 = scripts/check/out/f10/ (실패 = fail-<묶음>-n.png, 모양 = look-*.png). 화면 값(시간·색·거리)은 앱 상수를 읽지 않고 여기에 직접 적었다
@@ -328,6 +328,21 @@ async function dblPress(page, at) {
   await page.mouse.up()
   await sleep(60)
   await page.mouse.down()
+}
+// HP(2026-12-18, vault REF-hold-pick.md): 누르고 0.5초 기다린 뒤 메뉴 쪽이 아닌 방향으로 20px = 사각형으로 고정. 메뉴가 옆에 뜨면(위 끝 근처) 반대 옆으로. 돌려주는 값 = 그 20px 끝 점
+async function holdAim(page, from, tc) {
+  if (tc) await tc.start(from)
+  else {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+  }
+  await sleep(520)
+  const rows = await menuRows(page)
+  const dir = rows.some((r) => r.x > from.x + 20) ? -1 : 1 // 목록이 오른쪽에 떴으면 왼쪽으로, 아니면 오른쪽
+  const to = { x: from.x + dir * 20, y: from.y }
+  if (tc) await tc.line(from, to, { steps: 3 })
+  else await moveSteps(page, from, to, 3, 15)
+  return to
 }
 const posOf = async (ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, ((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h }))(await getCard(id))])))
 const deltaOf = (a, b) => ({ dx: b.x - a.x, dy: b.y - a.y })
@@ -941,7 +956,7 @@ async function gM() {
   })
 }
 
-// ===== 묶음 D: 기본 모드 두 번 누르기 =====
+// ===== 묶음 D: 기본 모드 누르고 있기 뒤 사각형(HP) · 두 번 누르기 확대 =====
 async function gD() {
   const fx = await mainFix()
   await resetFix(fx)
@@ -949,13 +964,12 @@ async function gD() {
   const page = await open('a')
   await goTo(page, fx)
 
-  await step('D1 두 번 누르고 옆으로 끌어 카드에 걸침', async () => {
+  await step('D1 0.5초 누르고 메뉴 쪽이 아닌 방향으로 끌어 카드에 걸침(HP: 예전 두 번 누르고 옆 끌기)', async () => {
     await resetMode(page)
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = BG.top
-    await dblPress(page, from)
-    await moveSteps(page, from, { x: from.x + 20, y: from.y }, 3, 15) // 옆 20px = 판정(16px) 넘김
-    await moveSteps(page, { x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
+    const aimed = await holdAim(page, from) // 20px = 판정(16px) 넘김
+    await moveSteps(page, aimed, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
     await sleep(140)
     const mid = await ui(page)
     await page.mouse.up()
@@ -982,11 +996,11 @@ async function gD() {
     check('D2 모드 없음·사각형 한 번도 안 그려짐', !end.sel && !end.selFrame && end.areaSeen === 0 && mid.area === null, { ...brief(end), areaSeen: end.areaSeen })
   })
 
-  await step('D3 두 번 누르고 작은 사각형(14 x 9px)만', async () => {
+  await step('D3 0.5초 누르고 작은 사각형(14 x 9px)만(HP)', async () => {
     await resetMode(page)
     const pos = await posOf([c1, c2, c3])
-    await dblPress(page, BG.right)
-    await moveSteps(page, BG.right, { x: BG.right.x + 14, y: BG.right.y + 9 }, 4, 15) // 16.6px(판정됨) · 가로·세로는 16px 미만
+    const aimed = await holdAim(page, BG.right) // 방향 판정(20px) 뒤 14 x 9px 자리로 되돌림 · 가로·세로는 16px 미만
+    await moveSteps(page, aimed, { x: BG.right.x + 14, y: BG.right.y + 9 }, 4, 15)
     await sleep(140)
     const mid = await ui(page)
     await page.mouse.up()
@@ -996,15 +1010,14 @@ async function gD() {
     check('D3 카드 안 움직임', same(await posOf([c1, c2, c3]), pos))
   })
 
-  await step('D4 이동 모드의 두 번 누르기 옆 끌기 = 영역 맞춤', async () => {
+  await step('D4 이동 모드에서 0.5초 누르고 메뉴 쪽이 아닌 방향으로 끌기 = 영역 맞춤(HP)', async () => {
     await goTo(page, fx)
     check('D4 준비: 이동 모드 켬', await enterCam(page))
     const k0 = await camNow(page)
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = BG.top
-    await dblPress(page, from)
-    await moveSteps(page, from, { x: from.x + 20, y: from.y }, 3, 15) // 옆 20px = 판정(16px) 넘김
-    await moveSteps(page, { x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
+    const aimed = await holdAim(page, from) // 20px = 판정(16px) 넘김
+    await moveSteps(page, aimed, { x: r2.x + 40, y: r1.y + 60 }, 10, 15)
     await sleep(140)
     const mid = await ui(page)
     await page.mouse.up()
@@ -1028,16 +1041,12 @@ async function gT() {
   await goTo(page, fx, { term: true })
   const TBG = { top: { x: 180, y: 60 }, mid: { x: 700, y: 450 }, low: { x: 800, y: 540 } }
 
-  await step('T1 기본 모드 두 번 탭 후 옆으로 끌기', async () => {
+  await step('T1 기본 모드 0.5초 누르고 메뉴 쪽이 아닌 방향으로 끌기(HP: 예전 두 번 탭 후 옆 끌기)', async () => {
     await resetMode(page)
     const r1 = await cardBox(page, c1), r2 = await cardBox(page, c2)
     const from = TBG.top
-    await tc.tap(from)
-    await sleep(40)
-    await tc.start(from)
-    await sleep(40)
-    await tc.line(from, { x: from.x + 20, y: from.y }, { steps: 3 }) // 옆 20px = 판정(16px) 넘김
-    await tc.line({ x: from.x + 20, y: from.y }, { x: r2.x + 40, y: r1.y + 60 }, { steps: 10 })
+    const aimed = await holdAim(page, from, tc) // 20px = 판정(16px) 넘김
+    await tc.line(aimed, { x: r2.x + 40, y: r1.y + 60 }, { steps: 10 })
     await sleep(140)
     const mid = await ui(page)
     await tc.end()

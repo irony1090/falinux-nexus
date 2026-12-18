@@ -33,7 +33,8 @@ const AIM_MS = 400 // 단계 누름이 이어지면 움직이는 중 배율 말�
 const DBL_MS = 300
 export const stepZoom = (s: number, up: boolean) => (up ? PRESETS.find((p) => p > s + 0.005) : [...PRESETS].reverse().find((p) => p < s - 0.005)) ?? s
 const FAR = 0.5 // 이보다 작게 보면 이름표
-const FIT_SIDE = 12 // 영역 맞춤·가로 맞춤의 옆(영역 맞춤은 아래도) 여백(화면 px). 위는 0
+const FIT_SIDE = 12 // 가로 맞춤의 옆 여백(화면 px). 위는 0
+const FIT_BOTTOM = 12 // 영역 맞춤의 아래 여백(화면 px). 위·옆은 0
 
 // 축소 지도·배율 알약이 보는 카드(관리 탁자 카드도 같이 씀). 색 = 종류 색, 없는 종류면 color
 export type MapCard = { id: number | string; x: number; y: number; w: number; h: number; kind: string; color?: string }
@@ -109,10 +110,10 @@ export function fitArea(h: BoardHandle | null, r: Rect | null) {
   patchMode({ back: [...camModeStore.get().back, k].slice(-BACK_MAX) })
   const v = h.view()
   if (!v) return
-  // 작업H(맞춤 여백, REF-camera-mode.md): 위 0·옆·아래 FIT_SIDE, 늘 위에 붙임(보드 show는 사방 48px라 덜 확대돼 보였음)
-  const vw = v.w * k.s, vh = v.h * k.s
-  const s = Math.min(ZMAX, Math.max(ZMIN, Math.min((vw - 2 * FIT_SIDE) / (r.w || 1), (vh - FIT_SIDE) / (r.h || 1))))
-  h.restoreCam({ s, tx: vw / 2 - (r.x + r.w / 2) * s, ty: -r.y * s })
+  // 12-18 사용자(REF-camera-mode.md): 화면에서 아래 FIT_BOTTOM만 뺀 칸에 가득 + 그 칸 가운데(전 = 작업H 위에 붙임·옆 12)
+  const vw = v.w * k.s, vh = v.h * k.s - FIT_BOTTOM
+  const s = Math.min(ZMAX, Math.max(ZMIN, Math.min(vw / (r.w || 1), vh / (r.h || 1))))
+  h.restoreCam({ s, tx: vw / 2 - (r.x + r.w / 2) * s, ty: vh / 2 - (r.y + r.h / 2) * s })
 }
 export function backCam(h: BoardHandle | null) {
   const b = camModeStore.get().back
@@ -360,7 +361,7 @@ export function CamFrame() {
           data-quick-hint={quick ? '' : undefined}
           sx={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', textAlign: 'center', px: 1.75, py: 0.75, borderRadius: 999, fontSize: 12, pointerEvents: 'none', color: '#fff', bgcolor: 'rgba(27,32,39,.88)' }}
         >
-          {on ? '이동 모드 · 끌면 이동 · 두 번 탭 후 옆으로 끌면 영역 맞춤' : quick ? '간이 이동 · 화살표 = 카드 고르기 · 가운데 끌기 = 옮기기' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
+          {on ? '이동 모드 · 끌기·휠 = 이동 · 길게 누른 뒤 끌면 영역 맞춤' : quick ? '간이 이동 · 화살표 = 카드 고르기 · 가운데 끌기 = 옮기기' : '선택 모드 · 누르기 = 고르기 · 바탕 끌기 = 사각형 · 고른 카드 헤더 끌기 = 같이 옮기기'}
         </Typography>
       )}
     </>

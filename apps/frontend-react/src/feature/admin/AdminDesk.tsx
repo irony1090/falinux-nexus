@@ -321,7 +321,8 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         canSelect={() => true}
         onToggle={togglePick}
         onSelectNone={clearPicks}
-        dblSelect
+        holdSelect
+        wheelPan
         onSelectRect={(ids) => {
           setSelMode(true)
           addPicks(ids)

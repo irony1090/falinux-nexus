@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeLevel, childAnchor, gaugeAt, placeFirst, placeLevel, rowAt, rowsMid, sideFor, type LevelGeo } from './menu'
+import { activeLevel, childAnchor, gaugeAt, placeFirst, placeLevel, rowAt, rowsMid, sideFor, towardMenu, type LevelGeo } from './menu'
 
 // GP3(드래그 유지 메뉴) 계산 검사
 const rows = (n: number, top = 24) => Array.from({ length: n }, (_, i) => ({ top: top + i * 34, h: 34, left: 0, w: 160 }))
@@ -71,5 +71,33 @@ describe('menu GP3(드래그 유지 메뉴)', () => {
     const lv: LevelGeo = { left: 100, top: 10, w: 160, h: 126, rows: rows(3) }
     expect(childAnchor(lv, 1, 1)).toEqual({ x: 266, y: 10 + 58 + 17 })
     expect(childAnchor(lv, 1, -1)).toEqual({ x: 94, y: 10 + 58 + 17 })
+  })
+  // HP(12-18, REF-hold-pick.md): 첫 방향이 첫 목록 쪽인가 = 그쪽 90도 부채꼴(경계 포함)
+  it('towardMenu 위 목록: 정확히 위·45도 경계(포함)까지 = 메뉴 쪽, 그 밖(옆·아래·45도 넘게 기움) = 아님', () => {
+    const a = { x: 100, y: 100 }
+    expect(towardMenu(a, { x: 100, y: 60 }, 1, 'up')).toBe(true) // 정확히 위
+    expect(towardMenu(a, { x: 140, y: 60 }, 1, 'up')).toBe(true) // 오른쪽 위 45도 = 경계 포함
+    expect(towardMenu(a, { x: 60, y: 60 }, 1, 'up')).toBe(true) // 왼쪽 위 45도 = 경계 포함
+    expect(towardMenu(a, { x: 141, y: 60 }, 1, 'up')).toBe(false) // 45도를 1px 넘음
+    expect(towardMenu(a, { x: 59, y: 60 }, -1, 'up')).toBe(false)
+    expect(towardMenu(a, { x: 160, y: 100 }, 1, 'up')).toBe(false) // 옆
+    expect(towardMenu(a, { x: 40, y: 100 }, 1, 'up')).toBe(false)
+    expect(towardMenu(a, { x: 100, y: 140 }, 1, 'up')).toBe(false) // 아래
+    expect(towardMenu(a, { x: 140, y: 140 }, -1, 'up')).toBe(false) // 아래 45도 (side는 위 목록에서 무관)
+  })
+
+  it('towardMenu 옆 목록: side 쪽 90도 부채꼴(경계 포함), 위·아래·반대 옆 = 아님', () => {
+    const a = { x: 100, y: 100 }
+    expect(towardMenu(a, { x: 140, y: 100 }, 1, 'side')).toBe(true) // 오른쪽 목록 = 오른쪽
+    expect(towardMenu(a, { x: 140, y: 60 }, 1, 'side')).toBe(true) // 45도 경계 포함
+    expect(towardMenu(a, { x: 140, y: 140 }, 1, 'side')).toBe(true)
+    expect(towardMenu(a, { x: 140, y: 59 }, 1, 'side')).toBe(false) // 45도를 1px 넘음(위로 기욺)
+    expect(towardMenu(a, { x: 100, y: 60 }, 1, 'side')).toBe(false) // 위
+    expect(towardMenu(a, { x: 100, y: 140 }, 1, 'side')).toBe(false) // 아래
+    expect(towardMenu(a, { x: 60, y: 100 }, 1, 'side')).toBe(false) // 반대 옆
+    expect(towardMenu(a, { x: 60, y: 100 }, -1, 'side')).toBe(true) // 왼쪽 목록 = 왼쪽
+    expect(towardMenu(a, { x: 60, y: 60 }, -1, 'side')).toBe(true)
+    expect(towardMenu(a, { x: 140, y: 100 }, -1, 'side')).toBe(false)
+    expect(towardMenu(a, { x: 100, y: 60 }, -1, 'side')).toBe(false)
   })
 })
