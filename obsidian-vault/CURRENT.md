@@ -3,7 +3,7 @@
 ## 세션 시작 시 먼저 할 것 (12-18 저녁 — HP·WP·DZ·영역 맞춤 마감·커밋·push 끝, 배포 빌드 `261218-wheel` 준비 끝. 모델 = Opus)
 1. **집 서버 배포는 사용자가 updater로 올림**(묶음 `build/home-update/261218-wheel`) -> 사용자가 올렸다고 하면 curl로 확인(`REF-home-deploy-updater.md` "12-18 저녁"의 "배포 뒤 확인할 것")
 2. (끝) 12-18 저녁 사용자 "앗차쪽은 건들지마. test3도 바꿔주고 옛빌드는 지워줘" -> test3 = `261218-wheel`(17시쯤), `261214-guide` 지움. **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**
-3. herdr 시험 칸 `w7:pK`(쉬는 중) 닫기 · 개발 서버 8011·8022·개발 worker는 12-18 11:18에 켠 채(사용자 확인용, 끄라면 PID로)
+3. (끝) herdr 시험 칸 `w7:pK` 닫음(12-18 저녁) · 개발 서버 8011·8022·개발 worker는 12-18 11:18에 켠 채(사용자 확인용, 끄라면 PID로)
 - 이번 파트 전부 = `INDEX-desk-1218.md`(REF·history·옮긴 줄 원문) · **몸짓 규칙 원본 = `REF-gesture-rules.md`**(atcha도 참고, 몸짓을 바꾸면 여기부터)
 - **12-16 robots.txt 되살림**(`apps/frontend-react/public/robots.txt`) — 12-18 커밋, `261218-wheel` 빌드에 들어감(집 서버 배포 뒤 `/robots.txt` 확인) → `REF-external-access.md` "검색 엔진 색인 금지"
 - 배포 상태: test3 8013 = **`build/261218-wheel`(12-18 저녁 교체, 태그 `supervisor-261218-wheel`)** · 집 서버 = `261215-unreg`(**`261218-wheel` 묶음 업로드는 사용자 차례**). **test1 켜짐(12-18 11:18, HP 확인용 — 8011 vite·8022 개발 supervisor·개발 worker, 새 코드 나가는 것 curl 확인)**. 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
