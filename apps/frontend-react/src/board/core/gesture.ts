@@ -8,21 +8,27 @@ import type { Pt } from './types'
 // DOM 표시 속성: data-board-item(항목) · data-board-grip(누르면 그 항목의 data-board-grip-to를 누른 것, NL1) · data-board-resize(크기 손잡이, data-board-corner = 모서리, + data-board-zone = 8px 움직인 뒤에야 크기·그 전엔 바탕 누름) · data-board-ui(보드가 무시)
 //   · data-board-scroll(안에서 스크롤 먼저) · data-board-tap(누르면 집기 없이 탭만, 예: 카드 안 링크 글귀)
 // 이동·크기 상태 항목(carry) 안의 글자 입력칸·버튼 = 탭은 그 칸, 8px 넘게 끌면 항목 끌기(수정 상태의 제목 칸, 2026-11-16). 글 편집(contenteditable)은 늘 브라우저
-// 두 번 탭 끌기(R4): 탭 직후 같은 자리를 다시 눌러 세로로 끌면 확대(아래)/축소(위), 끌지 않고 떼면 dblTap(DE2)
+// 두 번 탭 끌기(R4): 탭 직후 같은 자리를 다시 눌러 끌면(방향 무관, HP E3) 확대(아래)/축소(위), 끌지 않고 떼면 dblTap(DE2)
 // 탁자 끌기(휠-B, 2026-12-04): 마우스 휠 버튼 또는 Alt+왼쪽 버튼으로 누르면 어디서든(카드·입력칸 위도) 바로 화면 이동
-// 카메라 모드(2026-12-05): 카드 위 누름도 바탕 누름으로(카드는 반응 없음), 휠 = 늘 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역 그리기(REF-camera-mode.md)
+// 카메라 모드(2026-12-05): 카드 위 누름도 바탕 누름으로(카드는 반응 없음), 휠 = 늘 확대, 영역 그리기 = [영역] 단추 또는 누르고 있기 뒤 끌기(REF-camera-mode.md)
 // 선택 모드(2026-12-06): 카드 안 누름을 전부 가져감 — 탭 = tap(id), carry 자리(머리 띠) 끌기 = 끌기, 그 밖 끌기 = 고르기 사각형, 두 번 탭 없음(REF-select-mode.md)
 // 끌기 중 둘째 손가락(TR1, 2026-12-10, REF-card-touch.md): 터치로 항목을 끄는 중 둘째 손가락을 대면 항목을 그 자리에 놓고 크기 조절(두 손가락 간격의 가로 변화 = 폭, 세로 = 높이).
 //   둘째 손가락이 닿은 동안 = 크기만(자리 그대로), 떼면 첫 손가락으로 다시 끌기
+// 누르고 있기 뒤 첫 방향(HP, 2026-12-18, REF-hold-pick.md): N 동안 누르면 메뉴가 뜨고, 그 뒤 처음 DECIDE_PX 움직인 방향이
+//   메뉴 쪽 = 메뉴 고르기 / 그 밖 = 사각형(고르기·카메라 모드 영역)으로 뗄 때까지 고정. 움직이지 않고 떼면 메뉴가 남음(holdEnd 'stay').
+//   메뉴가 없는 자리(카드 몸통)는 N 뒤 어느 방향이든 사각형. 사각형이 되는 누름 = rectOk()
 
 export interface GestureHandlers {
   down(dbl: boolean): void // 누르는 순간(관성·애니메이션 멈춤). dbl = 두 번 탭 후보(앞 탭에 이어 누름)
   release(): void // 손가락·버튼이 모두 떨어짐(어떤 동작이었든 마지막에)
-  pressStart(id: string | undefined, target: Element | null, at: Pt, touch: boolean, dbl: boolean): void // 누름 지시자를 띄울 때. dbl = 두 번째 누름(확대 끌기 안내)
+  pressStart(id: string | undefined, target: Element | null, at: Pt, touch: boolean, dbl: boolean, rect?: boolean): void // 누름 지시자를 띄울 때. dbl = 두 번째 누름(확대 끌기 안내), rect = 누르고 있으면 사각형으로 갈 수 있는 누름(HP)
   pressEnd(zoom?: boolean): void // 누름이 탭·hold 아닌 것으로 끝남(화면 이동·핀치·취소·두 번째 누름). zoom = 두 번째 누름을 끌어 확대 끌기로 넘어감
-  hold(id: string | undefined, target: Element | null, at: Pt): boolean // N 지남. true = 메뉴가 열림(뗄 때까지 holdMove·holdEnd)
+  hold(id: string | undefined, target: Element | null, at: Pt, rect?: boolean): boolean // N 지남. true = 메뉴가 열림(뗄 때까지 holdMove·holdEnd). rect = 첫 방향에 따라 사각형으로 갈 수 있음(HP)
   holdMove(at: Pt): void
-  holdEnd(at: Pt, cancel: boolean): void
+  // how(HP): 'stay' = 방향을 정하기 전에 뗌(메뉴를 남겨 탭으로 고르게), 'rect' = 사각형으로 넘어감(메뉴를 바로 닫음, cancel = true)
+  holdEnd(at: Pt, cancel: boolean, how?: 'stay' | 'rect'): void
+  holdAim?(a: Pt, b: Pt): 'menu' | 'rect' | undefined // HP: a에서 b로 옮긴 첫 방향이 메뉴 쪽인지. undefined = 아직 모름(메뉴 자리를 못 잼) -> 다음 움직임에 다시 물음. 없으면 늘 메뉴
+  rectReady?(id: string | undefined, target: Element | null, at: Pt): void // HP: 메뉴 없는 자리에서 N 지남 = 다음 움직임이 사각형(떼면 탭 그대로)
   lift(id: string, at: Pt, target: Element | null): void // 끌기 시작(carry 항목만)
   dragMove(at: Pt): void
   drop(m?: FlingMotion): void // m = 놓기 직전 움직임(던지기 판정은 사용처)
@@ -54,13 +60,16 @@ export interface GestureOptions {
   camera?(): boolean // 카메라 모드
   rectArmed?(): boolean // 카메라 모드 [영역] 단추: 다음 한 번 끌기 = 영역 그리기
   select?(): boolean // 선택 모드(카메라 모드가 먼저)
-  dblRect?(): boolean // 두 번 탭 끌기가 옆(AREA_AXIS 밖)이면 고르기 사각형, 위아래면 확대(선택 모드 들어가기)
+  holdRect?(): boolean // HP: 카메라·선택 모드가 아닌 누름도 누르고 있기 뒤 끌면 고르기 사각형(선택 모드 들어가기)
+  wheelPan?(): boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동(Ctrl+휠·핀치 = 확대)
+  wheelInto?(target: Element | null): boolean // WP: true = 이 휠은 그 카드 안으로(고른 카드·창) = 예전 처리, 끝이면 아무 일 없음
 }
 
 export const HOLD_MS = 400 // E3(드래그 유지) N(2026-11-15 사용자 600 -> 400)
 export const DBL_MS = 300 // 두 번 탭 판정
 const DBL_TOL = 40 // 두 번째 누름이 첫 탭에서 이 안이면 두 번 탭 후보(px)
 const DTZOOM_GAIN = 0.01 // 두 번 탭 끌기: 1px당 log 배율
+export const PC_ZOOM_SENS = 0.25 // PC 확대 감도(12-18 사용자 "PC에선 너무 감도가 높아" 0.5 -> "절반?" 0.25, 폰은 적정): Ctrl+휠·터치패드 핀치·마우스 두 번 클릭 끌기의 log 배율에 곱함
 export const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50ms 이상 멈췄다 떼면 0
 // 관성 튕김 막기(2026-12-04): 기록이 MIN_VEL_MS보다 짧으면 속도 0(몇 ms에 몇 px = 수천 px/s로 부풂).
 // 두 손가락 동작에서 한 손가락이 남은 끌기는 AFTER_PINCH_MS 넘게 끌어야 그 손가락 속도로 관성(남은 손가락의 핀치 움직임이 관성으로 가지 않게).
@@ -68,7 +77,6 @@ export const VEL_WINDOW = 80, STILL_MS = 50 // 뗄 때 속도 = 최근 80ms, 50m
 // 두 손가락 판정(Q8(판정 고정)): 처음 DECIDE_PX 움직이는 동안 화면은 그대로, 넘으면 거리 변화 > 가운데 점 이동 = 확대·축소만(Q9(확대 중 이동) = 이동 없음), 아니면 이동만. 다 뗄 때까지 고정
 const MIN_VEL_MS = 20, AFTER_PINCH_MS = 150, PINCH_SAMPLE_MS = 40, DECIDE_PX = 16
 const MOVE_TOL = 8
-const AREA_AXIS = Math.tan((35 * Math.PI) / 180) // 두 번 탭 끌기(카메라 모드·dblRect): 처음 DECIDE_PX 움직임이 세로에서 35° 안 = 확대(12-08 20° -> 35°, 비스듬히 끌면 사각형이 됐음), 그 밖 = 사각형(뗄 때까지 고정)
 export const WHEEL_GAIN = 0.0022
 const TRACKPAD_GAIN = 0.01, LINE_PX = 16
 const NOTCH_LOG = WHEEL_GAIN * 100 // 마우스 휠 한 칸(100px)의 확대량(log)
@@ -101,6 +109,22 @@ export const wheelAccel = () => {
     const v = hist.reduce((a, h) => a + Math.abs(h.d), 0) / ACCEL_MS
     const r = Math.min(1, Math.max(0, (v - V_SLOW) / (V_FAST - V_SLOW)))
     return dy * (SLOW_LOG + (FAST_LOG - SLOW_LOG) * r)
+  }
+}
+// WP 휠 카메라 이동 가속(감각 숫자, 사용자와 조절 중 12-18): 1px 휠 = PAN_BASE px 화면(12-18 사용자 "32px을 기준으로" = 한 칸 32px), 최근 ACCEL_MS 속도(가로+세로)가 PAN_V_SLOW 이하 = 1배, PAN_V_FAST 이상 = PAN_GAIN_MAX배
+export const PAN_BASE = 0.32, PAN_GAIN_MAX = 3
+const PAN_V_SLOW = 0.5, PAN_V_FAST = 2 // px/ms
+/** 휠 양 d마다 가속을 곱한 양을 돌려준다(부호 = 휠 방향). 방향이 반대로 바뀌거나 ACCEL_REST 쉬면 처음부터. t = 이벤트 시각(ms) */
+export const wheelPanAccel = () => {
+  let hist: { t: number; d: Pt }[] = []
+  return (d: Pt, t: number): Pt => {
+    const prev = hist[hist.length - 1]
+    if (!prev || t - prev.t > ACCEL_REST || prev.d.x * d.x + prev.d.y * d.y < 0) hist = []
+    hist = hist.filter((h) => t - h.t < ACCEL_MS)
+    hist.push({ t, d })
+    const v = hist.reduce((a, h) => a + Math.abs(h.d.x) + Math.abs(h.d.y), 0) / ACCEL_MS
+    const k = PAN_BASE * (1 + (PAN_GAIN_MAX - 1) * Math.min(1, Math.max(0, (v - PAN_V_SLOW) / (PAN_V_FAST - PAN_V_SLOW))))
+    return { x: d.x * k, y: d.y * k }
   }
 }
 // TR1 두 손가락 크기 조절: 간격 변화가 느리면 1:1, 빠를수록 최대 SIZE_GAIN_MAX배(사용자 12-10 "약간의 가속"). 속도 = 최근 SIZE_ACCEL_MS 안 변화량 합 / SIZE_ACCEL_MS
@@ -173,6 +197,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let carryCtl = false // 이동·크기 상태 항목 안의 글자 입력칸·컨트롤 위 = 탭은 그 칸, 끌면 항목 끌기
   let zone: { id: string; corner?: string } | undefined // CH1 꼭짓점 zone 누름(움직이면 크기, 탭·hold = 바탕)
   let downType = '' // 마지막 누름의 포인터 종류(터치 길게 누르기 메뉴는 늘 막음)
+  const dtSens = () => (downType === 'mouse' ? PC_ZOOM_SENS : 1)
   let scrollK = 1 // 스크롤 칸의 화면 px / 레이아웃 px(보드 배율): 손가락과 내용이 같이 움직이게
   let scrolled = false // 이번 끌기가 스크롤 칸을 움직임 -> 뗄 때 보드 관성 없음
   let pinchLeft = 0 // 두 손가락 중 하나를 뗀 시각(그 뒤 남은 손가락 끌기), 0 = 아님
@@ -184,6 +209,8 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let camPress = false // 이번 누름을 카메라 모드가 가져감(카드 위여도 바탕 누름)
   let selPress = false // 이번 누름을 선택 모드가 가져감(카드 몸통 위여도 보드 누름, itemId는 그대로)
   let rectPick = false // 이번 사각형 = 고르기(아니면 카메라 모드 영역)
+  let holdAim: 'wait' | 'menu' = 'menu' // hold 중(HP): wait = 메뉴가 떴고 첫 방향을 기다림, menu = 메뉴 고르기로 고정
+  let rectReady = false // 메뉴 없는 자리에서 N 지남(HP): 누름 그대로, 다음 움직임 = 사각형
   let pinchRoundT = 0 // 이번 차례(두 손가락이 다 움직이기를 기다리는 동안) 첫 움직임 시각. 시간 기준은 여기서 잼(핀치 시작부터 재면 늦게 온 첫 반쪽 상태로 판정함, f6 F)
   // TR1: 끄는 손가락(dragPid)과 크기 손가락(sizePid). 끄는 중엔 dragPid의 움직임만 항목을 옮긴다(다른 손가락이 항목을 가로채지 않게)
   let dragPid = -1, dragTouch = false, sizePid = -1
@@ -256,6 +283,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const clearPress = (zoom = false) => {
     if (timer) clearTimeout(timer)
     timer = 0
+    rectReady = false
     if (mode === 'press') h.pressEnd(zoom)
   }
   const startPinch = () => {
@@ -353,7 +381,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (e0.pointerType === 'touch' && dragTouch && (mode === 'drag' || mode === 'sized') && pts.size === 1 && pts.has(dragPid) && startSize(e0, local(e0))) return
     const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, under) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
-    if (pts.size === 0) camPress = selPress = false
+    if (pts.size === 0) camPress = selPress = rectReady = false
     downType = e.pointerType
     if (e.pointerType === 'touch') {
       const p = local(e)
@@ -406,18 +434,29 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     scrollK = scroller ? scroller.getBoundingClientRect().height / (scroller.offsetHeight || 1) / screenScale(el) || 1 : 1
     mode = 'press'
     if (ctl || stopTap) return
-    h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dtCandidate)
+    h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dtCandidate, !dtCandidate && rectOk())
     armHold()
   }
+  const liftable = () => !!itemId && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
+  // HP: 누르고 있기 뒤 사각형이 되는 누름. 컨트롤·스크롤 칸·바로 끄는 자리(머리 띠)는 자기 동작 그대로
+  const rectOk = () => (camPress || selPress || !!opt.holdRect?.()) && !fromControl && !scroller && !liftable()
   const armHold = () => {
     if (dtCandidate) return // 두 번째 누름 = 확대 끌기 후보만(hold 없음)
-    if (!opt.canHold?.(itemId, target)) return
+    const menu = !!opt.canHold?.(itemId, target), rect = rectOk()
+    if (!menu && !rect) return
     const id = itemId, tg = target
     timer = window.setTimeout(() => {
       timer = 0
       if (mode !== 'press') return
-      if (!h.hold(id, tg, last)) return // 메뉴 없음 = 그대로 누름(떼면 탭)
-      mode = 'hold'
+      if (menu && h.hold(id, tg, last, rect)) {
+        mode = 'hold'
+        holdAim = rect ? 'wait' : 'menu'
+        navigator.vibrate?.(15)
+        return
+      }
+      if (!rect) return // 메뉴 없음 = 그대로 누름(떼면 탭)
+      rectReady = true
+      h.rectReady?.(id, tg, last)
       navigator.vibrate?.(15)
     }, opt.holdMs?.() ?? HOLD_MS)
   }
@@ -448,7 +487,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     selPress = !cam
     mode = 'press'
     if (stopTap) return
-    h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dbl)
+    h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dbl, !dbl && rectOk())
     armHold()
   }
 
@@ -522,19 +561,16 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
         rectPick = pick
         h.rectMove?.(start, p, pick)
       }
-      if (camPress || (dtCandidate && !fromControl && !!opt.dblRect?.())) {
-        const armed = camPress && !dtCandidate && !!opt.rectArmed?.()
-        if (dtCandidate && far < DECIDE_PX) return
-        if (armed || (dtCandidate && Math.abs(p.x - start.x) > Math.abs(p.y - start.y) * AREA_AXIS)) return toRect(!camPress)
-      }
-      const lifts = !!itemId && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
+      if (rectReady) return toRect(!camPress)
+      if (camPress && !dtCandidate && !!opt.rectArmed?.()) return toRect(false)
+      const lifts = liftable()
       if (selPress && !lifts) return toRect(true)
       if (lifts && far < (opt.liftSlop?.(itemId!, target) ?? 0)) return
       clearPress(dtCandidate && !fromControl)
       if (fromControl) el.setPointerCapture(e.pointerId)
       if (dtCandidate && !fromControl) {
         mode = 'dtzoom'
-        h.zoom(Math.exp((p.y - start.y) * DTZOOM_GAIN), start) // 아래 = 확대(첫 프레임도 아래 줄과 같은 부호, 옛 부호 반대 = 첫 프레임 축소·위 꺾쇠 번쩍)
+        h.zoom(Math.exp((p.y - start.y) * DTZOOM_GAIN * dtSens()), start) // 아래 = 확대(첫 프레임도 아래 줄과 같은 부호, 옛 부호 반대 = 첫 프레임 축소·위 꺾쇠 번쩍)
         return
       }
       if (zone && !fromControl) {
@@ -557,7 +593,23 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       panBy(p.x - start.x, p.y - start.y)
       return
     }
-    if (mode === 'dtzoom') h.zoom(Math.exp((p.y - last.y) * DTZOOM_GAIN), start) // 아래 = 확대, 위 = 축소(2026-11-13 사용자)
+    if (mode === 'hold' && holdAim === 'wait') {
+      // 첫 방향 판정(HP): 한 번 정하면 뗄 때까지 고정. 재발 방지 = 메뉴와 사각형이 한 누름에서 오가지 않게 여기서만 가름
+      if (pts.size > 1) return // 다른 손가락의 움직임으로 방향을 정하지 않음
+      last = p
+      if (Math.hypot(p.x - start.x, p.y - start.y) < DECIDE_PX) return
+      const aim = h.holdAim ? h.holdAim(start, p) : 'menu'
+      if (!aim) return
+      if (aim === 'rect') {
+        h.holdEnd(p, true, 'rect')
+        mode = 'rect'
+        rectPick = !camPress
+        h.rectMove?.(start, p, rectPick)
+        return
+      }
+      holdAim = 'menu'
+    }
+    if (mode === 'dtzoom') h.zoom(Math.exp((p.y - last.y) * DTZOOM_GAIN * dtSens()), start) // 아래 = 확대, 위 = 축소(2026-11-13 사용자)
     else if (mode === 'pan') {
       sample(p)
       panBy(p.x - last.x, p.y - last.y)
@@ -629,7 +681,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       timer = 0
       h.tap(itemId, target, start, { x: e.clientX, y: e.clientY })
       lastTap = { t: selPress ? -Infinity : performance.now(), at: start } // 선택 모드 탭은 두 번 탭으로 안 이어짐
-    } else if (mode === 'hold') h.holdEnd(last, cancel)
+    } else if (mode === 'hold') h.holdEnd(last, cancel, !cancel && holdAim === 'wait' ? 'stay' : undefined)
     else if (mode === 'pan') {
       const v = velocity()
       const early = pinchLeft !== 0 && performance.now() - pinchLeft < AFTER_PINCH_MS
@@ -640,6 +692,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     else if (mode === 'rect') h.rectEnd?.(start, last, cancel, rectPick)
     else if (mode === 'resize') h.resizeEnd()
     mode = 'idle'
+    rectReady = false
     pinchLeft = 0
     h.release()
   }
@@ -658,24 +711,33 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     e.stopPropagation()
   }
 
-  const accel = wheelAccel()
+  const accel = wheelAccel(), panAccel = wheelPanAccel()
+  // WP: 이 휠이 카메라 이동인가 = Ctrl 없음 + 이동 켠 보드 + (Alt·카메라 모드 또는 카드 안으로 넘기지 않는 곳)
+  const panWheel = (e: WheelEvent) => !e.ctrlKey && !!opt.wheelPan?.() && (e.altKey || !!opt.camera?.() || !opt.wheelInto?.(e.target instanceof Element ? e.target : null))
   const onWheel = (e: WheelEvent) => {
     if (foreign(el, e.target)) return
     stopCoast()
+    if (panWheel(e)) {
+      e.preventDefault()
+      const k = e.deltaMode === 1 ? LINE_PX : 1, d = panAccel({ x: e.deltaX * k, y: e.deltaY * k }, e.timeStamp)
+      return void h.pan(-d.x, -d.y)
+    }
+    const into = !e.ctrlKey && !!opt.wheelPan?.() // 여기까지 온 Ctrl 없는 휠 = 고른 카드·창 안(WS2: 끝이면 아무 일 없음, 확대로 넘기지 않음)
     const zk = e.ctrlKey || e.altKey || !!opt.camera?.() // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04) · 카메라 모드 = 늘
     if (isNative(e.target) && !zk) return // 입력칸 위 휠은 보드가 처리(입력칸은 스크롤 안 함)
     const sc = scrollerOf(e.target)
     if (sc && !zk && canScroll(sc, e.deltaY)) return
     if (sc && !zk && isolate()) return void e.preventDefault() // 스크롤 칸 끝의 휠 = 아무것도 안 함(보드로 안 넘김). 핀치(ctrl+휠)는 보드
     e.preventDefault()
+    if (into) return
     const k = e.deltaMode === 1 ? LINE_PX : 1
     if (h.wheel?.({ x: e.deltaX * k, y: e.deltaY * k }, zk, local(e))) return
-    h.zoom(Math.exp(isPinchWheel(e) ? -e.deltaY * k * wheelGain(e) : -accel(e.deltaY * k, e.timeStamp)), local(e))
+    h.zoom(Math.exp(PC_ZOOM_SENS * (isPinchWheel(e) ? -e.deltaY * k * wheelGain(e) : -accel(e.deltaY * k, e.timeStamp))), local(e))
   }
   // 휠-C(카드 위 Ctrl+휠·Alt+휠): 카드 안 요소보다 먼저 받는다(xterm 스크롤 칸 등이 휠을 멈춰도 탁자 확대).
   // 창(data-board-window) 안은 그 창이 받는다(IC2 창 크기) -> 거기선 지금처럼 거품 단계
   const onCtrlWheel = (e: WheelEvent) => {
-    if (!(e.ctrlKey || e.altKey || opt.camera?.()) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
+    if (!(e.ctrlKey || e.altKey || opt.camera?.() || panWheel(e)) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
     e.stopPropagation()
     onWheel(e)
   }

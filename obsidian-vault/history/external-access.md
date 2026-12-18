@@ -18,3 +18,7 @@
 
 ## 2026-10-30 — 검색 엔진 색인 금지
 - 사용자 "검색 엔진에 검색되지 않도록 해야 돼" -> 세 겹: `index.html` meta robots(noindex, nofollow) · supervisor `e.Pre`로 전 응답 `X-Robots-Tag` · `public/robots.txt`(Disallow: /). 확인 = dev supervisor 띄워 `/`·`/api/me` 헤더 확인
+
+## 2026-12-16 — robots.txt 되살림
+- 사용자 "탁자 방식으로 바뀐 뒤 검색 엔진 처리 다 됐나?" -> 확인: 헤더(`main.go` `e.Pre`)·meta(`frontend-react/index.html`) 있음, `robots.txt`는 M-5(옛 것 지우기)에서 `apps/frontend/public`과 같이 빠짐(React `public/`에 없었음). test3·집 서버 curl로 헤더 확인
+- 사용자 "만들어줘, 나중에 크게 고칠 때 같이 배포" -> 옛 파일(`ebcd150^`) 그대로 `apps/frontend-react/public/robots.txt`, `vite build` 결과물에 들어가는 것 확인. **배포 안 함(다음 빌드에 자동으로 같이 나감)**

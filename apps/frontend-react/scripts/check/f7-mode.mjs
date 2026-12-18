@@ -276,15 +276,12 @@ export async function gMode() {
     check('새로고침해도 옮긴 자리 · 모드는 꺼짐', rawT(p) === t && normal(await ui(p)), { t: rawT(p) === t, ui: brief(await ui(p)) })
   })
 
-  await step('빈 바탕 두 번 탭 뒤 끌기 = 사각형으로 고르며 선택 모드', async () => {
+  await step('빈 바탕 0.5초 누른 뒤 메뉴 쪽이 아닌 방향으로 끌기 = 사각형으로 고르며 선택 모드(HP 12-18, 예전 두 번 탭 뒤 끌기)', async () => {
     await openLay(p)
     const from = { x: 832, y: 660 }, t0 = rawT(p), k0 = await camOf(p)
     await p.mouse.move(from.x, from.y)
     await p.mouse.down()
-    await sleep(30)
-    await p.mouse.up()
-    await sleep(60)
-    await p.mouse.down()
+    await sleep(520) // 0.4초 지나면 메뉴가 뜸(위쪽 = 메뉴 쪽), 왼쪽으로 24px = 사각형으로 고정
     for (let i = 1; i <= 3; i++) await p.mouse.move(from.x - 8 * i, from.y)
     for (let i = 1; i <= 10; i++) {
       await p.mouse.move(808 - (108 * i) / 10, from.y - (460 * i) / 10)

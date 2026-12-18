@@ -82,13 +82,13 @@ sqlc.yaml  README.md  .gitignore
 
 ## reference 인덱스
 - **★ 반복 주제(프로젝트 무관, 다른 프로젝트에서도 생김)**: `REF-mobile-viewport.md`(모바일 키보드·뷰포트, Edge 하단 막대 오류 실측) / `REF-util.md`(범용 유틸)
-- 설계/재사용 지식(위 모듈 현황표에 있는 것 말고): `REF-decisions.md`·`REF-decisions-ui.md`(확정 결정 상세) · `REF-test-env.md`(테스트 환경·함정) · `REF-test-isolation.md`(격리 실행 = 임시 DB + 5051, 11-11 분할) · `REF-photo-upload.md`(폰 사진 올리기 도구, 11-02 분할) · `REF-test-scripts*.md`(확인 스크립트 재작성 명세, 날짜별 5개) · `REF-external-access.md`(외부 접속 test1~3 = 8011~8013) · `REF-demo.md`(시연 데이터) · `REF-worker-screen.md`(worker 화면 송출, 아이디어) · **집 서버(운영)**: `REF-home-server.md`(서버 PC·옛 터널) · `REF-home-direct.md`(지금 경로 = iptime + Caddy 직통) · `REF-home-deploy.md`(배포·업데이트)
+- **★ 탁자 몸짓 규칙(atcha도 참고하는 원본)**: `REF-gesture-rules.md` — 몸짓을 바꾸면 여기부터 고침
+- 설계/재사용 지식(위 모듈 현황표에 있는 것 말고): `REF-decisions.md`·`REF-decisions-ui.md`(확정 결정 상세) · `REF-test-env.md`(테스트 환경·함정) · `REF-test-isolation.md`(격리 실행 = 임시 DB + 5051, 11-11 분할) · `REF-photo-upload.md`(폰 사진 올리기 도구, 11-02 분할) · `REF-test-scripts*.md`(확인 스크립트 재작성 명세, 날짜별 5개) · `REF-external-access.md`(외부 접속 test1~3 = 8011~8013) · `REF-demo.md`(시연 데이터) · `REF-worker-screen.md`·`-plan.md`(worker 화면 송출 아이디어·VNC 구현 그림) · **집 서버(운영)**: `REF-home-server.md`(서버 PC·옛 터널) · `REF-home-direct.md`(지금 경로 = iptime + Caddy 직통) · `REF-home-deploy.md`(배포·업데이트)
 - **React 탁자 프론트(마감 12-04, 지금 코드의 설계 문서)** → `INDEX-react-rework.md`(REF 목록) · 문서마다 무엇이 있나 = `REF-react-rework.md` "문서 지도"
 - **빌드·배포할 때**(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`(상황 색인) / 업데이트 app(마감) → `INDEX-update-app.md`
 - **CURRENT 옛 줄 원문을 찾을 때**(`history/current-archive*.md`) → `INDEX-current-archive.md`(상황 색인)
-- **진행 중**: 없음(12-14 밤 `261214-guide` 배포 끝) · **12-14 관리 탁자·공개 페이지·환경 변수·알림 점프(마감)** → `INDEX-desk-1214.md`
 - **디자인 규칙**: `REF-design-chaltteok.md` 찰떡 규칙(알약 버튼·라벨이 부모 벽에 닿으면 그 끝 = 부모 모양, 다른 작업공간도 직접 참조. 11-02 시안 규칙 추가: 묶음 쪼개지 않기·오른쪽 묶음 벽에 붙이기·줄 넘침 "안 C 한 세트"). Nexus 적용 = 파트(찰떡 UI) 10-25, 묶음 클래스 `styles/chaltteok.scss`
-- **탁자 손질(마감)**: 12-04~06 → `INDEX-desk-1205.md` / 12-06~07 → `INDEX-desk-1207.md` / 12-08 → `INDEX-desk-1208.md` / 12-08 뒤~12-10(이동 모드·웹 푸시·RN) → `INDEX-desk-1209.md` / 12-10~11(FL·CT) → `INDEX-desk-1211.md` (묶음별 내용 = `HISTORY.md` "마감 파트")
+- **탁자 손질(마감)**: 12-04~06 `INDEX-desk-1205.md` / 12-06~07 `INDEX-desk-1207.md` / 12-08 `INDEX-desk-1208.md` / 12-08 뒤~12-10 `INDEX-desk-1209.md` / 12-10~11 `INDEX-desk-1211.md` / 12-14 `INDEX-desk-1214.md` / 12-18 `INDEX-desk-1218.md` (묶음별 내용 = `HISTORY.md` "마감 파트")
 - **불변(FL·CT 12-10~11)**: 구역 맞춘 카드 칸 식은 Go·프론트 같이(`testdata/fling.json`) · 이름표에 `data-board-item` 금지(카드 찾기 속성) · 보드 좌표 층에 will-change 추가 금지 · 탁자 배율 한도 = `deskZoom.ts` `DESK_ZOOM` 한 곳 · 손님 API는 `requireVisitor`로 일부러만 → `INDEX-desk-1211.md` "어기면 안 되는 것"
 - **폴더 없는 주인 전용 장비 디렉토리(작업B 불변)**: 장비 API `folderId` 0 = 장비 주인만(관리자 예외 없음), 판정은 `workerDir.go` `ownerRoute` 한 곳 → `REF-root-devices.md`
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")

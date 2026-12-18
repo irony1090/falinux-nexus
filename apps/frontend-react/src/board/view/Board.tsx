@@ -7,6 +7,7 @@ import { edgePush } from '../core/edgePush'
 import type { FlingMotion } from '../core/fling'
 import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
+import { towardMenu } from '../core/menu'
 import { closestIn, foreign, gripTarget, screenScale } from '../core/scale'
 import { dirOf, NO_INSET, tagAt, type Inset } from '../core/sizeTag'
 import { bounds, bringToFront, CORNERS, DEFAULT_SIZE, SIDES, inflate, nextZ, resizedFrom, snapResize, snapTo, type Corner, type ItemPatch, type SizeLimit } from '../core/layout'
@@ -90,7 +91,8 @@ export interface BoardProps {
   onToggle?(id: string): void // 고르기·풀기. 안 고른 항목을 끌기 시작해도 부름(같이 옮김, C4 Q1)
   // 탁자 방식 선택 모드(selecting과 같이 씀, vault REF-select-mode.md): 카드 안 누름을 전부 보드가 가져감(몸통 data-board-ui도) · canGrab 자리를 끌어야 옮김(고른 항목이면 고른 것 전부, 아니면 그 항목만) · 그 밖 끌기 = 고르기 사각형 · 바탕 탭 = onSelectNone · 바탕 드래그 유지 메뉴는 그대로 · 체크 표시 대신 look.select 고리
   selectGrab?: boolean
-  dblSelect?: boolean // 선택 모드가 아닐 때 두 번 탭 끌기: 옆이면 고르기 사각형(onSelectRect, 사용처가 선택 모드를 켬), 위아래면 확대
+  holdSelect?: boolean // 선택 모드가 아닐 때도 누르고 있기 뒤 끌면 고르기 사각형(onSelectRect, 사용처가 선택 모드를 켬). 메뉴가 뜬 자리는 메뉴 쪽이 아닌 방향만(HP, REF-hold-pick.md)
+  wheelPan?: boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동. 고른 카드(selected)·창 안 휠만 그 안으로
   onSelectRect?(ids: string[]): void // 고르기 사각형을 뗌: 걸친 항목 중 canSelect인 것(없으면 빈 배열)
   onSelectNone?(): void // 선택 모드 바탕 탭
   arranging?: string // GP4 이동·크기 상태 항목: 누르고 움직이면 바로 끌기 + 크기 손잡이
@@ -131,7 +133,7 @@ export interface BoardProps {
   onKeyboard?(open: boolean): void // 모바일 키보드 열림·닫힘(N7 판정, 어느 입력칸이든)
   keyboardFit?(el: Element, view: KeyboardView): Cam | null | undefined // N7 맞춤을 사용처가 정함: Cam = 그 카메라로, null = 안 움직임, undefined = 기본(입력칸 가운데). Nexus 터미널 카드(F6)
   onKeyboardCam?(el: Element, cam: Cam, view: KeyboardView): void // N7: 키보드가 열린 동안 손으로 카메라를 움직였으면, 닫힐 때·다른 입력칸으로 옮길 때 그 카메라를 알림(el = 맞췄던 입력칸, view = 열린 동안의 보이는 영역). Nexus 작업J
-  camMode?: boolean // 카메라 모드: 카드 위도 카메라 조작, 휠 = 확대, 두 번 탭 끌기 = 세로면 확대·아니면 영역(REF-camera-mode.md)
+  camMode?: boolean // 카메라 모드: 카드 위도 카메라 조작, 휠 = 확대, 누르고 있기 뒤 메뉴 쪽이 아닌 방향으로 끌기 = 영역(REF-camera-mode.md, HP)
   areaArmed?: boolean // 카메라 모드 [영역]: 다음 한 번 끌기 = 영역 그리기
   onArea?(r: Rect | null): void // 영역 그리기를 뗌(보드 좌표). null = 취소·너무 작음
   style?: CSSProperties
@@ -144,6 +146,8 @@ const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·
 const FIT_MAX = 1 // 전체 맞춤 때 배율 상한
 const FIT_PAD = 24, FOCUS_PAD = 12, REVEAL_MARGIN = 24 // 입력칸 포커스: 화면 가장자리에서 띄울 거리(px, 2026-11-14 사용자)
 const MAGNET_SNAP_MS = 400 // 자석: 휠 확대가 멈추고 이만큼 지나면 지금 카드로 돌아감
+// DZ(100% 걸림, 12-18 사용자, REF-wheel-pan.md): 연속 확대가 100%를 지나면 멈추고, 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼 이어감. DZ_REST 쉬면 밀어 둔 양을 잊음
+const DZ_LOG = Math.log(1.2), DZ_REST = 400 // 12-18 "둘다 20%로 하자 걸림양"
 const WHEEL_NAV_GAP = 450 // 자석: 휠 한 묶음 = 카드 한 장
 const WHEEL_NAV_MIN = 4
 const KEY_SCROLL = 0.8 // 자석: 넘치는 카드에서 방향키 = 화면의 이만큼 이동
@@ -568,6 +572,7 @@ export function Board(p: BoardProps) {
   }
 
   const timers = useRef({ snap: 0, wheelNav: 0, wheelScroll: 0 })
+  const dz = useRef({ acc: 0, t: 0 }) // DZ: 100%에서 밀어 둔 양(log)·마지막 확대 시각
 
   // 화면 크기: 모바일 키보드가 열리면 보이는 높이(visualViewport)로 줄여 잡는다(REF-mobile-viewport.md)
   useEffect(() => {
@@ -839,6 +844,23 @@ export function Board(p: BoardProps) {
       cancelAnimationFrame(edgeRaf)
       edgeRaf = 0
     }
+    // DZ: 배율 s0에서 f만큼 확대할 때 100% 걸림을 넣은 f(1 = 그대로)
+    const detent = (s0: number, f: number) => {
+      const d = dz.current, now = performance.now(), l0 = Math.log(s0), l1 = l0 + Math.log(f)
+      if (now - d.t > DZ_REST) d.acc = 0
+      d.t = now
+      if (Math.abs(l0) >= 1e-6) {
+        if (l0 * l1 > 0) return f // 100%를 안 지남
+        d.acc = 0 // 100%를 지남 = 넘친 양은 버리고 늘 100%에 멈춤(12-18 "걸리는 느낌이 거의 없어")
+        if (S.current.coarse) navigator.vibrate?.(10) // DZ3 폰 진동
+        return 1 / s0
+      }
+      d.acc += l1 - l0 // 100%에 서 있음 = 밀어 둔 양에 더함
+      if (Math.abs(d.acc) <= DZ_LOG + 1e-9) return 1 / s0 // Z1: 문턱과 딱 같으면 머묾(누적 유지) — 넘친 양 0으로 빠져나가며 누적을 지우면 영영 못 나감
+      const out = d.acc - Math.sign(d.acc) * DZ_LOG
+      d.acc = 0
+      return Math.exp(out) / s0
+    }
     const H: GestureHandlers = {
       down: (dbl) => {
         const s = S.current
@@ -866,10 +888,10 @@ export function Board(p: BoardProps) {
         if (snapping() && !anim.current.on && !fling.current.on) settle()
         if (pressing.current.zoom) (press.current?.release(), (pressing.current = { on: false }))
       },
-      pressStart: (id, target, at, _touch, dbl) => {
+      pressStart: (id, target, at, _touch, dbl, rect) => {
         const s = S.current, p = s.p, h = p.pressHint?.(id, target) ?? { tap: !!id, dbl: false } // GR1(2026-11-27 사용자): 고리는 기본으로 어디서나(버튼·입력칸 제외 = gesture ctl)
         // 보드가 실제로 부르는 것만 켜짐: 누르고 있기 = 메뉴가 있는 보드, 두 번 탭 = onDoubleTap을 부르는 때(선택 모드·자석 제외)
-        const spot = h && { ...h, hold: p.menuFor && (!p.selecting || p.selectGrab) ? h.hold : undefined, dbl: h.dbl && !!p.onDoubleTap && !p.selecting && !s.magnet }
+        const spot = h && { ...h, hold: p.menuFor && (!p.selecting || p.selectGrab) ? h.hold : undefined, dbl: h.dbl && !!p.onDoubleTap && !p.selecting && !s.magnet, rect }
         if (dbl) {
           pressing.current = { on: true } // 두 번째 누름 = 두 번 탭 유지는 어디서나(자리와 상관없이)
           press.current?.second(at, spot)
@@ -892,11 +914,17 @@ export function Board(p: BoardProps) {
         press.current.hold(items)
         return true
       },
+      holdAim: (a, b) => {
+        const d = press.current?.menuDir()
+        if (!d) return undefined
+        return towardMenu(a, b, d.side, d.dir) ? 'menu' : 'rect'
+      },
       holdMove: (at) => press.current?.move(at),
-      holdEnd: (_at, cancel) => {
+      holdEnd: (_at, cancel, how) => {
         const h = pressing.current.hold
         pressing.current = { on: false }
-        const item = press.current?.end(cancel)
+        if (how === 'stay' && h && press.current) return pinMenu(h.id, h.at) // HP: 방향을 정하기 전에 뗌 = 메뉴를 남겨 탭으로 고름
+        const item = press.current?.end(cancel, how === 'rect')
         if (h && item) S.current.p.onPick?.(h.id, item, h.at)
       },
       lift: (pressed, at, target) => {
@@ -981,6 +1009,7 @@ export function Board(p: BoardProps) {
         if (!k) return
         kb.current.fit = undefined // 사용자가 움직이면 키보드 다시 맞춤 안 함(N7)
         kb.current.moved = true
+        if (!s.pressed) stopMotion() // Z3: 누르지 않은 이동 = 휠(WP) -> 관성·이동 애니메이션을 멈춤
         if (!snapping() || s.zoomed) return void setCam({ ...k, tx: k.tx + dx, ty: k.ty + dy })
         // 자석: 처음 움직인 방향으로 축 고정, 끈 방향이 unlock도 넘게 벗어나면 그때부터 대각선(막혀 있던 양은 버림 -> 튀지 않음).
         // 카드 범위 안 = 손가락 그대로, 끝 너머 = 저항(N2·N3)
@@ -1011,6 +1040,8 @@ export function Board(p: BoardProps) {
       zoom: (f, at) => {
         const s = S.current, k = s.cam
         if (!k || f === 1) return
+        if (!snapping() && zoom.min <= 1 && zoom.max >= 1) f = detent(k.s, f)
+        if (f === 1) return
         stopMotion()
         kb.current.fit = undefined
         kb.current.moved = true
@@ -1139,7 +1170,9 @@ export function Board(p: BoardProps) {
       canHold: () => !!S.current.p.menuFor && (!S.current.p.selecting || !!S.current.p.selectGrab), carry, holdMs: () => S.current.tune.holdMs, dblMs: () => S.current.tune.dblMs,
       liftSlop: (id) => S.current.p.grabSlop?.(id) ?? 0,
       camera: () => !!S.current.p.camMode, rectArmed: () => !!S.current.p.areaArmed,
-      select: grabSelNow, dblRect: () => !!S.current.p.dblSelect && !S.current.p.selecting,
+      select: grabSelNow, holdRect: () => !!S.current.p.holdSelect && !S.current.p.selecting,
+      wheelPan: () => !!S.current.p.wheelPan,
+      wheelInto: (t) => !!closestIn(el, t, '[data-board-window]') || (!S.current.p.selecting && !!S.current.p.selected && closestIn(el, t, '[data-board-item]')?.getAttribute('data-board-item') === S.current.p.selected),
     })
     const over = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons) return
@@ -1200,34 +1233,26 @@ export function Board(p: BoardProps) {
       window.addEventListener('pointerup', up, true)
       window.setTimeout(() => window.addEventListener('pointerdown', off, true)) // 지금 누름이 끝난 뒤부터
     }
-    const ctxMenu = (e: MouseEvent) => {
-      const s = S.current, type = (e as PointerEvent).pointerType
-      if (ctxOff || !s.cam || !s.p.menuFor || (s.p.selecting && !s.p.selectGrab) || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
-      const g = gripTarget(el, e.target), tg = g instanceof Element ? g : null
-      if (tg?.closest('[data-board-ui], input, textarea, select, button, a[href]')) return
-      const id = closestIn(el, tg, '[data-board-item]')?.getAttribute('data-board-item') ?? undefined
-      const q = screenScale(el)
-      const at = (c: { clientX: number; clientY: number }) => {
-        const b = el.getBoundingClientRect()
-        return { x: (c.clientX - b.left) / q, y: (c.clientY - b.top) / q }
-      }
-      const w = toWorld(s.cam, at(e)), items = s.p.menuFor(id, w, tg)
-      if (!items.length) return
-      e.preventDefault()
-      press.current.start(at(e), { tap: false, dbl: false, hold: s.p.pressHint?.(id, tg)?.hold ?? '' })
-      press.current.hold(items)
+    const hostAt = (c: { clientX: number; clientY: number }): Pt => {
+      const b = el.getBoundingClientRect(), q = screenScale(el)
+      return { x: (c.clientX - b.left) / q, y: (c.clientY - b.top) / q }
+    }
+    // 열린 메뉴를 남겨 눌러서 고르게 함(오른쪽 클릭 메뉴 · HP 누르고 있다가 움직이지 않고 뗀 메뉴): 포인터를 옮기면 줄 강조, 누르면 그 줄을 고르거나(줄 밖 = 닫힘), Esc = 닫힘
+    const pinMenu = (id: string | undefined, w: Pt) => {
+      ctxOff?.()
       const close = (cancel: boolean) => {
         ctxOff?.()
         const item = press.current?.end(cancel)
         if (item) S.current.p.onPick?.(id, item, w)
       }
-      const move = (ev: PointerEvent) => press.current?.move(at(ev))
+      const move = (ev: PointerEvent) => press.current?.move(hostAt(ev))
       const down = (ev: PointerEvent) => {
         ev.preventDefault()
         ev.stopPropagation() // 이 누름은 메뉴 고르기(보드 누름으로 안 넘김)
         eatClick() // 재발 방지(MB1): pointerdown만 막으면 뒤따르는 click이 메뉴 밑 단추를 누름
-        press.current?.move(at(ev))
-        close(ev.button !== 0)
+        const p = hostAt(ev)
+        press.current?.move(p)
+        close(ev.button !== 0 || !press.current?.inMenu(p)) // Y1: 줄은 높이로만 정해지므로 목록 상자 밖 누름은 닫기
       }
       const key = (ev: KeyboardEvent) => ev.key === 'Escape' && close(true)
       window.addEventListener('pointermove', move)
@@ -1239,6 +1264,19 @@ export function Board(p: BoardProps) {
         window.removeEventListener('pointerdown', down, true)
         window.removeEventListener('keydown', key)
       }
+    }
+    const ctxMenu = (e: MouseEvent) => {
+      const s = S.current, type = (e as PointerEvent).pointerType
+      if (ctxOff || !s.cam || !s.p.menuFor || (s.p.selecting && !s.p.selectGrab) || !press.current || foreign(el, e.target) || (type && type !== 'mouse')) return
+      const g = gripTarget(el, e.target), tg = g instanceof Element ? g : null
+      if (tg?.closest('[data-board-ui], input, textarea, select, button, a[href]')) return
+      const id = closestIn(el, tg, '[data-board-item]')?.getAttribute('data-board-item') ?? undefined
+      const w = toWorld(s.cam, hostAt(e)), items = s.p.menuFor(id, w, tg)
+      if (!items.length) return
+      e.preventDefault()
+      press.current.start(hostAt(e), { tap: false, dbl: false, hold: s.p.pressHint?.(id, tg)?.hold ?? '' })
+      press.current.hold(items)
+      pinMenu(id, w)
     }
     el.addEventListener('contextmenu', ctxMenu)
     el.addEventListener('pointerover', over)
@@ -1424,6 +1462,7 @@ export function Board(p: BoardProps) {
                 key={it.id}
                 data-board-item={it.id}
                 data-board-picked={picked && (grabSel || !p.selecting) ? '' : undefined}
+                data-board-sel={sel && !p.selecting ? '' : undefined}
                 style={{
                   // 끄는 동안은 document.body 위 사본이 보인다(자리는 남겨 연결선 기준점이 유지되게)
                   position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, zIndex: zOf(it), visibility: dragging || carried ? 'hidden' : undefined,

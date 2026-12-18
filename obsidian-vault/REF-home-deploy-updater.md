@@ -9,8 +9,18 @@
 - **다음 묶음부터** `steps.json`의 `"uses"` 다음 줄에 `"replace": ["nexus-steps", "web"]`를 넣어 만든다(지난 묶음 것을 승계할 때도 이 줄이 있는지 확인)
 - 근거: 집 서버 updater `UPDATER-FILES-261104`가 갈아치우기 지원 · 두 폴더 모두 updater 거절 조건에 안 걸림 · 단계 스크립트는 staging 사본으로 실행(`cmd/updater/job.go` `script`)이라 copy 중 `nexus-steps/`를 비워도 됨 · 지운 파일은 backup -> restore로 되돌아옴 · `web/`에 쌓인 옛 해시 assets 정리. 설계 → `REF-update-replace.md`
 - 주의: 두 폴더에 묶음에 없는 파일을 손으로 넣었다면 지워짐(백업은 남음, `*.old-*`는 남김)
+- **`-win` 폴더는 남기지 않음**(12-15 사용자): `build/<이름>-win`은 묶음 재료일 뿐(묶음 = 같은 파일 + `steps.json`·`nexus-steps/`) → 묶음을 만들고 `diff -r`로 같음을 확인한 뒤 지운다. `build/`에 남는 한 벌 = `<이름>`(linux, test3용) + `home-update/<이름>`, 최신 3벌
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
+
+## 12-15 저녁 내 장비 탭 미등록 버튼 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261215-unreg/`(파일 175개, 52M): `build/261215-unreg-win`의 `supervisor.exe`(`SUPERVISOR-UNREG-261215`) · `worker.exe`(`WORKER-UNREG-261215`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-BlNxv1Lx.js` = linux `build/261215-unreg`와 같음) + `261214-pushkey`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0
+- 내용 = master 태그 `supervisor-261215-unreg`(머지 `951585e`): MD1(내 장비 탭 늘 새로) · MD2(내 장비 탭 미등록 버튼, 좁으면 줄 끝 묶음이 이름 아래로) → `history/root-devices.md`. **프론트만 바뀜, 마이그레이션·env 없음, 로그아웃 없음**
+- 머지 전 회귀: `f8-rootdev` 전체 372/375(실패 = F8R1 둘 + phone 240px 낡은 기대 -> 고친 뒤 phone 20/20) · `f7-admin ONLY=mine,admin` 122/122(관리자 목록 화면은 정상 -> F8R1은 f8 시험 쪽 문제로 봄). dev·master·태그 push 끝
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BlNxv1Lx.js`(nexus·direct), 직전 `index-AwSGjhFD.js` = `text/html` · 사용자: 내 장비 탭 미등록 버튼
+- **결과(12-15 저녁)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-BlNxv1Lx.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-AwSGjhFD.js` = `text/html` · `/api/boards` 401 — Claude가 curl로 확인. test3는 이때 안 바꿈
+- `build/` 정리(사용자 "261212-stretch 지워줘"): `261212-stretch` 세 벌 지움(쓰는 프로세스 0, 보관 터미널은 이제 `261214-pushkey/worker`) -> 남은 것 `261215-unreg`·`261214-pushkey`·`261214-guide` · 같은 날 `-win` 세 벌도 지움(묶음과 같은 내용, 위 묶음 규칙)
+- **test3 교체 = 12-15 17:58 끝**(Claude, 사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261215-unreg`, 서비스 둘 active · 8013 `index-BlNxv1Lx.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · **보관 터미널 4개가 `261214-pushkey/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것**
 
 ## 12-14 밤(23시) 송신 키 이름·키 상자 Esc 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261214-pushkey/`(파일 175개): `build/261214-pushkey-win`의 `supervisor.exe`(`SUPERVISOR-PUSHKEY-261214`) · `worker.exe`(`WORKER-PUSHKEY-261214`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-AwSGjhFD.js` = test3용과 같음) + `261214-guide`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0

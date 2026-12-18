@@ -1074,15 +1074,17 @@ async function gNl4() {
     let frames = await trackOff(page), end = await tagAndCard(), v = followed(frames, W)
     check('관성: 뗀 뒤에도 화면이 더 감, 모든 프레임에서 화면 끝에(±1.5)', end.c.x > atUp.x + 5 && followOk(v), { atUp, end, v })
     info(`NL4 관성: 뗄 때 카드 x ${atUp.x.toFixed(0)} -> ${end.c.x.toFixed(0)} · 프레임 ${JSON.stringify(v)}`)
-    // 휠(보통 모드의 휠 = 확대·축소): 커서에서 멀리 있는 잘린 카드가 확대와 함께 옮겨짐
+    // Ctrl+휠(보통 모드의 확대·축소): 커서에서 멀리 있는 잘린 카드가 확대와 함께 옮겨짐
     await go(1190, 250)
     const k0 = await camOf(page)
     await trackOn(page, card.id)
     await page.mouse.move(700, 600)
-    for (let i = 0; i < 6; i++) {
-      await page.mouse.wheel(0, -20)
+    await page.keyboard.down('Control') // WP: 확대는 Ctrl+휠. 24 = 핀치 경계(22) 위라 예전 휠과 같은 가속 식, PC 감도 0.25라 480px(예전 120px과 같은 배율 변화)
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.wheel(0, -24)
       await sleep(70)
     }
+    await page.keyboard.up('Control')
     await sleep(900)
     frames = await trackOff(page)
     end = await tagAndCard()

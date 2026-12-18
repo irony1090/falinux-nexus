@@ -9,7 +9,7 @@ import type { BoardLook } from './look'
 // 보드가 포인터 순간마다 api를 부른다. 고리는 스프링으로 DOM에 바로 칠함(React 다시 그림 없음), 메뉴만 state. 좌표 = 보드 화면(host) px
 
 export interface MenuItem { id: string; label: string; icon?: ReactNode; disabled?: boolean; children?: MenuItem[] }
-export interface PressSpot { tap: boolean; dbl: boolean; hold?: string } // 자리별 켜짐: tap = 떼면 동작 있음, dbl = 두 번 탭 동작 있음, hold = 누르고 있기 메뉴 제목(없으면 꺼짐)
+export interface PressSpot { tap: boolean; dbl: boolean; hold?: string; rect?: boolean } // 자리별 켜짐: tap = 떼면 동작 있음, dbl = 두 번 탭 동작 있음, hold = 누르고 있기 메뉴 제목(없으면 꺼짐), rect = 누르고 있기 뒤 끌면 사각형(HP, 흔들림만 끔)
 export const PRESS_OFF: PressSpot = { tap: false, dbl: false }
 // springZ = 튕김 감쇠비(1 = 안 넘침), growMs = 작은 원 커지는 시간, expandMs = 고리가 제자리로 퍼지기 시작, ringGap = 작은 원에 붙은 고리 틈, chevMs = 두 번째 누름을 이만큼 유지하면 꺾쇠, squash = 눌림·늘어남(0 = 끔)
 // chevTouch = 터치로 누를 때 꺾쇠(확대·축소·이동·크기)의 중심 거리(손가락에 안 가리게, 2026-11-27 사용자 (가)). 마우스 = 큰 고리 바로 바깥(ringR + 12, 잡기도 같게 2026-11-27 사용자)
@@ -25,8 +25,10 @@ export interface PressApi {
   cancel(): void // 끌기 등 = 사라짐. 두 번째 누름이면 그 누름을 뗌(두 번 탭 결과)
   release(): void // 손가락이 모두 떨어짐(두 번 탭 유지 끝)
   hold(items: MenuItem[]): void
+  menuDir(): { dir: Dir; side: Side } | undefined // 열린 첫 목록이 누른 점의 어느 쪽인지. 아직 자리를 못 쟀으면 undefined
+  inMenu(p: Pt): boolean // p가 열린 목록 상자 안인가(남은 메뉴를 눌러 고를 때 = 밖이면 닫기, Y1)
   move(p: Pt): void
-  end(cancel: boolean): string | undefined // 고른 항목 id, 취소면 undefined
+  end(cancel: boolean, fast?: boolean): string | undefined // 고른 항목 id, 취소면 undefined. fast = 사각형으로 넘어감(메뉴·고리를 바로 지움)
   grab(at: Pt, kind: GrabKind): void // GR2 잡기 표시: 옮기기 = 꺾쇠 4개, 꼭짓점 = 그 축 대각선 꺾쇠 2개, 손가락을 따라감
   grabMove(at: Pt): void
   grabEnd(): void
@@ -238,7 +240,7 @@ export function Press({ ref, look, tune }: { ref: Ref<PressApi>; look: BoardLook
       R.expanded = false
       R.arc = 0
       clearTimeout(R.holdT)
-      if (!spot.hold) R.holdT = window.setTimeout(() => R.phase === 'press' && shake(), t.holdMs) // 누르고 있기 꺼짐 = 흔들림
+      if (!spot.hold && !spot.rect) R.holdT = window.setTimeout(() => R.phase === 'press' && shake(), t.holdMs) // 누르고 있기 꺼짐 = 흔들림
     },
     second: (at, spot) => {
       S.current = []
@@ -355,6 +357,11 @@ export function Press({ ref, look, tune }: { ref: Ref<PressApi>; look: BoardLook
       S.current.push({ key: ++seq.current, at: R.at, levels: [{ key: ++seq.current, items, title: R.spot.hold, openedBy: -1, sel: -1, gauge: 0, picked: -1 }], side: 1, dir: 'side', act: -1, out: false })
       render()
     },
+    menuDir: () => {
+      const s = cur()
+      return s?.levels[0]?.geo ? { dir: s.dir, side: s.side } : undefined
+    },
+    inMenu: (p) => !!cur()?.levels.some((lv) => lv.geo && p.x >= lv.geo.left && p.x <= lv.geo.left + lv.geo.w && p.y >= lv.geo.top && p.y <= lv.geo.top + lv.geo.h),
     move: (p) => {
       const s = cur()
       if (!s || !s.levels.length) return
@@ -383,9 +390,9 @@ export function Press({ ref, look, tune }: { ref: Ref<PressApi>; look: BoardLook
       s.act = act
       render()
     },
-    end: (cancel) => {
+    end: (cancel, fast) => {
       const s = cur()
-      hide(160)
+      hide(fast ? 90 : 160)
       if (!s) return undefined
       const lv = s.levels[s.act], it = lv?.items[lv.sel]
       if (!cancel && it && !it.disabled && !it.children?.length) {
@@ -394,7 +401,7 @@ export function Press({ ref, look, tune }: { ref: Ref<PressApi>; look: BoardLook
         fade(s, T.current.resultMs)
         return it.id
       }
-      fade(s, Math.min(T.current.resultMs, 300))
+      fade(s, fast ? 0 : Math.min(T.current.resultMs, 300))
       return undefined
     },
   }))

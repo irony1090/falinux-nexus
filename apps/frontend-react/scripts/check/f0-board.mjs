@@ -22,12 +22,16 @@ await settle(() => camOf(page))
 const afterDrag = camOf(page)
 check('끌면 ?cam= 이 바뀜', !!afterDrag, `cam=${afterDrag}`)
 
-// 휠 = 확대·축소
+// Ctrl+휠 = 확대·축소(WP: Ctrl 없는 휠 = 카메라 이동)
 await page.mouse.move(640, 400)
+await page.keyboard.down('Control')
 await page.mouse.wheel(0, -400)
+await sleep(100)
+await page.mouse.wheel(0, -400) // 100%에서는 첫 번째가 걸림(DZ)
+await page.keyboard.up('Control')
 await settle(() => camOf(page) !== afterDrag)
 const afterWheel = camOf(page)
-check('휠로 ?cam= 의 배율이 바뀜', !!afterWheel && afterWheel !== afterDrag && Number(afterWheel.split(',')[2]) !== Number(afterDrag?.split(',')[2]), `cam=${afterWheel}`)
+check('Ctrl+휠로 ?cam= 의 배율이 바뀜', !!afterWheel && afterWheel !== afterDrag && Number(afterWheel.split(',')[2]) !== Number(afterDrag?.split(',')[2]), `cam=${afterWheel}`)
 
 await page.screenshot({ path: `${OUT}/f0-board.png` })
 console.log('스크린샷: ' + OUT + '/f0-board.png')

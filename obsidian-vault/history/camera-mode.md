@@ -28,3 +28,5 @@
 - 구현 `CameraTools.tsx` `fitArea`·`fitWidthOn`·`FIT_SIDE`, `nav.ts` `revealShift` 넷째 인자 `top`(탁자·관리 탁자 0). 화면 시험 `f6-gesture.mjs` 묶음 J 28/28
 - 작업E(선택 모드)와 같은 브랜치 `feat/select-mode`로 커밋·머지 → `REF-camera-mode.md` "맞춤 여백 줄이기 — 작업H"
 
+## 12-18
+- HP 작업 중 사용자 "이동 모드의 선택할때 화면센터에 정렬" -> 범위 ① 영역 맞춤만 -> "아래는 12px 패딩, 나머지는 0, 아래를 제외하곤 화면에 가득" -> `fitArea` 고침, `f6-gesture` J·G·I 기대값 고침(→ `REF-camera-mode.md` 끝 절 · `INDEX-desk-1218.md`)

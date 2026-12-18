@@ -362,7 +362,7 @@ function Desk() {
       if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={closable ? () => void closeCard(c.id) : undefined} />
       return (
         <CardFrame card={c} onClose={closable ? () => void closeCard(c.id) : undefined}>
-          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} tailFor={listTail} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
+          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} onSelect={() => selectRef.current(it.id)} titleFor={listTitle} tailFor={listTail} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
         </CardFrame>
       )
     },
@@ -564,7 +564,8 @@ function Desk() {
         canSelect={(id) => !!card(id) && canOperate(card(id)!)} // Q4(고를 수 있는 카드): 옮길 권한이 있는 카드만
         onToggle={togglePick}
         onSelectNone={clearPicks}
-        dblSelect // M1(들어가는 법): 두 번 탭 뒤 옆으로 끌면 사각형으로 고르며 선택 모드
+        wheelPan
+        holdSelect // M1(들어가는 법, HP 12-18): 누르고 있기 뒤 메뉴 쪽이 아닌 방향으로 끌면 사각형으로 고르며 선택 모드
         onSelectRect={(ids) => {
           setSelMode(true)
           addPicks(ids)
