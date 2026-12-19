@@ -1,5 +1,9 @@
 # CURRENT
 
+## 세션 시작 시 먼저 할 것 (12-19 — BZ(기준 배율) 파트 진행 중, 브랜치 `feat/base-zoom`. 모델 = Opus)
+1. BZ 구현·BZP1~3 고침·시험 끝(커밋 전, `feat/base-zoom`) — 12-19 22:25 사용자 "test1 켜줘" -> 8022(supervisor pid 1924430)·개발 worker·8011 vite(pid 1924632) 켬, 폰 확인 대기 · 그 뒤 파트 마감(커밋·dev 머지) 여부 → `REF-base-zoom.md`·`history/base-zoom.md`. 시험 칸 닫음
+- 아래 12-18 블록은 지난 파트(마감) 기록
+
 ## 세션 시작 시 먼저 할 것 (12-18 저녁 — HP·WP·DZ·영역 맞춤 마감·배포 끝(test3·집 서버 = `261218-wheel`). 모델 = Opus)
 1. 없음 — 사용자 지시를 기다린다(12-18 저녁 집 서버 `261218-wheel` 배포 확인 끝 → `REF-home-deploy-updater.md` "12-18 저녁"). 다음 파트 = `BACKLOG.md`에서 고름
 2. (끝) 12-18 저녁 사용자 "앗차쪽은 건들지마. test3도 바꿔주고 옛빌드는 지워줘" -> test3 = `261218-wheel`(17시쯤), `261214-guide` 지움. **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**
@@ -61,6 +65,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-18
+2026-12-19
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
