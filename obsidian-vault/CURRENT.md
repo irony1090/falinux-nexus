@@ -1,8 +1,10 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-19 — BZ(기준 배율) 파트 진행 중, 브랜치 `feat/base-zoom`. 모델 = Opus)
-1. BZ 구현·BZP1~3 고침·시험 끝(커밋 전, `feat/base-zoom`) — 12-19 22:25 사용자 "test1 켜줘" -> 8022(supervisor pid 1924430)·개발 worker·8011 vite(pid 1924632) 켬, 폰 확인 대기 · 그 뒤 파트 마감(커밋·dev 머지) 여부 → `REF-base-zoom.md`·`history/base-zoom.md`. 시험 칸 닫음
-- 아래 12-18 블록은 지난 파트(마감) 기록
+## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·빌드 `261219-basezoom` 끝, 배포 대기. 모델 = Opus)
+1. 집 서버 묶음 `build/home-update/261219-basezoom/` 업로드·배포 = 사용자 → 배포 뒤 Claude가 curl 확인(`REF-home-deploy-updater.md` "12-19 밤") · test3 교체는 사용자가 말할 때
+2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **push 안 함**(요청 때) · 작업 폴더 = dev
+3. 켜 둔 것: test1 8011 vite · 8022 개발 supervisor · 개발 worker(12-19 22:25, 폰 확인용) — 끄라고 하면 끔
+- 이번 파트 = `INDEX-desk-1219.md` · 몸짓 규칙 원본 `REF-gesture-rules.md`(기준 배율 반영)
 
 ## 세션 시작 시 먼저 할 것 (12-18 저녁 — HP·WP·DZ·영역 맞춤 마감·배포 끝(test3·집 서버 = `261218-wheel`). 모델 = Opus)
 1. 없음 — 사용자 지시를 기다린다(12-18 저녁 집 서버 `261218-wheel` 배포 확인 끝 → `REF-home-deploy-updater.md` "12-18 저녁"). 다음 파트 = `BACKLOG.md`에서 고름
@@ -51,7 +53,7 @@
 
 ## 운영 상태 (12-15 확인)
 - 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-WHEEL-261218` · `WORKER-WHEEL-261218`(12-18 저녁 `261218-wheel` 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261218-wheel`, 12-18 저녁) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 3개 = `261215-unreg/worker -hold`(12-18 아침 재부팅 뒤 이 빌드로 뜸) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261218-wheel`·`261215-unreg`·`261214-pushkey`(각 linux + home-update, 12-18 `261214-guide` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261218-wheel`, 12-18 저녁) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 3개 = `261215-unreg/worker -hold`(12-18 아침 재부팅 뒤 이 빌드로 뜸) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261219-basezoom`·`261218-wheel`·`261215-unreg`(각 linux + home-update, 12-19 `261214-pushkey` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-18 저녁: `feat/hold-pick` -> dev(`de2f0cf`) -> master(`a83529e`, 태그 `supervisor-261218-wheel`) 머지·push 끝, 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로

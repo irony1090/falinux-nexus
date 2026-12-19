@@ -6,7 +6,7 @@
 
 ## 세션 시작 시 먼저 할 것 (12-14 23시대 — 하던 파트 모두 마감·배포·push 끝. 지금 브랜치 = dev(origin/dev와 같음). 배포 상태: test3·집 서버 = `261214-pushkey`(master 태그 `supervisor-261214-pushkey`). 모델 = Opus)
 - **없음 — 사용자 지시를 기다린다.** 다음 파트는 `BACKLOG.md`에서 고름(후보: H1·폰 WebGL 기본값·한글 조합 위치·탁자 알림)
-- 12-14 밤 마감·배포: NJ(알림 눌러 카드로) → `REF-push-jump.md` · SG(서비스 안내 `NEXUS_SERVICE_GUIDE` = `/page/guide`) → `REF-public-page.md` "SG" · PK(송신 키 이름 `NEXUS_PUSH_KEY`·PK-B1 키 상자 Esc) → `history/web-push.md` "12-14 밤" · 빌드 `261214-guide`(마이그레이션 v11 -> v13) -> `261214-pushkey` → `REF-home-deploy-updater.md` "12-14"
+- 12-14 밤 마감·배포: NJ(알림 눌러 카드로) → `REF-push-jump.md` · SG(서비스 안내 `NEXUS_SERVICE_GUIDE` = `/page/guide`) → `REF-public-page.md` "SG" · PK(송신 키 이름 `NEXUS_PUSH_KEY`·PK-B1 키 상자 Esc) → `history/web-push.md` "12-14 밤" · 빌드 `261214-guide`(마이그레이션 v11 -> v13) -> `261214-pushkey` → `REF-home-deploy-updater-1214.md` "12-14"
 - 안내 페이지: 집 서버 `/page/guide`·`/page/push` 공개, 원고 = user vault `user/site-pages/guide.md`·`push.md`(집 서버와 같음, 12-14 23시대 확인). 사용자 프리셋 키 이름 = `NEXUS_PUSH_KEY`. 전역 푸시 규칙 = `NEXUS_SERVICE_GUIDE` 안내 읽기(옛 터미널은 `NEXUS_PUSH_URL` + 키 대체). 보관 터미널 5개가 `build/261212-stretch/worker`로 돎 = 그 폴더 지우지 말 것 · **test1 개발 서버 끔(12-14 23시대, 사용자 "test1쪽 종료해줘")**: 8011 vite·8022 개발 supervisor·개발 worker 모두 끔(test1 = 502), 개발 보관 터미널 1개(`-hold`, desk-dev)는 남김. 다시 켤 땐 아래 "운영 상태" 방법
 - 12-14 한 것: 파트 1(PP·AL·AU·NX·AR, `ef79c84`) · GE(전역 환경 변수)·AF(접으면 따라옴)·AM(관리 탁자 모드)·MB1(메뉴 클릭 샘) → `REF-global-env.md` · H2(터미널 WebGL) 마감 → `INDEX-term-webgl.md`
 - 개발 서버 다시 켜는 법: `CLAUDE*`·`HERDR_*`·`NEXUS_PUSH_URL`·`PUSH_KEY`·`NEXUS_PUSH_KEY`를 빼고 아래 "운영 상태" 방법(개발 DB goose **v13**). 코드를 고치면 vite는 바로, supervisor(Go)는 다시 켜야 반영
