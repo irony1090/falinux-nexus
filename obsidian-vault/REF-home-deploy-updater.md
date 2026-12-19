@@ -19,7 +19,8 @@
 - 머지 전 시험: tsc · 단위 599 · headless 닿는 묶음(`REF-base-zoom.md`) · 사용자 폰 확인(test1). dev·master·태그 push 끝(12-19 밤)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-B4St7bji.js`(nexus·direct), 직전 `index-DiBnGnWQ.js` = `text/html` · 사용자: 50% 걸림·설정 슬라이더
 - **결과(12-19 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-B4St7bji.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-DiBnGnWQ.js` = `text/html` · `/api/boards` 401 · `/robots.txt` 200 — Claude가 curl로 확인
-- `build/` 정리: `261214-pushkey` 두 벌 지움(쓰는 프로세스 0) -> 남은 것 `261219-basezoom`·`261218-wheel`·`261215-unreg`(**보관 터미널이 `261215-unreg/worker -hold`** = 지우지 말 것). test3는 아직 `261218-wheel`
+- `build/` 정리: `261214-pushkey` 두 벌 지움(쓰는 프로세스 0) -> 남은 것 `261219-basezoom`·`261218-wheel`·`261215-unreg`(**보관 터미널이 `261215-unreg/worker -hold`** = 지우지 말 것). test3는 아래 줄
+- **test3 교체 = 12-19 22:47 끝**(사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261219-basezoom`, 서비스 둘 active · 8013 `index-B4St7bji.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널은 `261215-unreg/worker -hold`로 계속 돎
 
 ## 12-18 저녁 몸짓 묶음 `261218-wheel` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261218-wheel/`(파일 176개, 52M): `build/261218-wheel-win`의 `supervisor.exe`(`SUPERVISOR-WHEEL-261218`) · `worker.exe`(`WORKER-WHEEL-261218`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-DiBnGnWQ.js` = linux `build/261218-wheel`와 같음, `robots.txt` 들어감) + `261215-unreg`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0(임시 시험). `-win` 지움(`diff -r`·`cmp` 같음 확인 뒤)

@@ -1,7 +1,7 @@
 # CURRENT
 
 ## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·집 서버 `261219-basezoom` 배포 끝. 모델 = Opus)
-1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3는 아직 `261218-wheel`(사용자가 말할 때 교체)
+1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3 = `261219-basezoom`(12-19 22:47 교체)
 2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **dev·master·태그 push 끝(12-19 밤)** · 작업 폴더 = dev
 3. 켜 둔 것: test1 8011 vite · 8022 개발 supervisor · 개발 worker(12-19 22:25, 폰 확인용) — 끄라고 하면 끔
 - 이번 파트 = `INDEX-desk-1219.md` · 몸짓 규칙 원본 `REF-gesture-rules.md`(기준 배율 반영)
@@ -12,7 +12,7 @@
 3. (끝) herdr 시험 칸 `w7:pK` 닫음(12-18 저녁) · 개발 서버 8011·8022·개발 worker = 12-18 저녁 사용자 요청으로 끔
 - 이번 파트 전부 = `INDEX-desk-1218.md`(REF·history·옮긴 줄 원문) · **몸짓 규칙 원본 = `REF-gesture-rules.md`**(atcha도 참고, 몸짓을 바꾸면 여기부터)
 - **12-16 robots.txt 되살림**(`apps/frontend-react/public/robots.txt`) — 12-18 `261218-wheel`로 test3·집 서버 배포 끝(`/robots.txt` 200 확인) → `REF-external-access.md` "검색 엔진 색인 금지"
-- 배포 상태: test3 8013 = **`build/261218-wheel`(12-18 저녁 교체, 태그 `supervisor-261218-wheel`)** · 집 서버 = **`261219-basezoom`**(12-19 밤)(12-18 저녁 사용자 배포, curl 확인). **test1 꺼짐**(12-18 11:18 HP 확인용으로 켰다가 저녁에 사용자 요청으로 끔). 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
+- 배포 상태: test3 8013 = **`build/261219-basezoom`(12-19 22:47 교체, 태그 `supervisor-261219-basezoom`)** · 집 서버 = **`261219-basezoom`**(12-19 밤)(12-18 저녁 사용자 배포, curl 확인). **test1 꺼짐**(12-18 11:18 HP 확인용으로 켰다가 저녁에 사용자 요청으로 끔). 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): 저장소 `apps/frontend-react/scripts/check/*`(예: `ONLY=rowdir node scripts/check/f8-rootdev.mjs`) · 임시 = `~/.cache/nexus-claude/ct/smoke/`
 - **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/*`·`apps/core/cmd/worker/log/` 커밋(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
@@ -53,7 +53,7 @@
 
 ## 운영 상태 (12-15 확인)
 - 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-WHEEL-261218` · `WORKER-WHEEL-261218`(12-18 저녁 `261218-wheel` 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261218-wheel`, 12-18 저녁) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 3개 = `261215-unreg/worker -hold`(12-18 아침 재부팅 뒤 이 빌드로 뜸) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261219-basezoom`·`261218-wheel`·`261215-unreg`(각 linux + home-update, 12-19 `261214-pushkey` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261219-basezoom`, 12-19 밤) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 3개 = `261215-unreg/worker -hold`(12-18 아침 재부팅 뒤 이 빌드로 뜸) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261219-basezoom`·`261218-wheel`·`261215-unreg`(각 linux + home-update, 12-19 `261214-pushkey` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-18 저녁: `feat/hold-pick` -> dev(`de2f0cf`) -> master(`a83529e`, 태그 `supervisor-261218-wheel`) 머지·push 끝, 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
