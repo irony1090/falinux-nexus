@@ -125,6 +125,8 @@ function installSampler() {
 async function openView(dev, board, s0) {
   const ctx = await browser.newContext({ ...DEVICES[dev], storageState: state, locale: 'ko-KR' })
   CTXS.push(ctx)
+  // 이 시험의 주제는 0.5 경계(이름표·레이어)를 확대로 지나는 것 -> 기준 배율 걸림(DZ)을 0.5에서 치움(100%)
+  await ctx.addInitScript(() => ['baseZoomPc', 'baseZoomTouch'].forEach((k) => localStorage.setItem(`nexus.user.settings.${k}`, '100')))
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

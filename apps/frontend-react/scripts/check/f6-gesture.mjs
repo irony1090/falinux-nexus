@@ -1,17 +1,18 @@
 // 보드 제스처 손질(fix/board-gesture, 2026-12-04: 휠-A·B·C, 핀치 뒤 관성) 실제 브라우저 확인
 // G = 이동 모드(옛 카메라 모드, 12-09 위치 판과 합침, vault REF-move-mode.md)(+ GA Alt 누르는 동안·GB 손질), H = 배율 칸·푸터 알약(feat/camera-mode, 2026-12-05, vault REF-camera-mode.md)
 // I = 가장자리 카메라 밀기(카드 끌기·크기 조절·영역/공유 구역 그리기). 폴더 칸 끌기의 밀기는 f4-cards ONLY=drag가 봄
-// J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·Alt+화살표 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md) + 머리 띠 두 번 = 100% 가운데(HD1, 12-09, REF-move-mode.md)
+// J = 맞춤 여백(작업H, 2026-12-06: 영역 끌기·Alt+화살표 이동의 위 여백 0, 옆·아래 12/24, vault REF-camera-mode.md) + 머리 띠 두 번 = 기준 배율 50% 가운데(HD1, 12-09 · 12-19, REF-move-mode.md)
 // 떠 있는 개발 서버(test1 vite 8011 -> supervisor 8022 + 개발 worker)를 쓴다. 서버는 띄우지도 끄지도 않음.
 // 시험 탁자·폴더·터미널은 만들고 끝나면 지운다. 로그인 = 로그인 폼 기본값(.env.development.local) 그대로 누름
 // K = 모드(이동·선택)에 들어가면 포커스·고른 카드 해제, PC는 나올 때 안 되돌림·카메라 그대로(작업K 12-07 · MF1(모드 포커스) 12-08, vault REF-camera-mode.md). 폰 쪽은 f6-cam.mjs "작업K 폰"
 // P = 판정 거리 경계(DECIDE_PX 16, 2026-12-08): D1(두 번 탭 15px) · D2(두 손가락 15px)
 // W = 휠 가속 확대(작업 9, 2026-12-08, vault REF-desk-1208.md): 한 칸 8% · 빠르면 칸당 최대 30% · 방향 바뀜·쉼 = 처음부터 · 터치패드 핀치 그대로 · Ctrl+작은 칸(53·80·99) = 그냥 휠(W7)
 // WP = 휠 카메라 이동(12-18): Ctrl 없는 휠 = 카메라 이동, 고른 카드(푸른 테두리) 위만 카드 안, Ctrl+휠·핀치 = 예전 확대. A·B·G3·W의 기대값도 이 약속
-// DZ = 100% 걸림(12-18): 연속 확대(Ctrl+휠·핀치·두 번 탭 끌기)가 100%에서 멈췄다 넘어감. 100%를 지나는 기존 확대 시험은 시작 배율을 100%에서 떨어뜨림
-// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K,P,W,WP,DZ
+// DZ = 기준 배율 걸림(12-18 100% -> 12-19 BZ 50%): 연속 확대(Ctrl+휠·핀치·두 번 탭 끌기)가 50%에서 멈췄다 넘어감. 걸림을 지나는 기존 확대 시험은 시작 배율을 떨어뜨림
+// BZ = 기준 배율(12-19, vault REF-base-zoom.md): 걸림·배율 알약 두 번·Home/0·맞춤 상한·HD1·설정 화면·터치 기기. 계정 설정을 바꾸므로 OWN=1에서만
+// 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K,P,W,WP,DZ,BZ
 //   OWN=1 = 떠 있는 서버 대신 격리 환경(임시 DB + supervisor 5051 + vite 5062 + 시험용 worker, f4-env.mjs)을 띄우고 끝나면 정리. SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
-import { OUT, altKey, fitCenter, open, sleep } from './lib.mjs'
+import { BZ, OUT, altKey, fitCenter, open, sleep } from './lib.mjs'
 
 const OWN = !!process.env.OWN
 const E = OWN ? await import('./f4-env.mjs') : null
@@ -22,7 +23,7 @@ const NOTCH = 100 // 마우스 휠 한 칸(deltaY)
 const PAN = 0.32 // WP 휠 카메라 이동 기본 양(gesture.ts PAN_BASE): 휠 1px = 화면 0.32px(한 칸 32px), 가속 1 ~ 3배는 여기에 곱함
 // ---- 감각 숫자(조절되면 이 두 줄만) ----
 const SENS = 0.25 // PC 확대 감도(gesture.ts PC_ZOOM_SENS): 마우스 Ctrl+휠·터치패드 핀치·마우스 두 번 눌러 끌기의 log 배율에 곱함, 터치는 그대로
-const DZ_LOG = Math.log(1.2) // 100% 걸림 문턱(Board.tsx DZ_LOG, PC·폰 같음): 100%에서 같은 쪽으로 이만큼(20%) 넘게 밀어야 빠져나감
+const DZ_LOG = Math.log(1.2) // 기준 배율(BZ) 걸림 문턱(Board.tsx DZ_LOG, PC·폰 같음): 기준 배율에서 같은 쪽으로 이만큼(20%) 넘게 밀어야 빠져나감
 const SLOW = 1.08 ** SENS, FAST = 1.3 ** SENS // 한 칸만 / 빠르게 연달아 칸당 최대(WA1·WA2 x SENS)
 const x3 = (v) => v.toFixed(3)
 const REST = 320 // 250ms 넘게 쉬어야 가속이 처음부터(WA3)
@@ -1951,7 +1952,7 @@ async function gH() {
       await page.mouse.click(p.x, p.y)
       await sleep(200)
       const k1 = await settleCam(page)
-      await check(`H2 ${k0.s * 100}%에서 ${side} 반 두 번 누르기(300ms 안) = 100%`, near(k1.s, 1, 0.002) && (await pct()) === '100', { from: k0.s, to: k1.s })
+      await check(`H2 ${k0.s * 100}%에서 ${side} 반 두 번 누르기(300ms 안) = 기준 배율 50%`, near(k1.s, BZ, 0.002) && (await pct()) === '50', { from: k0.s, to: k1.s })
     }
   })
 
@@ -2592,9 +2593,9 @@ async function dblClickAt(p) {
 async function gJ() {
   const J = {}
   await sub('J0', async () => {
-    J.wide = await jCard('f6j-wide', { x: 2000, y: 48, w: 800, h: 304 }) // 100%로 다 들어감
-    J.small = await jCard('f6j-small', { x: 2000, y: 480, w: 480, h: 304 }) // 100%로 다 들어감(확대 안 함)
-    J.tall = await jCard('f6j-tall', { x: 3000, y: 48, w: 480, h: 1200 }) // 100%면 세로가 안 들어감
+    J.wide = await jCard('f6j-wide', { x: 2000, y: 48, w: 800, h: 304 }) // 50%로 다 들어감
+    J.small = await jCard('f6j-small', { x: 2000, y: 480, w: 480, h: 304 }) // 50%로 다 들어감(그보다 확대 안 함)
+    J.tall = await jCard('f6j-tall', { x: 3000, y: 48, w: 480, h: 2400 }) // 50%면 세로가 안 들어감
     J.up = await jCard('f6j-up', { x: 300, y: -900, w: 480, h: 304 }) // 화면 위로 넘침(cam 0,0,1)
     J.down = await jCard('f6j-down', { x: 300, y: 1200, w: 480, h: 304 }) // 화면 아래로 넘침
     J.vis = await jCard('f6j-vis', { x: 1050, y: 10, w: 288, h: 240 }) // 위가 화면 10px = 0~24px 사이, 다 보임
@@ -2642,10 +2643,10 @@ async function gJ() {
     const p = await headBlank(c.id)
     const k1 = await dblClickAt(p)
     const b = await box(page, item(c.id))
-    const want = shrink ? (h.height - 32) / c.h : 1
+    const want = shrink ? (h.height - 32) / c.h : BZ
     const f = fitCenter(h, b, k1.s)
     await shot(page, `fit-${name.split(' ')[0]}`)
-    await check(`${name}: 배율 ${shrink ? '= (높이 - 32) / 카드 높이' : '100%'}(0.5%)`, near(k1.s, want, 0.005), { s: k1.s, want, boxH: b.height, hostH: h.height })
+    await check(`${name}: 배율 ${shrink ? '= (높이 - 32) / 카드 높이' : '50%'}(0.5%)`, near(k1.s, want, 0.005), { s: k1.s, want, boxH: b.height, hostH: h.height })
     await check(`${name}: 아래 32px 뺀 화면 가운데(3px), 전체가 화면 안`, f.ok && b.y >= h.y - 1 && b.y + b.height <= h.y + h.height - 32 + 1, { off: f.off, top: b.y - h.y, bottom: h.y + h.height - b.y - b.height })
   }
   await sub('J3', async () => {
@@ -2653,7 +2654,7 @@ async function gJ() {
     await headFitCheck('J3b 넓은 카드(800x304)', J.wide, { shrink: false })
   })
   await sub('J4', async () => {
-    await headFitCheck('J4 세로가 안 들어가는 카드(480x1200)', J.tall, { shrink: true })
+    await headFitCheck('J4 세로가 안 들어가는 카드(480x2400)', J.tall, { shrink: true })
   })
 
   // J5 이동 모드 숫자: n번째 카드를 화면 가운데로(배율 그대로, 안 고름). 모아 보기 목록 번호는 목록 카드에서 읽음
@@ -3339,11 +3340,12 @@ async function gWP() {
   }
 }
 
-// ---- DZ. 100% 걸림(12-18): 연속 확대가 100%를 지나면 늘 100%에 멈춤(넘친 양 버림), 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼만 빠져나감, 400ms 넘게 쉬면 잊음 ----
+// ---- DZ. 기준 배율 걸림(12-18, 12-19부터 BZ 50%): 연속 확대가 50%를 지나면 늘 50%에 멈춤(넘친 양 버림), 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼만 빠져나감, 400ms 넘게 쉬면 잊음 ----
 const NLOG = Math.log(SLOW) // PC 휠 한 칸의 log 배율
-const HOLD_N = Math.floor(DZ_LOG / NLOG + 1e-9) // 100%에 선 채 눌러 둘 수 있는 칸 수(문턱 이하). 다음 칸에 빠져나감
-const OUT_S = Math.exp((HOLD_N + 1) * NLOG - DZ_LOG) // 빠져나간 첫 배율(위쪽)
-const at100 = (v) => Math.abs(v - 1) < 0.0005
+const HOLD_N = Math.floor(DZ_LOG / NLOG + 1e-9) // 50%에 선 채 눌러 둘 수 있는 칸 수(문턱 이하). 다음 칸에 빠져나감
+const OUT_S = Math.exp((HOLD_N + 1) * NLOG - DZ_LOG) // 빠져나간 첫 배율 / 기준 배율(위쪽)
+const atB = (v) => Math.abs(v - BZ) < 0.00025
+const bzCam = (k) => `0,0,${BZ * k}` // 시작 배율 = 기준 배율 x k
 // 바탕 p에 Ctrl+휠을 차례로(페이지 안에서 보내 간격을 정확히). seq = [{ dy, wait }](wait = 이 휠 앞에서 쉬는 ms). s = 시작과 칸마다의 배율, gaps = 실제 간격
 const dzWheel = (p, seq) =>
   page.evaluate(
@@ -3368,12 +3370,12 @@ const NEXT = 270 // '바로' 한 칸 = 250ms 넘게(가속 없이 한 칸) · 40
 const FORGET = 550 // 400ms 넘게 쉼
 const soon = (g) => g.every((v) => v > 250 && v < 398)
 const r4 = (list) => list.map((v) => Math.round(v * 10000) / 10000)
-// 걸림 확인: 값이 한 방향으로만 가고, 100%에 n번 이상 머물고, 칸 사이 튐이 max배 안
+// 걸림 확인: 값이 한 방향으로만 가고, 기준 배율에 n번 이상 머물고, 칸 사이 튐이 max배 안
 const stuck = (list, max) => {
   const up = list.at(-1) > list[0]
   return {
     mono: list.every((v, i) => !i || (up ? v >= list[i - 1] - 0.0005 : v <= list[i - 1] + 0.0005)),
-    held: list.filter(at100).length,
+    held: list.filter(atB).length,
     jump: Math.max(...list.slice(1).map((v, i) => Math.max(v / list[i], list[i] / v))),
     ok(n) {
       return this.mono && this.held >= n && this.jump <= max
@@ -3388,37 +3390,37 @@ async function gDZ() {
   }
   const notches = (dy, ...waits) => [{ dy }, ...waits.map((wait) => ({ dy, wait }))]
   const quick = (n) => Array(n).fill(NEXT)
-  const all100 = (list, from, n) => list.slice(from, from + n).every(at100)
-  const fromNear = (up) => (up ? '0,0,0.99' : '0,0,1.01') // 한 칸에 100%를 지나는 시작
+  const allB = (list, from, n) => list.slice(from, from + n).every(atB)
+  const fromNear = (up) => bzCam(up ? 0.99 : 1.01) // 한 칸에 50%를 지나는 시작
   await sub('DZ1', async () => {
     const r = await run(fromNear(true), notches(-NOTCH, ...quick(HOLD_N + 1)))
-    await check('DZ1 99%에서 Ctrl+휠 한 칸 = 100%에 멈춤', at100(r.s[1]), { s: r4(r.s) })
-    await check(`DZ1 바로 ${HOLD_N}칸 더 = 100% 그대로, 그다음 칸 = ${x3(OUT_S)}(넘친 만큼만)`, soon(r.gaps) && all100(r.s, 2, HOLD_N) && near(r.s[HOLD_N + 2], OUT_S, 0.004), { s: r4(r.s), gaps: r.gaps })
+    await check('DZ1 49.5%에서 Ctrl+휠 한 칸 = 50%에 멈춤', atB(r.s[1]), { s: r4(r.s) })
+    await check(`DZ1 바로 ${HOLD_N}칸 더 = 50% 그대로, 그다음 칸 = ${x3(BZ * OUT_S)}(넘친 만큼만)`, soon(r.gaps) && allB(r.s, 2, HOLD_N) && near(r.s[HOLD_N + 2], BZ * OUT_S, 0.002), { s: r4(r.s), gaps: r.gaps })
   })
   await sub('DZ2', async () => {
     // 잊음이 없으면 (HOLD_N - 2) + 3칸 만에 빠져나감
     const r = await run(fromNear(true), notches(-NOTCH, ...quick(HOLD_N - 2), FORGET, ...quick(HOLD_N)))
-    await check(`DZ2 ${HOLD_N - 2}칸 민 뒤 400ms 넘게 쉬면 잊음: 다시 ${HOLD_N}칸 = 100% 그대로, 그다음 칸 = 빠져나감`, r.gaps[HOLD_N - 2] > 400 && all100(r.s, 1, 2 * HOLD_N - 1) && near(r.s[2 * HOLD_N], OUT_S, 0.004), { s: r4(r.s), gaps: r.gaps })
+    await check(`DZ2 ${HOLD_N - 2}칸 민 뒤 400ms 넘게 쉬면 잊음: 다시 ${HOLD_N}칸 = 50% 그대로, 그다음 칸 = 빠져나감`, r.gaps[HOLD_N - 2] > 400 && allB(r.s, 1, 2 * HOLD_N - 1) && near(r.s[2 * HOLD_N], BZ * OUT_S, 0.002), { s: r4(r.s), gaps: r.gaps })
   })
   await sub('DZ3', async () => {
-    const r = await run('0,0,1', notches(-NOTCH, ...quick(HOLD_N)))
-    await check(`DZ3 100%에서 시작: ${HOLD_N}칸까지 100% 그대로, 그다음 칸 = 빠져나감`, soon(r.gaps) && all100(r.s, 0, HOLD_N + 1) && near(r.s[HOLD_N + 1], OUT_S, 0.004), { s: r4(r.s), gaps: r.gaps })
+    const r = await run(bzCam(1), notches(-NOTCH, ...quick(HOLD_N)))
+    await check(`DZ3 50%에서 시작: ${HOLD_N}칸까지 50% 그대로, 그다음 칸 = 빠져나감`, soon(r.gaps) && allB(r.s, 0, HOLD_N + 1) && near(r.s[HOLD_N + 1], BZ * OUT_S, 0.002), { s: r4(r.s), gaps: r.gaps })
   })
   await sub('DZ4', async () => {
     const r = await run(fromNear(false), notches(NOTCH, ...quick(HOLD_N + 1)))
-    await check('DZ4 반대 방향: 101%에서 아래로 = 100%에 멈춤, 같은 칸 수 뒤에 빠져나감', soon(r.gaps) && all100(r.s, 1, HOLD_N + 1) && near(r.s[HOLD_N + 2], 1 / OUT_S, 0.004), { s: r4(r.s), gaps: r.gaps })
-    const q = await run('0,0,1', notches(NOTCH, ...quick(HOLD_N)))
-    await check('DZ4 100%에서 아래로도 같음', soon(q.gaps) && all100(q.s, 0, HOLD_N + 1) && near(q.s[HOLD_N + 1], 1 / OUT_S, 0.004), { s: r4(q.s), gaps: q.gaps })
+    await check('DZ4 반대 방향: 50.5%에서 아래로 = 50%에 멈춤, 같은 칸 수 뒤에 빠져나감', soon(r.gaps) && allB(r.s, 1, HOLD_N + 1) && near(r.s[HOLD_N + 2], BZ / OUT_S, 0.002), { s: r4(r.s), gaps: r.gaps })
+    const q = await run(bzCam(1), notches(NOTCH, ...quick(HOLD_N)))
+    await check('DZ4 50%에서 아래로도 같음', soon(q.gaps) && allB(q.s, 0, HOLD_N + 1) && near(q.s[HOLD_N + 1], BZ / OUT_S, 0.002), { s: r4(q.s), gaps: q.gaps })
   })
-  // 터치패드 핀치(Ctrl deltaY 2): 칸당 log 0.02 x SENS. 3번째에 100%를 지나게 시작, 그 뒤 NS칸을 머묾
+  // 터치패드 핀치(Ctrl deltaY 2): 칸당 log 0.02 x SENS. 3번째에 50%를 지나게 시작, 그 뒤 NS칸을 머묾
   const slog = 0.02 * SENS, NS = Math.floor(DZ_LOG / slog), total = 3 + NS + 12
   await sub('DZ5', async () => {
     const small = (dy) => Array.from({ length: total }, () => ({ dy, wait: 15 }))
-    const want = Math.exp((total - 3) * slog - DZ_LOG)
-    const r = await run(`0,0,${Math.exp(-2.5 * slog)}`, small(-2)), a = stuck(r.s, 1 + slog * 1.3)
-    await check('DZ5 터치패드 핀치(Ctrl+작은 값)로 100% 지나기 = 100%에 머물다 이어짐, 튐 없음', a.ok(NS - 1) && near(r.s.at(-1), want, want * 0.01), { end: r.s.at(-1), want, held: a.held, jump: a.jump, maxGap: Math.max(...r.gaps) })
-    const q = await run(`0,0,${Math.exp(2.5 * slog)}`, small(2)), b = stuck(q.s, 1 + slog * 1.3)
-    await check('DZ5 반대 방향(오므림)도 같음', b.ok(NS - 1) && near(q.s.at(-1), 1 / want, 0.01), { end: q.s.at(-1), want: 1 / want, held: b.held, jump: b.jump })
+    const want = BZ * Math.exp((total - 3) * slog - DZ_LOG)
+    const r = await run(bzCam(Math.exp(-2.5 * slog)), small(-2)), a = stuck(r.s, 1 + slog * 1.3)
+    await check('DZ5 터치패드 핀치(Ctrl+작은 값)로 50% 지나기 = 50%에 머물다 이어짐, 튐 없음', a.ok(NS - 1) && near(r.s.at(-1), want, want * 0.01), { end: r.s.at(-1), want, held: a.held, jump: a.jump, maxGap: Math.max(...r.gaps) })
+    const q = await run(bzCam(Math.exp(2.5 * slog)), small(2)), b = stuck(q.s, 1 + slog * 1.3)
+    await check('DZ5 반대 방향(오므림)도 같음', b.ok(NS - 1) && near(q.s.at(-1), (BZ * BZ) / want, 0.005), { end: q.s.at(-1), want: (BZ * BZ) / want, held: b.held, jump: b.jump })
   })
   await sub('DZ6', async () => {
     const list = []
@@ -3433,12 +3435,12 @@ async function gDZ() {
       await page.keyboard.up('Control')
       list.push((await settleCam(page)).s)
     }
-    await check('(추가) DZ6 진짜 입력(Playwright Ctrl+휠) 99%·101%에서 한 칸 = 100%에 멈춤', list.every(at100), { s: list })
-    const r = await run('0,0,0.9', [{ dy: -4 * NOTCH }, { dy: -NOTCH, wait: NEXT }]) // 한 번에 100%를 크게 넘는 양, 이어서 한 칸
-    await check('(추가) DZ6 넘친 양이 커도 100%에 멈추고 버림: 바로 한 칸 더 = 100% 그대로', at100(r.s[1]) && at100(r.s[2]), { s: r4(r.s) })
+    await check('(추가) DZ6 진짜 입력(Playwright Ctrl+휠) 49.5%·50.5%에서 한 칸 = 50%에 멈춤', list.every(atB), { s: list })
+    const r = await run(bzCam(0.9), [{ dy: -4 * NOTCH }, { dy: -NOTCH, wait: NEXT }]) // 한 번에 50%를 크게 넘는 양, 이어서 한 칸
+    await check('(추가) DZ6 넘친 양이 커도 50%에 멈추고 버림: 바로 한 칸 더 = 50% 그대로', atB(r.s[1]) && atB(r.s[2]), { s: r4(r.s) })
   })
   await sub('DZ7', async () => {
-    await goBoard(page, '0,0,0.9')
+    await goBoard(page, bzCam(0.9))
     await sleep(500)
     const p = await bgPoint()
     // 두 번 눌러 끌기(마우스, PC 감도): 아래 2px씩. 1px = log 0.01 x SENS
@@ -3454,9 +3456,9 @@ async function gDZ() {
     }
     await page.mouse.up()
     const end = (await settleCam(page)).s
-    const want = Math.exp(ppx * (yMax - yCross) - DZ_LOG)
+    const want = BZ * Math.exp(ppx * (yMax - yCross) - DZ_LOG)
     const a = stuck(list.filter((v, i) => i === 0 || Math.abs(v - list[0]) > 0.001), Math.exp(ppx * 9)) // 첫 확대 = 8px 만큼 한 번에
-    await check('DZ7 마우스 두 번 눌러 끌기로 100% 지나기 = 100%에 머물다 이어짐, 튐 없음', a.ok(Math.floor(DZ_LOG / ppx / 2) - 2) && near(end, want, want * 0.012), { end, want, held: a.held, jump: a.jump, yCross, yMax })
+    await check('DZ7 마우스 두 번 눌러 끌기로 50% 지나기 = 50%에 머물다 이어짐, 튐 없음', a.ok(Math.floor(DZ_LOG / ppx / 2) - 2) && near(end, want, want * 0.012), { end, want, held: a.held, jump: a.jump, yCross, yMax })
   })
   await sub('DZ8', async () => {
     const ctx = await browser.newContext({ viewport: VIEW, hasTouch: true, storageState: await context.storageState() })
@@ -3466,7 +3468,7 @@ async function gDZ() {
       const cdp = await ctx.newCDPSession(tp)
       const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
       focus = tp
-      await goBoard(tp, '0,0,0.8')
+      await goBoard(tp, bzCam(0.8))
       await sleep(500)
       const c = await bgPoint(tp, 400, 650)
       const two = (d) => [{ x: c.x - d / 2, y: c.y, id: 0 }, { x: c.x + d / 2, y: c.y, id: 1 }]
@@ -3481,7 +3483,7 @@ async function gDZ() {
         }
         return out
       }
-      // 터치는 감도 그대로: 0.8 x d/100. 100% = 간격 125, 걸림 = 그 뒤 DZ_LOG
+      // 터치는 감도 그대로: 0.4 x d/100. 50% = 간격 125, 걸림 = 그 뒤 DZ_LOG
       const top = 2 * Math.ceil((62.5 * Math.exp(DZ_LOG)) + 12) // 걸림을 빠져나간 뒤 24px 남게
       const out = await spread(102, top)
       // 실패 때 가를 재료: 손가락 이벤트마다 [번호, x, 처리 전 배율, 앞 이벤트와 간격 ms]
@@ -3497,44 +3499,307 @@ async function gDZ() {
       const back = await spread(top - 2, 110)
       await sleep(220)
       await send('touchEnd')
-      const n = Math.floor((125 * (Math.exp(DZ_LOG) - 1)) / 2) - 2 // 100%에 머무는 읽기 수(2px마다)
-      const zoomed = out.filter((v) => Math.abs(v - 0.8) > 0.001) // 판정 전(16px 안) 값은 뺌
+      const n = Math.floor((125 * (Math.exp(DZ_LOG) - 1)) / 2) - 2 // 50%에 머무는 읽기 수(2px마다)
+      const zoomed = out.filter((v) => Math.abs(v - 0.8 * BZ) > 0.001) // 판정 전(16px 안) 값은 뺌
       const a = stuck(zoomed, 1.04), b = stuck([out.at(-1), ...back], 1.04) // 부하가 있으면 갱신 전 값을 읽어 2px 두 번(3.5%)이 한 번에 보임
-      const up = (0.8 * top) / 100 / Math.exp(DZ_LOG)
-      await check('DZ8 두 손가락 벌리기로 100% 지나기 = 100%에서 멈춤, 더 벌리면 넘어감, 튐 없음', a.ok(n) && near(out.at(-1), up, up * 0.02), { s: r3(out), held: a.held, jump: a.jump, want: up })
+      const up = (0.8 * BZ * top) / 100 / Math.exp(DZ_LOG)
+      await check('DZ8 두 손가락 벌리기로 50% 지나기 = 50%에서 멈춤, 더 벌리면 넘어감, 튐 없음', a.ok(n) && near(out.at(-1), up, up * 0.02), { s: r3(out), held: a.held, jump: a.jump, want: up })
       const down = ((out.at(-1) * 110) / top) * Math.exp(DZ_LOG)
       const pm = await tp.evaluate(() => window.__pm)
-      const ok = await check('DZ8 이어서 오므려 돌아올 때도 100%에서 멈췄다 넘어감', b.ok(n) && near(back.at(-1), down, down * 0.02), { s: r3(back), held: b.held, jump: b.jump, want: down, maxGap: Math.max(...pm.map((e) => e[3])) })
-      if (!ok) info(`DZ8 손가락 이벤트(100% 앞뒤): ${fmt(pm.slice(20, 80))}`)
+      const ok = await check('DZ8 이어서 오므려 돌아올 때도 50%에서 멈췄다 넘어감', b.ok(n) && near(back.at(-1), down, down * 0.02), { s: r3(back), held: b.held, jump: b.jump, want: down, maxGap: Math.max(...pm.map((e) => e[3])) })
+      if (!ok) info(`DZ8 손가락 이벤트(50% 앞뒤): ${fmt(pm.slice(20, 80))}`)
     } finally {
       focus = page
       await ctx.close()
     }
   })
   await sub('DZ9', async () => {
-    await goBoard(page, '0,0,1')
+    await goBoard(page, bzCam(1))
     await sleep(500)
     const up = (await segClick(0.85)).s
-    await goBoard(page, '0,0,1')
+    await goBoard(page, bzCam(1))
     await sleep(500)
     const down = (await segClick(0.15)).s
-    await check('DZ9 배율 알약 단추는 그대로(100%에서 한 번에 벗어남)', up > 1.01 && down < 0.99, { up, down })
+    await check('DZ9 배율 알약 단추는 그대로(50%에서 한 번에 벗어남)', up > BZ * 1.01 && down < BZ * 0.99, { up, down })
   })
   await sub('DZ10', async () => {
     const r = await run(fromNear(true), [{ dy: -NOTCH }, ...Array(HOLD_N + 2).fill({ dy: NOTCH, wait: NEXT })])
-    info(`DZ10(약속 밖) 100%에 멈춘 직후 반대 방향 ${HOLD_N + 2}칸: ${fmt(r4(r.s))}`)
+    info(`DZ10(약속 밖) 50%에 멈춘 직후 반대 방향 ${HOLD_N + 2}칸: ${fmt(r4(r.s))}`)
   })
-  // (추가) 천천히 계속 굴리면 결국 빠져나가야 함. 문턱이 휠 칸 수의 정수배면 반올림에 따라 100%에 갇힐 수 있음
+  // (추가) 천천히 계속 굴리면 결국 빠져나가야 함. 문턱이 휠 칸 수의 정수배면 반올림에 따라 50%에 갇힐 수 있음
   await sub('(추가) DZ11', async () => {
-    for (const [name, cam, dy] of [['100%에서 위로', '0,0,1', -NOTCH], ['99%에서 위로', fromNear(true), -NOTCH], ['100%에서 아래로', '0,0,1', NOTCH], ['101%에서 아래로', fromNear(false), NOTCH]]) {
+    for (const [name, cam, dy] of [['50%에서 위로', bzCam(1), -NOTCH], ['49.5%에서 위로', fromNear(true), -NOTCH], ['50%에서 아래로', bzCam(1), NOTCH], ['50.5%에서 아래로', fromNear(false), NOTCH]]) {
       const r = await run(cam, notches(dy, ...quick(2 * HOLD_N + 3)))
-      const out = dy < 0 ? r.s.at(-1) > 1.02 : r.s.at(-1) < 0.98
-      await check(`(추가) DZ11 ${name} 천천히(270ms) ${2 * HOLD_N + 4}칸 계속 = 결국 100%를 빠져나감`, soon(r.gaps) && out, { s: r4(r.s), gaps: r.gaps })
+      const out = dy < 0 ? r.s.at(-1) > 1.02 * BZ : r.s.at(-1) < 0.98 * BZ
+      await check(`(추가) DZ11 ${name} 천천히(270ms) ${2 * HOLD_N + 4}칸 계속 = 결국 50%를 빠져나감`, soon(r.gaps) && out, { s: r4(r.s), gaps: r.gaps })
     }
   })
 }
 
-const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF, G: gG, H: gH, I: gI, J: gJ, K: gK, P: gP, W: gW, WP: gWP, DZ: gDZ }
+// ---- BZ. 기준 배율(12-19, vault REF-base-zoom.md): 설정이 없으면 50%. 계정 설정을 바꾸므로 격리 계정에서만 ----
+const pctText = () => page.locator(SEG).getAttribute('aria-valuenow')
+const zoomTitle = (p) => p.locator(SEG).getAttribute('title')
+// 배율 칸 두 번 누름(touch = 손가락). 글자 폭이 바뀌어 칸이 조금 움직일 수 있어 같은 자리를 다시 누름
+async function segTwice(p, { fx = 0.8, touch = false } = {}) {
+  await sleep(450) // 앞 누름과 두 번으로 안 읽히게
+  const b = await box(p, SEG)
+  const at1 = { x: b.x + b.width * fx, y: b.y + b.height / 2 }
+  const press = () => (touch ? p.touchscreen.tap(at1.x, at1.y) : p.mouse.click(at1.x, at1.y))
+  await press()
+  await sleep(90)
+  await press()
+  await sleep(300)
+  return settleCam(p)
+}
+const putSetting = (k, v) => must('PUT', `/settings/${k}`, { value: v })
+const serverSettings = async () => (await must('GET', '/settings')).settings
+const localSetting = (p, k) => p.evaluate((k) => localStorage.getItem(`nexus.user.settings.${k}`), k)
+const dlg = (p) => p.locator('[data-dialog="account"]')
+async function openSettings(p, touch = false) {
+  const press = (l) => (touch ? l.tap() : l.click())
+  await press(p.locator('[aria-label="계정"]'))
+  await press(p.locator('[role=menu] [data-act="settings"]'))
+  await dlg(p).locator('[data-settings]').waitFor({ timeout: 8000 })
+  await p.locator('[role=menu]').waitFor({ state: 'detached' })
+  await sleep(300)
+}
+async function closeSettings(p) {
+  await dlg(p).locator('[data-dialog-btn="close"]').click()
+  await dlg(p).waitFor({ state: 'detached' })
+}
+const zoomRow = (p, key, scope) => dlg(p).locator(`[data-setting="${key}"][data-scope="${scope}"]`)
+const rowValue = async (p, key, scope) => ({
+  input: Number(await zoomRow(p, key, scope).locator('input[type=range]').inputValue()),
+  text: (await zoomRow(p, key, scope).locator('[data-zoom-pct]').textContent())?.trim(),
+})
+const inheritOn = (p, key) => zoomRow(p, key, 'browser').locator('[data-value="inherit"]').getAttribute('aria-pressed')
+
+async function gBZ() {
+  if (!OWN) return info('BZ 생략: 계정 설정을 바꾸므로 OWN=1(격리 환경)에서만 돌림')
+  const seq = (dy, n) => Array.from({ length: n }, (_, i) => ({ dy, wait: i ? NEXT : 0 }))
+  const wheelFrom = async (s, steps) => {
+    await goBoard(page, `0,0,${s}`)
+    await sleep(500)
+    return dzWheel(await bgPoint(), steps)
+  }
+  const atS = (b) => (v) => Math.abs(v - b) < 0.0005 * b
+
+  await sub('BZ1', async () => {
+    for (const [name, from, dy] of [['60%에서 축소', 0.6, NOTCH], ['40%에서 확대', 0.4, -NOTCH]]) {
+      const k = Math.ceil(Math.abs(Math.log(BZ / from)) / NLOG) // k번째 칸에서 50%를 지남
+      const out = dy < 0 ? BZ * OUT_S : BZ / OUT_S
+      const r = await wheelFrom(from, seq(dy, k + HOLD_N + 1))
+      await check(`BZ1 ${name}: ${k}번째 칸에서 50%에 멈춤`, !r.s.slice(0, k).some(atB) && atB(r.s[k]), { s: r4(r.s) })
+      await check(`BZ1 ${name}: 바로 ${HOLD_N}칸 더 = 50% 그대로, 그다음 칸 = ln 1.2를 넘긴 만큼만 빠져나감(${x3(out)})`, soon(r.gaps) && r.s.slice(k, k + HOLD_N + 1).every(atB) && near(r.s[k + HOLD_N + 1], out, 0.002), { s: r4(r.s), gaps: r.gaps })
+      // HOLD_N - 2칸 밀고 쉼 = 잊음: 쉰 뒤 첫 칸 + HOLD_N - 1칸은 머물고 그다음에 빠져나감
+      const q = await wheelFrom(from, [...seq(dy, k + HOLD_N - 2), { dy, wait: FORGET }, ...Array(HOLD_N).fill({ dy, wait: NEXT })])
+      const n = k + HOLD_N - 2 + 1 + HOLD_N
+      await check(`BZ1 ${name}: 400ms 넘게 쉬면 밀어 둔 양을 잊고 다시 멈춤`, q.gaps[k + HOLD_N - 3] > 400 && q.s.slice(k, n).every(atB) && near(q.s[n], out, 0.002), { s: r4(q.s), gaps: q.gaps })
+    }
+    for (const [name, from, dy] of [['90% -> 110%', 0.9, -NOTCH], ['110% -> 90%', 1.1, NOTCH]]) {
+      const r = await wheelFrom(from, seq(dy, 11))
+      const want = dy < 0 ? SLOW : 1 / SLOW
+      const ratios = r.s.slice(1).map((v, i) => v / r.s[i])
+      await check(`BZ1 ${name}: 100%에서 안 걸림(칸마다 같은 배율)`, ratios.every((v) => near(v, want, 0.002)) && (dy < 0 ? r.s.at(-1) > 1.1 : r.s.at(-1) < 0.91), { s: r4(r.s) })
+    }
+  })
+
+  // 이름표는 50% "아래"에서만(CameraTools FAR) — 기준 배율 50%에 걸린 값이 부동소수 오차로 0.4999…가 되면 뜬다
+  await sub('BZ1 이름표', async () => {
+    const tags = () => page.locator('[data-board-over] > *').count()
+    await goBoard(page, '0,0,0.5')
+    await sleep(500)
+    const exact = await tags()
+    await goBoard(page, '0,0,0.497')
+    await sleep(500)
+    const below = await tags()
+    await check('(준비) BZ1 49.7%로 연 화면은 이름표 있음 · 50%로 연 화면은 없음', below > 0 && exact === 0, { below, exact })
+    const r = await dzWheel(await bgPoint(), seq(-NOTCH, 1))
+    await sleep(600)
+    const held = await tags()
+    await check('BZ1 49.7%에서 확대해 50%에 걸린 화면 = 이름표 없음(50% 아래에서만)', atB(r.s[1]) && held === 0, { s: r.s, tags: held, label: await pctText() })
+    await shot(page, 'bz-held-tags')
+  })
+
+  await sub('BZ2', async () => {
+    for (const [from, fx, side] of [[1, 0.8, '오른쪽'], [0.25, 0.2, '왼쪽']]) {
+      await goBoard(page, `0,0,${from}`)
+      const k = await segTwice(page, { fx })
+      await check(`BZ2 ${from * 100}%에서 배율 알약 ${side} 반 두 번 = 50%`, near(k.s, 0.5, 0.002) && (await pctText()) === '50', { s: k.s })
+    }
+    for (const key of ['Home', '0']) {
+      await goBoard(page, '0,0,1')
+      await page.locator(SEG).focus()
+      await page.keyboard.press(key)
+      await sleep(400)
+      const k = await settleCam(page)
+      await check(`BZ2 배율 칸에서 ${key} 키 = 50%`, near(k.s, 0.5, 0.002), { s: k.s })
+    }
+    await check('BZ2 툴팁에 `두 번 = 50%`', (await zoomTitle(page))?.includes('두 번 = 50%'), await zoomTitle(page))
+  })
+
+  // 맞춤용 탁자: 내용이 작아 50%보다 크게 들어감(모아 보기 + 폴더 카드 하나)
+  let fitHash = null, fitCard = null
+  const inside = (p) =>
+    p.evaluate(() => {
+      const h = document.querySelector('[data-board-host]').getBoundingClientRect()
+      const rs = [...document.querySelectorAll('[data-board-item]')].map((e) => e.getBoundingClientRect())
+      return { n: rs.length, in: rs.every((r) => r.left >= h.left - 1 && r.top >= h.top - 1 && r.right <= h.right + 1 && r.bottom <= h.bottom + 1), fill: (Math.max(...rs.map((r) => r.right)) - Math.min(...rs.map((r) => r.left))) / h.width }
+    })
+  const openFit = async (p, cam) => {
+    focus = p
+    await p.goto(`${BASE}/b/${fitHash}${cam ? `?cam=${cam}` : ''}`)
+    await p.waitForSelector(`${item(fitCard)} [data-card-head]`, { timeout: 15000, state: 'attached' })
+    await waitFor(() => p.evaluate(() => !!sessionStorage.getItem('nexus.tabId')), 5000)
+    await sleep(500)
+    return settleCam(p)
+  }
+  try {
+    fitHash = (await must('POST', '/boards', { name: `f6-bz-${Date.now()}` })).hash
+    const root = (await must('GET', `/boards/${fitHash}`)).cards.find((c) => c.kind === 'root')
+    await must('PATCH', `/cards/${root.id}`, { x: 0, y: 0 })
+    fitCard = (await must('POST', `/boards/${fitHash}/cards`, { kind: 'folder', nodeId: S.folder })).id
+    await must('PATCH', `/cards/${fitCard}`, { x: 512, y: 0, w: 480, h: 304 })
+
+    await sub('BZ3', async () => {
+      const k = await openFit(page)
+      const v = await inside(page)
+      await check('BZ3 처음 화면(?cam= 없음): 작은 내용이어도 50%에서 멈춤, 모든 카드가 화면 안', near(k.s, 0.5, 0.002) && v.n === 2 && v.in, { s: k.s, ...v })
+      await openFit(page, '0,0,1')
+      await menuPick('전체 보기')
+      const m = await settleCam(page)
+      await check('BZ3 바탕 메뉴 "전체 보기" = 50%까지만', near(m.s, 0.5, 0.002) && (await inside(page)).in, { s: m.s })
+      await openFit(page, '0,0,1')
+      await camOn()
+      await page.waitForSelector('[data-spot-panel]', { timeout: 5000 })
+      await page.locator('[data-spot-fit]').click()
+      await sleep(300)
+      const f = await settleCam(page)
+      await check('BZ3 위치 판 [전체] = 50%까지만', near(f.s, 0.5, 0.002) && (await inside(page)).in, { s: f.s })
+      await page.locator('[data-spot-close]').click()
+    })
+
+    await sub('BZ4', async () => {
+      await openFit(page, '0,0,0.75')
+      const k = await dblClickAt(await headBlank(fitCard))
+      const h = await box(page, '[data-board-host]'), b = await box(page, item(fitCard))
+      const f = fitCenter(h, b, k.s)
+      await check('BZ4 HD1: 50%로 다 들어가는 카드의 머리 띠 두 번 = 배율 0.5, 아래 띠 뺀 가운데', f.ok && near(k.s, 0.5, 0.002), { s: k.s, off: f.off })
+    })
+
+    await sub('BZ5', async () => {
+      const puts = []
+      const onReq = (r) => r.method() === 'PUT' && r.url().includes('/api/settings/') && puts.push(`${r.url().split('/api/settings/')[1]}=${r.postData()}`)
+      page.on('request', onReq)
+      try {
+        await openFit(page, '0,0,1')
+        await page.evaluate(() => (window.__noReload = 1))
+        await openSettings(page)
+        const before = { pc: await rowValue(page, 'baseZoomPc', 'account'), touch: await rowValue(page, 'baseZoomTouch', 'account') }
+        const rows = { pcHere: await zoomRow(page, 'baseZoomPc', 'browser').count(), touchHere: await zoomRow(page, 'baseZoomTouch', 'browser').count() }
+        await check('BZ5 설정 탭: 계정 PC·터치 슬라이더 둘 다 50, 이 브라우저 줄은 PC 하나만 · 계정 따름 눌림', before.pc.input === 50 && before.pc.text === '50%' && before.touch.input === 50 && rows.pcHere === 1 && rows.touchHere === 0 && (await inheritOn(page, 'baseZoomPc')) === 'true', { before, rows })
+        // 끌기: 20~125 중 75 자리에서 놓음
+        const rail = await zoomRow(page, 'baseZoomPc', 'account').locator('.MuiSlider-root').boundingBox()
+        const thumb = await zoomRow(page, 'baseZoomPc', 'account').locator('.MuiSlider-thumb').boundingBox()
+        const y = rail.y + rail.height / 2
+        await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+        await page.mouse.down()
+        for (let i = 1; i <= 8; i++) {
+          await page.mouse.move(rail.x + rail.width * (30 / 105 + ((55 - 30) / 105) * (i / 8)), y)
+          await sleep(20)
+        }
+        const during = { row: await rowValue(page, 'baseZoomPc', 'account'), puts: puts.length }
+        await page.mouse.up()
+        await sleep(600)
+        await check('BZ5 계정 PC 슬라이더 끄는 동안 = 화면 값만(PUT 0), 놓으면 75 · PUT 한 번', during.row.input === 75 && during.puts === 0 && puts.length === 1 && puts[0].startsWith('baseZoomPc=') && (await serverSettings()).baseZoomPc === 75, { during, puts })
+        await zoomRow(page, 'baseZoomPc', 'account').locator('input[type=range]').focus()
+        await page.keyboard.press('ArrowRight')
+        await sleep(400)
+        const up = (await serverSettings()).baseZoomPc
+        await page.keyboard.press('ArrowLeft')
+        await sleep(400)
+        const down = (await serverSettings()).baseZoomPc
+        await check('BZ5 키보드 화살표 = 5씩 저장(80 -> 75)', up === 80 && down === 75, { up, down })
+        await closeSettings(page)
+        const k = await segTwice(page)
+        await check('BZ5 새로고침 없이 배율 알약 두 번 = 75%, 툴팁도 75%', near(k.s, 0.75, 0.002) && (await zoomTitle(page)).includes('두 번 = 75%') && (await page.evaluate(() => window.__noReload === 1)), { s: k.s, title: await zoomTitle(page) })
+        // 걸림: 75%에서 걸리고 50%에선 안 걸림 (goBoard = 새 문서, 값은 계정 사본 + 서버)
+        const a = await wheelFrom(0.76, seq(NOTCH, 3))
+        await check('BZ5 걸림이 75%로: 76%에서 축소 = 75%에 멈춤', a.s.slice(1).every(atS(0.75)), { s: r4(a.s) })
+        const b = await wheelFrom(0.51, seq(NOTCH, 3))
+        const br = b.s.slice(1).map((v, i) => v / b.s[i])
+        await check('BZ5 50%에선 안 걸림: 51%에서 축소 = 그냥 지나감', br.every((v) => near(v, 1 / SLOW, 0.002)) && b.s.at(-1) < 0.49, { s: r4(b.s) })
+        // 새로고침 뒤에도 75(서버 저장): 브라우저에 둔 계정 사본을 지우고 다시 엶
+        await openFit(page, '0,0,1')
+        await page.evaluate(() => localStorage.removeItem('nexus.user.settingsAccount'))
+        await openFit(page, '0,0,1')
+        await sleep(500)
+        const r = await segTwice(page)
+        await check('BZ5 새로고침(계정 사본 지움) 뒤에도 75%', near(r.s, 0.75, 0.002), { s: r.s })
+        const init = await openFit(page)
+        await check('BZ5 처음 화면 상한도 따름(75%)', near(init.s, 0.75, 0.002), { s: init.s })
+        // 이 브라우저 값 30: Home(20) 뒤 화살표 두 번
+        await openSettings(page)
+        const n0 = puts.length
+        await zoomRow(page, 'baseZoomPc', 'browser').locator('input[type=range]').focus()
+        for (const key of ['Home', 'ArrowRight', 'ArrowRight']) {
+          await page.keyboard.press(key)
+          await sleep(150)
+        }
+        const here = { row: await rowValue(page, 'baseZoomPc', 'browser'), local: await localSetting(page, 'baseZoomPc'), inherit: await inheritOn(page, 'baseZoomPc'), account: (await serverSettings()).baseZoomPc }
+        await check('BZ5 이 브라우저 슬라이더 30: localStorage에만 저장(계정 75 그대로, PUT 없음), 계정 따름 안 눌림', here.row.input === 30 && here.row.text === '30%' && here.local === '30' && here.inherit === 'false' && here.account === 75 && puts.length === n0, { here, puts: puts.slice(n0) })
+        await closeSettings(page)
+        const h = await segTwice(page)
+        await check('BZ5 이 브라우저 값이 계정보다 우선: 알약 두 번 = 30%', near(h.s, 0.3, 0.002), { s: h.s })
+        await openSettings(page)
+        await zoomRow(page, 'baseZoomPc', 'browser').locator('[data-value="inherit"]').click()
+        await sleep(300)
+        const back = { local: await localSetting(page, 'baseZoomPc'), inherit: await inheritOn(page, 'baseZoomPc'), row: await rowValue(page, 'baseZoomPc', 'browser') }
+        await closeSettings(page)
+        const c = await segTwice(page)
+        await check('BZ5 `계정 따름` = 브라우저 값 지움, 다시 75%', back.local === null && back.inherit === 'true' && back.row.input === 75 && near(c.s, 0.75, 0.002), { back, s: c.s })
+      } finally {
+        page.off('request', onReq)
+      }
+    })
+
+    await sub('BZ6', async () => {
+      await putSetting('baseZoomPc', 90)
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, storageState: await context.storageState() })
+      const tp = await ctx.newPage()
+      tp.setDefaultTimeout(15000)
+      tp.on('pageerror', (e) => errors.push('pageerror(bz): ' + e.message))
+      try {
+        await openFit(tp, '0,0,1')
+        await check('(준비) BZ6 터치 창 = pointer: coarse', await tp.evaluate(() => matchMedia('(pointer: coarse)').matches))
+        await sleep(500)
+        const d = await segTwice(tp, { touch: true })
+        await check('BZ6 터치 기기: PC 값(90)은 안 따름 = 터치 기본 50%', near(d.s, 0.5, 0.002), { s: d.s })
+        await putSetting('baseZoomTouch', 35) // 다른 탭(PC)에서 바꿈 -> push
+        await waitFor(async () => (await zoomTitle(tp)).includes('35%'), 5000)
+        const e = await segTwice(tp, { touch: true })
+        await check('BZ6 계정 터치 값 35 = 새로고침 없이 따름', near(e.s, 0.35, 0.002) && (await zoomTitle(tp)).includes('두 번 = 35%'), { s: e.s, title: await zoomTitle(tp) })
+        const init = await openFit(tp)
+        await check('BZ6 터치 기기 처음 화면 상한 = 35% 이하', init.s <= 0.352 && (await inside(tp)).in, { s: init.s })
+        await openSettings(tp, true)
+        const rows = { touchHere: await zoomRow(tp, 'baseZoomTouch', 'browser').count(), pcHere: await zoomRow(tp, 'baseZoomPc', 'browser').count(), touch: await rowValue(tp, 'baseZoomTouch', 'account'), pc: await rowValue(tp, 'baseZoomPc', 'account') }
+        await check('BZ6 설정 탭: 이 브라우저 줄 = baseZoomTouch 하나, 계정 값 터치 35 · PC 90', rows.touchHere === 1 && rows.pcHere === 0 && rows.touch.input === 35 && rows.pc.input === 90, rows)
+        await shot(tp, 'bz-settings-phone')
+      } finally {
+        focus = page
+        await ctx.close()
+      }
+    })
+  } finally {
+    await putSetting('baseZoomPc', 50).catch(() => {})
+    await putSetting('baseZoomTouch', 50).catch(() => {})
+    await page.evaluate(() => localStorage.removeItem('nexus.user.settings.baseZoomPc')).catch(() => {})
+    await page.goto(BASE + '/login').catch(() => {}) // 열어 둔 탁자를 지우면 404가 콘솔에 남음
+    if (fitHash) await api('DELETE', `/boards/${fitHash}`)
+  }
+}
+
+const GROUPS = { A: gA, B: gB, C: gC, D: gD, E: gE, F: gF, G: gG, H: gH, I: gI, J: gJ, K: gK, P: gP, W: gW, WP: gWP, DZ: gDZ, BZ: gBZ }
 
 // ---- 격리 환경(OWN=1) ----
 let env = null

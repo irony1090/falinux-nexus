@@ -1,4 +1,4 @@
-// F5 시험 묶음 overlap: 겹침·제스처(F5-7) — 가려진 부분 표시 · 머리 띠 두 번 누르기 = 100% 가운데(HD1) · 폰 두 손가락 = 어디서든 탁자 · 50% 터치 끌기
+// F5 시험 묶음 overlap: 겹침·제스처(F5-7) — 가려진 부분 표시 · 머리 띠 두 번 누르기 = 기준 배율 50% 가운데(HD1) · 폰 두 손가락 = 어디서든 탁자 · 50% 터치 끌기
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { allow } from './f4-lib.mjs'
@@ -22,7 +22,7 @@ export async function gOverlap() {
   hashes.push(hash)
   const c1 = await mkCard(hash, 208, 208)
   const c2 = await mkCard(hash, 368, 288, 256, 176, imageBody) // c1 위에 걸침
-  const c3 = await mkCard(hash, 1600, 208, 1200, 900) // 화면 밖, 세로가 넘치는 큰 카드
+  const c3 = await mkCard(hash, 1600, 208, 1200, 1800) // 화면 밖, 세로가 넘치는 큰 카드
   let page = await open({ state: a.state, who: 'overlap' })
   await goBoard(page, hash, '0,0,1', [c1.id, c2.id])
 
@@ -57,7 +57,7 @@ export async function gOverlap() {
     check('아래 카드를 눌러 앞으로 = 가려진 것이 뒤바뀜', await waitFor(async () => JSON.stringify(await covered()) === JSON.stringify([c2.id]), 4000), await covered())
   })
 
-  await step('머리 띠 두 번 누르기 = 100% 가운데(HD1)', async () => {
+  await step('머리 띠 두 번 누르기 = 기준 배율 50% 가운데(HD1)', async () => {
     await watchJs(page) // 여기서 화면이 멈춘 적이 있음 -> 위치를 읽을 연결을 미리
     const dbl = async (at) => {
       await page.mouse.click(at.x, at.y)
@@ -70,12 +70,12 @@ export async function gOverlap() {
     await camSet(page, hash, '0,0,1')
     await dbl(await headBlank(page, c1.id))
     let f = await fit(c1.id)
-    check('작은 카드: 확대하지 않고 100% + 아래 32px 뺀 화면 가운데', f.ok && Math.abs(f.s - 1) < 0.005, f)
+    check('작은 카드: 확대하지 않고 50% + 아래 32px 뺀 화면 가운데', f.ok && Math.abs(f.s - 0.5) < 0.005, f)
     await camSet(page, hash, '-600,0,0.5')
     await dbl(await headBlank(page, c3.id))
     f = await fit(c3.id)
     const r = await cardRect(page, c3.id)
-    check('큰 카드(1200x900): 세로가 안 들어가 줄임 — 카드 전체가 아래 32px 뺀 화면에 꽉, 가운데', f.ok && Math.abs(f.s - (800 - 32) / 900) < 0.005 && Math.abs(r.y) < 3 && Math.abs(r.y + r.h - 768) < 3, { ...f, r })
+    check('큰 카드(1200x1800): 세로가 안 들어가 줄임 — 카드 전체가 아래 32px 뺀 화면에 꽉, 가운데', f.ok && Math.abs(f.s - (800 - 32) / 1800) < 0.005 && Math.abs(r.y) < 3 && Math.abs(r.y + r.h - 768) < 3, { ...f, r })
     await look(page, 'overlap-fit-big')
     await camSet(page, hash, '0,0,1')
     const t = await rectOf(page.locator(`${item(c1.id)} [data-card-title]`))
@@ -139,7 +139,7 @@ export async function gOverlap() {
     crumbs: await text(tp, `${item(folder.id)} [data-crumbs]`),
   })
   const fresh = async () => {
-    await camSet(tp, hp, '0,0,0.7') // 100%에서는 작은 벌리기가 걸림(DZ)에 잡힘
+    await camSet(tp, hp, '0,0,0.7') // 기준 배율(50%)에서는 작은 벌리기가 걸림(DZ)에 잡힘
     await waitFor(async () => (await box.getAttribute('data-status')) === 'ok', 8000)
     await sleep(500)
   }
@@ -159,10 +159,11 @@ export async function gOverlap() {
     await touch.two(a1, a2, da, db)
     await sleep(500)
     const k1 = await camOf(tp)
-    // 100%를 지나면(100%에서 시작 포함) 걸림 DZ(1.08^2)만큼 덜 감(12-18. 터치 감도는 그대로) · 최대 배율 125%(ZM1)에서 멈춤
+    // 기준 배율 50%를 지나면(50%에서 시작 포함) 걸림 DZ(1.08^2)만큼 덜 감(12-18. 터치 감도는 그대로) · 최대 배율 125%(ZM1)에서 멈춤
     const DZ = 1.2 // Board.tsx DZ_LOG = ln(1.2)
     const v = (k0.s * d1) / d0
-    const eff = v > 1 && k0.s <= 1.0005 ? Math.max(1, v / DZ) : v < 1 && k0.s >= 0.9995 ? Math.min(1, v * DZ) : v
+    const B = 0.5 // 기준 배율(설정 없음, 터치)
+    const eff = v > B && k0.s <= B + 0.0005 ? Math.max(B, v / DZ) : v < B && k0.s >= B - 0.0005 ? Math.min(B, v * DZ) : v
     const ratio = k1.s / k0.s, want = Math.min(eff, 1.25) / k0.s
     check(`${name} = 탁자 확대·축소(손가락 거리 비율 ${want.toFixed(2)})`, Math.abs(ratio - want) / want < 0.2 && Math.abs(ratio - 1) > 0.03, { ratio, want, k0, k1 })
     const after = await snapshot()

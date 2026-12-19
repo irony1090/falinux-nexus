@@ -35,6 +35,7 @@ import { KEY_BAR_H, kbModeStore, kbStore, setKbOpen, SMALL_W, watchKb } from '..
 import { containCam } from '../feature/process/util/kbFit'
 import { dropKbCam, kbCamOf, saveKbCam } from '../feature/desk/kbCamMemo'
 import { bindSpotDesk } from '../feature/desk/camSpots'
+import { useBaseZoom } from '../feature/desk/baseZoom'
 import { DESK_ZOOM } from '../feature/desk/deskZoom'
 import { ensure, focusTerm, prune, termStore } from '../feature/process/store/term.store'
 import { isDeskKey } from '../feature/process/util/keysOff'
@@ -135,6 +136,7 @@ function Desk() {
   const look = boardLooks[theme.palette.mode]
   const url = useBoardUrl()
   const board = useRef<BoardHandle>(null)
+  const baseZoom = useBaseZoom() // BZ: 기기 종류별 기준 배율(설정)
   // 칸 끌기가 빈 곳 좌표·가장자리 카메라에 씀(F4-5a(끌기 바탕))
   useEffect(() => {
     setDeskBoard(() => board.current)
@@ -509,7 +511,7 @@ function Desk() {
     else if (item === 'select') setSelMode(!selModeStore.get().on)
     else if (item === 'fit') {
       const b = bounds([...shown, ...desk.zones])
-      if (b) board.current?.show(b, 1)
+      if (b) board.current?.show(b) // 상한 = BZ 기준 배율(Board 기본값)
     }
   }
 
@@ -520,6 +522,7 @@ function Desk() {
         items={items}
         edges={edges}
         zoom={DESK_ZOOM}
+        baseZoom={baseZoom}
         focusOver
         expanded={floatBox}
         onKeyboard={onKeyboard}

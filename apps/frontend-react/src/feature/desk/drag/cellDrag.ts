@@ -1,3 +1,4 @@
+import { CELL_CTL, pressTarget } from '@/feature/desk/component/dir/pressTarget'
 import { useEffect, useRef, useState } from 'react'
 import { DragSession, type DragPoint } from '@/common/util/dragSession'
 import { createStore, type ReadStore } from '@/common/util/store'
@@ -302,7 +303,7 @@ export function useCellDrag<T>(o: CellDragOpts<T>) {
 
   // 칸 pointerdown — 칸 안 버튼·라벨은 각자 동작
   const down = (e: React.PointerEvent, t: T) => {
-    if ((e.target as Element).closest('button, a, input, [data-dg-lbl]')) return
+    if (pressTarget(e).closest(CELL_CTL)) return // BZP3: 터치 보정으로 옮겨진 누름은 손가락 자리로 판정
     s.pointer = e.pointerType
     s.wait = t
     if (!sessionOf().down(e.nativeEvent)) s.wait = null

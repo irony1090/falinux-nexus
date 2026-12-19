@@ -70,6 +70,7 @@ export interface BoardProps {
   bounded?: boolean // 보기 모드 카메라를 내용 범위 안으로 묶음(H3). 기본 true, 탁자 손님 화면은 false(2026-11-14 사용자)
   cam?: Cam // 없으면 처음에 맞춤(initialCam > 자석 = 지금 카드 > focusId 항목 > 전체). 값이 바뀔 때만 따라감(PF1: onCamChange마다 돌려줄 필요 없음)
   initialCam?(vp: Viewport): Cam // 처음 카메라를 사용처가 정함(예: 보드 (0,0) = 화면 가운데)
+  baseZoom?: number // BZ(기준 배율, REF-base-zoom.md): DZ 걸림 지점 · 맞춤(처음·focusId·show) 배율 상한. 기본 1, 바뀌면 바로 따름
   resizeAnchor?: 'center' | 'topLeft' // 보드 화면 크기가 바뀔 때 고정할 곳(배율은 그대로). 기본 center
   onCamChange?(k: Cam): void
   selected?: string // 자석 모드에선 지금 카드(M4)
@@ -143,10 +144,9 @@ const AREA_MIN = 16 // 영역 그리기: 가로·세로 중 큰 쪽이 이만큼
 const LANDED_MS = 600 // 놓기·크기 조절이 끝난 항목은 이 동안 미끄러짐·사라짐 없이 바로(사용처가 늦게 반영해도 튀지 않게)
 const MOVING_IDLE_MS = 250 // 카메라가 이만큼 멈추면 묶은 장식 배율을 풀고 배경 점을 다시 보임
 const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·패널 위에서도 보이게, 고리 층(PRESS_Z)보다는 아래
-const FIT_MAX = 1 // 전체 맞춤 때 배율 상한
 const FIT_PAD = 24, FOCUS_PAD = 12, REVEAL_MARGIN = 24 // 입력칸 포커스: 화면 가장자리에서 띄울 거리(px, 2026-11-14 사용자)
 const MAGNET_SNAP_MS = 400 // 자석: 휠 확대가 멈추고 이만큼 지나면 지금 카드로 돌아감
-// DZ(100% 걸림, 12-18 사용자, REF-wheel-pan.md): 연속 확대가 100%를 지나면 멈추고, 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼 이어감. DZ_REST 쉬면 밀어 둔 양을 잊음
+// DZ(기준 배율 걸림, 12-18 사용자, REF-wheel-pan.md): 연속 확대가 기준 배율(BZ, 12-19 전엔 100%)을 지나면 멈추고, 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼 이어감. DZ_REST 쉬면 밀어 둔 양을 잊음
 const DZ_LOG = Math.log(1.2), DZ_REST = 400 // 12-18 "둘다 20%로 하자 걸림양"
 const WHEEL_NAV_GAP = 450 // 자석: 휠 한 묶음 = 카드 한 장
 const WHEEL_NAV_MIN = 4
@@ -234,6 +234,7 @@ export function Board(p: BoardProps) {
   const kb = useRef({ base: 0, w: 0, open: false, saved: undefined as Cam | undefined, wait: 0, restoring: false, fit: undefined as { el: Element; h: number } | undefined, from: 0, target: undefined as Element | undefined, moved: false, view: undefined as KeyboardView | undefined }) // target·moved·view = 이번 키보드의 입력칸·손으로 움직임·보이는 영역(onKeyboardCam)
   const prevVp = useRef<Viewport>(undefined) // 화면 크기 변화의 기준(지난 크기)
   const zoom = p.zoom ?? DEFAULT_ZOOM // 제스처 처리기는 처음 값을 씀 -> 사용처는 상수로 넘길 것
+  const base = clamp(p.baseZoom ?? 1, zoom.min, zoom.max) // BZ: 렌더 때 값, 제스처 처리기는 baseNow()
   const tune = { ...DEFAULT_TUNE, ...p.tune }
   // PF1: 카메라는 보드 안 값이 기준. 사용처의 cam은 값이 바뀐 때만 따라간다(뒤로 가기 등), 늦게 돌려준 같은 값은 무시
   // PF9: 지금 카메라 = live. 배율이 그대로인 이동은 state를 안 바꾸고 DOM transform만 씀(applyCam) -> 그리는 값은 늘 live에서 읽는다
@@ -256,7 +257,7 @@ export function Board(p: BoardProps) {
   const current = magnet ? (p.selected ?? curI ?? p.focusId ?? p.items[0]?.id) : undefined
 
   const content = useMemo(() => inflate(bounds(p.items) ?? { x: 0, y: 0, w: 1, h: 1 }, FIT_PAD), [p.items])
-  const minS = vp ? fit(content, vp, FIT_MAX, zoom).s : zoom.min
+  const minS = vp ? fit(content, vp, base, zoom).s : zoom.min
 
   // 최신 값을 제스처 핸들러(한 번만 붙임)에서 읽기 위한 거울.
   // 재발 방지(F3 핀치 버그): setCam이 cam을 여기에 바로 써서, 한 움직임 안의 zoom 다음 pan이 렌더 전 옛 카메라에서 계산되지 않게 한다.
@@ -294,7 +295,9 @@ export function Board(p: BoardProps) {
       d.style.setProperty('opacity', '0')
     }
     clearTimeout(moving.current)
-    moving.current = window.setTimeout(() => {
+    const done = () => {
+      // BZP2(12-19): 핀치·두 번 탭 끌기로 확대 중 손가락을 댄 채 멈춤(걸림 등) = 아직 움직임 — 놓은 뒤 MOVING_IDLE_MS에 풂(Q9 핀치 중 이름표 안 켬)
+      if (S.current.pressed && S.current.zoomed) return void (moving.current = window.setTimeout(done, MOVING_IDLE_MS))
       moving.current = 0
       delete w.dataset.boardMoving
       const d = dots()
@@ -306,7 +309,8 @@ export function Board(p: BoardProps) {
         uiS.current = null
         setUiTick((n) => n + 1)
       }
-    }, MOVING_IDLE_MS)
+    }
+    moving.current = window.setTimeout(done, MOVING_IDLE_MS)
   }
   useEffect(() => () => clearTimeout(moving.current), [])
   const backdrop = useRef<HTMLDivElement>(null)
@@ -373,6 +377,7 @@ export function Board(p: BoardProps) {
     const e = S.current.p.expanded
     return e?.id === it.id ? { x: it.x, y: it.y, w: e.w, h: e.h } : it
   }
+  const baseNow = () => clamp(S.current.p.baseZoom ?? 1, zoom.min, zoom.max) // BZ: 제스처·handle에서 읽는 지금 기준 배율
   const itemCam = (id: string | undefined, pad: number, maxS: number) => {
     const s = S.current, it = id ? s.p.items.find((x) => x.id === id) : undefined
     return it && s.vp ? fit(inflate(it, pad), s.vp, maxS, zoom) : undefined
@@ -602,7 +607,7 @@ export function Board(p: BoardProps) {
   useEffect(() => {
     if (!vp || cam) return
     const u = magnet && unitOf(units, current)
-    const k = p.initialCam?.(vp) || (magnet && u && magnetFit(u, vp, magnet, zoom)) || (p.focusId && itemCam(p.focusId, FIT_PAD, FIT_MAX)) || fit(content, vp, FIT_MAX, zoom)
+    const k = p.initialCam?.(vp) || (magnet && u && magnetFit(u, vp, magnet, zoom)) || (p.focusId && itemCam(p.focusId, FIT_PAD, base)) || fit(content, vp, base, zoom)
     setCam(k, false)
   }, [vp, cam])
 
@@ -652,7 +657,7 @@ export function Board(p: BoardProps) {
       const a = toWorld(s.cam, { x: 0, y: 0 })
       return { x: a.x, y: a.y, w: s.vp.w / s.cam.s, h: s.vp.h / s.cam.s }
     },
-    show: (r, maxS = FIT_MAX) => {
+    show: (r, maxS = baseNow()) => {
       const vp = S.current.vp
       if (!vp) return
       // 재발 방지: 사용처가 옮긴 카메라를 N7이 되돌리지 않게(입력칸 blur -> 키보드 닫힘 -> 열기 전 카메라로 복귀하던 문제, 2026-11-12 폰 찾기)
@@ -844,22 +849,22 @@ export function Board(p: BoardProps) {
       cancelAnimationFrame(edgeRaf)
       edgeRaf = 0
     }
-    // DZ: 배율 s0에서 f만큼 확대할 때 100% 걸림을 넣은 f(1 = 그대로)
-    const detent = (s0: number, f: number) => {
-      const d = dz.current, now = performance.now(), l0 = Math.log(s0), l1 = l0 + Math.log(f)
+    // DZ: 배율 s0에서 f만큼 확대할 때 기준 배율 b 걸림을 넣은 f(1 = 그대로). log는 b 기준(b에 서 있음 = l0 0)
+    const detent = (s0: number, f: number, b: number) => {
+      const d = dz.current, now = performance.now(), l0 = Math.log(s0 / b), l1 = l0 + Math.log(f)
       if (now - d.t > DZ_REST) d.acc = 0
       d.t = now
       if (Math.abs(l0) >= 1e-6) {
         if (l0 * l1 > 0) return f // 100%를 안 지남
-        d.acc = 0 // 100%를 지남 = 넘친 양은 버리고 늘 100%에 멈춤(12-18 "걸리는 느낌이 거의 없어")
+        d.acc = 0 // 기준을 지남 = 넘친 양은 버리고 늘 기준에 멈춤(12-18 "걸리는 느낌이 거의 없어")
         if (S.current.coarse) navigator.vibrate?.(10) // DZ3 폰 진동
-        return 1 / s0
+        return b / s0
       }
-      d.acc += l1 - l0 // 100%에 서 있음 = 밀어 둔 양에 더함
-      if (Math.abs(d.acc) <= DZ_LOG + 1e-9) return 1 / s0 // Z1: 문턱과 딱 같으면 머묾(누적 유지) — 넘친 양 0으로 빠져나가며 누적을 지우면 영영 못 나감
+      d.acc += l1 - l0 // 기준에 서 있음 = 밀어 둔 양에 더함
+      if (Math.abs(d.acc) <= DZ_LOG + 1e-9) return b / s0 // Z1: 문턱과 딱 같으면 머묾(누적 유지) — 넘친 양 0으로 빠져나가며 누적을 지우면 영영 못 나감
       const out = d.acc - Math.sign(d.acc) * DZ_LOG
       d.acc = 0
-      return Math.exp(out) / s0
+      return (b * Math.exp(out)) / s0
     }
     const H: GestureHandlers = {
       down: (dbl) => {
@@ -1040,14 +1045,16 @@ export function Board(p: BoardProps) {
       zoom: (f, at) => {
         const s = S.current, k = s.cam
         if (!k || f === 1) return
-        if (!snapping() && zoom.min <= 1 && zoom.max >= 1) f = detent(k.s, f)
+        if (!snapping()) f = detent(k.s, f, baseNow()) // baseNow는 zoom 범위 안으로 자름
         if (f === 1) return
         stopMotion()
         kb.current.fit = undefined
         kb.current.moved = true
         if (s.pressed) s.zoomed = true
         if (pressing.current.zoom) press.current?.zoomMove(f)
-        setCam(zoomAt(k, f, at, zoom))
+        const nk = zoomAt(k, f, at, zoom), b = baseNow()
+        // BZP1(12-19): 걸림 곱 s0 x (b/s0)가 0.49999…로 떨어져 이름표 경계(0.5) 아래로 판정됨 -> 기준에 닿았으면 정확히 b로
+        setCam(Math.abs(nk.s - b) < 1e-9 ? { ...nk, s: b } : nk)
         // 자석: 휠 확대는 손을 떼는 순간이 없으니 멈춘 뒤 돌아감(터치는 release에서)
         if (snapping() && !s.pressed) {
           clearTimeout(t.snap)

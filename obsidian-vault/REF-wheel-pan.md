@@ -31,6 +31,7 @@
 - 시험: herdr 칸(Sonnet xhigh) 지시문 `~/.cache/nexus-claude/ct/wp-test-instructions.md`(단위 WP 묶음 · headless 14개 파일 휠 확대 = Ctrl+휠로 · `f6-gesture` 새 묶음 `WP`)
 
 ## DZ(100% 걸림) (12-18)
+- **12-19: 걸림 지점이 100% -> 기준 배율(BZ, 기기별 설정, 기본 50%)로 바뀜** → `REF-base-zoom.md`. 아래 규칙(문턱 ln 1.2·400ms·넘친 양 버림)은 그대로
 - 사용자: "확대 축소할때 100%에서 약간 걸리는 듯한 느낌" -> 추천대로: DZ1(걸리는 양) = 휠 천천히 한 칸 정도(구현 `DZ_LOG` = ln 1.05, 95%에서 한 칸 = 100%에 멈춤, 바로 한 칸 더 = 약 105%) · DZ2(적용 범위) = 연속 확대 전부(Ctrl+휠·핀치·터치패드·두 번 탭 끌기, 배율 알약 단추 제외) · DZ3(폰 진동) = 100%를 지날 때 `navigator.vibrate(10)`(터치 기기)
 - `Board.tsx` `zoom` 핸들러 앞 `detent(s0, f)`: 100%를 지나면 넘친 양(log)부터 `dz.acc`에 셈, 100%에 서 있으면 더함, `DZ_LOG` 넘으면 넘친 만큼만 이어감(튀지 않음). `DZ_REST` 400ms 쉬면 잊음. 자석 화면·배율 범위에 100%가 없으면 안 씀
 - 시험: 칸 지시 `~/.cache/nexus-claude/ct/wp-test-change-3.md`(`f6-gesture` 묶음 `DZ`)

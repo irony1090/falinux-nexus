@@ -20,6 +20,7 @@ import { presenceStore, presentIn } from './presence.store'
 import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
 import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, setSpotDraft, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
+import { getBaseZoom } from '../baseZoom'
 import { CAM_PAD_BOTTOM, fitCam, LABEL_HANG, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
 
 // 공유 구역 층(F5-2(구역 층)): 몸 = 카드 아래(under), 이름표 탭·크기 손잡이 = 카드 위(over). 약속 = vault REF-react-rework-f5.md
@@ -353,10 +354,10 @@ function resized(s: Rect, h: Handle, dx: number, dy: number): Rect {
 
 const LABEL_INSET = 14, LABEL_PAD = 8 // 이름표: 구역 변에서 가로로 띄움(보드 좌표) / 옮겨 붙을 때 화면 끝에서 가로로 띄움(화면 px)
 const TAP_SLOP = 6
-// HD2(구역 맞춤): 구역 + 위 이름표가 화면에 다 들어가게(100% 상한), 가운데
+// HD2(구역 맞춤): 구역 + 위 이름표가 화면에 다 들어가게(BZ 기준 배율 상한), 가운데
 function focusZone(board: RefObject<BoardHandle | null>, r: Rect) {
   const h = board.current, k = h?.cam(), v = h?.view()
-  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s, ZONE_LABEL_H))
+  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s, ZONE_LABEL_H, getBaseZoom()))
 }
 
 // 카메라-2: 지금 카메라는 그대로, 구역 변만 화면 끝(여백 뺀 곳)까지. 다른 구역 앞·못 가는 크기에서 멈춤

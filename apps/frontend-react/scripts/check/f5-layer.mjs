@@ -7,15 +7,16 @@ import {
 } from './f5-lib.mjs'
 
 const BAND = 32 // 화면 아래 알약 띠
-// HD2(구역 맞춤): 맞출 상자 = 구역 + 그 위 이름표. 100%로 다 들어가면 100%, 아니면 줄여서 전체, 가운데(옆·위 여백 0)
+// HD2(구역 맞춤): 맞출 상자 = 구역 + 그 위 이름표. 기준 배율 50%로 다 들어가면 50%, 아니면 줄여서 전체, 가운데(옆·위 여백 0)
 // 이름표 띠 높이의 정의가 몇 px 다를 수 있어 세로만 ±12. host·z·l = 보드·구역 몸·이름표의 화면 상자
+const BZ = 0.5 // 기준 배율(설정 없음) = 구역 맞춤 상한
 const zoneFit = (host, z, l, s) => {
   const W = host.w, H = host.h - BAND
   const top = Math.min(z.y, l.y), uh = z.y + z.h - top
   const inside = l.x >= host.x - 1 && l.x + l.w <= host.x + W + 1 && top >= host.y - 1 && z.x >= host.x - 1 && z.x + z.w <= host.x + W + 1 && z.y + z.h <= host.y + H + 1
-  const full = s > 0.995 || Math.abs(z.w - W) <= 3 || Math.abs(uh - H) <= 12
+  const full = s > BZ - 0.005 || Math.abs(z.w - W) <= 3 || Math.abs(uh - H) <= 12
   const mid = Math.abs(z.x + z.w / 2 - (host.x + W / 2)) <= 3 && Math.abs(top + uh / 2 - (host.y + H / 2)) <= 12
-  return s <= 1.005 && inside && full && mid
+  return s <= BZ + 0.005 && inside && full && mid
 }
 // 이름표 평소 자리 = 구역 왼쪽 위 바깥(왼쪽 변에서 조금 안쪽, 아래 변이 구역 위 변에 붙음)
 const atHome = (z, l) => l.x - z.x >= -2 && l.x - z.x <= 40 && Math.abs(l.y + l.h - z.y) <= 4
@@ -319,23 +320,23 @@ export async function gLayer() {
     const hf = await newBoard('f5-layer-fit')
     hashes.push(hf)
     const small = await mkZone(hf, { x: 0, y: 0, w: 480, h: 320 }, '작은')
-    const wide = await mkZone(hf, { x: 1200, y: 0, w: 2000, h: 480 }, '넓은')
-    const tall = await mkZone(hf, { x: 0, y: 800, w: 400, h: 1200 }, '긴')
+    const wide = await mkZone(hf, { x: 1200, y: 0, w: 3200, h: 480 }, '넓은')
+    const tall = await mkZone(hf, { x: 0, y: 800, w: 400, h: 2000 }, '긴')
     // 시작 카메라 = 구역 왼쪽 위가 화면 (200,200)
     const camAt = (z, s) => `${Math.round(200 - z.x * s)},${Math.round(200 - z.y * s)},${s}`
     for (const [name, z, from, wantS] of [
-      ['작은 구역(480x320, 60%에서)', small, 0.6, 1],
-      ['작은 구역(125%에서)', small, 1.25, 1],
-      ['넓은 구역(2000x480)', wide, 0.6, 1280 / 2000],
-      ['긴 구역(400x1200)', tall, 0.6, null],
+      ['작은 구역(480x320, 60%에서)', small, 0.6, BZ],
+      ['작은 구역(125%에서)', small, 1.25, BZ],
+      ['넓은 구역(3200x480)', wide, 0.6, 1280 / 3200],
+      ['긴 구역(400x2000)', tall, 0.6, null],
     ]) {
       await goBoard(page, hf, camAt(z, from))
       await labelTwice(page, z.id)
       const v = await zoneView(page, z.id)
-      check(`HD2 ${name}: 이름표 두 번 = 이름표까지 화면 안·가운데${wantS ? `, 배율 ${wantS.toFixed(2)}` : ', 세로에 맞춰 줄임'}`, zoneFit(v.host, v.z, v.l, v.s) && (wantS ? Math.abs(v.s - wantS) < 0.005 : v.s < 0.995), v)
+      check(`HD2 ${name}: 이름표 두 번 = 이름표까지 화면 안·가운데${wantS ? `, 배율 ${wantS.toFixed(2)}` : ', 세로에 맞춰 줄임'}`, zoneFit(v.host, v.z, v.l, v.s) && (wantS ? Math.abs(v.s - wantS) < 0.005 : v.s < BZ - 0.005), v)
       check(`HD2 ${name}: 맞춘 뒤 이름표 = 평소 자리(home)`, v.at === 'home' && atHome(v.z, v.l), v)
     }
-    check('이름표를 두 번 눌러도 구역은 안 옮겨짐', same(pick(await zoneOf(hf, small.id)), { x: 0, y: 0, w: 480, h: 320 }) && same(pick(await zoneOf(hf, tall.id)), { x: 0, y: 800, w: 400, h: 1200 }))
+    check('이름표를 두 번 눌러도 구역은 안 옮겨짐', same(pick(await zoneOf(hf, small.id)), { x: 0, y: 0, w: 480, h: 320 }) && same(pick(await zoneOf(hf, tall.id)), { x: 0, y: 800, w: 400, h: 2000 }))
     await goBoard(page, hf, camAt(small, 0.6))
     const k0 = await settleCam(page)
     await labelTwice(page, small.id, { sel: '[data-zone-settings]' })
@@ -686,7 +687,7 @@ export async function gLayer() {
     await camSet(tp, hp, '120,200,0.6')
     await labelTwice(tp, pz.id, { phone: true })
     const v = await zoneView(tp, pz.id)
-    check('폰: 이름표를 손가락으로 두 번 = 구역 맞춤(다 들어가면 100% 가운데), 이름표는 평소 자리', zoneFit(v.host, v.z, v.l, v.s) && Math.abs(v.s - 1) < 0.005 && v.at === 'home' && atHome(v.z, v.l), v)
+    check('폰: 이름표를 손가락으로 두 번 = 구역 맞춤(다 들어가면 50% 가운데), 이름표는 평소 자리', zoneFit(v.host, v.z, v.l, v.s) && Math.abs(v.s - BZ) < 0.005 && v.at === 'home' && atHome(v.z, v.l), v)
   })
 
   // 이름표(위 변 바깥 탭)의 설정 버튼과 이름 자리를 누르면 그것이 받아야 함(크기 손잡이에 가리면 안 됨)
