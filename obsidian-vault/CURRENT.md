@@ -1,7 +1,7 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·빌드 `261219-basezoom` 끝, 배포 대기. 모델 = Opus)
-1. 집 서버 묶음 `build/home-update/261219-basezoom/` 업로드·배포 = 사용자 → 배포 뒤 Claude가 curl 확인(`REF-home-deploy-updater.md` "12-19 밤") · test3 교체는 사용자가 말할 때
+## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·집 서버 `261219-basezoom` 배포 끝. 모델 = Opus)
+1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3는 아직 `261218-wheel`(사용자가 말할 때 교체)
 2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **push 안 함**(요청 때) · 작업 폴더 = dev
 3. 켜 둔 것: test1 8011 vite · 8022 개발 supervisor · 개발 worker(12-19 22:25, 폰 확인용) — 끄라고 하면 끔
 - 이번 파트 = `INDEX-desk-1219.md` · 몸짓 규칙 원본 `REF-gesture-rules.md`(기준 배율 반영)
@@ -12,7 +12,7 @@
 3. (끝) herdr 시험 칸 `w7:pK` 닫음(12-18 저녁) · 개발 서버 8011·8022·개발 worker = 12-18 저녁 사용자 요청으로 끔
 - 이번 파트 전부 = `INDEX-desk-1218.md`(REF·history·옮긴 줄 원문) · **몸짓 규칙 원본 = `REF-gesture-rules.md`**(atcha도 참고, 몸짓을 바꾸면 여기부터)
 - **12-16 robots.txt 되살림**(`apps/frontend-react/public/robots.txt`) — 12-18 `261218-wheel`로 test3·집 서버 배포 끝(`/robots.txt` 200 확인) → `REF-external-access.md` "검색 엔진 색인 금지"
-- 배포 상태: test3 8013 = **`build/261218-wheel`(12-18 저녁 교체, 태그 `supervisor-261218-wheel`)** · 집 서버 = **`261218-wheel`**(12-18 저녁 사용자 배포, curl 확인). **test1 꺼짐**(12-18 11:18 HP 확인용으로 켰다가 저녁에 사용자 요청으로 끔). 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
+- 배포 상태: test3 8013 = **`build/261218-wheel`(12-18 저녁 교체, 태그 `supervisor-261218-wheel`)** · 집 서버 = **`261219-basezoom`**(12-19 밤)(12-18 저녁 사용자 배포, curl 확인). **test1 꺼짐**(12-18 11:18 HP 확인용으로 켰다가 저녁에 사용자 요청으로 끔). 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): 저장소 `apps/frontend-react/scripts/check/*`(예: `ONLY=rowdir node scripts/check/f8-rootdev.mjs`) · 임시 = `~/.cache/nexus-claude/ct/smoke/`
 - **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/*`·`apps/core/cmd/worker/log/` 커밋(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
