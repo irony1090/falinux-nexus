@@ -16,7 +16,7 @@
 ## 12-19 밤 기준 배율 묶음 `261219-basezoom` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261219-basezoom/`(파일 176개, 52M): `build/261219-basezoom-win`의 `supervisor.exe`(`SUPERVISOR-BASEZOOM-261219`) · `worker.exe`(`WORKER-BASEZOOM-261219`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B4St7bji.js` = linux `build/261219-basezoom`와 같음) + `261218-wheel`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0(임시 시험). `-win` 지움(`diff -r`·`cmp` 같음 확인 뒤)
 - 내용 = master 태그 `supervisor-261219-basezoom`(머지 `f07ccf0`): BZ(기준 배율, 기기별 설정 기본 50%) · BZP1~3 → `INDEX-desk-1219.md`. **프론트만 바뀜, 마이그레이션·env 없음**. 설정 키 새로 2개(서버는 키 형식만 검사)
-- 머지 전 시험: tsc · 단위 599 · headless 닿는 묶음(`REF-base-zoom.md`) · 사용자 폰 확인(test1). dev·master·태그 **push 안 함(12-19 밤, 사용자 요청 때)**
+- 머지 전 시험: tsc · 단위 599 · headless 닿는 묶음(`REF-base-zoom.md`) · 사용자 폰 확인(test1). dev·master·태그 push 끝(12-19 밤)
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-B4St7bji.js`(nexus·direct), 직전 `index-DiBnGnWQ.js` = `text/html` · 사용자: 50% 걸림·설정 슬라이더
 - **결과(12-19 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-B4St7bji.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-DiBnGnWQ.js` = `text/html` · `/api/boards` 401 · `/robots.txt` 200 — Claude가 curl로 확인
 - `build/` 정리: `261214-pushkey` 두 벌 지움(쓰는 프로세스 0) -> 남은 것 `261219-basezoom`·`261218-wheel`·`261215-unreg`(**보관 터미널이 `261215-unreg/worker -hold`** = 지우지 말 것). test3는 아직 `261218-wheel`

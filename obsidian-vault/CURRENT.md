@@ -2,7 +2,7 @@
 
 ## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·집 서버 `261219-basezoom` 배포 끝. 모델 = Opus)
 1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3는 아직 `261218-wheel`(사용자가 말할 때 교체)
-2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **push 안 함**(요청 때) · 작업 폴더 = dev
+2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **dev·master·태그 push 끝(12-19 밤)** · 작업 폴더 = dev
 3. 켜 둔 것: test1 8011 vite · 8022 개발 supervisor · 개발 worker(12-19 22:25, 폰 확인용) — 끄라고 하면 끔
 - 이번 파트 = `INDEX-desk-1219.md` · 몸짓 규칙 원본 `REF-gesture-rules.md`(기준 배율 반영)
 
