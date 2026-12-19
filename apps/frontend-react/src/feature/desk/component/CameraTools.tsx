@@ -16,6 +16,7 @@ import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selMo
 import { endQuick, useQuickPress } from './QuickPad'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore } from '../camSpots'
+import { getBaseZoom, useBaseZoom } from '../baseZoom'
 import { DESK_ZOOM } from '../deskZoom'
 import { keepFocus } from '../deskFocus'
 import { useCardTitle } from '../useCardTitle'
@@ -25,7 +26,7 @@ import { fitCam } from '../zone/zoneCam'
 // 카메라는 매 프레임 바뀌므로 Table 상태가 아니라 이 저장소로 받아, 이 도구들만 다시 그린다
 export const camStore = createStore<Cam | undefined>(undefined)
 
-// 배율 칸(12-05 사용자): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계(지금 배율과 상관없이), 좌우로 끌기 = 잡았을 때 배율에서 이어서, 두 번 누름 = 100%
+// 배율 칸(12-05 사용자): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계(지금 배율과 상관없이), 좌우로 끌기 = 잡았을 때 배율에서 이어서, 두 번 누름 = BZ 기준 배율(12-19 전엔 100%)
 const ZMIN = DESK_ZOOM.min, ZMAX = DESK_ZOOM.max
 const PRESETS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25].filter((p) => p >= ZMIN && p <= ZMAX)
 const DRAG_PX = 150, DRAG_SLOP = 4 // 끌기: 150px = e배 / 4px 넘어야 끌기
@@ -130,10 +131,10 @@ export function centerOn(h: BoardHandle | null, x: number, y: number, s?: number
   h.restoreCam({ s: ns, tx: vw / 2 - x * ns, ty: vh / 2 - y * ns })
 }
 
-// HD1(머리 띠 두 번 = 100% 가운데, vault REF-move-mode.md): 100%로 다 들어가면 100%, 아니면 카드 전체가 들어가게. 옛 초점-1(가로 맞춤) 대신
+// HD1(머리 띠 두 번 = 기준 배율 가운데, vault REF-move-mode.md): BZ 기준 배율로 다 들어가면 그 배율, 아니면 카드 전체가 들어가게. 옛 초점-1(가로 맞춤) 대신
 export function fitCardOn(h: BoardHandle | null, r: { x: number; y: number; w: number; h: number }) {
   const k = h?.cam(), v = h?.view()
-  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s))
+  if (h && k && v) h.restoreCam(fitCam(r, v.w * k.s, v.h * k.s, 0, getBaseZoom()))
 }
 
 const segSx = { minWidth: { xs: 30, sm: 34 }, px: 1, height: '100%', color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } } as const
@@ -141,7 +142,7 @@ const segSx = { minWidth: { xs: 30, sm: 34 }, px: 1, height: '100%', color: 'tex
 // 모든 카드가 보이게(알약 [전체]·위치 판 [전체])
 export function fitAllOn(h: BoardHandle | null, cards: readonly MapCard[]) {
   const b = bounds(cardRects(cards))
-  if (b) h?.show(b, 1)
+  if (b) h?.show(b) // 상한 = BZ 기준 배율(Board 기본값)
 }
 
 // camera = 사용자 탁자: [이동 모드] 단추, [전체]는 위치 판 안에만(CM7(알약 단추)). 관리 탁자 = [전체], 이동 모드 단추 없음
@@ -218,7 +219,7 @@ function QuickPill({ board }: { board: RefObject<BoardHandle | null> }) {
   )
 }
 
-// 배율 칸 [- 100% +]: 왼쪽 반 = 아래 단계, 오른쪽 반 = 위 단계, 좌우 끌기 = 이어서 조절, 두 번 누름 = 100%
+// 배율 칸 [- 100% +]: 왼쪽 반 = 아래 단계, 오른쪽 반 = 위 단계, 좌우 끌기 = 이어서 조절, 두 번 누름 = BZ 기준 배율
 // 선택 모드 알약(M3(알약 모양), 12-06): 초록 [✓ N장 고름 | 모두 풀기 | 선택 모드 X], 0장이면 모두 풀기 흐림
 function SelPill({ n }: { n: number }) {
   const btn = (t: Theme) => ({ ...segSx, px: { xs: 0.75, sm: 1 }, gap: 0.5, color: t.color.onSelect, '&:hover': { bgcolor: alpha(t.color.onSelect, 0.14) }, '&.Mui-disabled': { color: t.color.onSelect, opacity: 0.45 } })
@@ -269,6 +270,7 @@ function GaugePill({ hold, from }: { hold: KeyHold; from: DeskMode }) {
 function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | null>; first?: boolean; sx?: object }) {
   const cam = useStore(camStore)
   const s = cam?.s ?? 1
+  const bz = useBaseZoom() // BZ: 두 번 누름·Home/0 = 이 배율
   const drag = useRef<{ id: number; x: number; s: number; moved: boolean; up: boolean } | null>(null)
   const aim = useRef({ s: 1, t: -Infinity }) // 직전 단계 누름의 목표(움직이는 중에 또 누르면 여기서 다음 단계)
   const tapT = useRef(-Infinity)
@@ -279,8 +281,8 @@ function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | 
     zoomTo(board.current, next)
   }
   const reset = () => {
-    aim.current = { s: 1, t: performance.now() }
-    zoomTo(board.current, 1)
+    aim.current = { s: bz, t: performance.now() }
+    zoomTo(board.current, bz)
   }
   const down = (e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0) return
@@ -304,7 +306,7 @@ function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | 
     const now = performance.now()
     if (now - tapT.current < DBL_MS) {
       tapT.current = -Infinity
-      return reset() // 첫 누름의 단계는 이미 갔음 -> 100%가 덮어씀(기다림 없이 바로 반응)
+      return reset() // 첫 누름의 단계는 이미 갔음 -> 기준 배율이 덮어씀(기다림 없이 바로 반응)
     }
     tapT.current = now
     step(d.up)
@@ -320,7 +322,7 @@ function ZoomSeg({ board, first = false, sx }: { board: RefObject<BoardHandle | 
   return (
     <Box
       data-zoom-seg="" role="slider" tabIndex={0} aria-label="배율" aria-valuemin={ZMIN * 100} aria-valuemax={ZMAX * 100} aria-valuenow={Math.round(s * 100)} aria-valuetext={pct}
-      title="왼쪽 = 축소 · 오른쪽 = 확대 · 좌우로 끌기 = 조절 · 두 번 = 100%"
+      title={`왼쪽 = 축소 · 오른쪽 = 확대 · 좌우로 끌기 = 조절 · 두 번 = ${Math.round(bz * 100)}%`}
       onMouseDown={keepFocus} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => (drag.current = null)} onKeyDown={key}
       sx={(t) => ({
         ...segSx, display: 'inline-flex', alignItems: 'center', gap: 0.5, pl: first ? 1.25 : 1, pr: 1, cursor: 'ew-resize', touchAction: 'none', userSelect: 'none', outline: 'none',

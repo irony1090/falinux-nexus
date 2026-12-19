@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pressTarget } from './pressTarget'
 
 // 목록 칸 누르기(Vue itemPress.hook.ts를 옮김, REF-dir-grid.md "누르기 규칙"):
 // 한 번 = 고름(focused) · 두 번 = open · Ctrl(⌘)+누름·터치 길게 누르기 = check. 칸 안의 버튼은 평소엔 각자 처리.
@@ -67,7 +68,7 @@ export function useItemPress<T, K>(o: ItemPressOpts<T, K>) {
     }
     const o = opts.current
     // 선택 모드 = 칸 안 어디든 체크(위쪽 버튼은 숨김). Ctrl은 상태 라벨 위여도 체크
-    const el = e.target as HTMLElement
+    const el = pressTarget(e) // BZP3: 터치 보정으로 옮겨진 누름 = 손가락 자리 요소
     const onBtn = !!el.closest('button')
     if (o.selecting() || ((!onBtn || !!el.closest('[data-dg-lbl]')) && (e.ctrlKey || e.metaKey))) {
       last.current = null

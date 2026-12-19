@@ -394,7 +394,9 @@ export async function gFolder() {
 
   await step('터치 길게 누르기 = 선택', async () => {
     const tp = await newPage({ touch: true, who: 'folder-touch' })
+    // 처음 화면 = 기준 배율(기본 50%) 상한 맞춤. 이 배율에선 Chrome 터치 보정이 이름 누름을 옆 장비 라벨로 옮김(BZP3) -> 그래도 칸 누름이어야 함
     await goBoard(tp, h1, '', [x1])
+    console.log(`NOTE  [folder] 터치 창 처음 배율 ${await tp.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform).a)}`)
     const target = tp.locator(`${item(x1)} [data-node-id="${Y}"]`)
     await target.waitFor()
     const touch = await touchOf(tp)
@@ -406,6 +408,13 @@ export async function gFolder() {
     check('터치 길게 눌렀다 뗌 = 선택 1개(뒤따르는 click은 무시)', await waitFor(async () => (await sel.innerText()).includes('1개'), 3000), await sel.innerText().catch(() => ''))
     await sleep(400)
     check('선택만 되고 폴더로 안 들어감', (await tp.locator(`${item(x1)} [data-crumbs]`).innerText()).replace(/\s+/g, '') === '기본/fd-X')
+    check('BZP3 길게 누른 뒤 장비 지정 창 안 열림', (await tp.locator('[role=dialog]').count()) === 0)
+    await touch.start(await center(target.locator('.dg-box > span[title]')))
+    await sleep(80)
+    await touch.end()
+    await sleep(400)
+    const selText = await sel.innerText().catch(() => '')
+    check('BZP3 선택 모드에서 이름 짧게 누름 = 체크 풂(장비 지정 창 안 열림)', (await tp.locator('[role=dialog]').count()) === 0 && !selText.includes('1개'), { dialogs: await tp.locator('[role=dialog]').count(), sel: selText })
     await tp.close()
     await page.bringToFront()
   })

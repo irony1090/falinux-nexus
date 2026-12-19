@@ -6,6 +6,7 @@ import { Board, bounds, useBoardUrl, type BoardEdge, type BoardHandle, type Boar
 import { MdiIcon } from '@/components/MdiIcon'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { useStore } from '@/common/util/useStore'
+import { useBaseZoom } from '@/feature/desk/baseZoom'
 import { DESK_ZOOM } from '@/feature/desk/deskZoom'
 import { camActive, CamFrame, camModeStore, camStore, fitArea, fitCardOn, MiniMap, setCamMode, setSelMode, watchModeKeys, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
 import { QuickPad } from '@/feature/desk/component/QuickPad'
@@ -63,6 +64,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const url = useBoardUrl()
   const [params, setParams] = useSearchParams()
   const board = useRef<BoardHandle>(null)
+  const baseZoom = useBaseZoom() // BZ: 기기 종류별 기준 배율(설정)
   const lists = spec.lists ?? [LIST_KEY] // 늘 있고 닫을 수 없는 목록 카드들
   const isList = (k: string) => lists.includes(k)
   const ok = (k: string) => isList(k) || spec.keyOk(k)
@@ -138,7 +140,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     if (!keys) return
     showing.current = null
     const b = bounds(cards.filter((c) => keys.includes(c.key)).map(shownOf))
-    if (b) board.current?.show(b, 1)
+    if (b) board.current?.show(b) // 상한 = BZ 기준 배율(Board 기본값)
   }, [cards])
 
   const api = useMemo<AdminDeskApi>(() => {
@@ -280,7 +282,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     if (!cs) return
     if (item === 'reset') setCards(cs) // AR(관리 탁자 자리 되돌리기)
     const b = bounds(cs.map(shownOf))
-    if (b) board.current?.show(b, 1)
+    if (b) board.current?.show(b) // 상한 = BZ 기준 배율(Board 기본값)
   }
 
   return (
@@ -290,6 +292,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         items={items}
         edges={edges}
         zoom={DESK_ZOOM}
+        baseZoom={baseZoom}
         focusOver
         renderItem={renderItem}
         mode="edit"

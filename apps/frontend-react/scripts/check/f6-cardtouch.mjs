@@ -272,22 +272,22 @@ async function gTag() {
     check('이름표 탭의 서버 요청 = 머리 띠 탭의 서버 요청', JSON.stringify(tagReq) === JSON.stringify(headReq) && tagReq.length > 0, { tagReq, headReq })
   })
 
-  await step('3 두 번 누름 = 머리 띠 두 번 누름(그 카드 100% 가운데)', async () => {
+  await step('3 두 번 누름 = 머리 띠 두 번 누름(그 카드 기준 배율 50% 가운데)', async () => {
     const hostFit = async (k) => {
       const h = await box(page, '[data-board-host]'), b = await cardRect(page, cC.id)
       return { s: k.s, off: { x: b.x + b.w / 2 - (h.x + h.w / 2), y: b.y + b.h / 2 - (h.y + (h.h - 32) / 2) } }
     }
-    const fitted = (v) => near(v.s, 1, 0.005) && Math.abs(v.off.x) <= 3 && Math.abs(v.off.y) <= 3
+    const fitted = (v) => near(v.s, 0.5, 0.005) && Math.abs(v.off.x) <= 3 && Math.abs(v.off.y) <= 3
     // 기준 = 머리 띠 두 번(60%, 이름표 없음)
     await go('-700,0,0.6')
     const h = await box(page, headSel(cC.id)), t = await box(page, `${item(cC.id)} [data-card-title]`)
     const kHead = await dblClickAt(page, { x: Math.min(t.x + t.w + 8, h.x + h.w - 44), y: h.y + h.h / 2 })
-    check('(기준) 머리 띠 두 번 = 100% 가운데', fitted(await hostFit(kHead)), await hostFit(kHead))
+    check('(기준) 머리 띠 두 번 = 50% 가운데', fitted(await hostFit(kHead)), await hostFit(kHead))
     for (const [how, fn] of [['터치', dblTapAt], ['마우스', dblClickAt]]) {
       await go()
       const k = await fn(page, await tagPoint(page, cC.id))
       const v = await hostFit(k)
-      check(`${how}: 이름표 두 번 = 100% 가운데, 머리 띠 두 번과 같은 카메라`, fitted(v) && near(k.tx, kHead.tx, 2) && near(k.ty, kHead.ty, 2), { v, k, kHead })
+      check(`${how}: 이름표 두 번 = 50% 가운데, 머리 띠 두 번과 같은 카메라`, fitted(v) && near(k.tx, kHead.tx, 2) && near(k.ty, kHead.ty, 2), { v, k, kHead })
       check(`  ${how}: 이름 고치기 칸이 안 뜸`, (await count(page, '[data-card-name]')) === 0)
     }
   })
@@ -1141,7 +1141,7 @@ async function gNl4() {
     await patchCard(card.id, NHOME)
   })
 
-  await step('24 NL4 잘린 이름표 탭 = 맨 앞, 두 번 누름 = 100% 가운데', async () => {
+  await step('24 NL4 잘린 이름표 탭 = 맨 앞, 두 번 누름 = 기준 배율 50% 가운데', async () => {
     const other = await devCard(hash, { x: 800, y: 1600, w: 480, h: 432 })
     await go(W - 100, 250)
     await page.waitForSelector(nameSel(other.id))
@@ -1162,7 +1162,7 @@ async function gNl4() {
       const kk = await fn(page, await visibleGrip(page, card.id, W, H))
       const h = await box(page, '[data-board-host]'), b = await cardRect(page, card.id)
       const off = { x: b.x + b.w / 2 - (h.x + h.w / 2), y: b.y + b.h / 2 - (h.y + (h.h - 32) / 2) }
-      check(`${how}: 잘린 이름표 두 번 = 100% 가운데`, near(kk.s, 1, 0.005) && Math.abs(off.x) <= 3 && Math.abs(off.y) <= 3 && (await count(page, '[data-name-tag]')) === 0, { s: kk.s, off })
+      check(`${how}: 잘린 이름표 두 번 = 50% 가운데`, near(kk.s, 0.5, 0.005) && Math.abs(off.x) <= 3 && Math.abs(off.y) <= 3 && (await count(page, '[data-name-tag]')) === 0, { s: kk.s, off })
     }
   })
 

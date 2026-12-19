@@ -58,7 +58,7 @@ async function waitFor(fn, ms = 4000, step = 100) {
 }
 const near = (a, b, tol = 1.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol
 const S = (id) => `[data-board-item="${id}"]`
-// 머리 띠 두 번 = HD1(100% 가운데, 12-09): 아래 32px 뺀 화면에 다 들어가면 100%, 아니면 다 들어가는 배율, 늘 가운데(lib.mjs fitCenter)
+// 머리 띠 두 번 = HD1(기준 배율 50% 가운데, 12-19 전엔 100%): 아래 32px 뺀 화면에 다 들어가면 50%, 아니면 다 들어가는 배율, 늘 가운데(lib.mjs fitCenter)
 const fitCard = async (page, id) => fitCenter(await hostBox(page), await box(page, id), (await camOf(page))?.s)
 const fitCardCam = (page, id) => waitFor(async () => { const k = await settleCam(page); return (await fitCard(page, id)).ok ? k : false }, 6000)
 const boxFmt = (b) => (b ? `x ${Math.round(b.x)}~${Math.round(b.x + b.width)} y ${Math.round(b.y)}~${Math.round(b.y + b.height)}` : '없음')
@@ -542,7 +542,7 @@ async function gCam() {
   const page = await newPage(ctx, 'cam-A')
   await loginUI(page, 'f2chk-a')
   await gotoBoard(page, hash, '0,0,1', 4)
-  const seg = page.locator('[data-zoom-seg]') // 배율 칸(12-05): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계, 두 번 누름 = 100%
+  const seg = page.locator('[data-zoom-seg]') // 배율 칸(12-05): 왼쪽·오른쪽 반 누름 = 아래·위 고정 단계, 두 번 누름 = 기준 배율(50%)
   const pct = () => seg.innerText()
   const zoomTap = async (up) => {
     await sleep(500) // 두 번 누름으로 안 읽히게
@@ -568,7 +568,8 @@ async function gCam() {
   await sleep(500)
   await seg.dblclick()
   const s3 = await sOf()
-  check('배율 칸 두 번 누르면 100%로', near(s3, 1, 0.003) && (await waitFor(async () => (await pct()).trim() === '100%', 1500)), `s=${s3}`)
+  check('배율 칸 두 번 누르면 기준 배율 50%로(BZ)', near(s3, 0.5, 0.003) && (await waitFor(async () => (await pct()).trim() === '50%', 1500)), `s=${s3}`)
+  await gotoBoard(page, hash, '0,0,1', 4) // 아래 ZM1은 100%에서 시작
   // ZM1(최대 배율 125%): 속성 · 단추 · 칸 끌기
   const range = [await seg.getAttribute('aria-valuemin'), await seg.getAttribute('aria-valuemax')]
   check('ZM1 배율 칸 aria-valuemin 20 · aria-valuemax 125', range.join() === '20,125', fmt(range))
@@ -680,19 +681,19 @@ async function gCam() {
   await headTwice(C2.id)
   const k6 = await fitCardCam(page, C2.id)
   const cb = await box(page, C2.id)
-  check('머리 띠 두 번 = 100% + 화면 가운데(다 들어가는 480x336 카드, HD1)', !!k6 && near(k6.s, 1, 0.003), `s=${(await camOf(page))?.s} 카드 ${boxFmt(cb)} ${fmt(await fitCard(page, C2.id))}`)
+  check('머리 띠 두 번 = 50% + 화면 가운데(다 들어가는 480x336 카드, HD1)', !!k6 && near(k6.s, 0.5, 0.003), `s=${(await camOf(page))?.s} 카드 ${boxFmt(cb)} ${fmt(await fitCard(page, C2.id))}`)
 
-  // HD1 큰 카드·작은 카드: 안 들어가면 전체가 들어가는 배율, 작은 카드는 확대하지 않고 100%
+  // HD1 큰 카드·작은 카드: 안 들어가면 전체가 들어가는 배율, 작은 카드는 확대하지 않고 기준 배율 50%
   const h2 = await newBoard(A, '카메라-HD1')
   await parkRoot(A, h2, -3000, -3000)
-  const WIDE = await putCard(A, h2, 'folder', { x: 0, y: 0, w: 2000, h: 480 })
+  const WIDE = await putCard(A, h2, 'folder', { x: 0, y: 2400, w: 3200, h: 480 })
   const TALL = await putCard(A, h2, 'folder', { x: 2400, y: 0, w: 480, h: 1600 })
   const SMALL = await putCard(A, h2, 'folder', { x: 3200, y: 0, w: 240, h: 160 })
   for (const [label, c, from, want] of [
-    ['가로가 안 들어가는 카드(2000x480)', WIDE, 0.6, 1280 / 2000],
+    ['가로가 안 들어가는 카드(3200x480)', WIDE, 0.6, 1280 / 3200],
     ['세로가 안 들어가는 카드(480x1600)', TALL, 0.6, (800 - 32) / 1600],
-    ['작은 카드(240x160, 125%로 보던 중)', SMALL, 1.25, 1],
-    ['작은 카드(240x160, 60%로 보던 중)', SMALL, 0.6, 1],
+    ['작은 카드(240x160, 125%로 보던 중)', SMALL, 1.25, 0.5],
+    ['작은 카드(240x160, 60%로 보던 중)', SMALL, 0.6, 0.5],
   ]) { // 시작 배율은 50% 넘게(아래면 이름표가 뜸)
     await gotoBoard(page, h2, `${Math.round(100 - c.x * from)},${Math.round(100 - c.y * from)},${from}`, 1) // 카드 왼쪽 위 = 화면 (100,100)
     await headTwice(c.id)
@@ -1146,7 +1147,7 @@ async function gName() {
   await dbl(pA, gap)
   const kBlank = await fitCardCam(pA, C2.id)
   const cbl = await box(pA, C2.id)
-  check('머리 띠 빈 자리 두 번 누름 = 그 카드를 100%(안 들어가면 줄여서) 화면 가운데(HD1)', !!kBlank, `s=${(await camOf(pA))?.s} 카드 ${boxFmt(cbl)} ${fmt(await fitCard(pA, C2.id))}`)
+  check('머리 띠 빈 자리 두 번 누름 = 그 카드를 50%(안 들어가면 줄여서) 화면 가운데(HD1)', !!kBlank, `s=${(await camOf(pA))?.s} 카드 ${boxFmt(cbl)} ${fmt(await fitCard(pA, C2.id))}`)
   check('빈 자리 두 번 누름은 이름 입력칸을 안 띄움', (await inputCount(pA, C2.id)) === 0, `${await inputCount(pA, C2.id)}개`)
   // 같은 배율 0.6에서 제목 글자를 두 번 누르면 이름 고치기 — 카메라는 그대로
   await gotoBoard(pA, hash, '0,0,0.6', 4)
