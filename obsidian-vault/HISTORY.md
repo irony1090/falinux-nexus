@@ -11,6 +11,7 @@
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **탁자 12-19 묶음(마감 12-19: BZ 기준 배율 · BZP1~3)** → `INDEX-desk-1219.md` (base-zoom)
 - **탁자 12-18 묶음(마감 12-18: HP 길게 눌러 첫 방향 고르기 · 영역 맞춤 가운데 · WP 휠 카메라 이동 · DZ 100% 걸림 + 몸짓 규칙 문서)** → `INDEX-desk-1218.md` (hold-pick·wheel-pan·gesture-rules·camera-mode 끝 절)
 - **12-14 묶음(마감: PP·AL·AU·NX·AR · GE·AF·AM·MB1 · NJ · SG, 배포 `261214-guide`)** → `INDEX-desk-1214.md` (public-page·global-env·push-jump)
 - **LT·H2(터미널 지연 -> WebGL 그리기, 마감 12-14, 배포 12-11 밤)** → `INDEX-term-webgl.md` (term-latency·term-latency-trace·term-webgl·term-webgl-build)

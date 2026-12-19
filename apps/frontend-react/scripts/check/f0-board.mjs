@@ -27,7 +27,7 @@ await page.mouse.move(640, 400)
 await page.keyboard.down('Control')
 await page.mouse.wheel(0, -400)
 await sleep(100)
-await page.mouse.wheel(0, -400) // 100%에서는 첫 번째가 걸림(DZ)
+await page.mouse.wheel(0, -400) // 처음 배율 = 기준 배율 50%라 첫 번째가 걸림(DZ)에 잡힐 수 있음
 await page.keyboard.up('Control')
 await settle(() => camOf(page) !== afterDrag)
 const afterWheel = camOf(page)

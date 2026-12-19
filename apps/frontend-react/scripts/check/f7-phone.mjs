@@ -12,7 +12,7 @@ const shown = (r) => {
 }
 const head = (page, key) => card(page, key).locator('[data-card-head]')
 const row = (page, key, r) => card(page, key).locator(`[data-row="${r}"]`)
-// 머리 띠 두 번 = 그 카드 맞춤(HD1: 100% 또는 전체가 들어가게 가운데) — 작게 보일 때 누르기 쉽게
+// 머리 띠 두 번 = 그 카드 맞춤(HD1: 기준 배율 50% 또는 전체가 들어가게 가운데) — 작게 보일 때 누르기 쉽게
 async function fitHead(page, key) {
   const at = await headBlank(page, key)
   await page.touchscreen.tap(at.x, at.y)
@@ -60,7 +60,7 @@ export async function gPhone() {
     await fitHead(q, 'df7ph-1')
     const r = await rectOf(q, 'df7ph-1'), k = await camOf(q)
     const f = fitCenter(await q.locator('[data-board-host]').boundingBox(), r, k.s)
-    check('머리 띠 두 번 = 480폭 카드가 줄어 가로 꽉(옆 0), 아래 32px 뺀 화면 가운데(HD1)', f.ok && near(r.x, 0, 2) && near(r.w, W, 3), { rect: round(r), s: k.s, want: f.want, off: f.off && round(f.off) })
+    check('머리 띠 두 번 = 480폭 카드가 기준 배율 50%(240px)로 아래 32px 뺀 화면 가운데(HD1)', f.ok && near(r.x, (W - 240) / 2, 2) && near(r.w, 240, 3), { rect: round(r), s: k.s, want: f.want, off: f.off && round(f.off) })
     await look(q, 'phone-device')
     const t = cardAt(q, 'df7ph-1')
     await q.reload()

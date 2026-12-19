@@ -306,7 +306,7 @@ const rectOf = (page, s) =>
 const procGone = (page) => !new URL(page.url()).searchParams.has('proc')
 const pathOf = (page) => new URL(page.url()).pathname
 const histLen = (page) => page.evaluate(() => history.length)
-// HD1 맞춤(100%로 다 들어가면 100%, 아니면 카드 전체) 상태
+// HD1 맞춤(기준 배율 50%로 다 들어가면 50%, 아니면 카드 전체) 상태
 async function fitState(page, id) {
   const host = await rectOf(page, '[data-board-host]'), box = await rectOf(page, item(id))
   return fitCenter(host, box, (await camOf(page))?.s)
@@ -342,7 +342,7 @@ async function arrive(page, name, term, { plain = true } = {}) {
   await waitFor(async () => procGone(page) && (await fitState(page, term.id)).ok, 10000, 150)
   await settleCam(page)
   const st = await fitState(page, term.id)
-  check(`${name}: 카드에 맞춤(100%로 들어가면 100%, 아니면 전체가 들어가게 · 가운데)`, st.ok, st)
+  check(`${name}: 카드에 맞춤(50%로 들어가면 50%, 아니면 전체가 들어가게 · 가운데)`, st.ok, st)
   check(`${name}: 주소에 proc 없음`, procGone(page), page.url())
   await sleep(1200) // 늦게 오는 주소 cam 쓰기·다시 그리기에 되돌아가지 않는지
   const late = await fitState(page, term.id)
@@ -432,7 +432,7 @@ async function gScreen(phone, fx) {
     await p.goto(`${WEB_URL}${linkOf(hash, big.uid)}`)
     await ready(p, ids)
     await arrive(p, `${who} 화면보다 큰 카드`, big)
-    check(`${who} 큰 카드는 100%보다 작게 맞춤`, (await camOf(p)).s < 0.99, await camOf(p))
+    check(`${who} 큰 카드는 기준 배율 50%보다 작게 맞춤`, (await camOf(p)).s < 0.49, await camOf(p))
   })
 
   await step(`${who} 같은 탁자에서 \`열기\` · 뒤로/앞으로`, async () => {
@@ -565,7 +565,7 @@ async function screenFixture() {
   const hash = await newBoard('f15-화면'), other = await newBoard('f15-다른화면')
   const t1 = await termAt(hash, [2400, 1800, 560, 320])
   const t2 = await termAt(hash, [-2000, 900, 560, 320])
-  const big = await termAt(hash, [-400, -2600, 1800, 1100])
+  const big = await termAt(hash, [-400, -3500, 1800, 2000]) // 50%에도 안 들어가는 크기(폰에서도 최소 20% 위)
   const gone = await termAt(hash, [900, 2800, 560, 320])
   await mkZone(await newBoard('f15-알림구역'), { x: 0, y: 0, w: 400, h: 300 }, '알림', [{ userId: acc.b.uid, level: 10 }])
   await clearInboxOf(acc.a)

@@ -1,8 +1,9 @@
 import { Box, ButtonBase, type SxProps, type Theme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { mdiCheckBold } from '@mdi/js'
-import { forwardRef, type ComponentProps, type ReactNode } from 'react'
+import { forwardRef, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
 import { MdiIcon } from '@/components/MdiIcon'
+import { isMovedPress, noteCellDown } from './pressTarget'
 
 // 목록 격자(Vue DirGridCell.vue + styles/dir-grid.scss를 옮김, REF-dir-grid.md "판 D′"): 상자 + 위쪽 버튼 + 큰 아이콘 + 좌우 상태 라벨 + 이름.
 // 버튼·라벨은 상자 경계에 닿는 면 = 직각(상자가 모서리를 자름), 안쪽 = 반원(찰떡). 누르기는 부모(useItemPress)
@@ -43,6 +44,8 @@ export const DirCell = forwardRef<HTMLDivElement, DirCellProps>(function DirCell
     <Box
       ref={ref}
       {...rest}
+      // BZP3: 터치 보정으로 단추·라벨에 옮겨진 누름을 기록만(pressTarget.ts). 여기서 전파를 멈추면 안 됨 — React capture는 root에서 돌아 보드 제스처(네이티브)까지 막음(12-19 핀치 안 됨)
+      onPointerDownCapture={(e) => void noteCellDown(e)}
       data-dir-cell=""
       data-checked={checked ? '' : undefined}
       data-focused={focused ? '' : undefined}
@@ -107,10 +110,15 @@ export function DgBtn({ side, tone = 'text', solid, sx, children, ...rest }: { s
   }
   if (!rest.onClick) return <Box component="span" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{children}</Box>
   return (
-    <ButtonBase {...rest} sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <ButtonBase {...rest} onClick={skipMoved(rest.onClick)} sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>
       {children}
     </ButtonBase>
   )
+}
+
+// BZP3: 터치 보정으로 옮겨진 누름의 click = 단추 동작 안 함(칸 click으로 올라가 칸 누르기가 됨)
+const skipMoved = <E extends SyntheticEvent>(run: (e: E) => void) => (e: E) => {
+  if (!isMovedPress(e)) run(e)
 }
 
 // 상태 라벨: r = 오른쪽(숫자), l = 왼쪽(장비·링크). 아이콘 위에 겹치므로 불투명 바탕 + 상자색 테두리. onClick이 있으면 버튼
@@ -131,7 +139,7 @@ export function DgLbl({ side, tone = 'text', solid, sx, children, ...rest }: { s
     return <Box component="span" {...attrs} title={title} data-dg-lbl="" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{children}</Box>
   }
   return (
-    <ButtonBase {...rest} data-dg-lbl="" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <ButtonBase {...rest} onClick={rest.onClick && skipMoved(rest.onClick)} data-dg-lbl="" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>
       {children}
     </ButtonBase>
   )

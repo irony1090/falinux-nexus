@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const FRONT = join(HERE, '../..')
 export const CORE = join(FRONT, '../core')
-export const SUPERVISOR_PORT = 5051
+export const SUPERVISOR_PORT = Number(process.env.SUPERVISOR_PORT) || 5051 // 다른 작업이 5051을 쓰고 있으면 바꿔 돌림
 // 5061은 브라우저·fetch가 막는 포트(SIP 예약, ERR_UNSAFE_PORT)라 못 씀 -> 5062
 export const WEB_PORT = Number(process.env.WEB_PORT) || 5062
 export const SUPERVISOR_URL = `http://127.0.0.1:${SUPERVISOR_PORT}`

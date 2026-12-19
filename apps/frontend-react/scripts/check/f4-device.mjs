@@ -22,6 +22,8 @@ export async function gDevice() {
   let cardB
 
   const page = await newPage({ who: 'device' })
+  // 머리 띠 (150,16) 누름 등 100% 배치 기준 좌표 -> 처음 맞춤 상한 = 기준 배율(BZ, 기본 50%)을 100으로(이 묶음의 주제는 장비 카드 동작)
+  await page.context().addInitScript(() => localStorage.setItem('nexus.user.settings.baseZoomPc', '100'))
   const A = page.locator(item(cardA))
   const B = () => page.locator(item(cardB))
   const cell = (card, path) => card.locator(`[data-entry-path="${path}"]`)

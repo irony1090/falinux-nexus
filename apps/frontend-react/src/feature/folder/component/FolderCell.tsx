@@ -1,3 +1,4 @@
+import { isMovedPress } from '@/feature/desk/component/dir/pressTarget'
 import { Box } from '@mui/material'
 import { mdiConsole, mdiFolder, mdiFolderAccount, mdiPlay } from '@mdi/js'
 import type { ComponentProps, MouseEvent, ReactNode, SyntheticEvent } from 'react'
@@ -32,7 +33,7 @@ export interface FolderCellProps {
 }
 
 // ⋮ 메뉴는 포털이지만 React 사건은 칸으로 올라온다 -> 메뉴 안 누름이 칸 누름(포커스·길게 누르기)이 되지 않게 여기서 멈춤
-const stop = (e: SyntheticEvent) => e.stopPropagation()
+const stop = (e: SyntheticEvent) => void (isMovedPress(e) || e.stopPropagation()) // BZP3: 터치 보정으로 옮겨진 누름은 칸까지 올림
 const Contain = ({ children }: { children: ReactNode }) => (
   <Box sx={{ display: 'contents' }} onClick={stop} onPointerDown={stop} onPointerUp={stop} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())}>
     {children}

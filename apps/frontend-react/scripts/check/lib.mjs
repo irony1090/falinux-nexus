@@ -92,14 +92,15 @@ export async function keyTwice(page, key, gap = 120) {
 export const altTwice = (page, gap) => keyTwice(page, 'Alt', gap)
 export const ctrlTwice = (page, gap) => keyTwice(page, 'Control', gap)
 
-// 카드 맞춤 HD1(머리 띠 두 번 = 100% 가운데, vault REF-move-mode.md): 화면 = 보드에서 아래 32px(알약 띠)를 뺀 곳.
-// 100%로 다 들어가면 100%, 아니면 다 들어가는 가장 큰 배율 -> 늘 가운데. host·box = 화면 상자(w/h 또는 width/height), s = 지금 배율
+// 카드 맞춤 HD1(머리 띠 두 번 = 기준 배율 BZ 가운데, vault REF-move-mode.md · REF-base-zoom.md): 화면 = 보드에서 아래 32px(알약 띠)를 뺀 곳.
+// BZ로 다 들어가면 BZ, 아니면 다 들어가는 가장 큰 배율 -> 늘 가운데. host·box = 화면 상자(w/h 또는 width/height), s = 지금 배율
+export const BZ = 0.5 // 설정이 없을 때의 기준 배율(PC·터치 같음)
 export const FIT_BAND = 32
-export function fitCenter(host, box, s, tol = 3) {
+export function fitCenter(host, box, s, tol = 3, max = BZ) {
   if (!host || !box || !s) return { ok: false, host, box, s }
   const w = (r) => r.w ?? r.width, h = (r) => r.h ?? r.height
   const W = w(host), H = h(host) - FIT_BAND
-  const want = Math.min(1, (W * s) / w(box), (H * s) / h(box))
+  const want = Math.min(max, (W * s) / w(box), (H * s) / h(box))
   const off = { x: box.x + w(box) / 2 - (host.x + W / 2), y: box.y + h(box) / 2 - (host.y + H / 2) }
   return { ok: Math.abs(s - want) <= 0.005 && Math.abs(off.x) <= tol && Math.abs(off.y) <= tol, s, want, off }
 }

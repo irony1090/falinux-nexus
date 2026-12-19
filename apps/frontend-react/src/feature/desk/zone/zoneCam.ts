@@ -7,12 +7,12 @@ export const PILL_BAND = 40 // 화면 아래 배율 알약이 차지하는 높�
 export const CAM_PAD_BOTTOM = 32 // 아래 = 배율 알약 띠(알약 38px에 살짝 가려도 됨, 12-07 사용자). 옆·위 = 0
 export type Side = 't' | 'r' | 'b' | 'l'
 
-// 맞춤(HD1·HD2): 100%로 다 들어가면 100%, 아니면 다 들어가는 가장 큰 배율. 아래 띠를 뺀 화면 가운데(옆·위 여백 0)
+// 맞춤(HD1·HD2): max(BZ 기준 배율, 12-19 전엔 100%)로 다 들어가면 max, 아니면 다 들어가는 가장 큰 배율. 아래 띠를 뺀 화면 가운데(옆·위 여백 0)
 // label = 상자 위에 붙는 이름표 높이(화면 px, 구역 HD2). 이름표는 배율 0.5 아래에서만 같이 줄어듦(ZoneLayer KEEP)
-export function fitCam(r: Rect, vw: number, vh: number, label = 0): Cam {
+export function fitCam(r: Rect, vw: number, vh: number, label = 0, max = 1): Cam {
   const bh = vh - CAM_PAD_BOTTOM
-  let s = Math.min(1, vw / r.w, (bh - label) / r.h)
-  if (s < 0.5) s = Math.min(vw / r.w, bh / (r.h + 2 * label)) // 이름표 화면 높이 = label x s / 0.5
+  let s = Math.min(max, vw / r.w, (bh - label) / r.h)
+  if (s < 0.5) s = Math.min(max, vw / r.w, bh / (r.h + 2 * label)) // 이름표 화면 높이 = label x s / 0.5
   const lh = label * Math.min(1, s / 0.5), top = (bh - (r.h * s + lh)) / 2 + lh
   return { s, tx: (vw - r.w * s) / 2 - r.x * s, ty: top - r.y * s }
 }
