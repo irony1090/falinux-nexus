@@ -1,5 +1,9 @@
 # CURRENT
 
+## 세션 시작 시 먼저 할 것 (12-22 — SP1(영역 아래 띠 빼기) 구현·시험 끝, 커밋 대기)
+1. 브랜치 `fix/spot-pad`: 위치 등록이 화면 아래 32px을 뺌(1/2 카드 두 번 누르면 98% -> 100%) → `REF-fling-area.md` "영역 아래 여백". 커밋·dev 머지는 사용자 확인 뒤
+2. 배포 뒤 사용자가 쓰던 위치는 **Shift+글자로 다시 등록**해야 적용됨(배포 때 알릴 것)
+
 ## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·집 서버 `261219-basezoom` 배포 끝. 모델 = Opus)
 1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3 = `261219-basezoom`(12-19 22:47 교체)
 2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **dev·master·태그 push 끝(12-19 밤)** · 작업 폴더 = dev
@@ -67,6 +71,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-19
+2026-12-22
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.

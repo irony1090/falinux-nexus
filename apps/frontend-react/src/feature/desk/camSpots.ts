@@ -4,11 +4,13 @@ import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { camModeStore, deskMode, setDeskMode } from './deskMode'
 import { DESK_ZOOM } from './deskZoom'
 import type { Split } from './zone/snap'
+import { CAM_PAD_BOTTOM } from './zone/zoneCam'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
 // id·sw·sh·split = FL-6b(위치 저장 확장, vault REF-fling.md "FL-6"): id = 카드가 "이 영역의 칸"임을 적는 값(다시 등록해도 같음),
 // sw·sh = 등록한 순간의 화면 크기(px) -> 위치 영역 크기를 고정(창 크기가 바뀌어도 그대로), split = 영역의 경계선 비율. 옛 저장값엔 없음(fillSpots가 채움)
-export interface CamSpot { x: number; y: number; s: number; t: number; id?: string; sw?: number; sh?: number; split?: Split } // x·y = 화면 가운데의 탁자 좌표
+// pad = 영역에서 뺀 화면 아래 띠(px, 12-22). 없으면 0 = 옛 위치는 다시 등록할 때까지 그대로(fillSpots도 안 채움)
+export interface CamSpot { x: number; y: number; s: number; t: number; id?: string; sw?: number; sh?: number; pad?: number; split?: Split } // x·y = 화면 가운데의 탁자 좌표
 type Spots = Record<string, CamSpot> // 글자(A~Z) -> 화면
 type All = Record<string, Spots> // 탁자 hash -> 글자들
 const KEY = 'desk.camSpots'
@@ -28,7 +30,11 @@ const rectAt = (p: CamSpot, s: number, sw: number, sh: number) => ({ x: p.x - sw
 export const spotRect = (p: CamSpot, sw: number, sh: number) => rectAt(p, Math.min(ZMAX, Math.max(ZMIN, p.s)), sw, sh)
 // 위치 영역의 크기: 저장된 배율 그대로(옛 한도 250%까지) — 한도를 125%로 낮춰도 전에 등록한 영역·맞춘 카드가 그대로(ZM1 Q-ZM1b)
 const AREA_SMAX = 2.5
-export const spotAreaRect = (p: CamSpot, sw: number, sh: number) => rectAt(p, Math.min(AREA_SMAX, Math.max(ZMIN, p.s)), sw, sh)
+// 아래 띠를 뺌 = 두 번 눌러 맞춤(fitCam)과 같은 칸이라, 세로로 꽉 찬 카드도 기준 배율로 맞음
+export const spotAreaRect = (p: CamSpot, sw: number, sh: number) => {
+  const s = Math.min(AREA_SMAX, Math.max(ZMIN, p.s)), r = rectAt(p, s, sw, sh)
+  return { ...r, h: r.h - (p.pad ?? 0) / s }
+}
 
 const valid = (p: unknown): p is CamSpot => !!p && typeof p === 'object' && (['x', 'y', 's', 't'] as const).every((k) => Number.isFinite((p as CamSpot)[k])) && (p as CamSpot).s > 0
 const load = (): All => {
@@ -71,7 +77,7 @@ export function saveSpot(l: string, h: BoardHandle | null) {
   if (!k || !v) return null
   const before = spotStore.get().spots[l]
   // 같은 글자에 다시 등록 = 같은 영역(열쇠·비율 그대로)이 새 자리·크기로
-  const after: CamSpot = { ...toSpot(k, v, Date.now()), id: before?.id ?? newKey(), sw: Math.round(v.w * k.s), sh: Math.round(v.h * k.s), ...(before?.split && { split: before.split }) }
+  const after: CamSpot = { ...toSpot(k, v, Date.now()), id: before?.id ?? newKey(), sw: Math.round(v.w * k.s), sh: Math.round(v.h * k.s), pad: CAM_PAD_BOTTOM, ...(before?.split && { split: before.split }) }
   persist({ ...spotStore.get().spots, [l]: after })
   return { note: (before && watch(l, before, after)) || '' }
 }
