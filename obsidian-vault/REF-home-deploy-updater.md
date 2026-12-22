@@ -18,7 +18,8 @@
 - 내용 = master 태그 `supervisor-261222-spotpad`(머지 `e48b941`): SP1(영역 아래 띠 빼기) → `REF-fling-area.md` "영역 아래 여백". **프론트만 바뀜, 마이그레이션·env 없음**
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-4x9SSQgq.js`(nexus·direct), 직전 `index-B4St7bji.js` = `text/html` · 사용자: 위치를 Shift+글자로 다시 등록 -> 1/2 카드 두 번 누르면 기준 배율 그대로
 - **결과(12-22)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-4x9SSQgq.js`(nexus·direct) · 새 js 200, 빌드본과 `cmp` 같음 · 직전 `index-B4St7bji.js` = `text/html` · `/api/boards` 401 · `/robots.txt` 200 — Claude가 curl로 확인
-- `build/` 정리: `-win`(`cmp` 같음 확인 뒤)·`261215-unreg` 두 벌 지움(재부팅 뒤 쓰는 프로세스 0) -> 남은 것 `261222-spotpad`·`261219-basezoom`(test3·보관 터미널이 씀)·`261218-wheel`. test3는 안 바꿈
+- `build/` 정리: `-win`(`cmp` 같음 확인 뒤)·`261215-unreg` 두 벌 지움(재부팅 뒤 쓰는 프로세스 0) -> 남은 것 `261222-spotpad`·`261219-basezoom`(보관 터미널이 씀)·`261218-wheel`
+- **test3 교체 = 12-22 끝**(사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261222-spotpad`, 서비스 둘 active · 8013 `index-4x9SSQgq.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널 4개는 `261219-basezoom/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것
 
 ## 12-19 밤 기준 배율 묶음 `261219-basezoom` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261219-basezoom/`(파일 176개, 52M): `build/261219-basezoom-win`의 `supervisor.exe`(`SUPERVISOR-BASEZOOM-261219`) · `worker.exe`(`WORKER-BASEZOOM-261219`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B4St7bji.js` = linux `build/261219-basezoom`와 같음) + `261218-wheel`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0(임시 시험). `-win` 지움(`diff -r`·`cmp` 같음 확인 뒤)
