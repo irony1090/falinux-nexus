@@ -1,7 +1,7 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-22 — SP1(영역 아래 띠 빼기) 마감, `261222-spotpad` 빌드 준비 끝. 모델 = Opus)
-1. **집 서버 배포 대기**: 사용자가 `build/home-update/261222-spotpad/`를 updater로 올림 -> 배포했다고 하면 curl 확인 → `REF-home-deploy-updater.md` "12-22"
+## 세션 시작 시 먼저 할 것 (12-22 — SP1(영역 아래 띠 빼기) 마감, 집 서버 `261222-spotpad` 배포 끝. 모델 = Opus)
+1. (끝) 집 서버 = `261222-spotpad` 배포 끝(12-22 사용자, curl 확인) → `REF-home-deploy-updater.md` "12-22". 다음 파트 = `BACKLOG.md`에서 고름
 2. test3 교체는 안 함(지금 `261219-basezoom`) — 사용자가 말하면
 3. 배포 뒤 옛 위치는 **Shift+글자로 다시 등록**해야 적용됨(사용자에게 알림)
 4. git: `fix/spot-pad` -> dev(`d4d58a7`) -> master(`e48b941`, 태그 `supervisor-261222-spotpad`) 머지·push 끝, 작업 폴더 = dev
