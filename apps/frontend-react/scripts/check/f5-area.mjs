@@ -6,7 +6,7 @@ import { flick } from './f5-fling.mjs'
 import {
   GONE_404,
   A, account, camOf, cardRect, check, count, delBoard, getCard, goBoard, headPoint, info, mkCard, mkZone, moveSteps, newBoard, open, patchCard,
-  pick, press, putMembers, rectOf, same, setFocus, sleep, slotRect, step, text, until, waitFor, touchOf,
+  pick, press, headBlank, putMembers, rectOf, same, setFocus, settleCam, sleep, slotRect, step, text, until, waitFor, touchOf,
 } from './f5-lib.mjs'
 
 const KEY = 'nexus.user.desk.camSpots' // 약속: 저장 곳
@@ -457,6 +457,42 @@ export async function gArea() {
     await done(page)
   })
 
+  await step('등록한 영역의 1/2 카드 머리 띠 두 번 = 기준 배율(100%) 그대로 · 여백 없는 옛 위치는 다시 등록할 때까지 그대로(98%)', async () => {
+    const old = { x: 0, y: 0, w: 1280, h: 800 }
+    const { hash, page, cards: [c1, c2], ids } = await setup('pad', [[2000, 2000], [2000, 2600]], { spots: { A: { x: 640, y: 400, s: 1, t: 1, id: 'area-a', sw: 1280, sh: 800 } } })
+    await page.addInitScript(() => localStorage.setItem('nexus.user.settings.baseZoomPc', '100'))
+    await placeIn(hash, old, c1.id, 'l')
+    await placeIn(hash, old, c2.id, 'r')
+    await goBoard(page, hash, '0,0,1', ids)
+    const dbl = async (id) => {
+      const at = await headBlank(page, id)
+      await page.mouse.click(at.x, at.y)
+      await sleep(70)
+      await page.mouse.click(at.x, at.y)
+      await sleep(900)
+      await settleCam(page)
+      return (await camOf(page)).s
+    }
+    let s = await dbl(c1.id)
+    check('옛 위치(pad 없음) = 화면 전체 높이 그대로, 두 번 누르면 768/784 = 98%', Math.abs(s - 768 / 784) < 0.002 && (await stored(page, hash)).A.pad === undefined, s)
+    await goBoard(page, hash, '0,0,1', ids)
+    await page.locator('[data-cam-toggle]').click()
+    await page.waitForSelector('[data-spot-panel]')
+    await page.keyboard.press('Shift+KeyA')
+    await waitFor(async () => (await stored(page, hash)).A.pad === 32, 3000)
+    await page.locator('[data-spot-close]').click()
+    await sleep(900)
+    const now = { ...old, h: 768 }
+    await landed(page, '다시 등록 = 왼쪽 카드가 아래 띠 위까지', c1.id, slotRect(now, HALF, 'l'), 'l')
+    await landed(page, '  오른쪽 카드도', c2.id, slotRect(now, HALF, 'r'), 'r')
+    for (const c of [c1, c2]) {
+      await goBoard(page, hash, '0,0,1', ids)
+      s = await dbl(c.id)
+      check(`  두 번 누르면 100%(${c === c1 ? '왼쪽' : '오른쪽'})`, Math.abs(s - 1) < 0.0005, s)
+    }
+    await done(page)
+  })
+
   await step('같은 글자에 다시 등록 = 열쇠·비율 그대로 새 자리·크기로 카드가 따라감 · 좁으면 풀림 + 알림', async () => {
     const sp = { ...SPLIT, x: 0.45 }
     const { hash, page, cards: [c1, c2], go } = await setup('reg', [[2000, 2000], [2000, 2600, 304, 208]], { spots: { A: spotOf(AREA, 'area-a', { split: sp }) } })
@@ -478,8 +514,8 @@ export async function gArea() {
       return (await stored(page, hash)).A
     }
     let st = await register('-160,-64,1')
-    let R = { x: 160, y: 64, w: 1280, h: 800 }
-    check('다시 등록(카메라를 옮김) = id·split 그대로 · sw·sh = 지금 화면', st.id === 'area-a' && st.split?.x === 0.45 && st.sw === 1280 && st.sh === 800, st)
+    let R = { x: 160, y: 64, w: 1280, h: 768 } // 화면 높이 800 - 아래 띠 32(배율 알약, 12-22)
+    check('다시 등록(카메라를 옮김) = id·split 그대로 · sw·sh = 지금 화면 · pad 32', st.id === 'area-a' && st.split?.x === 0.45 && st.sw === 1280 && st.sh === 800 && st.pad === 32, st)
     await landed(page, '  l 카드 = 새 영역의 왼쪽 칸', c1.id, slotRect(R, sp, 'l'), 'l', 'area-a', false)
     await landed(page, '  r 카드 = 새 영역의 오른쪽 칸', c2.id, slotRect(R, sp, 'r'), 'r', 'area-a', false)
     check('  영역 표시도 새 자리', same(await areaStyle(page, 'A'), R, 1), await areaStyle(page, 'A'))
@@ -487,7 +523,7 @@ export async function gArea() {
     check('  놓기 전 크기는 그대로(304x208)', k.area.preW === 304 && k.area.preH === 208, k.area)
     await page.setViewportSize({ width: 800, height: 500 }) // 최대 배율 125%(ZM1)라 작은 영역은 창을 줄여 만듦(800x500 ÷ 1.25)
     st = await register('0,0,1.25')
-    R = { x: 0, y: 0, w: 640, h: 400 }
+    R = { x: 0, y: 0, w: 640, h: 374 } // (500 - 32) ÷ 1.25 = 374.4, 정수로
     check('작은 창(800x500)·125%로 다시 등록 = id·split 그대로', st.id === 'area-a' && st.split?.x === 0.45 && st.s === 1.25 && st.sw === 800 && st.sh === 500, st)
     await landed(page, '  l 카드 = 더 작은 새 영역의 왼쪽 칸', c1.id, slotRect(R, sp, 'l'), 'l', 'area-a', false)
     await landed(page, '  r 카드 = 오른쪽 칸', c2.id, slotRect(R, sp, 'r'), 'r', 'area-a', false)

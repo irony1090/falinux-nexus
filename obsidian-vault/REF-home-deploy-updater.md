@@ -2,7 +2,7 @@
 
 > 12-10: 아래 빌드별 "test3 교체" 줄의 `CURR/desk`·`nexus-desk`는 그 전 이름. 지금 = `CURR/supervisor`·`nexus-supervisor` → `REF-test3-service.md`
 
-> → 이력 `history/home-deploy-updater.md` · 묶음 12-11~12-12 낮(이름표·WebGL·종료하고 닫기) `REF-home-deploy-updater-1211.md` · 묶음 12-09 밤~12-10(웹 푸시·던져 맞추기) `REF-home-deploy-updater-1209.md` · 묶음 12-07~12-09 낮(이동 모드·이름표) `REF-home-deploy-updater-1207.md` · 묶음 12-04~12-06 `REF-home-deploy-updater-1204.md` · 묶음 11-12~11-24 `REF-home-deploy-updater-1112.md` · 옛 묶음 11-05~11-11 `REF-home-deploy-updater-1105.md` · updater 도입·설치(11-03~11-04 묶음·updater 교체) `REF-home-deploy-updater-setup.md` · 그 전 수동 묶음(drag 등) `REF-home-deploy.md` · updater 구현 `REF-update-p4.md` · 진행 `CURRENT.md`
+> → 이력 `history/home-deploy-updater.md` · 묶음 12-12 밤~12-14(V1 빈 띠·공개 페이지·송신 키) `REF-home-deploy-updater-1214.md` · 묶음 12-11~12-12 낮(이름표·WebGL·종료하고 닫기) `REF-home-deploy-updater-1211.md` · 묶음 12-09 밤~12-10(웹 푸시·던져 맞추기) `REF-home-deploy-updater-1209.md` · 묶음 12-07~12-09 낮(이동 모드·이름표) `REF-home-deploy-updater-1207.md` · 묶음 12-04~12-06 `REF-home-deploy-updater-1204.md` · 묶음 11-12~11-24 `REF-home-deploy-updater-1112.md` · 옛 묶음 11-05~11-11 `REF-home-deploy-updater-1105.md` · updater 도입·설치(11-03~11-04 묶음·updater 교체) `REF-home-deploy-updater-setup.md` · 그 전 수동 묶음(drag 등) `REF-home-deploy.md` · updater 구현 `REF-update-p4.md` · 진행 `CURRENT.md`
 > 서버 PC 폴더 = `C:\Nexus`(supervisor `localhost:8013`, 작업 `Nexus`). 묶음 위치 = `build/home-update/`(git 제외)
 
 ## 묶음 규칙: 갈아치우기 (2026-11-08 사용자 "앞으로는 A로")
@@ -12,6 +12,15 @@
 - **`-win` 폴더는 남기지 않음**(12-15 사용자): `build/<이름>-win`은 묶음 재료일 뿐(묶음 = 같은 파일 + `steps.json`·`nexus-steps/`) → 묶음을 만들고 `diff -r`로 같음을 확인한 뒤 지운다. `build/`에 남는 한 벌 = `<이름>`(linux, test3용) + `home-update/<이름>`, 최신 3벌
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
+
+## 12-19 밤 기준 배율 묶음 `261219-basezoom` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261219-basezoom/`(파일 176개, 52M): `build/261219-basezoom-win`의 `supervisor.exe`(`SUPERVISOR-BASEZOOM-261219`) · `worker.exe`(`WORKER-BASEZOOM-261219`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-B4St7bji.js` = linux `build/261219-basezoom`와 같음) + `261218-wheel`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0(임시 시험). `-win` 지움(`diff -r`·`cmp` 같음 확인 뒤)
+- 내용 = master 태그 `supervisor-261219-basezoom`(머지 `f07ccf0`): BZ(기준 배율, 기기별 설정 기본 50%) · BZP1~3 → `INDEX-desk-1219.md`. **프론트만 바뀜, 마이그레이션·env 없음**. 설정 키 새로 2개(서버는 키 형식만 검사)
+- 머지 전 시험: tsc · 단위 599 · headless 닿는 묶음(`REF-base-zoom.md`) · 사용자 폰 확인(test1). dev·master·태그 push 끝(12-19 밤)
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-B4St7bji.js`(nexus·direct), 직전 `index-DiBnGnWQ.js` = `text/html` · 사용자: 50% 걸림·설정 슬라이더
+- **결과(12-19 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-B4St7bji.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-DiBnGnWQ.js` = `text/html` · `/api/boards` 401 · `/robots.txt` 200 — Claude가 curl로 확인
+- `build/` 정리: `261214-pushkey` 두 벌 지움(쓰는 프로세스 0) -> 남은 것 `261219-basezoom`·`261218-wheel`·`261215-unreg`(**보관 터미널이 `261215-unreg/worker -hold`** = 지우지 말 것). test3는 아래 줄
+- **test3 교체 = 12-19 22:47 끝**(사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261219-basezoom`, 서비스 둘 active · 8013 `index-B4St7bji.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널은 `261215-unreg/worker -hold`로 계속 돎
 
 ## 12-18 저녁 몸짓 묶음 `261218-wheel` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261218-wheel/`(파일 176개, 52M): `build/261218-wheel-win`의 `supervisor.exe`(`SUPERVISOR-WHEEL-261218`) · `worker.exe`(`WORKER-WHEEL-261218`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-DiBnGnWQ.js` = linux `build/261218-wheel`와 같음, `robots.txt` 들어감) + `261215-unreg`의 `steps.json`·`nexus-steps/` 그대로(`replace` 있음). `updstore.Check` 오류 0(임시 시험). `-win` 지움(`diff -r`·`cmp` 같음 확인 뒤)
@@ -30,26 +39,3 @@
 - **결과(12-15 저녁)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-BlNxv1Lx.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-AwSGjhFD.js` = `text/html` · `/api/boards` 401 — Claude가 curl로 확인. test3는 이때 안 바꿈
 - `build/` 정리(사용자 "261212-stretch 지워줘"): `261212-stretch` 세 벌 지움(쓰는 프로세스 0, 보관 터미널은 이제 `261214-pushkey/worker`) -> 남은 것 `261215-unreg`·`261214-pushkey`·`261214-guide` · 같은 날 `-win` 세 벌도 지움(묶음과 같은 내용, 위 묶음 규칙)
 - **test3 교체 = 12-15 17:58 끝**(Claude, 사용자 "test3도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261215-unreg`, 서비스 둘 active · 8013 `index-BlNxv1Lx.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · **보관 터미널 4개가 `261214-pushkey/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것**
-
-## 12-14 밤(23시) 송신 키 이름·키 상자 Esc 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
-- `build/home-update/261214-pushkey/`(파일 175개): `build/261214-pushkey-win`의 `supervisor.exe`(`SUPERVISOR-PUSHKEY-261214`) · `worker.exe`(`WORKER-PUSHKEY-261214`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-AwSGjhFD.js` = test3용과 같음) + `261214-guide`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
-- 내용 = master 태그 `supervisor-261214-pushkey`(`b7dbe4c`): 송신 키 변수 이름 `NEXUS_PUSH_KEY`(화면 기본 이름·보내기 예·Stop 훅 예 + `NEXUS_PUSH_LINK`) · PK-B1(키 상자 닫으면 Esc 안 먹음) → `history/web-push.md` "12-14 밤". **프론트만 바뀜(서버 Go 변경 없음), 마이그레이션·env 없음, 로그아웃 없음**
-- **결과(12-14 23시대)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-AwSGjhFD.js`(js 안에 `NEXUS_PUSH_KEY`) · 직전 `index-Cd142dGI.js` = `text/html` · API 401 · `/page/guide` 200 — Claude가 curl로 확인. dev·master·태그 push 끝
-- **test3 교체 = 12-14 23시대 끝**(Claude, 사용자 "test3쪽도 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261214-pushkey`, 서비스 둘 active · 8013 `index-AwSGjhFD.js` · API 401 · worker `등록 완료, 접속 성공 wss://nexus.irony1090.app` · 보관 터미널 5개는 `261212-stretch/worker`로 계속 돎
-- `build/` 정리: `261212-killclose` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261214-pushkey`·`261214-guide`·`261212-stretch`(보관 터미널 5개가 `261212-stretch/worker`로 돎 = 지우지 말 것)
-
-## 12-14 밤 공개 페이지·전역 환경 변수·알림 눌러 카드로·서비스 안내 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
-- `build/home-update/261214-guide/`(파일 175개, 52M): `build/261214-guide-win`의 `supervisor.exe`(`SUPERVISOR-GUIDE-261214`) · `worker.exe`(`WORKER-GUIDE-261214`, worker 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-Cd142dGI.js` = test3용 `build/261214-guide`와 같음) + `261212-stretch`의 `steps.json`(`replace` 있음)·`nexus-steps/` 그대로. `updstore.Check` 오류 0
-- 내용 = master 태그 `supervisor-261214-guide`(`c10de34`): PP(공개 페이지 `/page/{주소}`)·AL(관리 탁자 목록 셋)·AU(주소 기억)·NX(`NEXUS_` 허용)·AR(자리 되돌리기) → `REF-public-page.md` · GE(전역 환경 변수)·AF·AM·MB1 → `REF-global-env.md` · NJ(알림 눌러 카드로) → `REF-push-jump.md` · SG(서비스 안내 `/page/guide`) → `REF-public-page.md`. **서버 Go 변경 많음 + 마이그레이션 2개(00012 `site_pages`, 00013 `global_env`, goose v11 -> v13)** — supervisor가 시작할 때 적용, `01-dbdump`가 먼저 덤프. 되돌리기는 파일만(DB는 v13으로 남음, 새 표만 더해서 옛 바이너리도 뜰 것으로 봄 — 못 봄). env 새 줄 없음(`NEXUS_PUSH_URL` 자동은 지금 `PUBLIC_URL`). 로그아웃 없음
-- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-Cd142dGI.js`(nexus·direct), 직전 `index-D_txcnL-.js` = `text/html`(갈아치우기) · `/page/guide` = 404(페이지 만들기 전) · 사용자: `/admin`에 목록 셋(회원·장비·페이지)·환경 변수 카드, 알림 눌러 카드로 이동
-- **결과(12-14 22:3x)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-Cd142dGI.js` · 새 js 200 `text/javascript` · 직전 `index-D_txcnL-.js` = `text/html` · API 401 · `/page/guide` 404(페이지 없음) — Claude가 curl로 확인. `worker.exe.old-20261214-222847`이 남음 = prune 단계가 "쓰는 중"이라 건너뜀(옛 worker로 도는 보관 터미널 추정) -> 지워도 됨, 쓰는 중이면 Windows가 안 지우게 막음, 다음 배포 prune이 다시 지움
-- **test3 교체 = 12-14 22:28 끝**(Claude, 사용자 "test3 새빌드로 바꿔줘"): `build/CURR/{supervisor,worker}` -> `261214-guide`, 서비스 둘 active · 8013 `index-Cd142dGI.js` · API 401 · `/page/guide` 404(페이지 없음) · DB `nexus_build_supervisor` goose v13 · worker 로그 `등록 완료, 접속 성공 wss://nexus.irony1090.app` · **보관 터미널 6개가 `261212-stretch/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것**
-- `build/` 정리: `261210-fling` 세 벌 지움(보관 터미널이 더는 안 씀 = 쓰는 프로세스 0 확인) -> 남은 것 `261214-guide`·`261212-stretch`·`261212-killclose`
-
-## 12-12 밤 터미널 오른쪽 빈 띠 없앰(V1) 묶음 (Claude가 만듦, 업로드·배포 = 사용자)
-- `build/home-update/261212-stretch/`(파일 175개, 50M): `build/261212-stretch-win`의 `supervisor.exe`(`SUPERVISOR-STRETCH-261212`) · `worker.exe`(`WORKER-STRETCH-261212`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-D_txcnL-.js` = test3용과 같음) + `261212-killclose`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check` 오류 0
-- 내용 = master 태그 `supervisor-261212-stretch`(`3ad0346`): WebGL 터미널 화면을 DOM 폭만큼 가로로 늘림(V1) → `REF-term-webgl-build.md` "V1". **프론트만 바뀜, 마이그레이션·env 없음, 로그아웃 없음**
-- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-D_txcnL-.js`(nexus·direct), 직전 `index-ClxtFFq9.js` = `text/html` · 사용자: 서피스에서 터미널이 꽉 차는지
-- **결과(12-12 밤)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-D_txcnL-.js`(nexus·direct) · 새 js 200 `text/javascript` · 직전 `index-ClxtFFq9.js` = `text/html` · API 401 — Claude가 curl로 확인
-- **test3 교체 = 12-12 23:23 끝**(Claude, 사용자 "배포도 같이"): `build/CURR/{supervisor,worker}` -> `261212-stretch`, 서비스 둘 active · 8013 `index-D_txcnL-.js` · API 401 · worker `접속 성공` · 보관 터미널(`261210-fling/worker -hold`) 그대로
-- `build/` 정리: `261210-fling`은 보관 터미널이 써서 남기고 `261211-webgl` 세 벌 지움(쓰는 프로세스 0) -> 남은 것 `261212-stretch`·`261212-killclose`·`261210-fling`

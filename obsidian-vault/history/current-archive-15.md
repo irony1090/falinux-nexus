@@ -20,13 +20,13 @@
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(12-07 밤 사용자, MEMORY "git 브랜치"). **로컬 dev = `fb3c7be`(RN·FL 머지 + vault) · master = `a271ab6`(태그 `supervisor-261210-fling`, 12-10 19시) — 모두 push 끝(dev는 그 뒤 vault 커밋 `c71a215`까지)** · **12-10 push: GitHub dev = `4d1f73c` · master = `505dd2f` · 태그 `supervisor-261209-push` (모두 push 끝)** · 태그(그 전 것은 push됨) `desk-261204`·`desk-261207-spots`·`supervisor-261208-panel`·`-layer`·`-focus`·**`supervisor-261209-move`(= `882dfb0`, 지금 집 서버 빌드)**. 원격 = ssh + `id_irony1090`(저장소 `core.sshCommand`, 메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`(사용자 스크래치)·`cmd/worker/test.env`·user vault
 
 ## 12-12 밤 `/vault`·push 전 정리 때 내린 줄 (KC·V1 끝)
-> 상세 → KC = `history/process-kill.md` "12-12" · `REF-react-rework-s2.md` "닫기" / V1 = `REF-term-webgl-build.md` "V1" / 배포 = `REF-home-deploy-updater.md` "12-12"
+> 상세 → KC = `history/process-kill.md` "12-12" · `REF-react-rework-s2.md` "닫기" / V1 = `REF-term-webgl-build.md` "V1" / 배포 = `REF-home-deploy-updater-1214.md` "12-12 밤"
 - 결정(12-12, KC): 탁자 첫 종료 창 = 취소·종료하고 닫기·종료(강제 종료하고 닫기는 안 넣음, 사용자 "종료하고 닫기만") · 치운 종료 중 카드는 끝날 때까지 모아 보기 목록에 흐린 줄 + 상태 칩(서버 규칙 바꿈 → `REF-react-rework-s2.md` "닫기") · 종료 신호로 끝나도(143) 칩은 FAIL(그대로 둠)
 
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
 | KC(종료하고 닫기·목록 칩, 12-12) | 탁자 첫 종료 창에 "종료하고 닫기" + 모아 보기 목록 터미널 줄 끝 상태 칩 + 서버 "끝날 때까지 남김"(치운 종료 중 카드를 끝날 때까지 흐린 줄로) | **끝: dev `f19055a` -> master `4e5fac9`(태그 `supervisor-261212-killclose`, 12-12 push), test3 교체(12-12 13:11), 집 서버 배포 끝(12-12 13시대, 공개 해시 확인), 사용자 확인 "잘돼", dev·master·태그 push 끝(12-12)** |  `REF-react-rework-f3.md` "머리 띠·닫기" · `history/process-kill.md` "12-12" |
-| V1(터미널 WebGL 가로 늘림, 12-12 밤) | 서피스 175% 오른쪽 빈 띠 신고 -> WebGL 화면을 DOM 폭만큼 scaleX | **끝: dev `98e1229` -> master `3ad0346`(태그 `supervisor-261212-stretch`), test3 교체(23:23), 집 서버 배포 끝(공개 해시 확인). 사용자 test1 확인 "서피스·폰 괜찮"**. 남은 것 = push(요청 때) | `REF-term-webgl-build.md` "V1" · `REF-home-deploy-updater.md` "12-12 밤" |
+| V1(터미널 WebGL 가로 늘림, 12-12 밤) | 서피스 175% 오른쪽 빈 띠 신고 -> WebGL 화면을 DOM 폭만큼 scaleX | **끝: dev `98e1229` -> master `3ad0346`(태그 `supervisor-261212-stretch`), test3 교체(23:23), 집 서버 배포 끝(공개 해시 확인). 사용자 test1 확인 "서피스·폰 괜찮"**. 남은 것 = push(요청 때) | `REF-term-webgl-build.md` "V1" · `REF-home-deploy-updater-1214.md` "12-12 밤" |
 
 
 ## 12-14 `/vault` 때 CURRENT에서 내린 줄
