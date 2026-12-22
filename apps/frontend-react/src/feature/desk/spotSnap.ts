@@ -17,7 +17,7 @@ export interface SpotArea { id: string; letter: string; rect: Rect; split: Split
 
 const errText = (e: unknown) => (e as CatchErrorResponse)?.message || '요청에 실패했습니다'
 const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })
-// 영역 크기 = 등록한 순간의 화면 ÷ 배율(창 크기가 바뀌어도 그대로, Q-FL8("변경"의 뜻)). 열쇠·화면 크기가 아직 없는 옛 저장값은 null
+// 영역 크기 = 등록한 순간의 화면(아래 띠 pad 뺌) ÷ 배율(창 크기가 바뀌어도 그대로, Q-FL8("변경"의 뜻)). 열쇠·화면 크기가 아직 없는 옛 저장값은 null
 const areaOf = (letter: string, p: CamSpot): SpotArea | null =>
   p.id && p.sw && p.sh ? { id: p.id, letter, rect: round(spotAreaRect(p, p.sw, p.sh)), split: validSplit(p.split) ? p.split : HALF } : null
 
