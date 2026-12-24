@@ -1,4 +1,5 @@
 import { DESK_ZOOM } from '@/feature/desk/deskZoom'
+import { isModeKey, MODE_KEYS_INIT, type ModeKey } from '@/feature/desk/modeKeys'
 // 설정 항목 표와 두 겹 합치기(순수 함수) — settings.store가 씀
 export type BarAt = 'top' | 'bottom'
 export type ThemePref = 'system' | 'light' | 'dark'
@@ -15,6 +16,8 @@ const SPECS = {
   termGl: { init: 'auto', ok: (v): v is TermGl => v === 'auto' || v === 'on' || v === 'off' } as Spec<TermGl>,
   baseZoomPc: { init: 50, ok: zoomPct } as Spec<number>, // PC(마우스) 기준 배율 %
   baseZoomTouch: { init: 50, ok: zoomPct } as Spec<number>, // 터치 기기(pointer: coarse) 기준 배율 %
+  moveKey: { init: MODE_KEYS_INIT.move, ok: isModeKey } as Spec<ModeKey>, // 이동 모드 키(modeKeys.ts)
+  selKey: { init: MODE_KEYS_INIT.sel, ok: isModeKey } as Spec<ModeKey>, // 선택 모드 키
 }
 
 type Specs = typeof SPECS

@@ -43,29 +43,29 @@ describe('watchKeyHold 길게 누름(Alt = 이동 모드, Ctrl = 선택 모드)'
   it('Alt 0.2초 = 게이지, 0.8초 = 전환 + 누름 끝', () => {
     const a = setup()
     a.key('keydown', 'Alt')
-    expect(a.last()).toEqual({ key: 'alt', held: true, gauge: false, used: false, ready: false })
+    expect(a.last()).toEqual({ key: 'move', held: true, gauge: false, used: false, ready: false })
     vi.advanceTimersByTime(HOLD_SHOW_MS)
     expect(a.last().gauge).toBe(true)
     vi.advanceTimersByTime(HOLD_FIRE_MS - HOLD_SHOW_MS - 1)
     expect(a.fired).toEqual([])
     vi.advanceTimersByTime(1)
-    expect(a.fired).toEqual(['alt'])
+    expect(a.fired).toEqual(['move'])
     expect(a.last()).toEqual(HOLD_IDLE)
     a.key('keydown', 'Alt', { repeat: true }) // 계속 누르면 자동 반복 = 다시 안 셈
     vi.advanceTimersByTime(HOLD_FIRE_MS * 2)
-    expect(a.fired).toEqual(['alt'])
+    expect(a.fired).toEqual(['move'])
   })
 
   it('Ctrl(CM8) = 다 차면 ready, 뗄 때 전환. 오래 누르고 있어도 떼기 전엔 전환 없음', () => {
     const a = setup()
     a.key('keydown', 'Control')
     vi.advanceTimersByTime(HOLD_FIRE_MS)
-    expect(a.last()).toEqual({ key: 'ctrl', held: true, gauge: true, used: false, ready: true })
+    expect(a.last()).toEqual({ key: 'sel', held: true, gauge: true, used: false, ready: true })
     a.key('keydown', 'Control', { repeat: true })
     vi.advanceTimersByTime(HOLD_FIRE_MS * 3)
     expect(a.fired).toEqual([])
     a.key('keyup', 'Control')
-    expect(a.fired).toEqual(['ctrl'])
+    expect(a.fired).toEqual(['sel'])
     expect(a.last()).toEqual(HOLD_IDLE)
   })
 
@@ -127,7 +127,7 @@ describe('watchKeyHold 길게 누름(Alt = 이동 모드, Ctrl = 선택 모드)'
     a.key('keydown', 'Alt')
     vi.advanceTimersByTime(300)
     a.on.get('pointerdown')!({ type: 'pointerdown', pointerId: 1 })
-    expect(a.last()).toEqual({ key: 'alt', held: true, gauge: false, used: true, ready: false })
+    expect(a.last()).toEqual({ key: 'move', held: true, gauge: false, used: true, ready: false })
     vi.advanceTimersByTime(HOLD_FIRE_MS)
     expect(a.fired).toEqual([])
     a.key('keyup', 'Alt')
@@ -159,7 +159,7 @@ describe('watchKeyHold 길게 누름(Alt = 이동 모드, Ctrl = 선택 모드)'
     a.key('keyup', 'Alt', { code: 'AltRight' })
     a.tap('Control')
     expect(a.prevented()).toBe(2)
-    expect(a.fired).toEqual(['alt'])
+    expect(a.fired).toEqual(['move'])
   })
 
   it('skip(탁자 단축키를 끈 터미널) = 안 받음, 두 번 누름도', () => {
@@ -236,7 +236,7 @@ describe('watchKeyHold 끄는 도중(⑥ 시험 K10)', () => {
     a.on.get('pointerup')!({ pointerId: 7 })
     a.tap('Control')
     a.tap('Control')
-    expect(a.fired).toEqual(['ctrl'])
+    expect(a.fired).toEqual(['sel'])
   })
 
   it('Alt를 먼저 누르고 끌기 = 간이 이동 모드, 끄는 중 Alt 자동 반복으로 안 끝남', () => {
@@ -244,7 +244,7 @@ describe('watchKeyHold 끄는 도중(⑥ 시험 K10)', () => {
     a.key('keydown', 'Alt')
     a.on.get('pointerdown')!({ type: 'pointerdown', pointerId: 1 })
     a.key('keydown', 'Alt', { repeat: true })
-    expect(a.last()).toMatchObject({ key: 'alt', held: true, used: true })
+    expect(a.last()).toMatchObject({ key: 'move', held: true, used: true })
     a.on.get('pointerup')!({ pointerId: 1 })
     a.key('keyup', 'Alt')
     expect(a.last()).toEqual(HOLD_IDLE)
@@ -256,7 +256,7 @@ describe('watchKeyHold 끄는 도중(⑥ 시험 K10)', () => {
     a.on.get('blur')!()
     a.tap('Alt')
     a.tap('Alt')
-    expect(a.fired).toEqual(['alt'])
+    expect(a.fired).toEqual(['move'])
   })
 })
 
@@ -265,7 +265,7 @@ describe('watchKeyHold 두 번 누름(CM2a)', () => {
   afterEach(() => vi.useRealTimers())
 
   it('그 키만 짧게 두 번 = 둘째를 뗄 때 전환(Alt·Ctrl)', () => {
-    for (const [k, name] of [['Alt', 'alt'], ['Control', 'ctrl']] as const) {
+    for (const [k, name] of [['Alt', 'move'], ['Control', 'sel']] as const) {
       const a = setup()
       a.tap(k)
       expect(a.fired).toEqual([])
@@ -289,7 +289,7 @@ describe('watchKeyHold 두 번 누름(CM2a)', () => {
     expect(a.fired).toEqual([])
     vi.advanceTimersByTime(100)
     a.tap('Alt')
-    expect(a.fired).toEqual(['alt'])
+    expect(a.fired).toEqual(['move'])
   })
 
   it('사이에 다른 키·마우스·글자 입력이 끼면 안 셈(Alt+B, Alt+F를 연달아 쳐도 안 켜짐)', () => {
@@ -339,7 +339,7 @@ describe('watchKeyHold 두 번 누름(CM2a)', () => {
     a.tap('Control')
     expect(a.fired).toEqual([])
     a.tap('Control')
-    expect(a.fired).toEqual(['ctrl'])
+    expect(a.fired).toEqual(['sel'])
   })
 })
 
@@ -357,7 +357,7 @@ describe('watchKeyHold 간이 이동 모드의 키(CM4a chord)', () => {
     expect(a.asked).toEqual(['ArrowRight'])
     expect(a.prevented()).toBe(before + 1)
     expect(a.stopped()).toBe(1)
-    expect(a.last()).toEqual({ key: 'alt', held: true, gauge: false, used: true, ready: false })
+    expect(a.last()).toEqual({ key: 'move', held: true, gauge: false, used: true, ready: false })
     vi.advanceTimersByTime(HOLD_FIRE_MS)
     expect(a.fired).toEqual([])
     a.key('keyup', 'ArrowRight', arrow)

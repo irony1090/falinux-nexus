@@ -640,7 +640,7 @@ async function gQ() {
       const [c4] = await holdKeys(page, [key], 1200, [450])
       await sleep(600)
       const a = await ui(page)
-      check(`Q3 ${key} 단독 길게 = 선택 모드(위치 판·이동 모드 아님)`, c4.gauge === 'ctrl' && c4.to === 'sel' && !c4.panel && a.sel && !a.panel && !a.cam, { held: brief(c4), after: brief(a) })
+      check(`Q3 ${key} 단독 길게 = 선택 모드(위치 판·이동 모드 아님)`, c4.gauge === 'sel' && c4.to === 'sel' && !c4.panel && a.sel && !a.panel && !a.cam, { held: brief(c4), after: brief(a) })
       await page.keyboard.press('Escape')
       await waitUi(page, (v) => !v.sel, 2000)
     }
@@ -655,20 +655,20 @@ async function gQ() {
 
     const [a0, a4, a10] = await holdKeys(page, ['Alt'], 1300, [80, 450, 1050])
     check('Q3b 0.08초: 게이지 아직 없음', !a0.gauge && noMode(a0), brief(a0))
-    check('Q3b 0.45초: [data-hold-gauge="alt"] data-hold-to="cam" + "이동 모드 켜기…", 판 아직 없음', a4.gauge === 'alt' && a4.to === 'cam' && a4.gaugeText.includes('이동 모드 켜기') && !a4.panel, brief(a4))
+    check('Q3b 0.45초: [data-hold-gauge="move"] data-hold-to="cam" + "이동 모드 켜기…", 판 아직 없음', a4.gauge === 'move' && a4.to === 'cam' && a4.gaugeText.includes('이동 모드 켜기') && !a4.panel, brief(a4))
     check('Q3b 1.05초(누른 채) = 이동 모드(알약·테두리·판), 게이지 없음', moveOn(a10) && !a10.gauge, brief(a10))
     await sleep(500)
     check('Q3b 떼도 유지 + 카메라 그대로', moveOn(await ui(page)) && sameCam(await settleCam(page), cam0), { ...brief(await ui(page)), cam0, now: await camOf(page) })
     await look(page, 'q3b-move')
 
     const [b4] = await holdKeys(page, ['Alt'], 1300, [450])
-    check('Q3b 켜진 채 다시 길게: data-hold-to="normal" + "이동 모드 끄기…"', b4.gauge === 'alt' && b4.to === 'normal' && b4.gaugeText.includes('이동 모드 끄기'), brief(b4))
+    check('Q3b 켜진 채 다시 길게: data-hold-to="normal" + "이동 모드 끄기…"', b4.gauge === 'move' && b4.to === 'normal' && b4.gaugeText.includes('이동 모드 끄기'), brief(b4))
     await sleep(400)
     check('Q3b 다 차면 이동 모드 끝(알약·테두리·판 없음)', noMode(await ui(page)), brief(await ui(page)))
 
     const [e3] = await holdKeys(page, ['Alt'], 400, [350])
     await sleep(900)
-    check('Q3b 0.4초에 뗌 = 아무 일 없음(대조: 0.35초엔 게이지)', e3.gauge === 'alt' && noMode(await ui(page)), { held: brief(e3), after: brief(await ui(page)) })
+    check('Q3b 0.4초에 뗌 = 아무 일 없음(대조: 0.35초엔 게이지)', e3.gauge === 'move' && noMode(await ui(page)), { held: brief(e3), after: brief(await ui(page)) })
   })
 
   await step('Q3c(Alt 두 번): 이동 모드 켜기·끄기, 다른 키·마우스가 끼면 안 셈', async () => {
@@ -768,7 +768,7 @@ async function gQ() {
 
     for (const [label, keys, when, code, want, gauge] of [
       ['Alt 0.1초에 B', ['Alt'], 100, 'KeyB', '1b 62', null],
-      ['Alt 0.4초에 B', ['Alt'], 400, 'KeyB', '1b 62', 'alt'],
+      ['Alt 0.4초에 B', ['Alt'], 400, 'KeyB', '1b 62', 'move'],
       ['Ctrl+Alt 0.4초에 B', CA, 400, 'KeyB', '1b 02', null],
       ['Ctrl+Alt 0.4초에 등록된 글자 A', CA, 400, 'KeyA', '1b 01', null],
       ['Ctrl+Alt 1초에 B', CA, 1000, 'KeyB', '1b 02', null],
@@ -1521,8 +1521,8 @@ async function gQ() {
       await waitUi(page, (v) => v.sel, 2500)
     }, 0)
     const m = await ui(page)
-    check('Q14 터미널 Ctrl 0.45초: [data-hold-gauge="ctrl"] data-hold-to="sel", ready 없음', s4.gauge === 'ctrl' && s4.to === 'sel' && !s4.ready && !s4.sel, brief(s4))
-    check('Q14 1초: data-hold-ready + "떼면 선택 모드 켜기", 아직 선택 모드 아님', s10.gauge === 'ctrl' && s10.ready && s10.gaugeText.includes('떼면 선택 모드 켜기') && !s10.sel, brief(s10))
+    check('Q14 터미널 Ctrl 0.45초: [data-hold-gauge="sel"] data-hold-to="sel", ready 없음', s4.gauge === 'sel' && s4.to === 'sel' && !s4.ready && !s4.sel, brief(s4))
+    check('Q14 1초: data-hold-ready + "떼면 선택 모드 켜기", 아직 선택 모드 아님', s10.gauge === 'sel' && s10.ready && s10.gaugeText.includes('떼면 선택 모드 켜기') && !s10.sel, brief(s10))
     check('Q14 누르고 있는 동안(1.4초)은 안 바뀜', s14.ready && !s14.sel, brief(s14))
     check('Q14 떼면 선택 모드 [data-sel-pill]', m.sel && !m.gauge, brief(m))
     check('Q14 터미널에 간 것 없음', g === '', g)
@@ -1545,7 +1545,7 @@ async function gQ() {
       await page.keyboard.up('Control')
     }, 1)
     await sleep(300)
-    check('Q14 (대조) C를 치기 전에는 ready', full.gauge === 'ctrl' && full.ready, brief(full))
+    check('Q14 (대조) C를 치기 전에는 ready', full.gauge === 'sel' && full.ready, brief(full))
     check('Q14 Ctrl 1초 누른 채 C = 게이지 취소, 떼도 선택 모드 없음', !mid.gauge && !mid.sel && noMode(await ui(page)), { mid: brief(mid), end: brief(await ui(page)) })
     check('Q14 Ctrl+C는 터미널이 받음(03)', gc === '03', gc)
 
@@ -1568,7 +1568,7 @@ async function gQ() {
       const held = await ui(page)
       await page.keyboard.up('Control')
       await sleep(500)
-      check(`Q14 Ctrl ${label} = 취소(게이지 없음, 떼도 선택 모드 없음)`, before.gauge === 'ctrl' && !held.gauge && noMode(await ui(page)), { before: brief(before), held: brief(held), after: brief(await ui(page)) })
+      check(`Q14 Ctrl ${label} = 취소(게이지 없음, 떼도 선택 모드 없음)`, before.gauge === 'sel' && !held.gauge && noMode(await ui(page)), { before: brief(before), held: brief(held), after: brief(await ui(page)) })
     }
     await clickTerm(page, fx, 'Q14 조합')
 
@@ -1601,7 +1601,7 @@ async function gQ() {
     await addInput(page)
     const [i10] = await holdKeys(page, ['Control'], 1100, [1000])
     const on = await waitUi(page, (v) => v.sel, 2500)
-    check('Q14 입력칸 Ctrl 1초: ready·아직 아님 -> 떼면 선택 모드', i10.gauge === 'ctrl' && i10.ready && !i10.sel && !!on, { held: brief(i10), after: brief(await ui(page)) })
+    check('Q14 입력칸 Ctrl 1초: ready·아직 아님 -> 떼면 선택 모드', i10.gauge === 'sel' && i10.ready && !i10.sel && !!on, { held: brief(i10), after: brief(await ui(page)) })
     await page.keyboard.press('Escape')
     await waitUi(page, (v) => !v.sel, 2000)
     check('Q14 선택 모드를 꺼도 포커스는 입력칸으로 안 돌아옴(body)', (await ui(page)).active === 'body', brief(await ui(page)))
@@ -1651,7 +1651,7 @@ async function gQ() {
     await goTo(page, fx)
     check('Q19 (준비) 이동 모드', await openPanel(page))
     const [c4, c10] = await holdKeys(page, ['Control'], 1100, [450, 1000])
-    check('Q19 이동 모드에서 Ctrl 0.45초: 게이지 ctrl -> sel + "선택 모드로 바꾸기…"', c4.gauge === 'ctrl' && c4.to === 'sel' && c4.gaugeText.includes('선택 모드로 바꾸기'), brief(c4))
+    check('Q19 이동 모드에서 Ctrl 0.45초: 게이지 ctrl -> sel + "선택 모드로 바꾸기…"', c4.gauge === 'sel' && c4.to === 'sel' && c4.gaugeText.includes('선택 모드로 바꾸기'), brief(c4))
     check('Q19 다 차도 누르는 동안은 선택 모드 아님(ready)', c10.ready && !c10.sel, brief(c10))
     await sleep(500)
     const a = await ui(page)

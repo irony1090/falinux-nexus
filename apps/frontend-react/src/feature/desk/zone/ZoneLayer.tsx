@@ -109,7 +109,7 @@ export function ZoneOver({ board }: { board: RefObject<BoardHandle | null> }) {
   const ownerName = useStore(boardsStore).shared.find((b) => b.hash === hash)?.ownerNickname
   // CM10(이동 모드 크기 조절): 이동 모드·Alt 누른 채(간이)에선 구역 크기 손잡이·경계선·이름표 끌기 없음
   const hold = useStore(keyHoldStore)
-  const moving = useStore(camModeStore).on || (hold.key === 'alt' && hold.held)
+  const moving = useStore(camModeStore).on || (hold.key === 'move' && hold.held)
   return (
     <>
       {zones.map((z) => {

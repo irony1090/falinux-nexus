@@ -9,6 +9,7 @@ import { BarAtContext } from './barAt'
 import type { Card } from '../../api/desk.api'
 import { busyStore, goIn } from '../../cardActs'
 import { LEVEL } from '../../kinds'
+import { dirKeyOf, dirKeysOn } from './dirKeys'
 import { PathInput, type PathCand } from './PathInput'
 
 // 목록 카드(폴더·장비)의 몸통 짜임: 경로 줄(CardNav + 경로 + 도구) + 진행 막대 + 스크롤 몸통. 경로 줄 위치 = 설정 '메뉴 줄 위치'(F7-7c, 위/아래).
@@ -76,14 +77,15 @@ export interface PathEdit {
 }
 
 // 경로 줄: [CardNav][경로 조각] ... [도구]. 경로 자리가 좁으면 도구가 둘째 줄(오른쪽 끝)로.
-// 경로 줄 빈 곳 누름·Ctrl+L(고른 카드) = 직접 입력(입력 중엔 도구를 숨겨 줄 전체를 씀). edit 없음 = 입력 못 함(조작 단계 미만)
+// 경로 줄 빈 곳 누름·Ctrl+L·Ctrl+아래(고른 카드) = 직접 입력(입력 중엔 도구를 숨겨 줄 전체를 씀). edit 없음 = 입력 못 함(조작 단계 미만)
 export function PathBar({ nav, crumbs, tools, edit, selected }: { nav: ReactNode; crumbs: ReactNode; tools?: ReactNode; edit?: PathEdit; selected: boolean }) {
   const [editing, setEditing] = useState(false)
   useEffect(() => {
     if (!selected || !edit) return
     // 브라우저 주소창보다 먼저 받음
     const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.code !== 'KeyL') return
+      const ctrlL = e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.code === 'KeyL'
+      if (!ctrlL && !(dirKeyOf(e)?.type === 'path' && dirKeysOn(e))) return
       e.preventDefault()
       e.stopPropagation()
       setEditing(true)

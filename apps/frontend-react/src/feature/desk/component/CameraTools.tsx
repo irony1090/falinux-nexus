@@ -11,6 +11,8 @@ import { kbStore } from '@/feature/process/store/kb.store'
 import { termStore } from '@/feature/process/store/term.store'
 import { pillOf } from '@/feature/process/component/TermCard'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
+import { getSettings, settingsStore } from '@/feature/settings/settings.store'
+import { isMoveArrow, keyName, type ModeKeys } from '../modeKeys'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { endQuick, useQuickPress } from './QuickPad'
@@ -65,7 +67,14 @@ export const setCamMode = setModeOf('cam')
 export const setSelMode = setModeOf('sel')
 export const armArea = (arm: boolean) => patchMode({ arm })
 // Alt 누르는 동안의 간이 이동 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
-const altHeld = (k: KeyHold) => k.key === 'alt' && k.held
+const altHeld = (k: KeyHold) => k.key === 'move' && k.held
+const modeKeys = (): ModeKeys => ({ move: getSettings().moveKey, sel: getSettings().selKey })
+// 간이 이동 모드의 화살표(이동 모드 키 + 화살표)
+export const isMoveChord = (e: KeyboardEvent) => isMoveArrow(modeKeys().move, e)
+// 보드의 Alt+끌기·Alt+휠 자리: 이동 모드 키를 누르는 중인가. 기본 키(Alt)는 이벤트 표시 그대로
+export const panKeyHeld = (e: { altKey: boolean }) => (modeKeys().move === 'AltLeft' ? e.altKey : altHeld(keyHoldStore.get()))
+// 이동 모드 키가 Ctrl이어도 디렉토리 칸의 Ctrl+누름(여러 개 고르기)·Ctrl+끌기(복사)는 그대로
+const plainPress = (e: Event) => e.type === 'pointerdown' && (e as PointerEvent).ctrlKey && e.target instanceof Element && !!e.target.closest('[data-dir-cell]')
 export const camActive = () => camModeStore.get().on || quickModeStore.get().on || altHeld(keyHoldStore.get())
 let cancelHold = () => {}
 // 단축키를 끈 터미널 = 탁자 키를 안 받음. 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1(창 안 길게 누르기))
@@ -79,7 +88,7 @@ function blockAltBack() {
   window.addEventListener('keydown', f, true)
   return () => window.removeEventListener('keydown', f, true)
 }
-// 사용자 탁자: Alt 길게·두 번 = 이동 모드, Ctrl 길게·두 번 = 선택 모드(CM2·CM8), chord = 간이 이동 모드의 Alt+화살표(CM4)
+// 이동 모드 키(기본 Alt) 길게·두 번 = 이동 모드, 선택 모드 키(기본 Ctrl) 길게·두 번 = 선택 모드(CM2·CM8), chord = 간이 이동 모드의 화살표(CM4). 키는 설정에서 그때 읽음
 export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
   const unblock = blockAltBack()
   const unwatch = watchKeyHold(
@@ -89,18 +98,14 @@ export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
       if (!altHeld(k) && !m.on && (m.arm || m.back.length)) patchMode({ arm: false, back: [] }) // 간이 이동 모드의 [영역]·[이전] 기록은 떼면 버림
     },
     {
+      keys: modeKeys,
+      plain: plainPress,
       skip: skipKey,
-      fire: (key) => (key === 'alt' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
+      fire: (key) => (key === 'move' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
       chord: (e) => (deskMode() === 'normal' || deskMode() === 'quick') && chordAt(e) && chord(e), // 이동·선택 모드 안에서는 카드를 안 고름(간이 이동 모드는 고름)
       bindCancel: (c) => (cancelHold = c),
     },
   )
-  return () => (unwatch(), unblock())
-}
-// 관리 탁자: 모드 없이 Alt+화살표(카드 고르기)만. 누름 상태는 화면에 안 씀
-export function watchAltChord(chord: (e: KeyboardEvent) => boolean) {
-  const unblock = blockAltBack()
-  const unwatch = watchKeyHold(() => {}, { skip: skipKey, chord: (e) => chordAt(e) && chord(e) })
   return () => (unwatch(), unblock())
 }
 // 영역을 뗌: 맞추기 전 카메라를 기록하고 그 영역이 화면에 다 보이게(배율 상한 = 탁자 최대)
@@ -152,8 +157,9 @@ export function ZoomPill({ board, cards, camera = false }: { board: RefObject<Bo
   const hold = useStore(keyHoldStore)
   const quick = useStore(quickModeStore).on
   const press = useQuickPress(() => setCamMode(true))
+  const moveKey = useStore(settingsStore).value.moveKey
   if (camera && hold.gauge) return <GaugePill hold={hold} from={mode.on ? 'cam' : sel.on ? 'sel' : 'normal'} />
-  if (camera && (mode.on || (hold.key === 'alt' && hold.used))) return <CamPill board={board} mode={mode} />
+  if (camera && (mode.on || (hold.key === 'move' && hold.used))) return <CamPill board={board} mode={mode} />
   if (camera && sel.on) return <SelPill n={sel.picked.size} />
   if (camera && quick) return <QuickPill board={board} />
   return (
@@ -161,7 +167,7 @@ export function ZoomPill({ board, cards, camera = false }: { board: RefObject<Bo
       {FS_OK && <FullscreenSeg />}
       <ZoomSeg board={board} first={!FS_OK} />
       {camera ? (
-        <ButtonBase data-cam-toggle="" aria-label="이동 모드" title="이동 모드(Alt 길게 · Alt 두 번) · 길게 누르면 간이 이동" sx={{ ...segSx, gap: 0.5, pr: 1.5, touchAction: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }} onMouseDown={keepFocus} {...press}>
+        <ButtonBase data-cam-toggle="" aria-label="이동 모드" title={`이동 모드${moveKey === 'none' ? '' : `(${keyName(moveKey)} 길게 · 두 번)`} · 길게 누르면 간이 이동`} sx={{ ...segSx, gap: 0.5, pr: 1.5, touchAction: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }} onMouseDown={keepFocus} {...press}>
           <MdiIcon path={mdiCameraOutline} />
           <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>이동</Box>
         </ButtonBase>
@@ -249,7 +255,7 @@ const MODE_NAME = { cam: '이동 모드', sel: '선택 모드' } as const
 function GaugePill({ hold, from }: { hold: KeyHold; from: DeskMode }) {
   const color = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : t.palette.background.paper)
   const ink = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : t.palette.text.primary)
-  const mine = hold.key === 'alt' ? 'cam' : 'sel'
+  const mine = hold.key === 'move' ? 'cam' : 'sel'
   const to: DeskMode = from === mine ? 'normal' : mine
   let label = to === 'normal' ? `${MODE_NAME[mine]} 끄기` : from === 'normal' ? `${MODE_NAME[mine]} 켜기` : `${MODE_NAME[mine]}로 바꾸기`
   const base: DeskMode = to === 'normal' ? 'normal' : from
@@ -343,7 +349,7 @@ export function CamFrame() {
   const sel = useStore(selModeStore).on
   const quick = useStore(quickModeStore).on
   const hold = useStore(keyHoldStore)
-  const alt = hold.key === 'alt' && hold.used
+  const alt = hold.key === 'move' && hold.used
   const [hint, setHint] = useState(false)
   useEffect(() => {
     if (!on && !sel && !quick) return

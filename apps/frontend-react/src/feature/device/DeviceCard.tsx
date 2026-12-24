@@ -14,6 +14,7 @@ import type { CardBodyProps } from '@/feature/desk/cardBody'
 import { CardFrame } from '@/feature/desk/component/CardFrame'
 import { CardNav, CardScroll, Crumb, CrumbSep, PathBar } from '@/feature/desk/component/dir/CardBody'
 import { RowMenu, type RowMenuItem } from '@/feature/desk/component/dir/RowMenu'
+import { useDirKeys } from '@/feature/desk/component/dir/useDirKeys'
 import { useItemPress } from '@/feature/desk/component/dir/useItemPress'
 import { dragView, useCellDrag, useDropTarget, type NewCard } from '@/feature/desk/drag/cellDrag'
 import { LEVEL } from '@/feature/desk/kinds'
@@ -37,7 +38,7 @@ import { UnregisteredDialog } from './UnregisteredDialog'
 const LOAD_MORE_PX = 300 // 바닥까지 이만큼 남으면 다음 페이지
 const SUGGEST_MAX = 50
 
-export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: CardBodyProps) {
+export function DeviceCard({ card, selected: cardSelected, copy, onPick, onClose }: CardBodyProps) {
   const { instance, level } = card
   const folderId = folderIdOf(card)
   const { entries, cur, crumbs, parent, total, loading, error, reload, loadMore } = useWorkerDir(instance, folderId, card.path ?? '')
@@ -114,29 +115,43 @@ export function DeviceCard({ card, selected: cardSelected, onPick, onClose }: Ca
     else void alertDialog([`바이너리 파일입니다: ${e.name}`, '편집하려면 칸 메뉴의 "편집"을 쓰세요.'], { tone: 'warning' })
   }
 
+  const openEntry = (e: DirEntry) => {
+    switch (openAs(e)) {
+      case 'enter':
+        if (canNav) go(e.path)
+        break
+      case 'run':
+        if (canRun) runFile(e)
+        break
+      case 'view':
+        viewEntry(e)
+        break
+      case 'probe':
+        if (canRun) void openOther(e)
+    }
+  }
   const press = useItemPress<DirEntry, string>({
     hold: false, // 터치 길게 누르기 = 끌기가 맡음(안 움직이고 떼면 체크, 칸끌기-A)
     key: (e) => e.path,
     selecting: () => selecting,
     check: toggle,
-    open: (e) => {
-      switch (openAs(e)) {
-        case 'enter':
-          if (canNav) go(e.path)
-          break
-        case 'run':
-          if (canRun) runFile(e)
-          break
-        case 'view':
-          viewEntry(e)
-          break
-        case 'probe':
-          if (canRun) void openOther(e)
-      }
-    },
+    open: openEntry,
   })
 
   const scroll = useRef<HTMLDivElement>(null)
+  useDirKeys<DirEntry, string>({
+    on: cardSelected && !copy,
+    card,
+    root: () => scroll.current,
+    items: entries,
+    key: (e) => e.path,
+    focused: press.focused,
+    setFocused: press.setFocused,
+    open: openEntry,
+    check: selecting ? toggle : undefined,
+    up: canNav && parent !== null ? () => go(parent) : undefined,
+    more: () => void loadMore(),
+  })
   // ===== 끌기(F4-5c(장비 칸 끌기)·F4-5d(끌어서 새 카드)) — 끌기-Q1 = 폴더와 같은 포인터 끌기(터치 지원) =====
   // 다른 장비 카드에 놓기 = 그 폴더로 보내기(파일만), 빈 곳 = 하나면 새 카드(디렉토리 = 장비 카드, 이미지·영상 = 보기 카드)
   const newCardOf = (items: DirEntry[]): NewCard | null => {
