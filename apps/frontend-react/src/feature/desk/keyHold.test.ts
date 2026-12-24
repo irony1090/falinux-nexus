@@ -14,7 +14,7 @@ function setup() {
   const opt = { skip: (_e: KeyboardEvent) => false, chord: (_e: KeyboardEvent) => false, cancel: () => {} }
   const stop = watchKeyHold(
     (s) => log.push(s),
-    { skip: (e) => opt.skip(e), fire: (k) => fired.push(k), chord: (e) => (asked.push(e.code), opt.chord(e)), bindCancel: (c) => (opt.cancel = c) },
+    { keys: () => ({ move: 'AltLeft', sel: 'Control', foot: 'none' }), skip: (e) => opt.skip(e), fire: (k) => fired.push(k), chord: (e) => (asked.push(e.code), opt.chord(e)), bindCancel: (c) => (opt.cancel = c) },
     win as never,
     doc as never,
   )

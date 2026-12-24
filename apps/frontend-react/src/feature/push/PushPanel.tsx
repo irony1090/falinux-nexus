@@ -20,6 +20,7 @@ export function PushPanel({ anchor, onClose }: { anchor: HTMLElement | null; onC
   if (phone) {
     return (
       <Drawer
+        data-foot-layer=""
         anchor="bottom"
         open={open}
         onClose={onClose}
@@ -33,6 +34,7 @@ export function PushPanel({ anchor, onClose }: { anchor: HTMLElement | null; onC
   // 높이 고정: Popover는 열 때 한 번만 위치를 정해서, 내용이 뒤에 늘면 아래로 자라 화면 밖으로 나감(12-09 headless)
   return (
     <Popover
+      data-foot-layer=""
       open={open}
       anchorEl={anchor}
       onClose={onClose}
@@ -66,7 +68,15 @@ function PanelBody({ phone, onClose }: { phone?: boolean; onClose(): void }) {
   const show = (t: Tab) => ({ display: tab === t ? 'block' : 'none' })
 
   return (
-    <Box data-push-panel="" sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <Box
+      data-push-panel=""
+      sx={{
+        display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0,
+        // 키보드 포커스: 파란 탭·스위치 위에서도 보이게 진한 선 + 안쪽 흰 선(묶음이 바깥을 잘라 안쪽에 그림)
+        '&& :focus-visible': { outline: '2px solid', outlineColor: 'text.primary', outlineOffset: '-2px', boxShadow: (t) => `inset 0 0 0 3px ${t.palette.background.paper}` },
+        '&& [role="switch"]:focus-visible': { outlineOffset: '2px', boxShadow: 'none' },
+      }}
+    >
       <Box sx={{ flex: 'none', display: 'flex', alignItems: 'stretch', height: 36, borderBottom: 1, borderColor: 'divider' }}>
         <CtGroup edge="l" role="tablist" aria-label="알림 탭" sx={{ height: 'auto', minWidth: 0 }}>
           {tabs.map(([key, text]) => (

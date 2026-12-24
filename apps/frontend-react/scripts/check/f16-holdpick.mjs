@@ -1199,6 +1199,8 @@ try {
   T.browser = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] })
 
   const first = await env.makeUser('f16chk-a')
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+  await first.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   await first.must('PATCH', `/admin/users/${first.uid}`, { workerLimit: LIMIT })
   accounts.a = { key: 'a', name: 'f16chk-a', api: first, uid: first.uid, state: await loginState('f16chk-a') }
   env.instKey = await env.startWorker(first)

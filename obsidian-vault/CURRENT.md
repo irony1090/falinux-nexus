@@ -1,7 +1,8 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-24 — 단축키·설정 창 파트 마감, 집 서버·test3 모두 `261224-shortcuts`. 모델 = Opus)
-1. 없음 — 사용자 지시를 기다린다. 다음 파트는 `BACKLOG.md`에서 고름
+## 세션 시작 시 먼저 할 것 (12-25 — 파트(알약 포커스) 마감, 빌드 `261225-pillfocus` 준비. 모델 = Opus)
+1. 사용자가 집 서버에 `build/home-update/261225-pillfocus/`를 배포했다고 하면 curl로 확인(`REF-home-deploy-updater.md` 맨 위 묶음 절) · test3 교체는 사용자 요청 때만
+- 상태: dev·master 머지·push 끝, 태그 `supervisor-261225-pillfocus`. 집 서버 배포(사용자)·test3 교체는 아직
 
 ## 계속 쓰는 메모
 - 배포 상태(12-24): test3 8013·집 서버 = `261224-shortcuts`(태그 `supervisor-261224-shortcuts`, master `3b27131`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-24 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
@@ -9,7 +10,7 @@
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): 저장소 `apps/frontend-react/scripts/check/*`(예: `ONLY=rowdir node scripts/check/f8-rootdev.mjs`) · 임시 = `~/.cache/nexus-claude/ct/smoke/`
-- **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/*`·`apps/core/cmd/worker/log/` 커밋(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
+- **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/`·`apps/core/cmd/worker/log/`·`node_modules/` 커밋(12-24부터 루트 `.gitignore`가 제외)
 - 교훈(12-12, 메모리 `feedback_check_current_ui`): **지금 화면 동작은 `REF-react-rework-*`와 코드로 확인**
 - 12-14 밤까지의 맨 위 블록 원문·12-15에 내린 줄 → `history/current-archive-16.md`
 - 12-15 `/vault` ~ 12-18 오전의 맨 위 블록 원문(12-15·12-16에 한 것, 다음 일 후보) → `history/current-archive-17.md`
@@ -34,12 +35,12 @@
 - **어기면 안 되는 것**:
   - HP·WP·DZ(마감 12-18): 몸짓 코드를 다시 건드리면 → `REF-gesture-rules.md`(규칙) · `INDEX-desk-1218.md` "어기면 안 되는 것" 원문
   - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈
-  - 모드 키(12-24): `keyHold`·`watchModeKeys`는 설정을 effect 의존으로 받지 않고 누를 때 읽음(순서 의존) · Ctrl+휠 확대는 고정(터치패드 핀치) → `REF-shortcuts.md` "구현"
+  - 모드 키·알약 포커스(마감 12-25): 코드를 다시 건드리면 → `INDEX-desk-1225.md` "어기면 안 되는 것"
   - 간이 이동: `setDeskMode`의 포커스 해제는 (기본·간이) -> (이동·선택)일 때만(QM-A) · `stepDir`는 `watchModeKeys` effect 의존 — 바뀌지 않게(순서 의존)
   - FL(던져 맞추기)·CT(카드 터치)·ZM1·GT1(마감 12-12): 코드를 다시 건드리면 → `INDEX-desk-1211.md` "어기면 안 되는 것" 원문 · 각 REF "지킬 것"
   - H2(터미널 WebGL 그리기, 마감): 터미널 그리기 코드를 다시 건드리면 → `INDEX-term-webgl.md` 원문 · `REF-term-webgl.md`
   - 측정 때: e2e 묶음은 같은 포트(5051·5062)라 동시에 둘 못 돌림 · 사용자 PC에 부하를 거는 일(e2e·headless)은 알리고, 끄라면 바로 끔(12-11 "지금 느려")
-  - 용어: "이동 모드" = 카메라 모드 + 위치 판(Alt 길게·두 번) · "간이 이동 모드" = Alt 누른 채 또는 [이동] 길게 누름(판 없음) · "포커스" = 고른 카드 푸른 테두리. 해석 확인 질문에 답이 없으면 다시 묻는다
+  - 용어: "이동 모드" = 카메라 모드 + 위치 판(이동 모드 키 길게·두 번, 기본 = 왼쪽 Shift) · "간이 이동 모드" = 그 키를 누른 채 또는 [이동] 길게 누름(판 없음) · "포커스" = 고른 카드 푸른 테두리. 해석 확인 질문에 답이 없으면 다시 묻는다
   - 코드 수정은 명시 승인 뒤에만 · 시험 문제는 모아 보고 + 고칠 모델 물음 · 시험 칸이 headless를 돌리는 동안 `src`·시험 스크립트를 고치지 않음
   - `keyHold.ts` 순서 의존 → `REF-move-mode.md` "순서 의존" · 보드 세 층 will-change = 기기로만 → `REF-rest-flicker.md`
   - 폰 확인 부탁 전 test1(8011)이 새 코드를 내주는지 curl 확인 · 타입 검사는 `npm run typecheck`(`tsc -b`)
@@ -47,10 +48,10 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-SHORTCUTS-261224` · `WORKER-SHORTCUTS-261224`(12-24 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261224-shortcuts`, 12-24) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261224-shortcuts`·`261222-spotpad`·`261219-basezoom`(각 linux + home-update, 12-24 `261218-wheel` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-PILLFOCUS-261225` · `WORKER-PILLFOCUS-261225`(12-25 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261224-shortcuts`, 12-24) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261225-pillfocus`(새 빌드, 배포 전)·`261224-shortcuts`·`261222-spotpad`(각 linux + home-update, 12-25 `261219-basezoom` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
-- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-24: `feat/shortcuts` -> dev(`3bda237`) -> master(`3b27131`, 태그 `supervisor-261224-shortcuts` = 빌드한 커밋) 머지·push 끝. 배포 기록(vault)까지 master에 한 번 더 머지 = 태그 `supervisor-261224-shortcuts-deployed`(사용자 요청, 코드 같음). 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
+- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-25: `feat/pill-focus` -> dev(`9155dd0`) -> master, 태그 `supervisor-261225-pillfocus`, push 끝. 작업 폴더 = dev**(배포 기록까지 master에 올린 전례 = 태그 `supervisor-261224-shortcuts-deployed`). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: **12-24 현재 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 8012 + `SUPERVISOR_URL=http://127.0.0.1:8013`. test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
 - **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = 없음(12-24 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
@@ -62,6 +63,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-24
+2026-12-25
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.

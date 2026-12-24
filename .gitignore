@@ -8,3 +8,10 @@ obsidian-vault/user/
 
 # 파이썬 캐시(확인 스크립트)
 __pycache__/
+
+# 패키지·캐시(어느 폴더에 생겨도)
+node_modules/
+
+# worker 로그 · 사용자 성능 기록 — git 제외
+/apps/core/cmd/worker/log/
+/obsidian-vault/성능/
