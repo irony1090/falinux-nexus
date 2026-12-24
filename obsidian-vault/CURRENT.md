@@ -1,10 +1,13 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-24 — 단축키·설정 창 파트 마감, `261224-shortcuts` 빌드 중. 모델 = Opus)
-1. 빌드·묶음·master 태그·push가 끝났는지 git과 `build/`로 확인하고 이어서 함 → `INDEX-deploy.md`
+## 세션 시작 시 먼저 할 것 (12-24 — 단축키·설정 창 파트 마감, `261224-shortcuts` 빌드 준비 끝. 모델 = Opus)
+1. **집 서버 배포 대기**: 사용자가 `build/home-update/261224-shortcuts/`를 updater로 올림 -> 배포했다고 하면 curl 확인 → `REF-home-deploy-updater.md` "12-24"
+2. test3 교체는 안 함(지금 `261222-spotpad`) — 사용자가 말하면 → `REF-test3-service.md`
+3. 열린 질문 Q12(옛 빌드 지우기)의 답을 받는다
+4. git: `feat/shortcuts` -> dev(`3bda237`) -> master(`3b27131`, 태그 `supervisor-261224-shortcuts`) 머지·push, 작업 폴더 = dev
 
 ## 계속 쓰는 메모
-- 배포 상태(12-22): test3 8013·집 서버 = `261222-spotpad`(태그 `supervisor-261222-spotpad`, master `e48b941`). **보관 터미널이 `261219-basezoom/worker -hold`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
+- 배포 상태(12-22): test3 8013·집 서버 = `261222-spotpad`(태그 `supervisor-261222-spotpad`, master `e48b941`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-24 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
@@ -17,6 +20,7 @@
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
+| Q12(옛 빌드 지우기) | "가장 옛 빌드 `261218-wheel` 두 폴더(linux·집 서버 묶음)를 지울까요?" | `build/`는 최신 3벌만 남기는 규칙, 영구 삭제라 확인 | 지우기 추천(쓰는 프로세스 0, 태그로 다시 빌드 가능) | `REF-home-deploy-updater.md` "12-24" |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
 ## 고치지 않고 모아 둔 문제
@@ -47,12 +51,12 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-SPOTPAD-261222` · `WORKER-SPOTPAD-261222`(12-22 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261222-spotpad`, 12-22) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = `261219-basezoom/worker -hold`(12-22 아침 재부팅 뒤) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261222-spotpad`·`261219-basezoom`·`261218-wheel`(각 linux + home-update, 12-22 `261215-unreg` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-SHORTCUTS-261224` · `WORKER-SHORTCUTS-261224`(12-24 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261222-spotpad`, 12-22) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261224-shortcuts`·`261222-spotpad`·`261219-basezoom`·`261218-wheel`(각 linux + home-update, 마지막 것 = Q12). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
-- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-18 저녁: `feat/hold-pick` -> dev(`de2f0cf`) -> master(`a83529e`, 태그 `supervisor-261218-wheel`) 머지·push 끝, 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
-- **계속 지킬 것**: test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
-- **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = `w7:pN`(12-24, 파트가 끝나면 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
+- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-24: `feat/shortcuts` -> dev(`3bda237`) -> master(`3b27131`, 태그 `supervisor-261224-shortcuts`) 머지·push 끝, 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
+- **계속 지킬 것**: **12-24 현재 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 8012 + `SUPERVISOR_URL=http://127.0.0.1:8013`. test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
+- **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = 없음(12-24 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 - **외부 접속**: test1 = https://test1.falinux.com(8011 vite) · test3 = 8013 · 8012 = 12-07 밤 비어 있음(옛 test2 개발 supervisor 자리, 지금 개발 supervisor = 127.0.0.1:8022) → `REF-external-access.md`
 - **API 키가 든 파일(남에게 넘기지 말 것)**: `build/supervisor.env.bak-261123`(chmod 600) · `build/worker-261123.log`(평문 줄)
