@@ -150,6 +150,8 @@ const S = {} // hash·카드·노드
 const { browser, context, page, errors } = await open(VIEW)
 page.setDefaultTimeout(15000)
 await context.addInitScript(() => {
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 씀 -> 이 브라우저 값만(개발 서버의 계정 설정은 안 건드림)
+  localStorage.setItem('nexus.user.settings.moveKey', '"AltLeft"')
   window.__wheels = []
   // s = 이 휠이 처리되기 전 배율(window capture가 보드보다 먼저)
   window.addEventListener('wheel', (e) => {
@@ -3832,6 +3834,8 @@ async function startOwn() {
   process.env.VITE_DEV_LOGIN_PW = E.PW
   env = await E.startEnv()
   const owner = await env.makeUser('f6gchk')
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+  await owner.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   await env.startWorker(owner)
   await E.mkNode(owner, 'FOLDER', 'f6g-dev', { dev: E.MAIN })
 }

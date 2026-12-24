@@ -150,7 +150,7 @@ function Desk() {
   const camAlt = hold.key === 'move' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
   // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
-  useEffect(() => bindDeskFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
+  useEffect(() => bindDeskFocus({ dropReveal: () => board.current?.dropFocusReveal(), kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
   useEffect(() => {
     if (!camMode.on && !selMode.on && !quick) return
     const onKey = (e: KeyboardEvent) => {

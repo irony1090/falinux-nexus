@@ -1,8 +1,9 @@
-// 모드 키(이동 모드·선택 모드)로 쓸 수 있는 키와 그 규칙(순수 함수, vault REF-shortcuts.md "A"). 값 = e.code 하나, 'Control' = 좌우 Ctrl 모두(기본값), 'none' = 사용 안 함
+// 모드 키(이동 모드·선택 모드·아래 알약 포커스)로 쓸 수 있는 키와 그 규칙(순수 함수, vault REF-shortcuts.md "A" · REF-pill-focus.md). 값 = e.code 하나, 'Control' = 좌우 Ctrl 모두(기본값), 'none' = 사용 안 함
 export type ModeKey = string
-export type ModeRole = 'move' | 'sel'
+export const ROLES = ['move', 'sel', 'foot'] as const // 순서 = 같은 키일 때 먼저 받는 쪽
+export type ModeRole = (typeof ROLES)[number]
 export type ModeKeys = Record<ModeRole, ModeKey>
-export const MODE_KEYS_INIT: ModeKeys = { move: 'AltLeft', sel: 'Control' }
+export const MODE_KEYS_INIT: ModeKeys = { move: 'ShiftLeft', sel: 'Control', foot: 'AltLeft' }
 
 const KEY_RE = /^(none|AltLeft|Control(Left|Right)?|Shift(Left|Right)|F([1-9]|10)|Insert|Pause|ScrollLock)$/
 export const isModeKey = (v: unknown): v is ModeKey => typeof v === 'string' && KEY_RE.test(v)
@@ -25,12 +26,20 @@ export const matchKey = (k: ModeKey, e: Pick<KeyboardEvent, 'code' | 'key'>) => 
 export const firesOnUp = (k: ModeKey) => /^(Control|Shift)/.test(k)
 
 const clash = (a: ModeKey, b: ModeKey) => a !== 'none' && (a === b || (a === 'Control' && b.startsWith('Control')) || (b === 'Control' && a.startsWith('Control')))
-export const keysClash = (k: ModeKeys) => clash(k.move, k.sel)
-// 한 역할에 키를 넣음. 다른 역할이 쓰는 키면 맞바꿈
-export function assignKey(cur: ModeKeys, role: ModeRole, key: ModeKey): { patch: Partial<ModeKeys>; swapped: boolean } {
-  const other: ModeRole = role === 'move' ? 'sel' : 'move'
-  if (!clash(key, cur[other])) return { patch: { [role]: key }, swapped: false }
-  return { patch: { [role]: key, [other]: cur[role] }, swapped: true }
+// 이 역할과 키가 겹치는 다른 역할들
+export const clashing = (k: ModeKeys, role: ModeRole) => ROLES.filter((r) => r !== role && clash(k[r], k[role]))
+// 같은 키를 먼저 받는 역할 때문에 작동하지 않음(예: 이동 모드 = 왼쪽 Alt로 저장한 계정의 알약 포커스)
+export const blockedBy = (k: ModeKeys, role: ModeRole) => clashing(k, role).find((r) => ROLES.indexOf(r) < ROLES.indexOf(role))
+// 한 역할에 키를 넣음. 다른 역할이 쓰는 키면 맞바꿈(넘겨받을 키를 먼저 쓰는 역할이 또 있으면 사용 안 함)
+export function assignKey(cur: ModeKeys, role: ModeRole, key: ModeKey): { patch: Partial<ModeKeys>; swapped: ModeRole[] } {
+  const next = { ...cur, [role]: key }, patch: Partial<ModeKeys> = { [role]: key }
+  const swapped = clashing(next, role)
+  for (const r of swapped) {
+    next[r] = cur[role]
+    if (blockedBy(next, r)) next[r] = 'none'
+    patch[r] = next[r]
+  }
+  return { patch, swapped }
 }
 
 // 등록할 때 누른 키: 거절이면 err, 받으면 note(안내, 없으면 빈 글)
@@ -44,8 +53,9 @@ export function judgeKey(code: string): { err: string } | { key: ModeKey; note: 
 
 // 간이 이동 모드의 화살표: 이동 모드 키 말고 다른 수식키 없이
 export const isMoveArrow = (move: ModeKey, e: Mods & Pick<KeyboardEvent, 'code'>) => move !== 'none' && onlyKey(move, e) && /^Arrow(Left|Right|Up|Down)$/.test(e.code)
-// 터미널 머리 띠 안내: 탁자가 가져가는 키들. 둘 다 사용 안 함 = 빈 글
-export const deskKeysText = ({ move, sel }: ModeKeys) => {
-  const names = [move, sel].filter((k) => k !== 'none').map(keyName)
+// 터미널 머리 띠 안내: 탁자가 가져가는 키들. 모두 사용 안 함 = 빈 글
+export const deskKeysText = (keys: ModeKeys) => {
+  const move = keys.move
+  const names = ROLES.filter((r) => keys[r] !== 'none' && !blockedBy(keys, r)).map((r) => keyName(keys[r]))
   return names.length ? `${names.join('·')} 길게·두 번${move === 'none' ? '' : `, ${keyName(move)}+화살표`}` : ''
 }

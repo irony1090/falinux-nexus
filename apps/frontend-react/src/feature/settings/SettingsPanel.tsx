@@ -4,7 +4,7 @@ import { CtGroup, CtSeg } from '@/components/Chaltteok'
 import { useStore } from '@/common/util/useStore'
 import { Sec } from '@/feature/user/component/dialogParts'
 import { isTouchDevice } from '@/feature/desk/baseZoom'
-import { assignKey, judgeKey, keyName, keysClash, MODE_KEYS_INIT, type ModeKey, type ModeRole } from '@/feature/desk/modeKeys'
+import { assignKey, blockedBy, clashing, judgeKey, keyName, MODE_KEYS_INIT, ROLES, type ModeKey, type ModeRole } from '@/feature/desk/modeKeys'
 import { setAccountSetting, setBrowserSetting, settingsStore, type BarAt, type SettingKey, type Settings, type TermGl, type ThemePref } from './settings.store'
 import { layered, ZOOM_PCT } from './settings.util'
 
@@ -155,31 +155,31 @@ function ZoomRow({ scope, setting, name, hint }: { scope: Scope; setting: 'baseZ
 }
 
 // ---- 모드 키(vault REF-shortcuts.md "A"): 칸을 누르고 키 하나를 눌러 등록. view = 보기만(터치 기기) ----
-const ROLE_KEY = { move: 'moveKey', sel: 'selKey' } as const
-const ROLE_NAME = { move: '이동 모드 키', sel: '선택 모드 키' } as const
+const ROLE_KEY = { move: 'moveKey', sel: 'selKey', foot: 'footKey' } as const
+const ROLE_NAME = { move: '이동 모드 키', sel: '선택 모드 키', foot: '아래 알약 키' } as const
 type Msg = { role: ModeRole; text: string; err?: boolean }
 
 function KeyRows({ scope, view }: { scope: Scope; view: boolean }) {
   const move = useSetting(scope, 'moveKey', '길게 또는 두 번 = 이동 모드 · 누른 채 끌기 = 잠깐 이동', keyName)
   const sel = useSetting(scope, 'selKey', '길게 또는 두 번 = 선택 모드', keyName)
-  const rows = { move, sel }
-  const cur = { move: move.value, sel: sel.value }
+  const foot = useSetting(scope, 'footKey', '길게 또는 두 번 = 화면 아래 알약(탁자·알림·계정)으로 · 한 번 = 돌아가기', keyName)
+  const rows = { move, sel, foot }
+  const cur = { move: move.value, sel: sel.value, foot: foot.value }
   const [cap, setCap] = useState<ModeRole | null>(null)
   const [msg, setMsg] = useState<Msg | null>(null)
 
   const save = (role: ModeRole, key: ModeKey, note = '') => {
     const { patch, swapped } = assignKey(cur, role, key)
-    for (const r of ['move', 'sel'] as const) if (patch[r] !== undefined) rows[r].put(patch[r])
+    for (const r of ROLES) if (patch[r] !== undefined) rows[r].put(patch[r])
     setCap(null)
-    const text = swapped ? `${ROLE_NAME[role === 'move' ? 'sel' : 'move']}와 맞바꿨습니다` : note
+    const text = swapped.map((r) => (patch[r] === 'none' ? `${ROLE_NAME[r]}는 사용 안 함이 됐습니다` : `${ROLE_NAME[r]}와 맞바꿨습니다`)).join(' · ') || note
     setMsg(text ? { role, text } : null)
   }
-  // 계정 값으로 돌아간 키가 다른 역할의 이 브라우저 값과 겹치면 둘 다 계정 값으로
+  // 계정 값으로 돌아간 키가 다른 역할의 이 브라우저 값과 겹치면 그 역할도 계정 값으로
   const drop = (role: ModeRole) => {
     const { account, browser } = settingsStore.get()
     const next = layered({ ...browser, [ROLE_KEY[role]]: undefined }, account)
-    if (keysClash({ move: next.moveKey, sel: next.selKey })) (move.drop(), sel.drop())
-    else rows[role].drop()
+    for (const r of [role, ...clashing({ move: next.moveKey, sel: next.selKey, foot: next.footKey }, role)]) rows[r].drop()
     setMsg(null)
   }
 
@@ -205,12 +205,12 @@ function KeyRows({ scope, view }: { scope: Scope; view: boolean }) {
   }, [cap, saveRef])
 
   const row = (role: ModeRole) => {
-    const s = rows[role], on = cap === role, m = msg?.role === role ? msg : null
+    const s = rows[role], on = cap === role, m = msg?.role === role ? msg : null, by = blockedBy(cur, role)
     const hint: { hint: string; tone: Tone } = view
       ? { hint: '키보드가 있는 기기에서 바꿉니다', tone: 'mid' }
       : m ? { hint: m.text, tone: m.err ? 'err' : 'on' }
       : on ? { hint: '길게·두 번 누를 키 하나를 누르세요 · Esc = 취소', tone: 'mid' }
-      : role === 'sel' && keysClash(cur) ? { hint: '이동 모드 키와 같아 작동하지 않습니다. 다른 키로 바꾸세요', tone: 'err' }
+      : by ? { hint: `${ROLE_NAME[by]}와 같아 작동하지 않습니다. 다른 키로 바꾸세요`, tone: 'err' }
       : s.hint
     return (
       <RowBox name={ROLE_NAME[role]} {...hint}>
@@ -243,6 +243,7 @@ function KeyRows({ scope, view }: { scope: Scope; view: boolean }) {
     <>
       {row('move')}
       {row('sel')}
+      {row('foot')}
     </>
   )
 }
@@ -261,6 +262,11 @@ const FIXED: [string, [string[], string][]][] = [
     [['Ctrl', '← →'], '뒤로 · 앞으로'],
     [['Ctrl', '↑'], '상위 폴더'],
     [['Ctrl', '↓'], '경로 입력(Ctrl+L도 같음)'],
+  ]],
+  ['화면 아래 알약에 포커스했을 때', [
+    [['← →'], '옆 알약'],
+    [['↑'], '열기(Enter도 같음)'],
+    [['↓'], '탁자로 돌아가기(Esc도 같음)'],
   ]],
   ['탁자', [[['Ctrl', '휠'], '확대 · 축소']]],
 ]

@@ -356,6 +356,8 @@ async function arrows(page, s, id, label, cam) {
 }
 
 async function gDir() {
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 묶음(D7)은 왼쪽 Alt를 이동 모드 키로 씀
+  await putSetting('a', 'moveKey', 'AltLeft')
   allow(/status of (400|401|403|404|409)/)
   allow(/net::ERR_ABORTED|net::ERR_FAILED/)
 
@@ -974,12 +976,13 @@ async function gSet() {
     await openDesk(page, hash)
     await openSettings(page)
     await eq('처음 = 모든 기기', async () => [await dlg(page).locator('[data-settings]').getAttribute('data-settings-scope'), await scopePick(page, 'account').getAttribute('aria-pressed'), await scopePick(page, 'browser').getAttribute('aria-pressed')], ['account', 'true', 'false'])
-    const want = ['적용할 곳', '#화면', '테마', '메뉴 줄 위치', '#탁자', 'PC 기준 배율', '터치 기준 배율', '#단축키', '이동 모드 키', '선택 모드 키', '고정 단축키', '#터미널늘 이 브라우저에만 적용', '터미널 그리기']
+    const want = ['적용할 곳', '#화면', '테마', '메뉴 줄 위치', '#탁자', 'PC 기준 배율', '터치 기준 배율', '#단축키', '이동 모드 키', '선택 모드 키', '아래 알약 키', '고정 단축키', '#터미널늘 이 브라우저에만 적용', '터미널 그리기']
     await eq('묶음 순서: 화면 · 탁자 · 단축키 · 터미널', () => outline(page), want)
+    await eq('저장한 적 없는 계정의 기본 키 = 왼쪽 Shift · Ctrl · 왼쪽 Alt', async () => [await keyVal(page, 'moveKey'), await keyVal(page, 'selKey'), await keyVal(page, 'footKey')], ['ShiftLeft', 'Control', 'AltLeft'])
     const order = () => dlg(page).locator('[data-setting]').evaluateAll((els) => els.map((e) => `${e.dataset.setting}:${e.dataset.scope}`).join(' '))
-    await eq('모든 기기: 항목마다 한 번(터미널 그리기만 이 브라우저)', order, 'theme:account tileBarAt:account baseZoomPc:account baseZoomTouch:account moveKey:account selKey:account termGl:browser')
+    await eq('모든 기기: 항목마다 한 번(터미널 그리기만 이 브라우저)', order, 'theme:account tileBarAt:account baseZoomPc:account baseZoomTouch:account moveKey:account selKey:account footKey:account termGl:browser')
     await setScope(page, 'browser')
-    await eq('이 브라우저만: 같은 항목, PC에선 터치 배율 없음', order, 'theme:browser tileBarAt:browser baseZoomPc:browser moveKey:browser selKey:browser termGl:browser')
+    await eq('이 브라우저만: 같은 항목, PC에선 터치 배율 없음', order, 'theme:browser tileBarAt:browser baseZoomPc:browser moveKey:browser selKey:browser footKey:browser termGl:browser')
     await eq('전환 눌림·안내', async () => [await scopePick(page, 'browser').getAttribute('aria-pressed'), (await dlg(page).locator('[data-settings]').innerText()).includes('계정 설정보다 우선 · 로그아웃하면 지워짐')], ['true', true])
     await setScope(page, 'account')
 
@@ -1057,7 +1060,7 @@ async function gSet() {
     await btn.click()
     await sleep(200)
     const text = (await list.innerText()).replace(/\s+/g, ' ')
-    check('펼침 = 디렉토리 카드 키(화살표·Enter·Ctrl+좌우·위·아래) + Ctrl+휠', (await btn.getAttribute('aria-expanded')) === 'true' && ['디렉토리 카드를 골랐을 때', '파일 포커스 이동', '포커스한 항목 열기', '뒤로 · 앞으로', '상위 폴더', '경로 입력(Ctrl+L도 같음)', '확대 · 축소'].every((t) => text.includes(t)), text)
+    check('펼침 = 디렉토리 카드 키(화살표·Enter·Ctrl+좌우·위·아래) + Ctrl+휠', (await btn.getAttribute('aria-expanded')) === 'true' && ['디렉토리 카드를 골랐을 때', '파일 포커스 이동', '포커스한 항목 열기', '뒤로 · 앞으로', '상위 폴더', '경로 입력(Ctrl+L도 같음)', '확대 · 축소', '화면 아래 알약에 포커스했을 때', '옆 알약', '열기(Enter도 같음)', '탁자로 돌아가기(Esc도 같음)'].every((t) => text.includes(t)), text)
     await dlg(page).locator('.MuiDialogContent-root').evaluate((e) => (e.scrollTop = e.scrollHeight))
     await paperShot(page, 'settings-fixed-keys')
     const o = await overflow(page)
@@ -1097,7 +1100,7 @@ async function gSet() {
         await sleep(200)
         const label = scope === 'account' ? '모든 기기' : '이 브라우저만'
         await eq(`폰 ${label}: 배율 = ${zoom}`, () => dlg(page).locator('[data-setting^="baseZoom"]').evaluateAll((els) => els.map((e) => e.dataset.setting).join(',')), zoom)
-        for (const k of ['moveKey', 'selKey']) {
+        for (const k of ['moveKey', 'selKey', 'footKey']) {
           const h = await hintOf(page, k)
           const segs = await group(page, k).evaluate((g) => [...g.children].map((e) => ({ tag: e.tagName, key: e.getAttribute('data-key'), pressed: e.getAttribute('aria-pressed') })))
           check(`폰 ${label}: ${k} = 보기만(칸 하나, 누름 단추 아님, "키보드가 있는 기기에서 바꿉니다")`, segs.length === 1 && segs[0].tag !== 'BUTTON' && segs[0].pressed === null && h.text === '키보드가 있는 기기에서 바꿉니다', { segs, h: h.text })
@@ -1127,7 +1130,7 @@ async function gSet() {
       check('폰 모든 기기(긴 안내 글): 가로 넘침·겹침 없음', o2.sw <= o2.cw && !o2.out.length && !o2.overlap.length, o2)
       await paperShot(page, 'settings-phone-account-own')
     } finally {
-      await putSetting('s', 'moveKey', 'AltLeft')
+      await putSetting('s', 'moveKey', 'ShiftLeft')
     }
   })
 }
@@ -1137,11 +1140,13 @@ const keyBtn = (page, k) => group(page, k).locator('[data-key]')
 const keyVal = (page, k) => keyBtn(page, k).getAttribute('data-key')
 const serverKeys = async () => {
   const s = await settingsOf('a')
-  return [s.moveKey ?? 'AltLeft', s.selKey ?? 'Control']
+  return [s.moveKey ?? 'ShiftLeft', s.selKey ?? 'Control']
 }
+// 이 묶음은 "이동 = 왼쪽 Alt" 전제의 옛 시험 -> 값을 명시해 저장. 알약 포커스 키(기본 왼쪽 Alt)는 꺼서 겹치지 않게
 const resetKeys = async (move = 'AltLeft', sel = 'Control') => {
   await putSetting('a', 'moveKey', move)
   await putSetting('a', 'selKey', sel)
+  await putSetting('a', 'footKey', 'none')
 }
 // 설정 창에서 직접 눌러 등록(창은 열려 있어야 함)
 async function capture(page, k, key) {
@@ -1467,9 +1472,11 @@ async function gKey() {
     await toNormal(page)
     await openSettings(page)
     await group(page, 'moveKey').locator('[data-value="default"]').click()
-    await eq('[기본값] = 왼쪽 Alt, 단추 사라짐', async () => [await keyVal(page, 'moveKey'), await segVals(page, 'moveKey'), (await serverKeys())[0]], ['AltLeft', '', 'AltLeft'])
+    await eq('[기본값] = 왼쪽 Shift, 단추 사라짐', async () => [await keyVal(page, 'moveKey'), await segVals(page, 'moveKey'), (await serverKeys())[0]], ['ShiftLeft', '', 'ShiftLeft'])
+    await group(page, 'footKey').locator('[data-value="default"]').click()
+    await eq('아래 알약 키 [기본값] = 왼쪽 Alt', async () => [await keyVal(page, 'footKey'), (await settingsOf('a')).footKey], ['AltLeft', 'AltLeft'])
     await closeSettings(page)
-    await longOn(page, 'Alt', '기본값 뒤 Alt 길게 = 이동 모드', isCam)
+    await longOn(page, 'Shift', '기본값 뒤 Shift 길게 = 이동 모드', isCam)
     await toNormal(page)
   })
 

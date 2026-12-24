@@ -156,6 +156,8 @@ async function gPanel() {
   })
 
   await step('PC 패널 안 키가 탁자 단축키로 새지 않음', async () => {
+    // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+    await a.api.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
     const p = await open({ state: a.state, who: 'panel-key' })
     await goHome(p)
     // 대조군: 패널이 없을 때 Alt를 0.45초 누르면 길게 누름 게이지가 떠야 시험이 의미 있음

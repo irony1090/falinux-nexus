@@ -18,6 +18,7 @@ const SPECS = {
   baseZoomTouch: { init: 50, ok: zoomPct } as Spec<number>, // 터치 기기(pointer: coarse) 기준 배율 %
   moveKey: { init: MODE_KEYS_INIT.move, ok: isModeKey } as Spec<ModeKey>, // 이동 모드 키(modeKeys.ts)
   selKey: { init: MODE_KEYS_INIT.sel, ok: isModeKey } as Spec<ModeKey>, // 선택 모드 키
+  footKey: { init: MODE_KEYS_INIT.foot, ok: isModeKey } as Spec<ModeKey>, // 아래 알약 포커스 키
 }
 
 type Specs = typeof SPECS

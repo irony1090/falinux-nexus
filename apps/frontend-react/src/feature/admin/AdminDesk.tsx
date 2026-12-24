@@ -13,6 +13,7 @@ import { QuickPad } from '@/feature/desk/component/QuickPad'
 import { bindDeskFocus } from '@/feature/desk/deskFocus'
 import { addPicks, clearPicks, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '@/feature/desk/deskMode'
 import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
+import { useFootLayer } from '@/feature/desk/footFocus'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
 import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '@/feature/desk/nav'
@@ -81,7 +82,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const hold = useStore(keyHoldStore)
   const camAlt = hold.key === 'move' && hold.held
   useEffect(() => () => setDeskMode('normal'), [])
-  useEffect(() => bindDeskFocus({ kbOpen: () => false, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
+  useEffect(() => bindDeskFocus({ dropReveal: () => board.current?.dropFocusReveal(), kbOpen: () => false, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
   useEffect(() => {
     if (!camMode.on && !selMode.on && !quick) return
     const onKey = (e: KeyboardEvent) => {
@@ -349,6 +350,7 @@ function PagePill({ spec }: { spec: AdminSpec }) {
   const navigate = useNavigate()
   const perms = useStore(authStore).auth?.perms ?? []
   const [el, setEl] = useState<HTMLElement | null>(null)
+  useFootLayer(!!el, () => setEl(null))
   const go = (path: string) => {
     setEl(null)
     navigate(path)
@@ -362,7 +364,7 @@ function PagePill({ spec }: { spec: AdminSpec }) {
         </Typography>
         <MdiIcon path={mdiChevronDown} />
       </CornerPill>
-      <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+      <Menu data-foot-layer="" anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
         <MuiMenuItem data-nav="desk" onClick={() => go('/')} sx={{ fontSize: 13 }}>
           탁자로
         </MuiMenuItem>

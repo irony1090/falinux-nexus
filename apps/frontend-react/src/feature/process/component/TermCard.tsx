@@ -77,8 +77,8 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
   const uid = card.processUid ?? ''
   const { procs, owners, takenBy, gone } = useStore(termStore)
   const keysOff = useStore(keysOffStore).includes(uid)
-  const { moveKey, selKey } = useStore(settingsStore).value
-  const deskKeys = deskKeysText({ move: moveKey, sel: selKey })
+  const { moveKey, selKey, footKey } = useStore(settingsStore).value
+  const deskKeys = deskKeysText({ move: moveKey, sel: selKey, foot: footKey })
   const touch = useMediaQuery('(pointer: coarse)', { noSsr: true }) // 가상 키보드가 뜨는 기기에서만 방식 버튼
   const kbMode = useStore(kbModeStore)
   const kbHere = useStoreSel(kbStore, (k) => k.open && k.termUid === uid) // 키 줄이 PgUp·PgDn을 맡음

@@ -4,6 +4,7 @@ import { mdiDotsVertical, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '
 import { useEffect, useState } from 'react'
 import { CtActions, CtGroup, CtSeg } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
+import { useFootLayer } from '@/feature/desk/footFocus'
 import { EnvTextDialog } from '@/feature/env/EnvTextDialog'
 import { ask, ErrorLine } from '@/feature/member/component/parts'
 import { createSendKey, deleteSendKey, listPushTargets, listSendKeys, renameSendKey, type NewSendKey, type PushTarget, type SendKey } from './push.api'
@@ -25,6 +26,7 @@ export function PushSend() {
   const [fresh, setFresh] = useState<NewSendKey | null>(null) // 만든 직후 한 번만 보이는 키
   const [dlg, setDlg] = useState<Dlg>(null)
   const [menu, setMenu] = useState<{ el: HTMLElement; k: SendKey } | null>(null)
+  useFootLayer(!!menu, () => setMenu(null))
   const [err, setErr] = useState('')
   const { done, copy } = useCopied(setErr)
 
@@ -152,6 +154,7 @@ export function PushSend() {
         </PushLine>
       ))}
       <Menu
+        data-foot-layer=""
         open={!!menu}
         anchorEl={menu?.el}
         onClose={() => setMenu(null)}

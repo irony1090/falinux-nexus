@@ -1,4 +1,5 @@
 import { deskMode } from '../../deskMode'
+import { footOn, OPENED } from '../../footFocus'
 import { ARROW, type Dir } from '../../nav'
 
 // 디렉토리 카드 단축키(vault REF-shortcuts.md "B") — 고른 폴더·장비 카드: 화살표 = 칸 포커스, Ctrl+화살표 = 뒤로·앞으로·상위·경로 입력, Enter = 열기
@@ -23,12 +24,10 @@ export function stepCell(i: number, n: number, cols: number, dir: Dir): number {
   return Math.floor(i / cols) < Math.floor((n - 1) / cols) ? n - 1 : i
 }
 
-// 열린 창·메뉴: MUI 창 + 보드 메뉴(Press.tsx, MUI가 아님)
-const OPENED = '.MuiModal-root, [data-press-menu]'
-// 입력 중(터미널 포함)·창·메뉴·탁자 모드(이동·선택·간이)에서는 안 받음
+// 입력 중(터미널 포함)·창·메뉴·탁자 모드(이동·선택·간이)·아래 알약 포커스 중에는 안 받음
 const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
 export const dirKeysOn = (e: KeyboardEvent) =>
-  !e.defaultPrevented && !e.isComposing && deskMode() === 'normal' && !(e.target instanceof Element && e.target.closest(TYPING)) && !document.querySelector(OPENED)
+  !e.defaultPrevented && !e.isComposing && deskMode() === 'normal' && !footOn() && !(e.target instanceof Element && e.target.closest(TYPING)) && !document.querySelector(OPENED)
 
 const cellsOf = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-dir-cell]')]
 // 열 수 = 첫 줄 칸 수(auto-fill이라 실제 배치에서 잼)

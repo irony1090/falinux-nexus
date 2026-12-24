@@ -11,6 +11,7 @@ import { openAccount, openSettings } from '@/feature/user/store/accountUi.store'
 import { adminLinks } from '@/feature/admin/adminLinks'
 import { PushBell } from '@/feature/push/PushBell'
 import * as api from '../api/desk.api'
+import { footRing, useFootLayer } from '../footFocus'
 import { boardsStore, deskStore, loadBoards, notify } from '../store/desk.store'
 
 // 아래 줄 알약(시안 가 v3): 왼쪽 모서리 = 탁자 고르기, 오른쪽 모서리 = 계정. 화면 모서리에 닿는 끝은 곧게(찰떡)
@@ -33,12 +34,13 @@ export function CornerPill({ side, children, onClick, label, lead }: { side: 'l'
         // 바닥·옆에서 8px 띄움(12-05 사용자 안 나): 위 안쪽만 크게(높이 34 - 아래 10 = 24, 999px면 브라우저가 네 모서리를 함께 줄여 아래 둥글기가 사라짐), 나머지 10px
         display: 'inline-flex', alignItems: 'stretch', height: 34, mb: 1, bgcolor: 'background.paper', border: 1, borderColor: t.palette.divider, overflow: 'hidden',
         ...(side === 'l' ? { ml: 1, borderRadius: '10px 24px 10px 10px' } : { mr: 1, borderRadius: '24px 10px 10px 10px' }),
+        ...footRing(t, side),
       })}
     >
       {lead}
       {lead && <Box aria-hidden sx={{ flex: 'none', width: '1px', bgcolor: 'divider' }} />}
       {onClick ? (
-        <ButtonBase aria-label={label} onClick={(e) => onClick(e.currentTarget)} sx={{ ...body, '&:hover': { bgcolor: 'action.hover' } }}>
+        <ButtonBase data-foot-stop="" aria-label={label} onClick={(e) => onClick(e.currentTarget)} sx={{ ...body, '&:hover': { bgcolor: 'action.hover' } }}>
           {children}
         </ButtonBase>
       ) : (
@@ -91,6 +93,7 @@ function MemberBoardPill() {
   const { mine, shared } = useStore(boardsStore)
   const navigate = useNavigate()
   const [el, setEl] = useState<HTMLElement | null>(null)
+  useFootLayer(!!el, () => setEl(null))
   const go = (hash: string) => {
     setEl(null)
     navigate(boardPath(hash))
@@ -124,7 +127,7 @@ function MemberBoardPill() {
         </Box>
         <MdiIcon path={mdiChevronDown} />
       </CornerPill>
-      <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+      <Menu data-foot-layer="" anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'left' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
         <ListSubheader sx={{ lineHeight: '32px' }}>내 탁자</ListSubheader>
         {mine.map((b) => (
           <MenuItem key={b.hash} selected={b.hash === desk.hash} onClick={() => go(b.hash)} sx={{ fontSize: 13 }}>
@@ -241,6 +244,7 @@ export function AccountPill() {
   const [el, setEl] = useState<HTMLElement | null>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  useFootLayer(!!el, () => setEl(null))
   return (
     <>
       <CornerPill side="r" label="계정" onClick={setEl} lead={<PushBell />}>
@@ -254,7 +258,7 @@ export function AccountPill() {
           </Box>
         )}
       </CornerPill>
-      <Menu anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+      <Menu data-foot-layer="" anchorEl={el} open={!!el} onClose={() => setEl(null)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
         {guest && <ListSubheader sx={{ lineHeight: '32px' }}>{auth?.nickname} · 손님</ListSubheader>}
         {!guest && [
           <MenuItem key="settings" data-act="settings" onClick={() => { setEl(null); openSettings() }} sx={{ fontSize: 13 }}>

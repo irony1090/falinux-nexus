@@ -1,8 +1,8 @@
-// 키를 길게 또는 빠르게 두 번 눌러 모드 토글(12-06 vault REF-select-mode.md "키 토글" -> 12-09 REF-move-mode.md CM2·CM8). 역할(move = 이동 모드, sel = 선택 모드)마다 키 하나(설정, 기본 = 왼쪽 Alt·Ctrl, modeKeys.ts). 아래 Alt·Ctrl = 기본 키일 때
+// 키를 길게 또는 빠르게 두 번 눌러 모드 토글(12-06 vault REF-select-mode.md "키 토글" -> 12-09 REF-move-mode.md CM2·CM8). 역할(move = 이동 모드, sel = 선택 모드, foot = 아래 알약 포커스)마다 키 하나(설정, 기본 = 왼쪽 Shift·Ctrl·왼쪽 Alt, modeKeys.ts). 아래 설명의 Alt = 이동 모드 키(뗄 때 전환하는 키 = Ctrl·Shift), Ctrl = 선택 모드 키
 // G1(게이지 시간): HOLD_SHOW_MS 뒤 게이지 보임, HOLD_FIRE_MS에 fire(전환). 그 전에 떼면 취소. Ctrl은 다 찬 뒤 뗄 때 전환(CM8: Ctrl+클릭·Ctrl+끌기·Ctrl+휠을 겨누다 켜지지 않게)
 // G2(누르는 동안 마우스): Alt를 누른 채 마우스를 쓰면 게이지 취소 + 누르는 동안만 간이 이동 모드(used), 떼면 끝. Ctrl은 그냥 취소
 // CM2a(두 번 누름): 그 키만 짧게(게이지 전) 눌렀다 뗀 것 = 탭. 탭 뒤 TAP_GAP_MS 안에 다시 누른 탭을 뗄 때 전환
-import { firesOnUp, matchKey, MODE_KEYS_INIT, onlyKey, swallows, type ModeKeys, type ModeRole } from './modeKeys'
+import { firesOnUp, matchKey, MODE_KEYS_INIT, onlyKey, ROLES, swallows, type ModeKeys, type ModeRole } from './modeKeys'
 export type HoldKey = ModeRole
 // held = 누르는 중(전환·취소 전) / gauge = 게이지 보임 / used = Alt를 누른 채 마우스·화살표를 씀(간이 이동 모드) / ready = 다 참, 떼면 전환
 export interface KeyHold { key: HoldKey | null; held: boolean; gauge: boolean; used: boolean; ready: boolean }
@@ -17,13 +17,14 @@ export interface KeyHoldOpt {
   plain?(e: Event): boolean // true = 이동 모드 키를 누른 채여도 이 누름은 원래 동작(간이 이동 모드 아님)
   skip?(e: KeyboardEvent): boolean // true = 이 키는 안 받음(탁자 단축키를 끈 터미널)
   fire?(key: HoldKey): void // 길게 누름·두 번 누름 = 모드 토글
+  tap?(key: HoldKey): boolean // 짧게 한 번 누르고 뗌. true = 썼음(두 번 누름의 첫 번째로 안 셈)
   // 간이 이동 모드의 키(CM4a): Alt만 HOLD_SHOW_MS 넘게 눌렀거나 마우스를 쓴 뒤 다른 키가 오면 물음. true = 탁자가 가져감(누름은 간이 이동 모드로 이어짐)
   chord?(e: KeyboardEvent): boolean
   bindCancel?(cancel: () => void): void // 지금 누름을 끔(알약 X). 다시 켜려면 뗐다 누름
 }
 
-// 그 키 하나만(수식키 조합 Ctrl+Alt·Shift+Alt·Ctrl+Shift·Meta는 안 받음). 두 역할이 같은 키면(설정 두 겹이 엇갈릴 때) 이동 모드가 먼저
-const roleOf = (keys: ModeKeys, e: KeyboardEvent): HoldKey | null => (['move', 'sel'] as const).find((r) => matchKey(keys[r], e) && onlyKey(keys[r], e)) ?? null
+// 그 키 하나만(수식키 조합 Ctrl+Alt·Shift+Alt·Ctrl+Shift·Meta는 안 받음). 같은 키를 쓰는 역할이 여럿이면(저장한 키와 기본 키가 겹칠 때) ROLES 순서로 먼저인 것만
+const roleOf = (keys: ModeKeys, e: KeyboardEvent): HoldKey | null => ROLES.find((r) => matchKey(keys[r], e) && onlyKey(keys[r], e)) ?? null
 
 // 반환 = 해제 함수. set은 바뀔 때만 부름
 export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, win: Target = window, doc: Doc = document): () => void {
@@ -91,6 +92,7 @@ export function watchKeyHold(set: (s: KeyHold) => void, opt: KeyHoldOpt = {}, wi
     off()
     if (go) return void opt.fire?.(k)
     if (!short) return
+    if (opt.tap?.(k)) return
     if (second) opt.fire?.(k)
     else tap = { key: k, at: e.timeStamp }
   }

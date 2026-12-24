@@ -12,9 +12,10 @@ import { termStore } from '@/feature/process/store/term.store'
 import { pillOf } from '@/feature/process/component/TermCard'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { getSettings, settingsStore } from '@/feature/settings/settings.store'
-import { isMoveArrow, keyName, type ModeKeys } from '../modeKeys'
+import { isMoveArrow, keyName, matchKey, type ModeKeys } from '../modeKeys'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
+import { FOOT_LAYER, footOn, leaveFoot, toggleFoot } from '../footFocus'
 import { endQuick, useQuickPress } from './QuickPad'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore } from '../camSpots'
@@ -68,17 +69,22 @@ export const setSelMode = setModeOf('sel')
 export const armArea = (arm: boolean) => patchMode({ arm })
 // Alt 누르는 동안의 간이 이동 모드(G2): 켠 모드(on)와 따로 둠 -> 메뉴·단추·길게 누르기로 켠 상태에선 Alt를 떼도 안 꺼짐(Q-B)
 const altHeld = (k: KeyHold) => k.key === 'move' && k.held
-const modeKeys = (): ModeKeys => ({ move: getSettings().moveKey, sel: getSettings().selKey })
+const modeKeys = (): ModeKeys => ({ move: getSettings().moveKey, sel: getSettings().selKey, foot: getSettings().footKey })
 // 간이 이동 모드의 화살표(이동 모드 키 + 화살표)
 export const isMoveChord = (e: KeyboardEvent) => isMoveArrow(modeKeys().move, e)
-// 보드의 Alt+끌기·Alt+휠 자리: 이동 모드 키를 누르는 중인가. 기본 키(Alt)는 이벤트 표시 그대로
+// 보드의 Alt+끌기·Alt+휠 자리: 이동 모드 키를 누르는 중인가. Alt로 바꿔 쓰면 이벤트 표시 그대로
 export const panKeyHeld = (e: { altKey: boolean }) => (modeKeys().move === 'AltLeft' ? e.altKey : altHeld(keyHoldStore.get()))
 // 이동 모드 키가 Ctrl이어도 디렉토리 칸의 Ctrl+누름(여러 개 고르기)·Ctrl+끌기(복사)는 그대로
 const plainPress = (e: Event) => e.type === 'pointerdown' && (e as PointerEvent).ctrlKey && e.target instanceof Element && !!e.target.closest('[data-dir-cell]')
 export const camActive = () => camModeStore.get().on || quickModeStore.get().on || altHeld(keyHoldStore.get())
 let cancelHold = () => {}
 // 단축키를 끈 터미널 = 탁자 키를 안 받음. 창(Dialog) 안 키도 안 받음: 창 capture에서 세므로 창이 막기 전에 돎(12-08 시험 BT1(창 안 길게 누르기))
-const skipKey = (e: KeyboardEvent) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]'))
+// 아래 알약에서 연 메뉴·알림 패널 안에서는 알약 포커스 키(돌아가기)만 받음
+const skipKey = (e: KeyboardEvent) => {
+  if (footOn() && e.target instanceof Element && e.target.closest(FOOT_LAYER)) return !matchKey(modeKeys().foot, e)
+  return skipAt(e)
+}
+const skipAt = (e: KeyboardEvent) => deskKeysOffAt(e.target) || (e.target instanceof Element && !!e.target.closest('[role="dialog"]'))
 // 간이 이동 모드의 키(CM4)를 탁자가 받을 곳: 터미널이 아닌 입력칸(카드 이름 고치기 등) 안은 안 받음 — 화살표 = 글자 커서(⑥ 시험)
 const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
 const chordAt = (e: KeyboardEvent) => !(e.target instanceof Element && e.target.closest(TYPING) && !e.target.closest('[data-term-uid]'))
@@ -88,7 +94,7 @@ function blockAltBack() {
   window.addEventListener('keydown', f, true)
   return () => window.removeEventListener('keydown', f, true)
 }
-// 이동 모드 키(기본 Alt) 길게·두 번 = 이동 모드, 선택 모드 키(기본 Ctrl) 길게·두 번 = 선택 모드(CM2·CM8), chord = 간이 이동 모드의 화살표(CM4). 키는 설정에서 그때 읽음
+// 이동 모드 키(기본 왼쪽 Shift) 길게·두 번 = 이동 모드, 선택 모드 키(기본 Ctrl) 길게·두 번 = 선택 모드(CM2·CM8), 알약 포커스 키(기본 왼쪽 Alt) 길게·두 번 = 아래 알약(REF-pill-focus.md), chord = 간이 이동 모드의 화살표(CM4). 키는 설정에서 그때 읽음
 export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
   const unblock = blockAltBack()
   const unwatch = watchKeyHold(
@@ -101,7 +107,8 @@ export function watchModeKeys(chord: (e: KeyboardEvent) => boolean) {
       keys: modeKeys,
       plain: plainPress,
       skip: skipKey,
-      fire: (key) => (key === 'move' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
+      fire: (key) => (key === 'foot' ? toggleFoot() : key === 'move' ? setCamMode(deskMode() !== 'cam') : setSelMode(deskMode() !== 'sel')),
+      tap: (key) => key === 'foot' && footOn() && (leaveFoot(true), true),
       chord: (e) => (deskMode() === 'normal' || deskMode() === 'quick') && chordAt(e) && chord(e), // 이동·선택 모드 안에서는 카드를 안 고름(간이 이동 모드는 고름)
       bindCancel: (c) => (cancelHold = c),
     },
@@ -253,13 +260,14 @@ const fillUp = keyframes`from { width: 0% } to { width: 100% }`
 const fillDown = keyframes`from { width: 100% } to { width: 0% }`
 const MODE_NAME = { cam: '이동 모드', sel: '선택 모드' } as const
 function GaugePill({ hold, from }: { hold: KeyHold; from: DeskMode }) {
-  const color = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : t.palette.background.paper)
-  const ink = (t: Theme, m: DeskMode) => (m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : t.palette.text.primary)
+  const color = (t: Theme, m: DeskMode | 'foot') => (m === 'foot' ? t.palette.text.secondary : m === 'cam' ? t.palette.primary.main : m === 'sel' ? t.color.select : t.palette.background.paper)
+  const ink = (t: Theme, m: DeskMode | 'foot') => (m === 'foot' ? t.palette.background.paper : m === 'cam' ? t.palette.primary.contrastText : m === 'sel' ? t.color.onSelect : t.palette.text.primary)
+  const foot = hold.key === 'foot' // 아래 알약으로 가기·돌아가기: 모드가 아니라 회색으로 참
   const mine = hold.key === 'move' ? 'cam' : 'sel'
-  const to: DeskMode = from === mine ? 'normal' : mine
-  let label = to === 'normal' ? `${MODE_NAME[mine]} 끄기` : from === 'normal' ? `${MODE_NAME[mine]} 켜기` : `${MODE_NAME[mine]}로 바꾸기`
+  const to: DeskMode | 'foot' = foot ? 'foot' : from === mine ? 'normal' : mine
+  let label = foot ? (footOn() ? '탁자로 돌아가기' : '아래 알약으로') : to === 'normal' ? `${MODE_NAME[mine]} 끄기` : from === 'normal' ? `${MODE_NAME[mine]} 켜기` : `${MODE_NAME[mine]}로 바꾸기`
   const base: DeskMode = to === 'normal' ? 'normal' : from
-  const fill: DeskMode = to === 'normal' ? from : to
+  const fill: DeskMode | 'foot' = to === 'normal' ? from : to
   label = hold.ready ? `떼면 ${label}` : `${label}…`
   const W = { xs: 180, sm: 200 }
   const text = { width: W, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap' } as const

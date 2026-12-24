@@ -108,6 +108,8 @@ export async function account(key) {
   if (accounts[key]) return accounts[key]
   const name = `f7chk-${key}`
   const api = await T.env.makeUser(name)
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀 (a만: f7-settings가 다른 계정의 빈 설정을 봄)
+  if (key === 'a') await api.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   return (accounts[key] = { key, name, api, uid: api.uid, state: await loginState(name) })
 }
 export const A = () => accounts.a.api
