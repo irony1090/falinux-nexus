@@ -13,6 +13,15 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-24 단축키·설정 창 묶음 `261224-shortcuts` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261224-shortcuts/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-SHORTCUTS-261224`) · `worker.exe`(`WORKER-SHORTCUTS-261224`), 둘 다 코드 변경 없음 · `web/`(`index-CUwQJENm.js`, linux 빌드의 web 복사) + `261222-spotpad`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
+- 내용 = master 태그 `supervisor-261224-shortcuts`(머지 `3b27131`): 디렉토리 카드 단축키 · 설정 창 배치 · 모드 키 바꾸기 → `REF-shortcuts.md`. **프론트만 바뀜, 마이그레이션·env 없음**
+- 빌드 확인: linux 실행 파일로 f17 D5·D6 35/35(격리 5051), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CUwQJENm.js`(nexus·direct), 직전 `index-4x9SSQgq.js` = `text/html`
+- **결과(12-24)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CUwQJENm.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards` 401 · `/robots.txt` 200 · 이 PC worker가 집 서버에 다시 붙음 — Claude가 curl·로그로 확인
+- `build/` 정리: `-win`·`261218-wheel` 두 벌 지움(쓰는 프로세스 0, 사용자 확인) -> 남은 것 `261224-shortcuts`·`261222-spotpad`(보관 터미널이 씀)·`261219-basezoom`
+- **test3 교체 = 12-24 끝**(사용자 "바꿔줘"): `build/CURR/{supervisor,worker}` -> `261224-shortcuts`, 서비스 둘 active · 8013·test3 주소 `index-CUwQJENm.js` · API 401 · worker 집 서버에 접속 · 보관 터미널 4개 다시 붙음(`261222-spotpad/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것)
+
 ## 12-22 영역 아래 띠 묶음 `261222-spotpad` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261222-spotpad/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-SPOTPAD-261222`) · `worker.exe`(`WORKER-SPOTPAD-261222`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-4x9SSQgq.js`, linux `build/261222-spotpad/web`를 복사 = web은 OS와 무관) + `261219-basezoom`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
 - 내용 = master 태그 `supervisor-261222-spotpad`(머지 `e48b941`): SP1(영역 아래 띠 빼기) → `REF-fling-area.md` "영역 아래 여백". **프론트만 바뀜, 마이그레이션·env 없음**
