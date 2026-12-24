@@ -19,7 +19,8 @@
 - 빌드 확인: linux 실행 파일로 f17 D5·D6 35/35(격리 5051), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CUwQJENm.js`(nexus·direct), 직전 `index-4x9SSQgq.js` = `text/html`
 - **결과(12-24)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CUwQJENm.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards` 401 · `/robots.txt` 200 · 이 PC worker가 집 서버에 다시 붙음 — Claude가 curl·로그로 확인
-- `build/` 정리: `-win`·`261218-wheel` 두 벌 지움(쓰는 프로세스 0, 사용자 확인) -> 남은 것 `261224-shortcuts`·`261222-spotpad`(test3·보관 터미널이 씀)·`261219-basezoom`. test3는 안 바꿈
+- `build/` 정리: `-win`·`261218-wheel` 두 벌 지움(쓰는 프로세스 0, 사용자 확인) -> 남은 것 `261224-shortcuts`·`261222-spotpad`(보관 터미널이 씀)·`261219-basezoom`
+- **test3 교체 = 12-24 끝**(사용자 "바꿔줘"): `build/CURR/{supervisor,worker}` -> `261224-shortcuts`, 서비스 둘 active · 8013·test3 주소 `index-CUwQJENm.js` · API 401 · worker 집 서버에 접속 · 보관 터미널 4개 다시 붙음(`261222-spotpad/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것)
 
 ## 12-22 영역 아래 띠 묶음 `261222-spotpad` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261222-spotpad/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-SPOTPAD-261222`) · `worker.exe`(`WORKER-SPOTPAD-261222`, 코드 변경 없음·묶음 규칙상 포함) · `web/`(`index-4x9SSQgq.js`, linux `build/261222-spotpad/web`를 복사 = web은 OS와 무관) + `261219-basezoom`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
