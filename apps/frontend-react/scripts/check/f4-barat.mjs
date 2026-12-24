@@ -240,7 +240,7 @@ export async function gBarat() {
       await input.press('Tab')
       check('Tab 완성 = 구분자까지', await waitFor(async () => (await input.inputValue()) === `${home}/ba-many/`), await input.inputValue())
       await away()
-      await page.mouse.click(1400, 880)
+      await page.mouse.click(1400, 700) // 빈 바탕(880은 아래 알림·계정 알약이라 메뉴가 열림)
       check('바깥 누름 = 닫기', await waitFor(async () => (await card(f).locator('[data-path-input]').count()) === 0))
     })
 

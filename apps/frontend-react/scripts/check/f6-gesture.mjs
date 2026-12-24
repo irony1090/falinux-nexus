@@ -3572,7 +3572,23 @@ const rowValue = async (p, key, scope) => ({
   input: Number(await zoomRow(p, key, scope).locator('input[type=range]').inputValue()),
   text: (await zoomRow(p, key, scope).locator('[data-zoom-pct]').textContent())?.trim(),
 })
-const inheritOn = (p, key) => zoomRow(p, key, 'browser').locator('[data-value="inherit"]').getAttribute('aria-pressed')
+// 설정 창은 한 번에 한 겹만 보임(REF-shortcuts.md C) — 전환 [모든 기기 | 이 브라우저만]을 맞춘 뒤 그 겹을 읽음
+async function toScope(p, scope, touch = false) {
+  const b = dlg(p).locator(`[data-scope-pick] [data-value="${scope}"]`)
+  if ((await b.getAttribute('aria-pressed')) === 'true') return
+  await (touch ? b.tap() : b.click())
+  await sleep(150)
+}
+// 이 브라우저만 쪽: 'true' = 계정 값을 따름(data-via, [계정 따름] 칸 없음) · 'false' = 따로 정함([계정 따름] 칸이 있고 안 눌림)
+async function inheritOn(p, key) {
+  await toScope(p, 'browser')
+  return zoomRow(p, key, 'browser').evaluate((g) => {
+    const b = g.querySelector('[data-value="inherit"]')
+    if (g.hasAttribute('data-via') && !b) return 'true'
+    if (!g.hasAttribute('data-via') && b && b.getAttribute('aria-pressed') !== 'true') return 'false'
+    return 'mixed'
+  })
+}
 
 async function gBZ() {
   if (!OWN) return info('BZ 생략: 계정 설정을 바꾸므로 OWN=1(격리 환경)에서만 돌림')
@@ -3696,8 +3712,11 @@ async function gBZ() {
         await page.evaluate(() => (window.__noReload = 1))
         await openSettings(page)
         const before = { pc: await rowValue(page, 'baseZoomPc', 'account'), touch: await rowValue(page, 'baseZoomTouch', 'account') }
+        await toScope(page, 'browser')
         const rows = { pcHere: await zoomRow(page, 'baseZoomPc', 'browser').count(), touchHere: await zoomRow(page, 'baseZoomTouch', 'browser').count() }
-        await check('BZ5 설정 탭: 계정 PC·터치 슬라이더 둘 다 50, 이 브라우저 줄은 PC 하나만 · 계정 따름 눌림', before.pc.input === 50 && before.pc.text === '50%' && before.touch.input === 50 && rows.pcHere === 1 && rows.touchHere === 0 && (await inheritOn(page, 'baseZoomPc')) === 'true', { before, rows })
+        const via = { inherit: await inheritOn(page, 'baseZoomPc'), row: await rowValue(page, 'baseZoomPc', 'browser') }
+        await check('BZ5 설정 탭: 모든 기기 PC·터치 슬라이더 둘 다 50, 이 브라우저만 줄은 PC 하나 · 계정 값(50)을 따름', before.pc.input === 50 && before.pc.text === '50%' && before.touch.input === 50 && rows.pcHere === 1 && rows.touchHere === 0 && via.inherit === 'true' && via.row.input === 50, { before, rows, via })
+        await toScope(page, 'account')
         // 끌기: 20~125 중 75 자리에서 놓음
         const rail = await zoomRow(page, 'baseZoomPc', 'account').locator('.MuiSlider-root').boundingBox()
         const thumb = await zoomRow(page, 'baseZoomPc', 'account').locator('.MuiSlider-thumb').boundingBox()
@@ -3741,6 +3760,7 @@ async function gBZ() {
         // 이 브라우저 값 30: Home(20) 뒤 화살표 두 번
         await openSettings(page)
         const n0 = puts.length
+        await toScope(page, 'browser')
         await zoomRow(page, 'baseZoomPc', 'browser').locator('input[type=range]').focus()
         for (const key of ['Home', 'ArrowRight', 'ArrowRight']) {
           await page.keyboard.press(key)
@@ -3752,6 +3772,7 @@ async function gBZ() {
         const h = await segTwice(page)
         await check('BZ5 이 브라우저 값이 계정보다 우선: 알약 두 번 = 30%', near(h.s, 0.3, 0.002), { s: h.s })
         await openSettings(page)
+        await toScope(page, 'browser')
         await zoomRow(page, 'baseZoomPc', 'browser').locator('[data-value="inherit"]').click()
         await sleep(300)
         const back = { local: await localSetting(page, 'baseZoomPc'), inherit: await inheritOn(page, 'baseZoomPc'), row: await rowValue(page, 'baseZoomPc', 'browser') }
@@ -3782,8 +3803,10 @@ async function gBZ() {
         const init = await openFit(tp)
         await check('BZ6 터치 기기 처음 화면 상한 = 35% 이하', init.s <= 0.352 && (await inside(tp)).in, { s: init.s })
         await openSettings(tp, true)
-        const rows = { touchHere: await zoomRow(tp, 'baseZoomTouch', 'browser').count(), pcHere: await zoomRow(tp, 'baseZoomPc', 'browser').count(), touch: await rowValue(tp, 'baseZoomTouch', 'account'), pc: await rowValue(tp, 'baseZoomPc', 'account') }
-        await check('BZ6 설정 탭: 이 브라우저 줄 = baseZoomTouch 하나, 계정 값 터치 35 · PC 90', rows.touchHere === 1 && rows.pcHere === 0 && rows.touch.input === 35 && rows.pc.input === 90, rows)
+        const acc = { touch: await rowValue(tp, 'baseZoomTouch', 'account'), pc: await rowValue(tp, 'baseZoomPc', 'account') }
+        await toScope(tp, 'browser', true)
+        const rows = { touchHere: await zoomRow(tp, 'baseZoomTouch', 'browser').count(), pcHere: await zoomRow(tp, 'baseZoomPc', 'browser').count(), ...acc }
+        await check('BZ6 설정 탭: 이 브라우저만 줄 = baseZoomTouch 하나, 모든 기기 값 터치 35 · PC 90', rows.touchHere === 1 && rows.pcHere === 0 && rows.touch.input === 35 && rows.pc.input === 90, rows)
         await shot(tp, 'bz-settings-phone')
       } finally {
         focus = page

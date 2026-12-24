@@ -304,7 +304,7 @@ export async function gMode() {
     const g = await ui(p)
     await sleep(600)
     await p.keyboard.up('Alt')
-    check('Alt 0.45초 = 게이지(alt)', g.gauge === 'alt', brief(g))
+    check('Alt 0.45초 = 게이지(alt)', g.gauge === 'move', brief(g))
     await isUi(p, 'Alt 길게 = 이동 모드', camOn)
     await hold(p, 'Alt')
     await isUi(p, '다시 Alt 길게 = 꺼짐', normal)

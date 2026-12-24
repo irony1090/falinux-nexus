@@ -33,23 +33,55 @@ const ensureDlg = async (page) => {
     await openDlg(page)
   }
 }
-const group = (page, scope) => dlg(page).locator(`[data-setting="tileBarAt"][data-scope="${scope}"]`)
-const seg = (page, scope, value) => group(page, scope).locator(`[data-value="${value}"]`)
-const pressed = (page, scope) => group(page, scope).locator('[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
-const values = (page, scope) => group(page, scope).locator('[data-value]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
+// 설정 창은 한 번에 한 겹만 보임(REF-shortcuts.md C) — 전환을 맞춘 뒤 읽고 누름
+const toScope = async (page, scope) => {
+  const b = dlg(page).locator(`[data-scope-pick] [data-value="${scope}"]`)
+  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click()
+}
+const groupOf = (page, setting, scope) => dlg(page).locator(`[data-setting="${setting}"][data-scope="${scope}"]`)
+const segOf = (page, setting, scope, value) => ({
+  click: async () => {
+    await toScope(page, scope)
+    await groupOf(page, setting, scope).locator(`[data-value="${value}"]`).click()
+  },
+})
+// 눌린 값. 이 브라우저에 값이 없어 계정 값을 보여 주는 묶음(data-via, [계정 따름] 칸 없음)은 "via:값"
+const pressedOf = async (page, setting, scope) => {
+  await toScope(page, scope)
+  return groupOf(page, setting, scope).evaluate((g) => {
+    const on = [...g.querySelectorAll('[aria-pressed="true"]')].map((e) => e.dataset.value).join(',')
+    return g.hasAttribute('data-via') && !g.querySelector('[data-value="inherit"]') ? `via:${on}` : on
+  })
+}
+const valuesOf = async (page, setting, scope) => {
+  await toScope(page, scope)
+  return groupOf(page, setting, scope).locator('[data-value]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
+}
+const countOf = async (page, setting, view) => {
+  await toScope(page, view)
+  return [await dlg(page).locator(`[data-setting="${setting}"]`).count(), await groupOf(page, setting, 'account').count(), await groupOf(page, setting, 'browser').count()].join(',')
+}
+const seg = (page, scope, value) => segOf(page, 'tileBarAt', scope, value)
+const pressed = (page, scope) => pressedOf(page, 'tileBarAt', scope)
+const values = (page, scope) => valuesOf(page, 'tileBarAt', scope)
 const tabs = (page) => dlg(page).locator('[data-tab]').evaluateAll((els) => els.map((e) => `${e.dataset.tab}:${e.getAttribute('aria-selected')}`).join(' '))
 const title = (page) => textOf(dlg(page).locator('.MuiDialogTitle-root'))
-const HERE_HINT = "이 브라우저는 '이 브라우저에서만' 값을 씀"
+// 모든 기기 쪽 안내: "이 브라우저는 따로 정한 값(…)을 쓰는 중"
+const HERE_HINT = '이 브라우저는 따로 정한 값('
+const hereHint = (value) => `${HERE_HINT}${value})을 쓰는 중`
 
 // ===== 테마(밝게·어둡게) — 색은 앱 상수를 읽지 않고 직접 적음 =====
 const BODY_LIGHT = 'rgb(243, 245, 248)' // #F3F5F8
 const BODY_DARK = 'rgb(27, 32, 39)' // #1B2027
 const DIALOG_DARK = 'rgb(44, 52, 63)' // #2C343F
-const themeGroup = (page, scope) => dlg(page).locator(`[data-setting="theme"][data-scope="${scope}"]`)
-const themeSeg = (page, scope, value) => themeGroup(page, scope).locator(`[data-value="${value}"]`)
-const themePressed = (page, scope) => themeGroup(page, scope).locator('[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
-const themeValues = (page, scope) => themeGroup(page, scope).locator('[data-value]').evaluateAll((els) => els.map((e) => e.dataset.value).join(','))
-const rowText = (page, setting) => textOf(dlg(page).locator(`[data-setting="${setting}"][data-scope="account"]`).locator('xpath=..'))
+const themeSeg = (page, scope, value) => segOf(page, 'theme', scope, value)
+const themePressed = (page, scope) => pressedOf(page, 'theme', scope)
+const themeValues = (page, scope) => valuesOf(page, 'theme', scope)
+// 모든 기기 쪽 그 항목의 줄 전체 글(안내는 줄 아래에 있음)
+const rowText = async (page, setting) => {
+  await toScope(page, 'account')
+  return textOf(dlg(page).locator('[data-setting-row]').filter({ has: page.locator(`[data-setting="${setting}"]`) }))
+}
 const tone = (page) => page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, scheme: getComputedStyle(document.documentElement).colorScheme }))
 const isLight = (v) => v.bg === BODY_LIGHT && v.scheme === 'light'
 const isDark = (v) => v.bg === BODY_DARK && v.scheme === 'dark'
@@ -122,8 +154,11 @@ export async function gSettings() {
 
   await step('설정 탭 모양 · 처음 값', async () => {
     await openDlg(A)
-    check('묶음 두 개: 계정 = 위·아래 / 이 브라우저 = 따름·위·아래', (await dlg(A).locator('[data-setting="tileBarAt"]').count()) === 2 && (await values(A, 'account')) === 'top,bottom' && (await values(A, 'browser')) === 'inherit,top,bottom', [await values(A, 'account'), await values(A, 'browser')])
-    check('처음: 계정 = 위 눌림 · 브라우저 = 계정 따름 · 카드 경로 줄 위', (await pressed(A, 'account')) === 'top' && (await pressed(A, 'browser')) === 'inherit' && (await barAt(A)) === 'top', [await pressed(A, 'account'), await pressed(A, 'browser'), await barAt(A)])
+    const n = [await countOf(A, 'tileBarAt', 'account'), await countOf(A, 'tileBarAt', 'browser')]
+    const v = [await values(A, 'account'), await values(A, 'browser')]
+    check('전환마다 묶음 하나: 모든 기기 = 위·아래 / 이 브라우저만 = 위·아래(따로 안 정하면 [계정 따름] 없음)', n.join(' ') === '1,1,0 1,0,1' && v.join(' ') === 'top,bottom top,bottom', { n, v })
+    const p = [await pressed(A, 'account'), await pressed(A, 'browser')]
+    check('처음: 계정 = 위 눌림 · 브라우저 = 계정 값(위)을 따름 · 카드 경로 줄 위', p[0] === 'top' && p[1] === 'via:top' && (await barAt(A)) === 'top', [...p, await barAt(A)])
     check('손님이 아닌 계정의 서버 값 = 빈 것', JSON.stringify(await server(A)) === '{}', await server(A))
   })
 
@@ -131,6 +166,7 @@ export async function gSettings() {
     await seg(A, 'browser', 'bottom').click()
     await expect('브라우저 = 아래 -> 카드 경로 줄 아래', () => barAt(A), (v) => v === 'bottom')
     check('계정에는 저장하지 않음', JSON.stringify(await server(A)) === '{}', await server(A))
+    check('따로 정하면 [계정 따름] 칸이 맨 앞', (await values(A, 'browser')) === 'inherit,top,bottom', await values(A, 'browser'))
     check('계정 묶음은 계정 값(없으면 기본 = 위)을 눌림으로 표시', (await pressed(A, 'account')) === 'top', { 기대: 'top', 계정묶음_눌림: await pressed(A, 'account'), 브라우저묶음: await pressed(A, 'browser'), 서버: await server(A) })
     await snap(A, 'settings-browser-only')
     await seg(A, 'browser', 'inherit').click()
@@ -184,7 +220,7 @@ export async function gSettings() {
     await seg(A, 'browser', 'top').click()
     await expect('이 브라우저만 위로', async () => ({ c: await barAt(A), b: await pressed(A, 'browser'), a: await pressed(A, 'account') }), (v) => v.c === 'top' && v.b === 'top' && v.a === 'bottom')
     check('계정(서버)은 그대로 · 다른 기기도 아래', (await server(A)).tileBarAt === 'bottom' && (await barAt(B)) === 'bottom', [await server(A), await barAt(B)])
-    check('계정 묶음에 "이 브라우저는 …값을 씀" 안내', (await textOf(dlg(A).locator('[data-settings]'))).includes(HERE_HINT))
+    check('모든 기기 쪽에 "이 브라우저는 따로 정한 값(위)을 쓰는 중" 안내', (await rowText(A, 'tileBarAt')).includes(hereHint('위')), await rowText(A, 'tileBarAt'))
     check('localStorage에 브라우저 값', (await prefs(A))['nexus.user.settings.tileBarAt'] === '"top"', await prefs(A))
     await snap(A, 'settings-browser-wins')
 
@@ -213,8 +249,9 @@ export async function gSettings() {
   await step('계정 따름으로 되돌림', async () => {
     await ensureDlg(A)
     await seg(A, 'browser', 'inherit').click()
-    await expect('계정 값(아래)을 따름', async () => ({ c: await barAt(A), b: await pressed(A, 'browser') }), (v) => v.c === 'bottom' && v.b === 'inherit')
-    check('localStorage 브라우저 값 지워짐 · 안내 사라짐', !('nexus.user.settings.tileBarAt' in (await prefs(A))) && !(await textOf(dlg(A).locator('[data-settings]'))).includes(HERE_HINT), await prefs(A))
+    await expect('계정 값(아래)을 따름', async () => ({ c: await barAt(A), b: await pressed(A, 'browser') }), (v) => v.c === 'bottom' && v.b === 'via:bottom')
+    const row = await rowText(A, 'tileBarAt')
+    check('localStorage 브라우저 값 지워짐 · 안내 사라짐', !('nexus.user.settings.tileBarAt' in (await prefs(A))) && !row.includes(HERE_HINT), [await prefs(A), row])
   })
 
   await step('저장 실패 -> 서버 값으로 되돌아감', async () => {
@@ -302,7 +339,7 @@ export async function gSettings() {
     await ready(A)
     await expect('다시 로그인 -> 계정 값(아래), 브라우저 값 없음', async () => ({ c: await barAt(A), same: await marked(A), p: await prefs(A) }), (v) => v.c === 'bottom' && v.same && !('nexus.user.settings.tileBarAt' in v.p))
     await openDlg(A)
-    check('다시 로그인 -> 브라우저 = 계정 따름 · 계정 = 아래', (await pressed(A, 'browser')) === 'inherit' && (await pressed(A, 'account')) === 'bottom', [await pressed(A, 'browser'), await pressed(A, 'account')])
+    check('다시 로그인 -> 브라우저 = 계정 값(아래)을 따름 · 계정 = 아래', (await pressed(A, 'browser')) === 'via:bottom' && (await pressed(A, 'account')) === 'bottom', [await pressed(A, 'browser'), await pressed(A, 'account')])
   })
 
   await step('같은 탭에서 다른 계정으로 로그인', async () => {
@@ -378,12 +415,12 @@ async function themeSteps() {
     A = await device('light', 'theme-A')
     check('처음(시스템 밝음): 밝은 바탕 · color-scheme light', isLight(await tone(A)), await tone(A))
     await openDlg(A)
-    const n = [await dlg(A).locator('[data-setting="theme"]').count(), await themeGroup(A, 'account').count(), await themeGroup(A, 'browser').count()]
-    check('테마 줄 둘(계정 · 이 브라우저)', n.join(',') === '2,1,1', n)
+    const n = [await countOf(A, 'theme', 'account'), await countOf(A, 'theme', 'browser')]
+    check('테마 묶음 = 전환마다 하나(계정 · 이 브라우저)', n.join(' ') === '1,1,0 1,0,1', n)
     const v = [await themeValues(A, 'account'), await themeValues(A, 'browser')]
-    check('테마 값 목록: 계정 = system,light,dark / 브라우저 = inherit,system,light,dark', v[0] === 'system,light,dark' && v[1] === 'inherit,system,light,dark', v)
+    check('테마 값 목록: 두 겹 다 system,light,dark(따로 안 정하면 [계정 따름] 없음)', v[0] === 'system,light,dark' && v[1] === 'system,light,dark', v)
     const p = [await themePressed(A, 'account'), await themePressed(A, 'browser')]
-    check('테마 처음 눌림: 계정 system · 브라우저 inherit', p[0] === 'system' && p[1] === 'inherit', p)
+    check('테마 처음 눌림: 계정 system · 브라우저 = 계정 값(system)을 따름', p[0] === 'system' && p[1] === 'via:system', p)
     check('새 계정의 서버 값 = 빈 것', JSON.stringify(await server(A)) === '{}', await server(A))
     await snap(A, 'theme-light-settings')
     await closeDlg(A)
@@ -447,14 +484,15 @@ async function themeSteps() {
     await sleep(800)
     check('다른 기기는 어두움 · 서버 값 dark 그대로', isDark(await tone(B)) && (await server(A)).theme === 'dark', [await tone(B), await server(A)])
     const hint = { theme: await rowText(A, 'theme'), bar: await rowText(A, 'tileBarAt') }
-    check('테마 줄에만 "이 브라우저는 …값을 씀" 안내', hint.theme.includes(HERE_HINT) && !hint.bar.includes(HERE_HINT), hint)
+    check('테마 줄에만 "이 브라우저는 따로 정한 값(밝게)을 쓰는 중" 안내', hint.theme.includes(hereHint('밝게')) && !hint.bar.includes(HERE_HINT), hint)
+    check('브라우저 테마를 정하면 [계정 따름] 칸이 맨 앞', (await themeValues(A, 'browser')) === 'inherit,system,light,dark', await themeValues(A, 'browser'))
     check('localStorage에 브라우저 테마 값', (await prefs(A))['nexus.user.settings.theme'] === '"light"', await prefs(A))
     await A.emulateMedia({ colorScheme: 'dark' })
     await sleep(500)
     check('시스템이 어두워도 브라우저 값 밝게가 우선', isLight(await tone(A)), await tone(A))
     await A.emulateMedia({ colorScheme: 'light' })
     await themeSeg(A, 'browser', 'inherit').click()
-    await expect('계정 따름 -> 다시 어두움', async () => ({ ...(await tone(A)), b: await themePressed(A, 'browser') }), (v) => isDark(v) && v.b === 'inherit')
+    await expect('계정 따름 -> 다시 어두움', async () => ({ ...(await tone(A)), b: await themePressed(A, 'browser') }), (v) => isDark(v) && v.b === 'via:dark')
     check('localStorage 브라우저 테마 값 지워짐 · 안내 사라짐', !('nexus.user.settings.theme' in (await prefs(A))) && !(await rowText(A, 'theme')).includes(HERE_HINT), [await prefs(A), await rowText(A, 'theme')])
   })
 

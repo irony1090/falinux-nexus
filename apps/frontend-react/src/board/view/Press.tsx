@@ -463,7 +463,7 @@ export function Press({ ref, look, tune }: { ref: Ref<PressApi>; look: BoardLook
         </div>
       </Ind>
       {S.current.map((s) => (
-        <div key={s.key} className={s.out ? 'out' : undefined}>
+        <div key={s.key} className={s.out ? 'out' : undefined} data-press-menu={!s.out && s.levels.length ? '' : undefined}>
           {s.levels.map((lv, i) => (
             <List
               key={lv.key} ref={(n) => void (n ? nodes.current.set(lv.key, n) : nodes.current.delete(lv.key))} className={[lv.rev && 'rev', lv.geo && 'show', s.side < 0 && 'flip'].filter(Boolean).join(' ')}

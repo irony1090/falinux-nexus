@@ -1,22 +1,12 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-22 — SP1(영역 아래 띠 빼기) 구현·시험 끝, 커밋 대기)
-1. 브랜치 `fix/spot-pad`: 위치 등록이 화면 아래 32px을 뺌(1/2 카드 두 번 누르면 98% -> 100%) → `REF-fling-area.md` "영역 아래 여백". 커밋·dev 머지는 사용자 확인 뒤
-2. 배포 뒤 사용자가 쓰던 위치는 **Shift+글자로 다시 등록**해야 적용됨(배포 때 알릴 것)
+## 세션 시작 시 먼저 할 것 (12-24 — 단축키·설정 창 파트 마감, `261224-shortcuts` 빌드 중. 모델 = Opus)
+1. 빌드·묶음·master 태그·push가 끝났는지 git과 `build/`로 확인하고 이어서 함 → `INDEX-deploy.md`
 
-## 세션 시작 시 먼저 할 것 (12-19 밤 — BZ(기준 배율) 마감·집 서버 `261219-basezoom` 배포 끝. 모델 = Opus)
-1. (끝) 집 서버 = `261219-basezoom` 배포 끝(12-19 밤 사용자, curl 확인 → `REF-home-deploy-updater.md` "12-19 밤") · test3 = `261219-basezoom`(12-19 22:47 교체)
-2. git: `feat/base-zoom` -> dev(`31017ba`) -> master(`f07ccf0`, 태그 `supervisor-261219-basezoom`) 머지 끝, **dev·master·태그 push 끝(12-19 밤)** · 작업 폴더 = dev
-3. 개발 쪽(8011·8022·개발 worker) = 12-19 밤 사용자 요청으로 끔
-- 이번 파트 = `INDEX-desk-1219.md` · 몸짓 규칙 원본 `REF-gesture-rules.md`(기준 배율 반영)
-
-## 세션 시작 시 먼저 할 것 (12-18 저녁 — HP·WP·DZ·영역 맞춤 마감·배포 끝(test3·집 서버 = `261218-wheel`). 모델 = Opus)
-1. 없음 — 사용자 지시를 기다린다(12-18 저녁 집 서버 `261218-wheel` 배포 확인 끝 → `REF-home-deploy-updater.md` "12-18 저녁"). 다음 파트 = `BACKLOG.md`에서 고름
-2. (끝) 12-18 저녁 사용자 "앗차쪽은 건들지마. test3도 바꿔주고 옛빌드는 지워줘" -> test3 = `261218-wheel`(17시쯤), `261214-guide` 지움. **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**
-3. (끝) herdr 시험 칸 `w7:pK` 닫음(12-18 저녁) · 개발 서버 8011·8022·개발 worker = 12-18 저녁 사용자 요청으로 끔
-- 이번 파트 전부 = `INDEX-desk-1218.md`(REF·history·옮긴 줄 원문) · **몸짓 규칙 원본 = `REF-gesture-rules.md`**(atcha도 참고, 몸짓을 바꾸면 여기부터)
-- **12-16 robots.txt 되살림**(`apps/frontend-react/public/robots.txt`) — 12-18 `261218-wheel`로 test3·집 서버 배포 끝(`/robots.txt` 200 확인) → `REF-external-access.md` "검색 엔진 색인 금지"
-- 배포 상태: test3 8013 = **`build/261219-basezoom`(12-19 22:47 교체, 태그 `supervisor-261219-basezoom`)** · 집 서버 = **`261219-basezoom`**(12-19 밤)(12-18 저녁 사용자 배포, curl 확인). **test1 꺼짐**(12-18 11:18 HP 확인용으로 켰다가 저녁에 사용자 요청으로 끔). 다시 켜는 법 = 아래 "운영 상태"(개발 DB goose **v13**)
+## 계속 쓰는 메모
+- 배포 상태(12-22): test3 8013·집 서버 = `261222-spotpad`(태그 `supervisor-261222-spotpad`, master `e48b941`). **보관 터미널이 `261219-basezoom/worker -hold`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
+- **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
+- 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): 저장소 `apps/frontend-react/scripts/check/*`(예: `ONLY=rowdir node scripts/check/f8-rootdev.mjs`) · 임시 = `~/.cache/nexus-claude/ct/smoke/`
 - **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/*`·`apps/core/cmd/worker/log/` 커밋(`git add obsidian-vault -- ':!obsidian-vault/성능'`)
@@ -37,13 +27,14 @@
 - 시험에서 나와 고친 것(12-10, FL-B1~B3·FL-C1~C4) = 모두 커밋·배포 끝 → `REF-fling.md`·`REF-fling-area.md` "시험에서 나온 것"
 - `f5-overlap` 두 손가락 이동 1건 = BACKLOG의 낡은 시험(그대로) · `f6-gesture` I 묶음(가장자리 카메라 밀기)은 흔들림(12-10 부하 7~13일 때 실패 항목이 매번 바뀜 · **12-11 부하 1~2에서도 I1 한 번 실패, 다시 돌리면 37/37** — 부하만의 문제가 아닐 수 있음, 원인 미확인)
 
-## 하던 일 / 다음 한 걸음 (12-18 저녁 — 커밋 대기)
+## 하던 일 / 다음 한 걸음
 | 번호(이름) | 내용 | 상태 | 문서 |
 |---|---|---|---|
 | 발열 | 계속 고치는 터미널을 다시 그리는 비용 | 조사만, 사용자가 꺼낼 때 | `REF-rest-flicker.md` "발열 조사" |
 - **어기면 안 되는 것**:
   - HP·WP·DZ(마감 12-18): 몸짓 코드를 다시 건드리면 → `REF-gesture-rules.md`(규칙) · `INDEX-desk-1218.md` "어기면 안 되는 것" 원문
   - 웹 푸시: 구독 endpoint 호스트 목록(SSRF 막기) 유지 · 구독 행 `session_id` CASCADE · 송신 키는 해시만 · 푸시 로그엔 호스트만 · 서비스 워커에 fetch 핸들러 넣지 않음 · VAPID 키는 git에 안 넣음(`dev.env`는 git에 있음), 한 번 만들면 안 바꿈
+  - 모드 키(12-24): `keyHold`·`watchModeKeys`는 설정을 effect 의존으로 받지 않고 누를 때 읽음(순서 의존) · Ctrl+휠 확대는 고정(터치패드 핀치) → `REF-shortcuts.md` "구현"
   - 간이 이동: `setDeskMode`의 포커스 해제는 (기본·간이) -> (이동·선택)일 때만(QM-A) · `stepDir`는 `watchModeKeys` effect 의존 — 바뀌지 않게(순서 의존)
   - FL(던져 맞추기)·CT(카드 터치)·ZM1·GT1(마감 12-12): 코드를 다시 건드리면 → `INDEX-desk-1211.md` "어기면 안 되는 것" 원문 · 각 REF "지킬 것"
   - H2(터미널 WebGL 그리기, 마감): 터미널 그리기 코드를 다시 건드리면 → `INDEX-term-webgl.md` 원문 · `REF-term-webgl.md`
@@ -56,12 +47,12 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-WHEEL-261218` · `WORKER-WHEEL-261218`(12-18 저녁 `261218-wheel` 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261219-basezoom`, 12-19 밤) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 3개 = `261215-unreg/worker -hold`(12-18 아침 재부팅 뒤 이 빌드로 뜸) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261219-basezoom`·`261218-wheel`·`261215-unreg`(각 linux + home-update, 12-19 `261214-pushkey` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-SPOTPAD-261222` · `WORKER-SPOTPAD-261222`(12-22 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261222-spotpad`, 12-22) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = `261219-basezoom/worker -hold`(12-22 아침 재부팅 뒤) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261222-spotpad`·`261219-basezoom`·`261218-wheel`(각 linux + home-update, 12-22 `261215-unreg` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-18 저녁: `feat/hold-pick` -> dev(`de2f0cf`) -> master(`a83529e`, 태그 `supervisor-261218-wheel`) 머지·push 끝, 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
-- **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = `w7:pK`(오른쪽, HP 시험이 끝나면 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
+- **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = `w7:pN`(12-24, 파트가 끝나면 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 - **외부 접속**: test1 = https://test1.falinux.com(8011 vite) · test3 = 8013 · 8012 = 12-07 밤 비어 있음(옛 test2 개발 supervisor 자리, 지금 개발 supervisor = 127.0.0.1:8022) → `REF-external-access.md`
 - **API 키가 든 파일(남에게 넘기지 말 것)**: `build/supervisor.env.bak-261123`(chmod 600) · `build/worker-261123.log`(평문 줄)
@@ -71,6 +62,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-22
+2026-12-24
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
