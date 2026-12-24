@@ -4,6 +4,7 @@ import { mdiBellOutline } from '@mdi/js'
 import { useState } from 'react'
 import { useStoreSel } from '@/common/util/useStore'
 import { MdiIcon } from '@/components/MdiIcon'
+import { useFootLayer } from '@/feature/desk/footFocus'
 import { PushPanel } from './PushPanel'
 import { pushStore } from './push.store'
 import { unreadText } from './push.util'
@@ -13,10 +14,12 @@ import { unreadText } from './push.util'
 export function PushBell() {
   const unread = useStoreSel(pushStore, (s) => s.unread)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  useFootLayer(!!anchor, () => setAnchor(null))
   const on = unread > 0
   return (
     <>
       <ButtonBase
+        data-foot-stop=""
         data-push-bell=""
         data-push-unread={unread}
         aria-label={on ? `알림 ${unread}개 안 읽음` : '알림'}

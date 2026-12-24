@@ -28,6 +28,7 @@ export function PushSettings() {
   const [busy, setBusy] = useState(false)
   const { done, copy } = useCopied(setErr)
 
+  // 스위치는 저장 중에도 disabled로 안 만듦(포커스를 잃음, FB3) — 겹친 누름은 여기서 버림
   // 받기는 이 안에서 await 앞에 다른 비동기 없이 바로 불러야 함(권한 창 — pushDevice.enableDevice)
   const run = (fn: () => Promise<unknown>, fallback: string) => {
     if (busy) return
@@ -93,7 +94,7 @@ export function PushSettings() {
       <PushLine
         end={
           <Box sx={{ flex: 'none', pr: 1.5, display: 'flex' }}>
-            <PushSwitch data-push-on={config.pushOn ? 'on' : 'off'} on={config.pushOn} disabled={busy} label="모든 알림 받기" onClick={() => run(() => setPushOn(!config.pushOn), '설정을 바꾸지 못했습니다')} />
+            <PushSwitch data-push-on={config.pushOn ? 'on' : 'off'} on={config.pushOn} label="모든 알림 받기" onClick={() => run(() => setPushOn(!config.pushOn), '설정을 바꾸지 못했습니다')} />
           </Box>
         }
       >
@@ -113,7 +114,7 @@ export function PushSettings() {
             sx={config.pushOn ? undefined : { opacity: 0.5, pointerEvents: 'none' }}
             end={
               <Box sx={{ flex: 'none', pr: 1.5, display: 'flex' }}>
-                <PushSwitch on={on} disabled={busy || !config.pushOn} label={`${z.name} 구역 알림`} onClick={() => run(() => setZoneMute(z.id, on), '구역 설정을 바꾸지 못했습니다')} />
+                <PushSwitch on={on} disabled={!config.pushOn} label={`${z.name} 구역 알림`} onClick={() => run(() => setZoneMute(z.id, on), '구역 설정을 바꾸지 못했습니다')} />
               </Box>
             }
           >

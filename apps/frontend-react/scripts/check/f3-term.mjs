@@ -1423,6 +1423,8 @@ try {
   env = await startEnv()
   console.log(`환경: supervisor pid ${env.supervisorPid} (5051) · vite pid ${env.vitePid} (${WEB_URL}) · 준비 ${Math.round((Date.now() - T0) / 100) / 10}초`)
   const A = await env.makeUser('f3chk-a') // 첫 회원(관리자)
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+  await A.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   const V = await env.makeUser('f3chk-v')
   const inst = await env.startWorker(A)
   fx = { A, V, inst }

@@ -114,6 +114,8 @@ export async function account(key) {
   if (accounts[key]) return accounts[key]
   const name = `f5chk-${key}`
   const api = await T.env.makeUser(name)
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+  await api.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   const ctx = await T.browser.newContext(PC)
   const page = await ctx.newPage()
   await loginUI(page, name)

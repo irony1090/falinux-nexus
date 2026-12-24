@@ -1034,6 +1034,8 @@ try {
 
   // 순서 의존: a가 첫 회원(관리자). 상한을 올린 뒤 로그인해야 함
   const first = await env.makeUser('f14chk-a')
+  // 이동 모드 키의 새 기본값 = 왼쪽 Shift(12-24). 이 시험은 왼쪽 Alt를 이동 모드 키로 씀
+  await first.must('PUT', '/settings/moveKey', { value: 'AltLeft' })
   await first.must('PATCH', `/admin/users/${first.uid}`, { workerLimit: LIMIT })
   accounts.a = { key: 'a', name: 'f14chk-a', api: first, uid: first.uid, state: await loginState('f14chk-a') }
   env.instKey = await env.startWorker(first)
