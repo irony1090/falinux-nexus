@@ -1,7 +1,9 @@
 # CURRENT
 
 ## 세션 시작 시 먼저 할 것 (12-25 — 파트(알약 포커스) 마감, 빌드 `261225-pillfocus` 준비. 모델 = Opus)
-1. 빌드·집 서버 묶음 상태를 본다(`REF-home-deploy-updater.md` 맨 위 묶음 절). 없거나 덜 됐으면 이어서 만듦
+1. 열린 질문 Q13(master 태그)·Q14(옛 빌드 지우기)의 답을 받는다
+2. 사용자가 집 서버에 `build/home-update/261225-pillfocus/`를 배포했다고 하면 curl로 확인(`REF-home-deploy-updater.md` 맨 위 묶음 절) · test3 교체는 사용자 요청 때만
+- 상태: dev 머지·push 끝(`9155dd0`), 빌드·묶음 끝, master·태그 아직
 
 ## 계속 쓰는 메모
 - 배포 상태(12-24): test3 8013·집 서버 = `261224-shortcuts`(태그 `supervisor-261224-shortcuts`, master `3b27131`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-24 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
@@ -17,6 +19,8 @@
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
+| Q13(master 태그) | "master에 머지하고 `supervisor-261225-pillfocus` 태그를 달아 푸시할까요?" | 규칙상 배포할 빌드가 완성되면 하는 일. 이번 요청은 dev 푸시까지였음 | 하기 추천 | MEMORY "git 브랜치" |
+| Q14(옛 빌드 지우기) | "`261219-basezoom` 두 벌을 지울까요?" | 최신 3벌만 남기는 규칙, 되돌릴 수 없음 | 지우기 추천(쓰는 프로세스 0) | `REF-home-deploy-updater.md` 맨 위 묶음 절 |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
 ## 고치지 않고 모아 둔 문제
@@ -47,8 +51,8 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-SHORTCUTS-261224` · `WORKER-SHORTCUTS-261224`(12-24 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261224-shortcuts`, 12-24) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261224-shortcuts`·`261222-spotpad`·`261219-basezoom`(각 linux + home-update, 12-24 `261218-wheel` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-PILLFOCUS-261225` · `WORKER-PILLFOCUS-261225`(12-25 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261224-shortcuts`, 12-24) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261225-pillfocus`(새 빌드, 배포 전)·`261224-shortcuts`·`261222-spotpad`·`261219-basezoom`(각 linux + home-update, 12-24 `261218-wheel` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-24: `feat/shortcuts` -> dev(`3bda237`) -> master(`3b27131`, 태그 `supervisor-261224-shortcuts` = 빌드한 커밋) 머지·push 끝. 배포 기록(vault)까지 master에 한 번 더 머지 = 태그 `supervisor-261224-shortcuts-deployed`(사용자 요청, 코드 같음). 작업 폴더 = dev**. 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: **12-24 현재 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 8012 + `SUPERVISOR_URL=http://127.0.0.1:8013`. test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
