@@ -15,10 +15,10 @@
 
 ## 12-25 알약 포커스 묶음 `261225-pillfocus` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261225-pillfocus/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-PILLFOCUS-261225`) · `worker.exe`(`WORKER-PILLFOCUS-261225`), 둘 다 코드 변경 없음 · `web/`(`index-aXpyXrm2.js`, linux 빌드의 web 복사) + `261224-shortcuts`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
-- 내용 = dev `9155dd0`: 알약 포커스 · 이동 모드 기본 키 왼쪽 Shift → `REF-pill-focus.md`. **프론트만 바뀜, 마이그레이션·env 없음**
+- 내용 = master 태그 `supervisor-261225-pillfocus`(dev `9155dd0`): 알약 포커스 · 이동 모드 기본 키 왼쪽 Shift → `REF-pill-focus.md`. **프론트만 바뀜, 마이그레이션·env 없음**
 - 빌드 확인: linux 실행 파일로 `f18`(enter,roles) 69/69(격리 5051), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-aXpyXrm2.js`(nexus·direct), 직전 `index-CUwQJENm.js` = `text/html`
-- `-win` 지움(`cmp` 같음 확인 뒤). `261219-basezoom` 두 벌(쓰는 프로세스 0)은 최신 3벌 규칙상 지울 차례, 사용자 확인 대기
+- `-win` 지움(`cmp` 같음 확인 뒤). `261219-basezoom` 두 벌도 지움(쓰는 프로세스 0, 사용자 확인)
 
 ## 12-24 단축키·설정 창 묶음 `261224-shortcuts` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261224-shortcuts/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-SHORTCUTS-261224`) · `worker.exe`(`WORKER-SHORTCUTS-261224`), 둘 다 코드 변경 없음 · `web/`(`index-CUwQJENm.js`, linux 빌드의 web 복사) + `261222-spotpad`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
