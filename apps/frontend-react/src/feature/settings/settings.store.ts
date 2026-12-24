@@ -39,6 +39,7 @@ const applyAccount = (src: Record<string, unknown>) => {
 let rev = -1
 let latest: Record<string, unknown> | null = null
 let inflight = 0
+let queue: Promise<unknown> = Promise.resolve() // 저장은 한 번에 하나씩 보냄
 let gen = 0 // 로그인 상태가 바뀌면 증가 — 로그아웃 뒤 도착한 응답이 이전 계정 값을 쓰지 않게
 
 const take = (res: AccountSettingsResponse) => {
@@ -67,9 +68,12 @@ export const setAccountSetting = async <K extends SettingKey>(k: K, v: Settings[
   const my = gen
   inflight++
   setAccount({ ...store.get().account, [k]: v })
+  // 재발 방지(SK2): 동시에 보내면 각 응답(계정 값 전체)에 다른 저장이 빠져, 늦은 rev의 응답이 옛 값을 되살림(모드 키 맞바꿈)
+  const sent = queue.then(() => (my === gen ? putAccountSetting(k, v) : null))
+  queue = sent.catch(() => {})
   try {
-    const res = await putAccountSetting(k, v)
-    if (my === gen) take(res)
+    const res = await sent
+    if (res && my === gen) take(res)
   } catch (err) {
     console.log('[SETTINGS] save', err)
   } finally {
@@ -109,6 +113,7 @@ export const bindSettings = (socket: SocketContext) => {
     rev = -1
     latest = null
     inflight = 0
+    queue = Promise.resolve()
     // 로그아웃은 auth를 먼저 바꾸고 userPrefs를 지운다(auth.store expire) -> 지운 뒤에 다시 읽음
     queueMicrotask(() => {
       if (my !== gen) return

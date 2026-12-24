@@ -15,6 +15,7 @@ import { DirGrid } from '@/feature/desk/component/dir/DirGrid'
 import { ZoneNote } from '@/feature/desk/component/ZoneNote'
 import { useFlip } from '@/feature/desk/drag/useFlip'
 import { InfoRows, RowMenu, type RowMenuItem } from '@/feature/desk/component/dir/RowMenu'
+import { useDirKeys } from '@/feature/desk/component/dir/useDirKeys'
 import { useItemPress } from '@/feature/desk/component/dir/useItemPress'
 import { LEVEL } from '@/feature/desk/kinds'
 import {
@@ -48,10 +49,10 @@ import { deviceTitle, runsText } from './util/text'
 
 // 폴더 카드 — F4-2(폴더 카드). 동작 원본 = Vue FolderTileBody.vue, 약속 = vault REF-react-rework-f4.md
 // 칸 끌기 = F4-5b(폴더 칸 끌기) hook/useFolderDrag(순서·머물러 넣기·다른 카드·빈 곳 = 새 카드)
-export function FolderCard({ card, selected, onPick, onClose }: CardBodyProps) {
+export function FolderCard({ card, selected, copy, onPick, onClose }: CardBodyProps) {
   return (
     <CardFrame card={card} onClose={onClose}>
-      <FolderBody card={card} selected={selected} onPick={onPick} />
+      <FolderBody card={card} selected={selected} copy={copy} onPick={onPick} />
     </CardFrame>
   )
 }
@@ -71,7 +72,7 @@ const below = (e: MouseEvent<HTMLElement>): [number, number] => {
   return [r.left, r.bottom + 2]
 }
 
-function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean; onPick(): void }) {
+function FolderBody({ card, selected, copy, onPick }: { card: Card; selected: boolean; copy?: boolean; onPick(): void }) {
   const nodeId = card.nodeId // null = 내 루트 목록
   const listQ = useListChildren(nodeId)
   const pathQ = useNodePath(nodeId)
@@ -196,16 +197,17 @@ function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean;
   }
 
   // 누르기 규칙: 두 번 = 폴더는 이 카드 안에서 들어감(F4-Q1(폴더 두 번 누름)), 스크립트는 실행
+  const openNode = (n: NodeResponse) => {
+    if (n.kind === 'FOLDER') {
+      if (canGo) void goIn(card, { nodeId: n.id })
+    } else if (canExecNode(n)) exec(n)
+  }
   const press = useItemPress<NodeResponse, number>({
     hold: false, // 터치 길게 누르기 = 끌기가 맡음(안 움직이고 떼면 체크, 칸끌기-A)
     key: (n) => n.id,
     selecting: () => sel.on,
     check: sel.toggle,
-    open: (n) => {
-      if (n.kind === 'FOLDER') {
-        if (canGo) void goIn(card, { nodeId: n.id })
-      } else if (canExecNode(n)) exec(n)
-    },
+    open: openNode,
   })
   const { setFocused } = press
   useEffect(() => setFocused(null), [nodeId, setFocused])
@@ -272,6 +274,23 @@ function FolderBody({ card, selected, onPick }: { card: Card; selected: boolean;
 
   // 방문자는 공유 뿌리 위로 못 감 — 그 위 조각은 글자만
   const rootIdx = isOwner ? 0 : path.findIndex((p) => p.id === card.rootNodeId)
+  // 상위 폴더(Ctrl+위): 경로 조각을 누를 수 있는 곳까지만
+  const upTo = path.length - 2
+  const up = !canGo || nodeId === null || current?.id !== nodeId ? undefined
+    : upTo >= 0 ? (rootIdx >= 0 && upTo >= rootIdx ? () => void goIn(card, { nodeId: path[upTo]!.id }) : undefined)
+    : isOwner ? () => void goIn(card, { root: true }) : undefined
+  useDirKeys<NodeResponse, number>({
+    on: selected && !copy,
+    card,
+    root: () => rootEl,
+    items: gone || error ? NONE : drag.shown,
+    key: (n) => n.id,
+    focused: press.focused,
+    setFocused,
+    open: openNode,
+    check: sel.on ? sel.toggle : undefined,
+    up,
+  })
   const crumbs = (
     <>
       {isOwner && <Crumb text={ROOT_NAME} cur={nodeId === null} onGo={nodeId !== null && canGo ? () => void goIn(card, { root: true }) : undefined} />}

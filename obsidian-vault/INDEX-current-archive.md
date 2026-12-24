@@ -16,6 +16,7 @@
 | `history/current-archive-10.md` | CURRENT 보관 10(12-03~) | 12-03 /vault: S4 끝 "하던 일" 블록·떠 있는 것(띄우는 명령)·다음 할 것(미커밋 목록) 원문 · 12-03 낮 /vault: F3·카드 이름 끝 줄·옛 진행 줄 포인터 · 12-04 낮 /vault: test3 갈아탄 직후 맨 위 세 블록 원문(F7 정한 것·코드 지도 포함). **9k자 — 다음은 `current-archive-11.md`** |
 | `history/current-archive-11.md` | CURRENT 보관 11(12-04 밤~) | 12-04 밤 React 탁자 프론트 마감: "하던 일" 블록(M 단계 표·결정·떠 있는 것·빌드본·herdr 칸·test1 띄우는 명령) · React 파트 진행 블록(S0~F7·M 상태 표) 원문 |
 | `history/current-archive-12.md` | CURRENT 보관 12(12-04 밤 /vault~) | 12-04 밤 /vault: 맨 위 세 블록(추천 순서 ①~③ 진행·닫힌 질문 M-Q·M5-Q·답 받은 것) 원문 · 12-06 밤 작업I 1차 마감 정리: 작업C·D·E·F·G·H 마감 줄 · 12-07 내려보냄(작업I 2차 진행 줄) |
+| `history/current-archive-18.md` | CURRENT에서 내려보낸 줄 원문(12-24) | 12-18 저녁·12-19 밤·12-22 맨 위 블록 |
 | `history/current-archive-17.md` | 12-18 `/vault`에 내림: 12-15 `/vault` ~ 12-18 오전의 맨 위 블록 원문(12-15 MD1·MD2·Q10·`261215-unreg` 배포, 12-16 VNC 질의응답, 다음 일 후보) | 12-18 HP 시험 중 |
 | `history/current-archive-16.md` | CURRENT 보관 16(12-15 `/vault`) | 12-14 밤 "세션 시작 시" 블록 · Q10(herdr 칸 푸시 링크) 해결 줄 · MD1·GE 하던 일 줄 · 12-11~14 서버 켬 기록 · 12-09 "지금 떠 있는 것" |
 | `history/current-archive-15.md` | CURRENT 보관 15(12-10 RN 마감 + 12-12 밤 KC·V1 끝) | 12-10 오전 "세션 시작 시" 블록 · 웹 푸시·QM·빌드·WP8·RN 줄 · 12-12 KC 결정·KC·V1 줄 |

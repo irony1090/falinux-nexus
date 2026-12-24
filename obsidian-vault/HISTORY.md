@@ -5,12 +5,13 @@
 
 ## 상황 색인 (INDEX — 그 상황일 때만 연다)
 - 빌드·배포(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`
-- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 18개)을 찾을 때 → `INDEX-current-archive.md`
+- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 19개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- 단축키·설정 창(마감 12-24: 디렉토리 카드 단축키 · 설정 창 배치 · 모드 키 바꾸기 · SK1~SK3) → `history/shortcuts.md` ↔ `REF-shortcuts.md`
 - 탁자 SP1(영역 아래 띠 빼기, 마감 12-22, `INDEX-desk-1211.md` FL-6의 뒤 고침) → `history/fling-area.md` ↔ `REF-fling-area.md` "영역 아래 여백"
 - **탁자 12-19 묶음(마감 12-19: BZ 기준 배율 · BZP1~3)** → `INDEX-desk-1219.md` (base-zoom)
 - **탁자 12-18 묶음(마감 12-18: HP 길게 눌러 첫 방향 고르기 · 영역 맞춤 가운데 · WP 휠 카메라 이동 · DZ 100% 걸림 + 몸짓 규칙 문서)** → `INDEX-desk-1218.md` (hold-pick·wheel-pan·gesture-rules·camera-mode 끝 절)

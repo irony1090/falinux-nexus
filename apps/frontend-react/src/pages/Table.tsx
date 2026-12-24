@@ -12,10 +12,10 @@ import { InstancePick } from '../feature/desk/component/InstancePick'
 import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, isMoveChord, panKeyHeld, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
 import { SpotPanel } from '../feature/desk/component/SpotPanel'
 import { bindDeskFocus } from '../feature/desk/deskFocus'
-import { addPicks, clearPicks, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
+import { addPicks, clearPicks, deskMode, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { QuickPad } from '../feature/desk/component/QuickPad'
 import { CardFrame, CardPlaceholder, HEAD_ATTR, TITLE_ATTR } from '../feature/desk/component/CardFrame'
 import { DeviceCard } from '../feature/device/DeviceCard'
@@ -38,7 +38,6 @@ import { bindSpotDesk } from '../feature/desk/camSpots'
 import { useBaseZoom } from '../feature/desk/baseZoom'
 import { DESK_ZOOM } from '../feature/desk/deskZoom'
 import { ensure, focusTerm, prune, termStore } from '../feature/process/store/term.store'
-import { isDeskKey } from '../feature/process/util/keysOff'
 import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
@@ -148,7 +147,7 @@ function Desk() {
   const selMode = useStore(selModeStore)
   const quick = useStore(quickModeStore).on
   const hold = useStore(keyHoldStore)
-  const camAlt = hold.key === 'alt' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
+  const camAlt = hold.key === 'move' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
   // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
   useEffect(() => bindDeskFocus({ kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
@@ -310,8 +309,13 @@ function Desk() {
   useEffect(
     () =>
       watchModeKeys((e) => {
-        const dir = isDeskKey(e) ? ARROW[e.code] : undefined
+        const dir = isMoveChord(e) ? ARROW[e.code] : undefined
         if (!dir) return false
+        // 이동 모드 키가 Ctrl일 때: 고른 디렉토리 카드의 Ctrl+화살표(뒤로·상위 등)가 먼저
+        if (e.ctrlKey && deskMode() === 'normal') {
+          const c = cardsRef.current.get(Number(navRef.current.sel))
+          if (c?.kind === 'folder' || c?.kind === 'device') return false
+        }
         if (e.repeat) return true // 누르고 있는 동안의 자동 반복은 가져가기만(터미널로 안 샘)
         stepDir(dir)
         return true
@@ -560,6 +564,7 @@ function Desk() {
         menuFor={menuFor}
         onPick={onPick}
         camMode={camMode.on || camAlt || quick}
+        panKey={panKeyHeld}
         areaArmed={camMode.arm}
         onArea={(r) => fitArea(board.current, r)}
         selecting={selMode.on ? selMode.picked : undefined}

@@ -2,6 +2,8 @@ import { alpha, Box, ButtonBase, CircularProgress, Dialog, DialogContent, Dialog
 import { mdiArrowExpandAll, mdiChevronDoubleDown, mdiChevronDoubleUp, mdiDockTop, mdiFitToScreenOutline, mdiKeyboardOffOutline, mdiKeyboardOutline } from '@mdi/js'
 import { useEffect, useState } from 'react'
 import { useStore, useStoreSel } from '@/common/util/useStore'
+import { deskKeysText } from '@/feature/desk/modeKeys'
+import { settingsStore } from '@/feature/settings/settings.store'
 import { CtActions, CtGroup, CtSeg, type CtTone } from '@/components/Chaltteok'
 import { MdiIcon } from '@/components/MdiIcon'
 import type { Card } from '@/feature/desk/api/desk.api'
@@ -75,6 +77,8 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
   const uid = card.processUid ?? ''
   const { procs, owners, takenBy, gone } = useStore(termStore)
   const keysOff = useStore(keysOffStore).includes(uid)
+  const { moveKey, selKey } = useStore(settingsStore).value
+  const deskKeys = deskKeysText({ move: moveKey, sel: selKey })
   const touch = useMediaQuery('(pointer: coarse)', { noSsr: true }) // 가상 키보드가 뜨는 기기에서만 방식 버튼
   const kbMode = useStore(kbModeStore)
   const kbHere = useStoreSel(kbStore, (k) => k.open && k.termUid === uid) // 키 줄이 PgUp·PgDn을 맡음
@@ -129,7 +133,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
               <MdiIcon path={kbMode === 'float' ? mdiDockTop : mdiFitToScreenOutline} />
             </ButtonBase>
           )}
-          <ButtonBase data-act="keys" aria-pressed={keysOff} title={keysOff ? '이 카드에서 탁자 단축키 꺼짐 (누르면 켬)' : '이 카드에서 탁자 단축키 끄기 (Alt·Ctrl 길게·두 번, Alt+화살표를 터미널로)'} onClick={() => setKeysOff(uid, !keysOff)} sx={{ ...headBtn, color: keysOff ? 'warning.main' : 'text.secondary' }}>
+          <ButtonBase data-act="keys" aria-pressed={keysOff} title={keysOff ? '이 카드에서 탁자 단축키 꺼짐 (누르면 켬)' : `이 카드에서 탁자 단축키 끄기${deskKeys && ` (${deskKeys}를 터미널로)`}`} onClick={() => setKeysOff(uid, !keysOff)} sx={{ ...headBtn, color: keysOff ? 'warning.main' : 'text.secondary' }}>
             <MdiIcon path={keysOff ? mdiKeyboardOffOutline : mdiKeyboardOutline} />
           </ButtonBase>
           {canTake && (

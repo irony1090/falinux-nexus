@@ -8,7 +8,7 @@ import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { useStore } from '@/common/util/useStore'
 import { useBaseZoom } from '@/feature/desk/baseZoom'
 import { DESK_ZOOM } from '@/feature/desk/deskZoom'
-import { camActive, CamFrame, camModeStore, camStore, fitArea, fitCardOn, MiniMap, setCamMode, setSelMode, watchModeKeys, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, fitArea, fitCardOn, MiniMap, setCamMode, setSelMode, isMoveChord, panKeyHeld, watchModeKeys, ZoomPill, type MapCard } from '@/feature/desk/component/CameraTools'
 import { QuickPad } from '@/feature/desk/component/QuickPad'
 import { bindDeskFocus } from '@/feature/desk/deskFocus'
 import { addPicks, clearPicks, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '@/feature/desk/deskMode'
@@ -16,7 +16,6 @@ import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
 import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '@/feature/desk/nav'
-import { isDeskKey } from '@/feature/process/util/keysOff'
 import { authStore } from '@/feature/user/store/auth.store'
 import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
@@ -80,7 +79,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const selMode = useStore(selModeStore)
   const quick = useStore(quickModeStore).on
   const hold = useStore(keyHoldStore)
-  const camAlt = hold.key === 'alt' && hold.held
+  const camAlt = hold.key === 'move' && hold.held
   useEffect(() => () => setDeskMode('normal'), [])
   useEffect(() => bindDeskFocus({ kbOpen: () => false, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
   useEffect(() => {
@@ -245,7 +244,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   useEffect(
     () =>
       watchModeKeys((e) => {
-        const dir = isDeskKey(e) ? ARROW[e.code] : undefined
+        const dir = isMoveChord(e) ? ARROW[e.code] : undefined
         if (!dir) return false
         if (e.repeat) return true
         stepDir(dir)
@@ -317,6 +316,7 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         menuFor={menuFor}
         onPick={onPick}
         camMode={camMode.on || camAlt || quick}
+        panKey={panKeyHeld}
         areaArmed={camMode.arm}
         onArea={(r) => fitArea(board.current, r)}
         selecting={selMode.on ? selMode.picked : undefined}

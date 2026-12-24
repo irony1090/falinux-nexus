@@ -30,7 +30,7 @@
 - **공유 판정**: DB 함수 한 곳(`node_permission`/`process_permission`), 쿼리·Go는 호출만. 공유 단위 = 폴더 + process 단독
 - **실시간 push**: 인가(DB, 구독 때 1회) / 라우팅(메모리 Hub) 분리. 토픽 `PROCESS:<uid>`·`USER:<userId>`·`TRANSFER:*`. 장비 상태 = `DEVICE:CHANGE` 신호 -> 재조회
 - **모바일 키보드**: `resizes-content` + 열린 동안 배치 영역 높이 고정(타일 재배치 금지), 포커스 터미널만 키보드 위에 맞춤 (→ 반복 주제 `REF-mobile-viewport.md`)
-- **옛 타일 화면(Vue) 결정**: 타일 이동·앱 단축키·타일 종류·젤리·닫은 뒤 active·패널 창 버튼·경로 줄 도구·입력칸·타일 추가 주체·타일 배치·타일 순서·터치 제스처·끌기·타일 틀·판 계약(`PagerBoard`) = 옛 `apps/frontend`(M-5, 12-04 밤 지움) 규칙. React 탁자엔 그대로 적용 안 됨, 같은 일을 다시 할 때만 참고 → `REF-decisions.md`·`REF-decisions-ui.md` 같은 이름 절(12-07 밤 MEMORY에서 내림)
+- **옛 타일 화면(Vue) 결정**: 타일 배치·순서·끌기·앱 단축키·판 계약(`PagerBoard`) 등 = 옛 `apps/frontend`(M-5, 12-04 밤 지움) 규칙. React 탁자엔 그대로 적용 안 됨, 같은 일을 다시 할 때만 참고 → `REF-decisions.md`·`REF-decisions-ui.md` 같은 이름 절(12-07 밤 MEMORY에서 내림)
 - **process 범위**: worker에서 실제로 실행한 것(PTY)만. 보기 타일처럼 실행 없는 것은 타일만, 목록엔 트리 조회로 붙임
 - **종료 유예**: 강제 종료(SIGKILL) = 종료 요청 10초 뒤 서버 판정(주기 검사, 조작 계정 타일 없을 때). 브라우저는 기다리지 않음
 - **전송**: supervisor 전송 목록 + `TRANSFER:*` push. 브라우저 본문 = 조각 512KB
@@ -94,7 +94,7 @@ sqlc.yaml  README.md  .gitignore
 - **불변(작업C)**: 사용자 env(프리셋 값)를 `processes.env`에 저장 금지 = 방문자 응답에 나감(`REF-user-env.md` "꼭 지킬 것")
 - **불변(탁자 12-06~07)**: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup) → `INDEX-desk-1207.md`
 - **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 · **보드 세 층 will-change는 배율로만 정하고 터치 기기 0.75 미만에선 안 올림**(올리면 폰에서 멈춰 있어도 타일이 비는 깜빡임, `REF-rest-flicker.md`) · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → `INDEX-desk-1208.md`
-- **불변(이동 모드 12-09)**: "이동 모드" = 카메라 모드 + 위치 판 합친 것(Alt 길게·두 번), "간이 이동 모드" = Alt 누른 채 · 선택 모드 키 = Ctrl(길게는 뗄 때) · Ctrl+Alt 탁자 키 없음(리눅스 데스크톱 전환) · keyHold 창 capture 순서 의존 → `REF-move-mode.md`
+- **불변(이동 모드 12-09)**: "이동 모드" = 카메라 모드 + 위치 판 합친 것(Alt 길게·두 번), "간이 이동 모드" = Alt 누른 채 · 선택 모드 키 = Ctrl(길게는 뗄 때) · 둘 다 기본값, 계정 설정으로 바뀜(12-24 `REF-shortcuts.md`) · Ctrl+Alt 탁자 키 없음(리눅스 데스크톱 전환) · keyHold 창 capture 순서 의존 → `REF-move-mode.md`
 - **불변(웹 푸시 VAPID 키 12-10)**: 운영 키(test3·집 서버 같은 한 쌍)·개발 키는 **바꾸지 않는다**(바꾸면 구독 전부 죽음) · 원본 `~/.config/nexus/vapid-prod.env`·`vapid-dev.env`(git 밖) · 키를 화면·git·vault에 적지 않음 · 다음 집 서버 묶음에서는 `vapidenv` 단계·`vapid.env`를 뺌 → `REF-web-push.md` "VAPID 키"
 - **진행 중 파트**: 폰 정지 깜빡임·발열 조사 → `REF-rest-flicker.md` / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
 - **불변(H2 터미널 WebGL)**: 터미널 그리기 코드를 건드리면 먼저 → `INDEX-term-webgl.md`

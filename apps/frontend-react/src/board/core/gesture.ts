@@ -61,6 +61,7 @@ export interface GestureOptions {
   rectArmed?(): boolean // 카메라 모드 [영역] 단추: 다음 한 번 끌기 = 영역 그리기
   select?(): boolean // 선택 모드(카메라 모드가 먼저)
   holdRect?(): boolean // HP: 카메라·선택 모드가 아닌 누름도 누르고 있기 뒤 끌면 고르기 사각형(선택 모드 들어가기)
+  panKey?(e: { altKey: boolean }): boolean // 화면 이동 키를 누르는 중(없으면 Alt). 키를 바꾸는 사용처가 줌
   wheelPan?(): boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동(Ctrl+휠·핀치 = 확대)
   wheelInto?(target: Element | null): boolean // WP: true = 이 휠은 그 카드 안으로(고른 카드·창) = 예전 처리, 끝이면 아무 일 없음
 }
@@ -166,6 +167,7 @@ const canScroll = (sc: HTMLElement, dy: number) => (dy < 0 ? sc.scrollTop > 0 : 
 type Mode = 'idle' | 'press' | 'pan' | 'drag' | 'resize' | 'pinch' | 'dtzoom' | 'hold' | 'rect' | 'size' | 'sized' // size = TR1 크기 조절 중, sized = 그 뒤 첫 손가락만 남음(움직이면 다시 끌기)
 
 export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: GestureOptions = {}): () => void {
+  const panKey = (e: { altKey: boolean }) => opt.panKey?.(e) ?? e.altKey
   // GT1: 표시 속성은 이 보드 안에서만 찾는다(창 안 보드가 창 바깥의 data-board-ui·항목을 자기 것으로 보지 않게)
   const attr = (t: EventTarget | null, name: string) => closestIn(el, t, `[${name}]`)?.getAttribute(name) ?? undefined
   const isNative = (t: EventTarget | null) => !!closestIn(el, t, NATIVE)
@@ -391,7 +393,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     // 카메라 모드가 가져가는 곳 = 카드 안 전부 + 바탕(카드 밖 data-board-ui·컨트롤 = 창·구역 손잡이는 그대로). Alt 끌기보다 먼저(Alt 누르는 동안 = 카메라 모드, 두 번 누르기 영역까지)
     const takes = pts.size === 0 && !(e.pointerType === 'mouse' && e.button !== 0) && (!!closestIn(el, e.target, '[data-board-item]') || !(isNative(e.target) || isControl(e.target)))
     if (takes && opt.camera?.()) return takeDown(e0, local(e))
-    if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && e0.altKey))) return grabPan(e0, local(e))
+    if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && panKey(e0)))) return grabPan(e0, local(e))
     if (takes && opt.select?.()) return takeDown(e0, local(e), e.target)
     if (isNative(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return
     const tid = attr(e.target, 'data-board-item')
@@ -713,7 +715,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
 
   const accel = wheelAccel(), panAccel = wheelPanAccel()
   // WP: 이 휠이 카메라 이동인가 = Ctrl 없음 + 이동 켠 보드 + (Alt·카메라 모드 또는 카드 안으로 넘기지 않는 곳)
-  const panWheel = (e: WheelEvent) => !e.ctrlKey && !!opt.wheelPan?.() && (e.altKey || !!opt.camera?.() || !opt.wheelInto?.(e.target instanceof Element ? e.target : null))
+  const panWheel = (e: WheelEvent) => !e.ctrlKey && !!opt.wheelPan?.() && (panKey(e) || !!opt.camera?.() || !opt.wheelInto?.(e.target instanceof Element ? e.target : null))
   const onWheel = (e: WheelEvent) => {
     if (foreign(el, e.target)) return
     stopCoast()
@@ -723,7 +725,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       return void h.pan(-d.x, -d.y)
     }
     const into = !e.ctrlKey && !!opt.wheelPan?.() // 여기까지 온 Ctrl 없는 휠 = 고른 카드·창 안(WS2: 끝이면 아무 일 없음, 확대로 넘기지 않음)
-    const zk = e.ctrlKey || e.altKey || !!opt.camera?.() // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04) · 카메라 모드 = 늘
+    const zk = e.ctrlKey || panKey(e) || !!opt.camera?.() // 탁자 확대 키: Ctrl(터치패드 핀치 포함) · Alt(휠-B Alt 끌기와 짝, 2026-12-04) · 카메라 모드 = 늘
     if (isNative(e.target) && !zk) return // 입력칸 위 휠은 보드가 처리(입력칸은 스크롤 안 함)
     const sc = scrollerOf(e.target)
     if (sc && !zk && canScroll(sc, e.deltaY)) return
@@ -737,7 +739,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   // 휠-C(카드 위 Ctrl+휠·Alt+휠): 카드 안 요소보다 먼저 받는다(xterm 스크롤 칸 등이 휠을 멈춰도 탁자 확대).
   // 창(data-board-window) 안은 그 창이 받는다(IC2 창 크기) -> 거기선 지금처럼 거품 단계
   const onCtrlWheel = (e: WheelEvent) => {
-    if (!(e.ctrlKey || e.altKey || opt.camera?.() || panWheel(e)) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
+    if (!(e.ctrlKey || panKey(e) || opt.camera?.() || panWheel(e)) || e.target === el || foreign(el, e.target) || closestIn(el, e.target, '[data-board-window]')) return
     e.stopPropagation()
     onWheel(e)
   }

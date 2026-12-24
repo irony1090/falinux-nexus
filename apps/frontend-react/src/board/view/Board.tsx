@@ -93,6 +93,7 @@ export interface BoardProps {
   // 탁자 방식 선택 모드(selecting과 같이 씀, vault REF-select-mode.md): 카드 안 누름을 전부 보드가 가져감(몸통 data-board-ui도) · canGrab 자리를 끌어야 옮김(고른 항목이면 고른 것 전부, 아니면 그 항목만) · 그 밖 끌기 = 고르기 사각형 · 바탕 탭 = onSelectNone · 바탕 드래그 유지 메뉴는 그대로 · 체크 표시 대신 look.select 고리
   selectGrab?: boolean
   holdSelect?: boolean // 선택 모드가 아닐 때도 누르고 있기 뒤 끌면 고르기 사각형(onSelectRect, 사용처가 선택 모드를 켬). 메뉴가 뜬 자리는 메뉴 쪽이 아닌 방향만(HP, REF-hold-pick.md)
+  panKey?(e: { altKey: boolean }): boolean // 화면 이동 키(끌기·휠)를 누르는 중인가. 없으면 Alt
   wheelPan?: boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동. 고른 카드(selected)·창 안 휠만 그 안으로
   onSelectRect?(ids: string[]): void // 고르기 사각형을 뗌: 걸친 항목 중 canSelect인 것(없으면 빈 배열)
   onSelectNone?(): void // 선택 모드 바탕 탭
@@ -1179,6 +1180,7 @@ export function Board(p: BoardProps) {
       camera: () => !!S.current.p.camMode, rectArmed: () => !!S.current.p.areaArmed,
       select: grabSelNow, holdRect: () => !!S.current.p.holdSelect && !S.current.p.selecting,
       wheelPan: () => !!S.current.p.wheelPan,
+      panKey: (e) => S.current.p.panKey?.(e) ?? e.altKey,
       wheelInto: (t) => !!closestIn(el, t, '[data-board-window]') || (!S.current.p.selecting && !!S.current.p.selected && closestIn(el, t, '[data-board-item]')?.getAttribute('data-board-item') === S.current.p.selected),
     })
     const over = (e: PointerEvent) => {
