@@ -19,6 +19,7 @@
 - 빌드 확인: linux 실행 파일로 `f19`(drag,tap,fix) 166/166(격리 5053), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-HCf2ETq6.js`(nexus·direct), 직전 `index-aXpyXrm2.js` = `text/html`
 - **결과(12-27 21:46)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-HCf2ETq6.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards` 401 · `/robots.txt` 200 · 이 PC worker는 잠깐 8013에 붙었다가 21:44:56 집 서버로 돌아옴 — Claude가 curl·로그로 확인
+- **test3 교체 = 12-27 21:48 끝**(사용자 "test3도 바꾸고"): `build/CURR/{supervisor,worker}` -> `261227-tapfocus`, 서비스 둘 active · 8013·test3 주소 `index-HCf2ETq6.js` · API 401 · worker 집 서버에 접속 · 보관 터미널 4개 다시 붙음(`261222-spotpad/worker -hold`로 계속 돎 = 그 폴더 지우지 말 것)
 - `-win` 지움(`cmp` 같음 확인 뒤). 최신 3벌 규칙상 가장 옛 벌 = `261222-spotpad`인데 보관 터미널 4개가 linux `worker`를 씀(12-27 확인) = linux 폴더는 못 지움
 
 ## 12-25 알약 포커스 묶음 `261225-pillfocus` (Claude가 만듦, 업로드·배포 = 사용자)
