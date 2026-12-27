@@ -481,7 +481,9 @@ async function gD() {
 // ---- E. 회귀: 그냥 왼쪽 끌기 ----
 async function gE() {
   {
-    const k0 = await goBoard()
+    await goBoard()
+    await tapTerm() // TF: 먼저 고름
+    const k0 = await settleCam(page)
     await clearSel(page, S.uid)
     const g = await page.evaluate(([u, text]) => {
       const t = window.__term.handleOf(u).term
@@ -1272,6 +1274,12 @@ const focusTerm = async (p = page) => {
   await sleep(200)
 }
 const dirBody = async (p = page) => at(await box(p, item(S.dir)), 0.5, 0.88)
+// TF(탭 포커스): 안 고른 카드의 몸통 끌기 = 화면 이동 -> 터미널 글자 선택을 보는 시험은 머리 띠를 눌러 먼저 고름
+const tapTerm = async (p = page) => {
+  const q = at(await box(p, `${item(S.term)} [data-card-head]`), 0.3, 0.5)
+  await p.mouse.click(q.x, q.y)
+  await sleep(700)
+}
 // 고른 카드 = 폴더(빈 몸통 클릭)로 두고 시작
 async function pickDir() {
   await page.mouse.click(...Object.values(await dirBody()))
@@ -1305,10 +1313,12 @@ async function gAlt() {
     // 대조: Alt를 뗀 뒤 같은 끌기 = 카메라 규칙 아님
     await clearSel(page, S.uid)
     const off = await altUi()
+    await tapTerm() // TF: 평소 끌기의 글자 선택은 고른 카드에서
+    const k1b = await settleCam(page)
     const k2 = await drag(page, await termPoint(), { x: 100, y: 0 })
     await sleep(900)
     const plain = await termState(page, S.uid), sel2 = await selectedItems()
-    await check('GA1 Alt를 뗀 뒤 같은 끌기 = 간이 이동 모드 아님(탁자 그대로·글자 선택·터미널 카드 고름)', altOff(off) && sameCam(k1, k2) && plain.hasSel && fmt(sel2) === fmt([String(S.term)]), { ui: off, moved: delta(k1, k2), sel: plain.sel, selected: sel2 })
+    await check('GA1 Alt를 뗀 뒤 같은 끌기 = 간이 이동 모드 아님(탁자 그대로·글자 선택·터미널 카드 고름)', altOff(off) && sameCam(k1b, k2) && plain.hasSel && fmt(sel2) === fmt([String(S.term)]), { ui: off, moved: delta(k1b, k2), sel: plain.sel, selected: sel2 })
 
     await goBoard()
     const m0 = await settleCam(page)
@@ -1330,6 +1340,7 @@ async function gAlt() {
 
     // 대조: 위 G4·G9의 "카드가 click을 안 받음" 기록이 평소 클릭은 잡는지
     await goBoard()
+    await pickDir() // TF: 안 고른 카드의 첫 마우스 누름은 mousedown이 없음 -> 고른 카드에서 대조
     await clickLog()
     await page.mouse.click(...Object.values(await dirBody()))
     await sleep(300)
@@ -1451,9 +1462,13 @@ async function gAlt() {
     const k0 = await settleCam(page)
     const k1 = await drag(page, await termPoint(), { x: 100, y: 0 })
     await sleep(900)
-    const sel1 = await selectedItems(), t = await termState(page, S.uid)
+    const selDrag = await selectedItems(), t = await termState(page, S.uid)
+    // TF(F3): 끌기 = 화면 이동만. 카메라 규칙이 아닌 것은 이어지는 클릭이 카드를 고르는 것으로 봄(이동 모드의 클릭은 안 고름)
+    await page.mouse.click(...Object.values(await termPoint()))
+    await sleep(900)
+    const sel1 = await selectedItems()
     await page.keyboard.up('Alt')
-    await check('GA4 취소 뒤(Alt 누른 채) 끌기 = 카메라 규칙 아님(터미널 카드 고름)', fmt(selMid) === fmt(sel0) && fmt(sel1) === fmt([String(S.term)]), { selected: [selMid, sel1], term: S.term, moved: delta(k0, k1), hasSel: t.hasSel })
+    await check('GA4 취소 뒤(Alt 누른 채) 끌기 = 화면 이동만(안 고름·글자 선택 없음), 그 뒤 클릭 = 터미널 카드 고름(카메라 규칙 아님)', fmt(selMid) === fmt(sel0) && fmt(selDrag) === fmt(sel0) && near(delta(k0, k1).dx, 100, 3) && !t.hasSel && fmt(sel1) === fmt([String(S.term)]), { selected: [selMid, selDrag, sel1], term: S.term, moved: delta(k0, k1), hasSel: t.hasSel })
     await focusTerm()
     await page.keyboard.press('Control+c')
 
@@ -1660,12 +1675,15 @@ async function gAlt() {
       const k0 = await settleCam(page)
       const k1 = await drag(page, await termPoint(), { x: 100, y: 0 })
       await sleep(900)
-      const sel1 = await selectedItems()
+      const selDrag = await selectedItems()
+      await page.mouse.click(...Object.values(await termPoint())) // TF(F3): 끌기는 화면 이동만 -> 클릭이 고름(이동 모드의 클릭은 안 고름)
+      await sleep(900)
+      const sel1 = await selectedItems(), k1c = await settleCam(page)
       await watchArea()
       const k2 = await dblDrag(await bgPoint(), AREA_D)
       const area = await areaSeen(), still = await altUi()
       await page.keyboard.up('Alt')
-      await check('GA10 그 상태의 마우스 = 카메라 규칙 아님(터미널 끌기 = 카드 고름, 두 번 누르고 끌기 = 확대만이라 영역 없음)', fmt(sel0) === fmt([String(S.dir)]) && fmt(sel1) === fmt([String(S.term)]) && area === 0 && altOff(still), { selected: [sel0, sel1], areaSeen: area, altDragMoved: delta(k0, k1), dblDragMoved: delta(k1, k2), ui: still })
+      await check('GA10 그 상태의 마우스 = 카메라 규칙 아님(터미널 끌기 = 화면 이동만·안 고름, 클릭 = 카드 고름, 두 번 누르고 끌기 = 확대만이라 영역 없음)', fmt(sel0) === fmt([String(S.dir)]) && fmt(selDrag) === fmt(sel0) && near(delta(k0, k1).dx, 100, 3) && fmt(sel1) === fmt([String(S.term)]) && area === 0 && altOff(still), { selected: [sel0, selDrag, sel1], areaSeen: area, altDragMoved: delta(k0, k1), dblDragMoved: delta(k1c, k2), ui: still })
       // (추가) 같은 설정이라도 포커스가 그 터미널 밖이면 받음
       await page.evaluate(() => document.activeElement?.blur())
       await sleep(500)
@@ -2435,6 +2453,7 @@ async function gI() {
       await check('(추가) I-map 공유 구역 그리기 중 축소 지도 위를 지나도 카메라 그대로', zone.ok, zone)
       await resetDir()
       await goBoard()
+      await pickDir() // TF: 칸 끌기 출발 카드를 먼저 고름
       const cell = await overMap(at(await box(page, `${item(S.dir)} [data-dir-cell]`)))
       const chip = await page.locator('[data-drag-chip]').count()
       await shot(page, 'edge-map-cell')

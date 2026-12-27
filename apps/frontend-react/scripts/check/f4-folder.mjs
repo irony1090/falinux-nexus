@@ -2,7 +2,7 @@
 import { MAIN } from './f4-env.mjs'
 import {
   T, WEB_URL, allow, api, cardsOf, check, cleanup, goBoard, item, kidNames, kids, look, mk, must, newBoard, newPage, openCard, patchCard, sleep, step,
-  touchOf, waitFor, center,
+  touchOf, waitFor, center, tapSelect,
 } from './f4-lib.mjs'
 
 const A = 'fd-A', B = 'fd-B'
@@ -399,6 +399,7 @@ export async function gFolder() {
     console.log(`NOTE  [folder] 터치 창 처음 배율 ${await tp.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-board-world]')).transform).a)}`)
     const target = tp.locator(`${item(x1)} [data-node-id="${Y}"]`)
     await target.waitFor()
+    await tapSelect(tp, x1, { touch: true }) // TF: 안 고른 카드의 길게 누르기는 0.4초에 고르고 0.5초 더 -> 먼저 골라 두고 칸 동작만 봄
     const touch = await touchOf(tp)
     // 이름 자리를 누름 — 칸 가운데는 장비 라벨(누르면 장비 지정 창)이 덮고 있음
     await touch.start(await center(target.locator('.dg-box > span[title]')))

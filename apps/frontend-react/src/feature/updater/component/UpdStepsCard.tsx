@@ -14,7 +14,7 @@ import { CodeArea, type CodeAreaHandle } from './CodeArea'
 import { CardBox, Empty, ErrorLine, Foot, Hint } from './parts'
 
 // steps.json 카드 — 원문 편집 + 서버 검증(줄 단위 오류, 오류가 있으면 서버가 저장 거절). vault REF-update-deploy.md "steps.json"
-export function UpdStepsCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdStepsCard({ cardKey, copy, onClose }: AdminCardProps) {
   const bundle = updTargetOf(cardKey).ref!
   const { busy, setBusy, message, setMessage, run } = useUpdRun()
 
@@ -100,7 +100,7 @@ export function UpdStepsCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
 
   return (
     <AdminFrame cardKey={cardKey} title="steps.json" sub={`${bundle.owner} / ${bundle.version}`} onClose={close}>
-      <CardBox onPick={onPick} onKeyDown={onKey}>
+      <CardBox onKeyDown={onKey}>
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pb: 1.25 }}>
           {!b && q.isError && <Empty>빌드를 찾을 수 없습니다(지워졌을 수 있습니다)</Empty>}
           {original !== undefined && (

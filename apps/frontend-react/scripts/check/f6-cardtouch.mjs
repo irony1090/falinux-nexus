@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { dbExists, mkNode, startEnv } from './f4-env.mjs'
-import { ERR, FIVE, allow, unexpectedErrors, watch } from './f4-lib.mjs'
+import { ERR, FIVE, allow, tapSelect, unexpectedErrors, watch } from './f4-lib.mjs'
 import {
   A, OUT5, PC, PHONE, T, WEB_URL, account, camOf, cardRect, check, count, getCard, goBoard, info, item, look, menuRows, mkCard, mkZone, newBoard,
   patchCard, pick, putMembers, results, rowOf, same, setFocus, setGroup, settleCam, sleep, slotRect, step, until, waitFor, within,
@@ -2139,6 +2139,7 @@ async function gGrab() {
 
   await step('(추가) 옮겨진 끌기 직후 같은 창에서 터미널 몸통 쓸기가 됨(남은 기록 없음)', async () => {
     await resetCard(page, term.id, term.rect)
+    await tapSelect(page, term.id, { touch: true }) // TF: 안 고른 카드의 몸통 쓸기 = 카메라 -> 먼저 고름
     const s0 = await termPos(page)
     await swipeTerm(page, f, 60)
     const s1 = await termPos(page)
@@ -2157,6 +2158,7 @@ async function gGrab() {
   await step('5a 100%: 터미널 몸통 세로 쓸기 = 터미널 스크롤', async () => {
     await solo(term)
     await waitFor(async () => ((await termText(page, term.uid)) ?? '').includes('f4$'), 12000)
+    await tapSelect(page, term.id, { touch: true }) // TF: 먼저 고름
     const s0 = await termPos(page), k0 = await settleCam(page), c0 = pick(await getCard(term.id))
     await take(page)
     await swipeTerm(page, f, 150)
@@ -2170,6 +2172,7 @@ async function gGrab() {
     await solo(fold)
     const scroller = page.locator(`${item(fold.id)} [data-dir-cell]`).first().locator('xpath=ancestor::*[@data-board-scroll][1]')
     await scroller.waitFor()
+    await tapSelect(page, fold.id, { touch: true }) // TF: 먼저 고름
     const m = await scroller.evaluate((e) => ({ sh: e.scrollHeight, ch: e.clientHeight, top: e.scrollTop }))
     check('(전제) 목록이 넘침', m.sh > m.ch + 40, m)
     const b = await scroller.boundingBox()

@@ -23,7 +23,7 @@ type Scope = 'common' | 'main' | 'sub'
 
 // Files 카드 — 범위 탭 [공용 | 메인키 | 서브키]. 메인키 = 목록·업로드·삭제·새 텍스트 파일, 텍스트 파일을 누르면 Script 카드(steps.json = steps.json 카드).
 // 공용 = 읽기 전용(고치려면 공용 묶음을 연다). 서브키 = 자리만 — vault REF-update-files-tile.md
-export function UpdFilesCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdFilesCard({ cardKey, copy, onClose }: AdminCardProps) {
   const bundle = updTargetOf(cardKey).ref!
   const desk = useAdminDesk()
   const ctx = useUpdRun()
@@ -140,7 +140,7 @@ export function UpdFilesCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
 
   return (
     <AdminFrame cardKey={cardKey} title="Files" sub={`${bundle.owner} / ${bundle.version}`} onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll
           data-upd-drop={dropping ? dropDir : undefined}
           onDragOver={onDragOver}

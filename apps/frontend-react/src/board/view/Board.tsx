@@ -94,6 +94,8 @@ export interface BoardProps {
   selectGrab?: boolean
   holdSelect?: boolean // 선택 모드가 아닐 때도 누르고 있기 뒤 끌면 고르기 사각형(onSelectRect, 사용처가 선택 모드를 켬). 메뉴가 뜬 자리는 메뉴 쪽이 아닌 방향만(HP, REF-hold-pick.md)
   panKey?(e: { altKey: boolean }): boolean // 화면 이동 키(끌기·휠)를 누르는 중인가. 없으면 Alt
+  // TF(탭 포커스, vault REF-tap-focus.md): 고르지 않은 항목의 몸통(data-board-ui·입력칸·컨트롤) 누름도 보드가 받음 — 끌기 = 화면 이동, 탭 = onSelect(그 요소의 click은 그대로). 고른 항목(selected)은 그대로 브라우저에
+  tapFocus?: boolean
   wheelPan?: boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동. 고른 카드(selected)·창 안 휠만 그 안으로
   onSelectRect?(ids: string[]): void // 고르기 사각형을 뗌: 걸친 항목 중 canSelect인 것(없으면 빈 배열)
   onSelectNone?(): void // 선택 모드 바탕 탭
@@ -926,6 +928,7 @@ export function Board(p: BoardProps) {
         return towardMenu(a, b, d.side, d.dir) ? 'menu' : 'rect'
       },
       holdMove: (at) => press.current?.move(at),
+      pick: (id) => { const s = S.current; if (s.p.tapFocus && !s.p.selecting && id !== s.p.selected) s.p.onSelect?.(id) },
       holdEnd: (_at, cancel, how) => {
         const h = pressing.current.hold
         pressing.current = { on: false }
@@ -1180,6 +1183,7 @@ export function Board(p: BoardProps) {
       camera: () => !!S.current.p.camMode, rectArmed: () => !!S.current.p.areaArmed,
       select: grabSelNow, holdRect: () => !!S.current.p.holdSelect && !S.current.p.selecting,
       wheelPan: () => !!S.current.p.wheelPan,
+      guard: (id) => { const s = S.current; return !!s.p.tapFocus && !s.magnet && !s.p.selecting && !s.p.camMode && id !== s.p.selected && id !== s.p.expanded?.id },
       panKey: (e) => S.current.p.panKey?.(e) ?? e.altKey,
       wheelInto: (t) => !!closestIn(el, t, '[data-board-window]') || (!S.current.p.selecting && !!S.current.p.selected && closestIn(el, t, '[data-board-item]')?.getAttribute('data-board-item') === S.current.p.selected),
     })
@@ -1221,6 +1225,7 @@ export function Board(p: BoardProps) {
       focusTimer = window.setTimeout(() => {
         const s = S.current, it = s.p.items.find((x) => x.id === id), k = s.cam
         if (!it || !k || !s.vp) return
+        if (tg?.closest('[role="combobox"][aria-expanded="true"]')) return // 펼침 목록이 열림 = 목록은 화면에 고정이라 카메라를 옮기면 칸과 어긋남(TF X1)
         const n = reveal(k, sized(it), s.vp, REVEAL_MARGIN, focusRect(tg))
         if (Math.abs(n.tx - k.tx) > 0.5 || Math.abs(n.ty - k.ty) > 0.5) animateTo(n)
       }, 250)

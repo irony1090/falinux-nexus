@@ -15,7 +15,7 @@ import { usePrompt } from './UpdPrompt'
 import { UpdZipMenu } from './UpdZipMenu'
 
 // 빌드 카드 — 상세 + 열기 줄 [Files | steps.json | 시험 | Run · Log] + 삭제·새 버전·전체 받기·배포(vault REF-update-deploy.md "화면" 순서 2~4)
-export function UpdBuildCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdBuildCard({ cardKey, copy, onClose }: AdminCardProps) {
   const bundle = updTargetOf(cardKey).ref!
   const desk = useAdminDesk()
   const { busy, message, run } = useUpdRun()
@@ -48,7 +48,7 @@ export function UpdBuildCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
 
   return (
     <AdminFrame cardKey={cardKey} title={bundle.version} sub={`장비 / ${bundle.owner}`} onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll>
           {!b && q.isError && <Empty>빌드를 찾을 수 없습니다(지워졌을 수 있습니다)</Empty>}
           {b && (

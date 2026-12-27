@@ -75,14 +75,14 @@ function useMemberHost(self: Card): AdminDeskApi {
 }
 
 // 탁자 BODY 표의 한 줄(devinfo·devnew)
-export function DeskMemberCard({ card, selected, copy = false, onPick, onClose }: CardBodyProps) {
+export function DeskMemberCard({ card, selected, copy = false, onClose }: CardBodyProps) {
   const api = useMemberHost(card)
   const key = keyOf(card)
   if (!key) return null
   const Body = card.kind === 'devnew' ? NewDeviceCard : MemberDeviceCard
   return (
     <AdminDeskContext.Provider value={api}>
-      <Body cardKey={key} selected={selected} copy={copy} onPick={onPick} onClose={onClose} />
+      <Body cardKey={key} selected={selected} copy={copy} onClose={onClose} />
     </AdminDeskContext.Provider>
   )
 }

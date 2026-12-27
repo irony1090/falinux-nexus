@@ -28,13 +28,18 @@ export function revealCam(k: { s: number; tx: number; ty: number }, d: { dx: num
   return { s: k.s, tx: k.tx + d.dx * k.s, ty: k.ty + d.dy * k.s }
 }
 
-// 카드가 다 보이도록 옮길 거리(보드 좌표). 이미 보이면 0. 카드가 화면보다 크면 왼쪽 위를 맞춤. top = 위 여백(작업H: 탁자는 0, 없으면 margin)
-export function revealShift(card: Rect, view: Rect, margin: number, top = margin): { dx: number; dy: number } {
-  const axis = (a: number, len: number, v: number, vlen: number, lo: number) => {
-    if (len + lo + margin >= vlen) return v + lo - a
-    if (a < v + lo) return v + lo - a
-    if (a + len > v + vlen - margin) return v + vlen - margin - (a + len)
-    return 0
+export type RevealPad = { side: number; top: number; bottom: number }
+// 카드가 다 보이도록 옮길 거리(보드 좌표). 그 축이 이미 다 보이면 0(가장자리에 붙어 있어도), 잘렸을 때만 pad를 띄워 옮김(탁자 = 머리 띠 두 번 맞춤과 같은 여백, 옆·위 0 · 아래 알약 띠)
+// 화면보다 긴 축(TF, vault REF-tap-focus.md): 빈 곳이 없어질 만큼만(가까운 쪽 끝을 맞춤, 이미 채우면 그대로) = 누른 곳이 화면 밖으로 안 나감. 그래도 inner(포커스가 있는 칸, 터미널 = 커서)가 안 보이면 보일 만큼만 더
+export function revealShift(card: Rect, view: Rect, pad: RevealPad, inner?: Rect): { dx: number; dy: number } {
+  const axis = (a: number, len: number, v: number, vlen: number, lo: number, hi: number, ia?: number, ilen?: number) => {
+    const from = v + lo, to = v + vlen - hi
+    if (a >= v && a + len <= v + vlen) return 0
+    if (len <= to - from) return a < from ? from - a : a + len > to ? to - (a + len) : 0
+    if (len <= vlen) return v - a // 여백까지는 못 띄우지만 화면에는 다 들어감
+    const d = a > from ? from - a : a + len < to ? to - (a + len) : 0
+    if (ia === undefined || ilen === undefined || ilen > to - from) return d
+    return ia + d < from ? from - ia : ia + ilen + d > to ? to - (ia + ilen) : d
   }
-  return { dx: axis(card.x, card.w, view.x, view.w, margin), dy: axis(card.y, card.h, view.y, view.h, top) }
+  return { dx: axis(card.x, card.w, view.x, view.w, pad.side, pad.side, inner?.x, inner?.w), dy: axis(card.y, card.h, view.y, view.h, pad.top, pad.bottom, inner?.y, inner?.h) }
 }

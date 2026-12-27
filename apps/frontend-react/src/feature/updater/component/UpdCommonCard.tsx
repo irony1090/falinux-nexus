@@ -17,7 +17,7 @@ import { usePrompt } from './UpdPrompt'
 import { UpdZipMenu } from './UpdZipMenu'
 
 // 공용 묶음 카드 — 상세 + 파일 목록(업로드·텍스트) + 쓰는 빌드. 쓰는 빌드가 있으면 삭제 불가, 잠기면 파일 수정 불가(REF-update-rules.md "삭제"·"잠금")
-export function UpdCommonCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdCommonCard({ cardKey, copy, onClose }: AdminCardProps) {
   const bundle = updTargetOf(cardKey).ref!
   const desk = useAdminDesk()
   const ctx = useUpdRun()
@@ -60,7 +60,7 @@ export function UpdCommonCard({ cardKey, copy, onPick, onClose }: AdminCardProps
 
   return (
     <AdminFrame cardKey={cardKey} title={bundle.version} sub={`공용 묶음 / ${bundle.owner}`} onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll>
           {!b && q.isError && <Empty>공용 묶음을 찾을 수 없습니다(지워졌을 수 있습니다)</Empty>}
           {b && (

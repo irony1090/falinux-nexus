@@ -8,6 +8,7 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 19개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
+- 탭 포커스(12-27~: 안 고른 카드 몸통 끌기 = 카메라, 탭 = 뗄 때 포커스 + 잘린 카드 다 보이게, 큰 카드는 빈 곳만 채움, dev 머지) → `history/tap-focus.md` ↔ `REF-tap-focus.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)

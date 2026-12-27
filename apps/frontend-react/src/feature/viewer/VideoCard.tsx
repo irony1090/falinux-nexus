@@ -18,11 +18,11 @@ import { ViewNotice } from './ViewNotice'
 
 // 영상 카드(F4-4(이미지·영상 카드), vault REF-react-rework-f4.md · REF-video-view.md) — 사본 없이 Range 재생 + S1(이어보기)
 
-export function VideoCard({ card, onPick, onClose, copy }: CardBodyProps) {
+export function VideoCard({ card, onClose, copy }: CardBodyProps) {
   const path = card.path ?? ''
   return (
     <CardFrame card={card} onClose={onClose}>
-      <Box data-board-ui="" onPointerDownCapture={onPick} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <Box data-board-ui="" sx={{ position: 'absolute', inset: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <Box sx={{ position: 'relative', flex: 1, minHeight: 0 }}>
           {viewKindOf(path) === 'video' && card.instance ? (
             copy ? (

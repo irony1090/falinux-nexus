@@ -580,6 +580,10 @@ async function gScale() {
     check(`배율 ${s}: 카메라 배율이 그 값`, near(k?.s, s, 0.002), fmt(k))
     const row = await lastIndex(page, uid, /^0123456789abcdefghij$/)
     check(`배율 ${s}: (준비) 시험 줄이 복원돼 있음`, row >= 0)
+    // TF(탭 포커스): 안 고른 카드의 몸통 끌기 = 카메라 -> 머리 띠를 눌러 먼저 고름(잘려 있으면 350ms 뒤 카메라가 맞춰지므로 기다림)
+    const head = await page.locator(`[data-board-item="${cardId}"] [data-card-head]`).boundingBox()
+    await page.mouse.click(head.x + 60 * s, head.y + head.height / 2)
+    await sleep(700)
     // ① 끌어서 10글자
     await dragSelect(page, uid, row, 0, 10)
     const st = await termState(page, uid)

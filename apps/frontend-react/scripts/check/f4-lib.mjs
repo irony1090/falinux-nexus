@@ -124,6 +124,15 @@ export async function goBoard(page, hash, cam = '0,0,1', cards = []) {
 
 // ===== 화면 =====
 export const item = (id) => `[data-board-item="${id}"]`
+// TF(탭 포커스): 안 고른 카드의 몸통 끌기·길게 누르기는 카메라 이동·고르기가 먼저 -> 머리 띠를 눌러 먼저 고름(잘려 있으면 350ms 뒤 카메라가 맞춰지므로 기다림)
+export async function tapSelect(page, id, { touch = false } = {}) {
+  const b = await page.locator(`${item(id)} [data-card-head]`).first().boundingBox()
+  const x = b.x + Math.min(40, b.width / 4), y = b.y + b.height / 2
+  if (touch) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  await sleep(600)
+  await settleCam(page)
+}
 export const rect = (loc) =>
   loc.first().evaluate((e) => {
     const r = e.getBoundingClientRect()

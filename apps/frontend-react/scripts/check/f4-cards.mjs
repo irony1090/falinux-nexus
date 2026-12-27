@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { gBarat } from './f4-barat.mjs'
-import { dbExists, makeFixtures, startEnv } from './f4-env.mjs'
+import { WEB_URL, dbExists, makeFixtures, startEnv } from './f4-env.mjs'
 import { ERR, FIVE, OUT, T, check, closeAll, info, loginUI, results, setGroup, sleep, unexpectedErrors, waitFor } from './f4-lib.mjs'
 import { gDevice } from './f4-device.mjs'
 import { gDrag } from './f4-drag.mjs'
@@ -61,7 +61,7 @@ try {
   for (const [key, name] of [['state', 'f4chk-a'], ['stateE', 'f4chk-e']]) {
     const ctx = await T.browser.newContext({ viewport: { width: 1500, height: 900 } })
     const warm = await ctx.newPage()
-    await warm.goto('http://127.0.0.1:5062/login')
+    await warm.goto(`${WEB_URL}/login`)
     await warm.waitForSelector('input[name=identification]', { timeout: 30000 })
     if (key === 'state') {
       await sleep(1500)

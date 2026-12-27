@@ -9,7 +9,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAIN, WEB_URL, dbExists, mkNode, startEnv } from './f4-env.mjs'
-import { ERR, FIVE, T, allow, camOf, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
+import { ERR, FIVE, T, allow, camOf, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, tapSelect, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
 import { GONE_404, A, account, accounts, cardsOfBoard, getCard, headPoint, menuRows, mkCard, mkZone, moveSteps, newBoard, patchCard, press, putMembers, rectOf, rowOf, touchOf, until } from './f5-lib.mjs'
 import { focusedUid, termText } from './f6-lib.mjs'
 import { altTwice, ctrlTwice } from './lib.mjs'
@@ -629,6 +629,7 @@ async function gK() {
     const kids = async (id) => (await A().must('GET', `/nodes?parentId=${id}`)).map((n) => n.name)
     await goTo(page, { hash, ids: [card.id] })
     await cell(tgt).waitFor()
+    await tapSelect(page, card.id) // TF: 끌기 출발 카드를 먼저 고름
     await dragTo(page, ctr(await rectOf(cell(src))), ctr(await rectOf(cell(tgt))))
     await sleep(80)
     const c = ctr(await rectOf(cell(tgt))) // 순서 미리보기로 칸이 비켜 갔을 수 있어 다시 잼

@@ -154,7 +154,9 @@ async function pick(page, id) {
   })
   await page.mouse.click(at.x, at.y)
   await waitFor(async () => (await selected(page)) === String(id), 3000)
-  await sleep(120)
+  // TF: 고른 카드가 가장자리 24px 안이면 350ms 뒤 카메라가 맞춰짐 -> 그 뒤를 기준으로 잼
+  await sleep(600)
+  await settleCam(page)
 }
 const press = async (page, key, wait = 70) => {
   await page.keyboard.press(key)
@@ -1503,6 +1505,7 @@ async function gKey() {
 
     // Ctrl+끌기 = 복사
     await openScene(page, s)
+    await pick(page, s.f) // TF: 끌기 출발 카드를 먼저 고름
     await cellByName(page, s.f, 's2.sh').locator('.dg-box > span[title]').scrollIntoViewIfNeeded()
     await sleep(300)
     const src = await center(cellByName(page, s.f, 's2.sh').locator('.dg-box > span[title]'))

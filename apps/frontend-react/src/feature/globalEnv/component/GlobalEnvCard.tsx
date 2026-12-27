@@ -30,7 +30,7 @@ const fieldSx = (t: Theme) => ({
   '& .MuiOutlinedInput-input': { py: 0.5 },
 })
 
-export function GlobalEnvCard({ cardKey, copy, onPick, folded, onFold }: AdminCardProps) {
+export function GlobalEnvCard({ cardKey, copy, folded, onFold }: AdminCardProps) {
   const uid = useStore(authStore).auth?.id
   const query = useGlobalEnv()
   const data = query.data
@@ -65,7 +65,7 @@ export function GlobalEnvCard({ cardKey, copy, onPick, folded, onFold }: AdminCa
       }
     >
       <CardBody
-        onPick={onPick}
+       
         top={
           <Box data-env-note="" sx={(t) => ({ flex: 'none', px: 1.5, py: 0.75, fontSize: 12, color: t.palette.mode === 'dark' ? t.palette.warning.light : t.palette.warning.dark, bgcolor: alpha(t.palette.warning.main, 0.12), ...rowLine })}>
             모든 회원이 <b>새로 여는</b> 터미널에 들어갑니다 — 비밀 값은 넣지 마세요(회원이 <Box component="span" sx={(t) => ({ fontFamily: t.mono })}>env</Box>로 봅니다)

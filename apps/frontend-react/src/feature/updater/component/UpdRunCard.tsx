@@ -18,7 +18,7 @@ type StepRow = { id: string; def?: StepDef; run?: UpdRun }
 
 // Run · Log 카드 — 배포 하나 × 인스턴스 하나(REF-update-p3.md "합의한 해석"). 단계 행 `실행`(개별 실행) · 로그(입력 받는 단계는 입력) · 되돌리기 · 잠그기
 // 단계 상태 = 이 배포의 기록, 개별 실행은 아래 따로
-export function UpdRunCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdRunCard({ cardKey, copy, onClose }: AdminCardProps) {
   const deployId = updTargetOf(cardKey).deployId!
   const { busy, message, run } = useUpdRun()
   const q = useDeployment(deployId)
@@ -107,7 +107,7 @@ export function UpdRunCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
 
   return (
     <AdminFrame cardKey={cardKey} title={`Run · Log #${deployId}`} sub={d ? `${d.mainKey} / ${d.version}` : undefined} onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll>
           {!d && q.isError && <Empty>배포 기록을 찾을 수 없습니다</Empty>}
           {d && (
