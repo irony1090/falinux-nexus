@@ -29,4 +29,4 @@
 - 화면 시험(여백·큰 카드): 20:49 시험 칸에 맡김(`tf-fill-test.md`: `f19` 전체·`f4-cards viewer`·`f6-keyboard cam`·`f17-shortcuts dir,key`)
   - 결과(21:10): `f19` 391/391 · `f6-keyboard` cam 115/115 · `f17` dir·key 259/259 · `f4-cards` viewer 83/87(전부터 있던 터치 4건). 앱 버그 없음. `big` 첫 실행의 실패 6건 = 시험이 "새 카드" 단추를 누른 것(시험을 고침)
   - Y1(긴 터미널 탭에서 누른 곳이 화면 밖으로): 커서 보정 때문. 사용자 "지금대로 두고" = 커서 우선 유지
-- 12-27 밤: 사용자 "커밋하고 dev에 머지해줘" -> `feat/tap-focus` 커밋, dev에 `--no-ff` 머지(푸시 안 함)
+- 12-27 밤: 사용자 "커밋하고 dev에 머지해줘" -> `feat/tap-focus` 커밋, dev에 `--no-ff` 머지 -> dev·master 푸시, 태그 `supervisor-261227-tapfocus` -> 빌드 `261227-tapfocus` -> 집 서버(21:46 확인)·test3(21:48) 배포 끝 → `REF-home-deploy-updater.md` "12-27"
