@@ -73,7 +73,7 @@ export function TermListPill({ card }: { card: Card }) {
 
 const headBtn = { minWidth: 32, px: 0.75, color: 'text.secondary', '&:hover': { bgcolor: 'action.selected' } } as const
 
-export function TermCard({ card, selected, onPick }: { card: Card; selected: boolean; onPick(): void }) {
+export function TermCard({ card, selected }: { card: Card; selected: boolean }) {
   const uid = card.processUid ?? ''
   const { procs, owners, takenBy, gone } = useStore(termStore)
   const keysOff = useStore(keysOffStore).includes(uid)
@@ -146,7 +146,7 @@ export function TermCard({ card, selected, onPick }: { card: Card; selected: boo
       closeTitle={running && canOp ? (terminating ? '강제 종료·닫기…' : '종료…') : '닫기'}
       onClose={isGuest() ? undefined : onX} // 손님은 치움도 못 함(서버 403) -> X 없음(GT1)
     >
-      <Box data-board-ui="" onPointerDownCapture={onPick} onMouseDown={onBodyDown} sx={(t) => ({ position: 'absolute', inset: 0, bgcolor: t.color.terminal, pt: 0.5, pl: 1, userSelect: 'text' })}>
+      <Box data-board-ui="" onMouseDown={onBodyDown} sx={(t) => ({ position: 'absolute', inset: 0, bgcolor: t.color.terminal, pt: 0.5, pl: 1, userSelect: 'text' })}>
         {gone[uid] ? (
           <Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
             <Typography variant="caption" sx={(t) => ({ color: t.color.onTerminal })}>

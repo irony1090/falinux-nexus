@@ -15,11 +15,11 @@ import { actualView, fitView, panBy, readView, wheelFactor, writeView, zoomAt, t
 
 // 이미지 카드(F4-4(이미지·영상 카드), vault REF-react-rework-f4.md · REF-file-view.md) — 휠·핀치 확대, 끌어 이동, 두 번 누름 맞춤, 1:1
 
-export function ImageCard({ card, onPick, onClose }: CardBodyProps) {
+export function ImageCard({ card, onClose }: CardBodyProps) {
   const path = card.path ?? ''
   return (
     <CardFrame card={card} onClose={onClose}>
-      <Box data-board-ui="" onPointerDownCapture={onPick} sx={{ position: 'absolute', inset: 0, overflow: 'hidden', userSelect: 'none' }}>
+      <Box data-board-ui="" sx={{ position: 'absolute', inset: 0, overflow: 'hidden', userSelect: 'none' }}>
         {viewKindOf(path) === 'image' && card.instance ? (
           <ImageView cardId={card.id} instance={card.instance} folderId={folderIdOf(card)} path={path} />
         ) : (

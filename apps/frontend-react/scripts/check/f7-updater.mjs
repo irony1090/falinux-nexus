@@ -8,6 +8,7 @@ import {
   A, APPDLG, LIST, T, WEB_URL, account, allowStatus, answer, attr, card, cardAt, check, clipboard, dialogText, dragBy, edges, expect, fit, go, headPoint, info, keysOn, layout, look, newCtx, open,
   parentOf, rawT, rs, selectedKey, settle, sleep, sql, step, textOf, waitFor,
 } from './f7-lib.mjs'
+import { tapSelect } from './f4-lib.mjs'
 import { altKey } from './lib.mjs'
 
 const MAIN = 'f7u-dev', V = 'v1', LIB = 'f7u-lib', C = 'c1', SUB = 'f7sub'
@@ -321,6 +322,7 @@ export async function gUpdater() {
     await A().must('PUT', `${BUNDLE}/text`, { path: 'pick-b.txt', content: 'b\n', create: true })
     await go(p, '/updater', { t: [LIST, [fk, 448, 0, 480, 720, 'list']], wait: ['list', fk] })
     await row(p, fk, 'pick-a.txt').waitFor()
+    await tapSelect(p, fk) // TF: 안 고른 카드의 마우스 길게 누르기는 고르기만 됨 -> 먼저 고름
     const b = await row(p, fk, 'pick-a.txt').boundingBox()
     await p.mouse.move(b.x + 80, b.y + b.height / 2)
     await p.mouse.down()

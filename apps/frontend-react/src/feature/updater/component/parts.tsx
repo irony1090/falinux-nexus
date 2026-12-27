@@ -8,9 +8,9 @@ import { CtGroup } from '@/components/Chaltteok'
 const list = (sx?: SxProps<Theme>) => (Array.isArray(sx) ? sx : [sx])
 
 // 카드 몸통: data-board-ui(보드가 누름을 끌기로 가져가지 않음), 누르면 그 카드를 고름
-export const CardBox = forwardRef<HTMLDivElement, ComponentProps<'div'> & { onPick(): void; sx?: SxProps<Theme> }>(function CardBox({ onPick, sx, children, ...rest }, ref) {
+export const CardBox = forwardRef<HTMLDivElement, ComponentProps<'div'> & { sx?: SxProps<Theme> }>(function CardBox({ sx, children, ...rest }, ref) {
   return (
-    <Box ref={ref} data-board-ui="" onPointerDownCapture={onPick} {...rest} sx={[{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }, ...list(sx)]}>
+    <Box ref={ref} data-board-ui="" {...rest} sx={[{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }, ...list(sx)]}>
       {children}
     </Box>
   )

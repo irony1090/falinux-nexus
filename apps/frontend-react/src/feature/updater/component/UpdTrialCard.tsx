@@ -17,7 +17,7 @@ const free = (i: Updater) => i.online && !i.running && !i.deploying
 
 // 시험 카드 — 배포 전에 steps.json 단계를 하나씩 장비에서 실행(REF-update-trial.md 결정-1~9).
 // 기록 = 배포 밖 단독 실행 -> 잠금 판정에 안 들어감. 실행 = Run · Log와 같은 startStepRun
-export function UpdTrialCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdTrialCard({ cardKey, copy, onClose }: AdminCardProps) {
   const bundle = updTargetOf(cardKey).ref!
   const { busy, message, run } = useUpdRun()
   const now = useUpdNow()
@@ -73,7 +73,7 @@ export function UpdTrialCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
 
   return (
     <AdminFrame cardKey={cardKey} title="시험" sub={`${bundle.owner} / ${bundle.version}`} onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll>
           {!b && bq.isError && <Empty>빌드를 찾을 수 없습니다</Empty>}
           {b && (

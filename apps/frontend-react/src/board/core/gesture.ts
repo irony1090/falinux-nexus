@@ -17,6 +17,8 @@ import type { Pt } from './types'
 // 누르고 있기 뒤 첫 방향(HP, 2026-12-18, REF-hold-pick.md): N 동안 누르면 메뉴가 뜨고, 그 뒤 처음 DECIDE_PX 움직인 방향이
 //   메뉴 쪽 = 메뉴 고르기 / 그 밖 = 사각형(고르기·카메라 모드 영역)으로 뗄 때까지 고정. 움직이지 않고 떼면 메뉴가 남음(holdEnd 'stay').
 //   메뉴가 없는 자리(카드 몸통)는 N 뒤 어느 방향이든 사각형. 사각형이 되는 누름 = rectOk()
+// 탭 포커스(TF, 2026-12-27, REF-tap-focus.md): 고르지 않은 항목(opt.guard) 안의 브라우저 몫 누름(몸통 data-board-ui·입력칸·컨트롤)도 보드가 받음 —
+//   끌기 = 화면 이동, 움직이지 않고 뗌 = tap(고름, 그 요소의 click은 그대로 감), 터치로 N 동안 누름 = 고르고 그 누름을 항목에 넘김
 
 export interface GestureHandlers {
   down(dbl: boolean): void // 누르는 순간(관성·애니메이션 멈춤). dbl = 두 번 탭 후보(앞 탭에 이어 누름)
@@ -46,6 +48,7 @@ export interface GestureHandlers {
   sizeStart?(id: string | undefined, at: Pt, anchor?: string): 'size' | 'end' | undefined // at = 첫 손가락 자리(TR2 잡은 쪽 고정), anchor = 누른 표의 data-board-grip-anchor(NL4)
   rectMove?(a: Pt, b: Pt, pick: boolean): void // 사각형 그리기: a = 누른 곳, b = 지금(보드 기준 px). pick = 고르기 사각형(아니면 카메라 모드 영역)
   rectEnd?(a: Pt, b: Pt, cancel: boolean, pick: boolean): void
+  pick?(id: string): void // TF: 탭 없이 그 항목을 고름(몸통의 오른쪽 클릭 · 터치로 누르고 있기 · guard가 아닌 항목의 몸통 누름)
 }
 
 export interface GestureOptions {
@@ -63,6 +66,7 @@ export interface GestureOptions {
   holdRect?(): boolean // HP: 카메라·선택 모드가 아닌 누름도 누르고 있기 뒤 끌면 고르기 사각형(선택 모드 들어가기)
   panKey?(e: { altKey: boolean }): boolean // 화면 이동 키를 누르는 중(없으면 Alt). 키를 바꾸는 사용처가 줌
   wheelPan?(): boolean // WP(REF-wheel-pan.md): Ctrl 없는 휠 = 카메라 이동(Ctrl+휠·핀치 = 확대)
+  guard?(id: string, target: Element | null): boolean // TF: true = 이 항목은 고르지 않은 항목 -> 몸통 누름도 보드가 받음(끌기 = 화면 이동, 탭 = 고름)
   wheelInto?(target: Element | null): boolean // WP: true = 이 휠은 그 카드 안으로(고른 카드·창) = 예전 처리, 끝이면 아무 일 없음
 }
 
@@ -149,6 +153,9 @@ const CONTROL = 'input, select, button, a[href], label'
 // 글자 입력칸: 누르기·끌기 = 브라우저(끌어서 글자 선택, 2026-11-14 사용자). 휠은 그대로 보드
 const TEXT = 'input:not([type]), input[type=text], input[type=search], input[type=email], input[type=password], input[type=url], input[type=tel], input[type=number]'
 
+const FOCUSABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]' // TF: 마우스 탭이 포커스를 직접 줄 칸(pointerdown을 막아 브라우저가 안 줌)
+const POPUP = '[role="combobox"]' // TF: mousedown에 열리는 펼침 목록(MUI Select·Autocomplete). 마우스 탭이 mousedown을 대신 보냄
+
 // DQ11: 카드 안 이미지·글자 위 오른쪽 클릭 = 브라우저 메뉴(복사). 글자 = 누른 점이 글자 줄 사각형 안
 const textUnder = (x: number, y: number) => {
   const d = document as Document & { caretPositionFromPoint?(x: number, y: number): { offsetNode: Node } | null }
@@ -211,6 +218,10 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let camPress = false // 이번 누름을 카메라 모드가 가져감(카드 위여도 바탕 누름)
   let selPress = false // 이번 누름을 선택 모드가 가져감(카드 몸통 위여도 보드 누름, itemId는 그대로)
   let rectPick = false // 이번 사각형 = 고르기(아니면 카메라 모드 영역)
+  // TF: 이번 누름 = 고르지 않은 항목의 몸통(guardDown). guardPid = 그 터치(쥔 동안 브라우저 쓸기를 막음, 넘겨주면 -1), forwarding = 넘겨주는 pointerdown을 보내는 중
+  let guardPress = false, guardPid = -1, forwarding = false
+  let panPick: string | undefined // TF: 화면 이동 누름(휠 버튼·이동 키)이 닿은 항목. 끌지 않고 떼면 고름(MOVE_TOL을 넘으면 버림)
+  let downClient: Pt = { x: 0, y: 0 } // 누른 브라우저 화면 좌표(넘겨줄 때 그대로)
   let holdAim: 'wait' | 'menu' = 'menu' // hold 중(HP): wait = 메뉴가 떴고 첫 방향을 기다림, menu = 메뉴 고르기로 고정
   let rectReady = false // 메뉴 없는 자리에서 N 지남(HP): 누름 그대로, 다음 움직임 = 사각형
   let pinchRoundT = 0 // 이번 차례(두 손가락이 다 움직이기를 기다리는 동안) 첫 움직임 시각. 시간 기준은 여기서 잼(핀치 시작부터 재면 늦게 온 첫 반쪽 상태로 판정함, f6 F)
@@ -225,6 +236,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   // 보드가 끄는 중 브라우저가 쓸기를 가져가 pointercancel로 끊긴다. 보드가 그 손가락을 쥔 동안 touchmove를 막아 쓸기를 못 하게 한다
   const shifted = new Set<number>()
   const holdsShifted = () => {
+    if (guardPid >= 0 && pts.has(guardPid)) return true // TF: 고르지 않은 항목 위 터치 = 그 항목의 쓸기(목록·터미널)가 아니라 화면 이동
     for (const id of shifted) if (pts.has(id)) return true
     return false
   }
@@ -320,7 +332,8 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     return true
   }
   // 휠-B(탁자 끌기): 카드 안 동작(글자 선택·xterm 누름·항목 끌기)보다 먼저 가져감. pointerdown을 막으면 뒤따르는 mousedown·mouseup도 안 감
-  const grabPan = (e: PointerEvent, p: Pt) => {
+  const grabPan = (e: PointerEvent, p: Pt, id?: string) => {
+    panPick = id
     e.preventDefault()
     e.stopPropagation()
     el.setPointerCapture(e.pointerId)
@@ -375,7 +388,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   }
 
   const onDown = (e0: PointerEvent) => {
-    if (foreign(el, e0.target)) return // 안쪽 창 보드의 입력
+    if (forwarding || foreign(el, e0.target)) return // 넘겨주는 누름(TF) · 안쪽 창 보드의 입력
     stamp(e0)
     const under = touchTarget(e0)
     if (pts.size === 0 && spare.size === 0) shifted.clear()
@@ -383,7 +396,11 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (e0.pointerType === 'touch' && dragTouch && (mode === 'drag' || mode === 'sized') && pts.size === 1 && pts.has(dragPid) && startSize(e0, local(e0))) return
     const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, under) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
-    if (pts.size === 0) camPress = selPress = rectReady = false
+    if (pts.size === 0) {
+      camPress = selPress = rectReady = guardPress = false
+      guardPid = -1
+      panPick = undefined
+    }
     downType = e.pointerType
     if (e.pointerType === 'touch') {
       const p = local(e)
@@ -393,10 +410,16 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     // 카메라 모드가 가져가는 곳 = 카드 안 전부 + 바탕(카드 밖 data-board-ui·컨트롤 = 창·구역 손잡이는 그대로). Alt 끌기보다 먼저(Alt 누르는 동안 = 카메라 모드, 두 번 누르기 영역까지)
     const takes = pts.size === 0 && !(e.pointerType === 'mouse' && e.button !== 0) && (!!closestIn(el, e.target, '[data-board-item]') || !(isNative(e.target) || isControl(e.target)))
     if (takes && opt.camera?.()) return takeDown(e0, local(e))
-    if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && panKey(e0)))) return grabPan(e0, local(e))
+    if (e.pointerType === 'mouse' && pts.size === 0 && (e.button === 1 || (e.button === 0 && panKey(e0)))) return grabPan(e0, local(e), attr(e.target, 'data-board-item'))
     if (takes && opt.select?.()) return takeDown(e0, local(e), e.target)
+    const tid = attr(e.target, 'data-board-item'), tel = e.target instanceof Element ? e.target : null
+    // TF: 고르지 않은 항목 안의 브라우저 몫 누름. 오른쪽 클릭 = 고르기만 하고 그대로 브라우저에(메뉴), 휠 버튼은 위에서 이미 화면 이동
+    if (pts.size === 0 && tid && (isNative(e.target) || isControl(e.target) || isText(e.target))) {
+      if (!opt.guard?.(tid, tel)) h.pick?.(tid) // 지키지 않는 항목(고른 항목·띄운 항목)의 몸통 = 누르는 순간 고름(이미 골랐으면 사용처가 건너뜀), 누름은 아래 그대로
+      else if (e.pointerType !== 'mouse' || e.button === 0) return guardDown(e0, local(e), tel)
+      else return void (e.button === 2 && h.pick?.(tid))
+    }
     if (isNative(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return
-    const tid = attr(e.target, 'data-board-item')
     carryCtl = pts.size === 0 && (isText(e.target) || isControl(e.target)) && !!tid && !!opt.carry?.(tid, e.target instanceof Element ? e.target : null)
     if (isText(e.target) && !carryCtl) return
     const ctl = isControl(e.target) || carryCtl
@@ -439,7 +462,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dtCandidate, !dtCandidate && rectOk())
     armHold()
   }
-  const liftable = () => !!itemId && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
+  const liftable = () => !!itemId && !guardPress && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
   // HP: 누르고 있기 뒤 사각형이 되는 누름. 컨트롤·스크롤 칸·바로 끄는 자리(머리 띠)는 자기 동작 그대로
   const rectOk = () => (camPress || selPress || !!opt.holdRect?.()) && !fromControl && !scroller && !liftable()
   const armHold = () => {
@@ -493,6 +516,56 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     armHold()
   }
 
+  // TF(탭 포커스): 고르지 않은 항목의 몸통 누름을 보드가 받음. 잡지(capture) 않음 = 탭의 click이 누른 요소로 그대로 감(움직이면 그때 잡음).
+  // 순서 의존: 마우스·펜만 pointerdown 기본 동작을 막음(mousedown이 없어져 포커스·글자 선택·xterm 누름이 안 생김 = 포커스는 뗄 때 end가 줌).
+  //   터치는 막지 않음 — 터치의 포커스·click은 뗀 뒤에 오므로 그대로 두고, 쓸기만 guardPid로 막음(shiftMove). 막으면 탭해도 입력칸 포커스·키보드가 안 옴
+  // 전파를 멈춤 = 항목의 pointerdown 처리기(이미지 끌기·칸 길게 누르기)가 시작하지 않음(React 거품 단계는 root라 보드 뒤)
+  const guardDown = (e: PointerEvent, p: Pt, tg: Element | null) => {
+    const touch = e.pointerType === 'touch'
+    if (!touch) e.preventDefault()
+    e.stopPropagation()
+    spare.delete(e.pointerId)
+    h.down(false)
+    pts.set(e.pointerId, p)
+    start = last = p
+    samples = [{ t: evT, p }]
+    downClient = { x: e.clientX, y: e.clientY }
+    itemId = attr(tg, 'data-board-item')
+    gripAnchor = undefined
+    target = tg
+    scroller = null
+    scrolled = false
+    fromControl = false
+    carryCtl = false
+    zone = undefined
+    dtCandidate = false
+    guardPress = true
+    guardPid = touch ? e.pointerId : -1
+    mode = 'press'
+    if (!touch || stopTap) return
+    // 터치로 N 동안 누름 = 일부러 누른 것: 그 항목을 고르고 누름을 항목에 넘김(같은 자리 pointerdown을 다시 보냄 -> 칸 길게 누르기 등 항목 동작이 거기서 시작)
+    const pid = e.pointerId
+    timer = window.setTimeout(() => {
+      timer = 0
+      if (mode !== 'press' || !guardPress || !pts.has(pid)) return
+      pts.delete(pid)
+      spare.set(pid, last) // 둘째 손가락이 오면 같이 가져감(제스처-1)
+      guardPress = false
+      guardPid = -1
+      mode = 'idle'
+      if (itemId) h.pick?.(itemId)
+      h.release()
+      navigator.vibrate?.(15)
+      if (!tg || typeof PointerEvent !== 'function') return
+      forwarding = true
+      try {
+        tg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerId: pid, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: downClient.x, clientY: downClient.y }))
+      } finally {
+        forwarding = false
+      }
+    }, opt.holdMs?.() ?? HOLD_MS)
+  }
+
   // 스크롤 칸 위에서 시작한 끌기 = 그 칸 스크롤만. 끝에 닿아도·비스듬해도 보드엔 안 넘김(2026-11-14 사용자, 관성도 없음)
   const panBy = (dx: number, dy: number) => {
     if (scroller) {
@@ -511,6 +584,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     stamp(e)
     const p = local(e)
     pts.set(e.pointerId, p)
+    if (panPick !== undefined && Math.hypot(p.x - start.x, p.y - start.y) >= MOVE_TOL) panPick = undefined
     if (mode === 'pinch') {
       if (pts.size < 2) return
       const n = two(), now = performance.now()
@@ -569,7 +643,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       if (selPress && !lifts) return toRect(true)
       if (lifts && far < (opt.liftSlop?.(itemId!, target) ?? 0)) return
       clearPress(dtCandidate && !fromControl)
-      if (fromControl) el.setPointerCapture(e.pointerId)
+      if (fromControl || guardPress) el.setPointerCapture(e.pointerId)
       if (dtCandidate && !fromControl) {
         mode = 'dtzoom'
         h.zoom(Math.exp((p.y - start.y) * DTZOOM_GAIN * dtSens()), start) // 아래 = 확대(첫 프레임도 아래 줄과 같은 부호, 옛 부호 반대 = 첫 프레임 축소·위 꺾쇠 번쩍)
@@ -626,6 +700,12 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     last = p
   }
 
+  // 펼침 목록이 첫 클릭에 열리게 누름·뗌을 대신 보냄. 순서 의존: tap(고르기·다른 카드 포커스 풀기) 뒤. mouseup까지 = MUI Select가 열면서 단 mouseup 대기가 남지 않게
+  const pressPopup = (e: PointerEvent) => {
+    if (!target || !closestIn(el, target, POPUP) || typeof MouseEvent !== 'function') return
+    for (const type of ['mousedown', 'mouseup']) target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, button: 0, buttons: type === 'mousedown' ? 1 : 0, detail: 1, clientX: e.clientX, clientY: e.clientY }))
+  }
+
   const end = (e: PointerEvent, cancel: boolean) => {
     spare.delete(e.pointerId)
     shifted.delete(e.pointerId)
@@ -667,10 +747,10 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       mode = 'idle'
     }
     if (pts.size > 0) return
-    if (camPress || selPress) eatClick() // 터치는 pointerdown preventDefault로도 click이 카드 단추에 감(시험 ①)
+    if (camPress || selPress || (guardPress && mode !== 'press')) eatClick() // 터치는 pointerdown preventDefault로도 click이 카드 단추에 감(시험 ①). TF: 화면 이동으로 끝난 누름의 click도 먹음
     if (mode === 'press' && stopTap) {
       clearPress()
-      if (fromControl) eatClick()
+      if (fromControl || guardPress) eatClick()
     } else if (mode === 'press' && (cancel || fromControl || dtCandidate)) {
       clearPress() // 두 번째 누름을 끌지 않고 뗌 = dblTap만(E4 + DE2)
       if (dtCandidate && !cancel && !fromControl && !camPress) h.dblTap?.(itemId, target, start, { x: e.clientX, y: e.clientY })
@@ -681,14 +761,18 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     } else if (mode === 'press') {
       if (timer) clearTimeout(timer)
       timer = 0
+      // TF: 마우스 탭은 누른 입력칸에 포커스를 직접 줌(guardDown이 mousedown을 막음). tap보다 먼저 = 사용처가 고른 뒤 포커스 자리를 봄
+      if (guardPress && downType !== 'touch') (closestIn(el, target, FOCUSABLE) as HTMLElement | null)?.focus?.()
       h.tap(itemId, target, start, { x: e.clientX, y: e.clientY })
-      lastTap = { t: selPress ? -Infinity : performance.now(), at: start } // 선택 모드 탭은 두 번 탭으로 안 이어짐
+      if (guardPress && downType !== 'touch') pressPopup(e)
+      lastTap = { t: selPress || guardPress ? -Infinity : performance.now(), at: start } // 선택 모드 탭·고르는 탭(TF)은 두 번 탭으로 안 이어짐
     } else if (mode === 'hold') h.holdEnd(last, cancel, !cancel && holdAim === 'wait' ? 'stay' : undefined)
     else if (mode === 'pan') {
       const v = velocity()
       const early = pinchLeft !== 0 && performance.now() - pinchLeft < AFTER_PINCH_MS
       h.panEnd(cancel || scrolled || (scroller && isolate()) ? { x: 0, y: 0 } : early ? pinchV : v)
       if (scroller && isolate() && !cancel) coastScroll(scroller, v.y, scrollK)
+      if (panPick !== undefined && !cancel) h.pick?.(panPick)
     }
     else if (mode === 'drag') h.drop(cancel ? undefined : measureFling(samples, evT, start, last, { win: VEL_WINDOW, minMs: MIN_VEL_MS, stillMs: STILL_MS }))
     else if (mode === 'rect') h.rectEnd?.(start, last, cancel, rectPick)

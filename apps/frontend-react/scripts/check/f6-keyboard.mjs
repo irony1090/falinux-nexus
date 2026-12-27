@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core'
 import { existsSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { dbExists, mkNode, startEnv } from './f4-env.mjs'
+import { WEB_URL, dbExists, mkNode, startEnv } from './f4-env.mjs'
 import { ERR, unexpectedErrors, FIVE } from './f4-lib.mjs'
 import { OUT6, RAW_PY, T, check, closeAll, info, loginUI, results, setGroup, sleep, waitFor } from './f6-lib.mjs'
 import { gBar } from './f6-bar.mjs'
@@ -63,7 +63,7 @@ try {
   for (const [key, name] of [['state', 'f6chk-a'], ['stateV', 'f6chk-v'], ['stateO', 'f6chk-o']]) {
     const ctx = await T.browser.newContext({ viewport: { width: 1280, height: 800 } })
     const warm = await ctx.newPage()
-    await warm.goto('http://127.0.0.1:5062/login')
+    await warm.goto(`${WEB_URL}/login`)
     await warm.waitForSelector('input[name=identification]', { timeout: 30000 })
     if (key === 'state') {
       await sleep(1500)
@@ -78,7 +78,7 @@ try {
   const rctx = await T.browser.newContext({ viewport: { width: 800, height: 600 }, storageState: T.state })
   T.runner = await rctx.newPage()
   T.runner.on('console', (m) => m.type() === 'error' && ERR.push({ group: 'runner', who: 'runner', text: m.text(), url: m.location().url }))
-  await T.runner.goto('http://127.0.0.1:5062/')
+  await T.runner.goto(`${WEB_URL}/`)
   await T.runner.waitForSelector('[data-board-host]', { timeout: 15000 })
   await waitFor(() => T.runner.evaluate(() => !!sessionStorage.getItem('nexus.tabId')), 8000)
 

@@ -16,7 +16,8 @@ import { HEAD_ATTR } from '@/feature/desk/component/CardFrame'
 import { useFootLayer } from '@/feature/desk/footFocus'
 import { AccountPill, CornerPill, PillLogo } from '@/feature/desk/component/DeskFooter'
 import { GRID } from '@/feature/desk/kinds'
-import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '@/feature/desk/nav'
+import { ARROW, nearestInDir, type Dir } from '@/feature/desk/nav'
+import { blurOtherCard, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '@/feature/desk/tapFocus'
 import { authStore } from '@/feature/user/store/auth.store'
 import { boardLooks, cardShape } from '@/theme/boardLook'
 import { AdminDeskContext, type AdminDeskApi } from './adminDesk'
@@ -27,7 +28,6 @@ import { LIST_KEY, type AdminSpec } from './spec'
 
 // 관리 탁자(F7-1(관리 탁자 틀), vault REF-react-rework-f7.md): 서버 탁자와 같은 보드·카드 모양, 카드 목록·자리는 주소 ?t=, 카메라는 ?cam=.
 // 목록 카드(LIST_KEY)는 늘 있고 닫을 수 없음. 새 카드 자리 = 서버 탁자와 같은 자리 규칙(연 곳 옆 + 이음선)
-const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
 const URL_WARN = 2000 // 주소 길이 안내 기준(AU-2)
 const inHead = (t: Element | null) => !!t?.closest(`[${HEAD_ATTR}]`) && !t.closest('[data-board-ui]')
 
@@ -117,15 +117,15 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
 
   // 그 카드를 고르고, 화면 밖이면 보이는 만큼만 카메라를 옮김(배율 유지). 연 직후엔 카드가 아직 안 그려져 다음 렌더에서
   const pending = useRef<string | null>(null)
+  const [tapRev] = useState(tapReveal) // TF: 탭으로 고른 뒤의 카메라 옮기기 예약(사용자 탁자와 같음, tapFocus.ts)
+  useEffect(() => tapRev.watch(), [tapRev])
   const pick = useCallback((key: string) => {
-    const found = cardsRef.current.find((x) => x.key === key), h = board.current, k = h?.cam(), v = h?.view()
+    const found = cardsRef.current.find((x) => x.key === key)
     if (!found) return
-    const c = shownOf(found)
     setSel(key)
-    if (!h || !k || !v) return
-    const d = revealShift(c, v, REVEAL_MARGIN / k.s, 0)
-    if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
-  }, [])
+    tapRev.drop()
+    revealCardCam(board.current, key, shownOf(found))
+  }, [tapRev])
   useEffect(() => {
     const key = pending.current
     if (!key || !cards.some((c) => c.key === key)) return
@@ -220,8 +220,17 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
     setSel(id)
     if (id) setCards((cs) => (cs[cs.length - 1]?.key === id ? cs : [...cs.filter((c) => c.key !== id), ...cs.filter((c) => c.key === id)]))
   }
-  const selectRef = useRef(onSelect)
-  selectRef.current = (id) => !camActive() && !selModeStore.get().on && id !== sel && onSelect(id) // 몸통은 data-board-ui라 보드가 누름을 안 봄 -> 카드가 onPick으로 알림
+  // TF(탭 포커스): 탭으로 새로 고른 카드 = 다른 카드에 남은 포커스를 풀고(PC 몸통 탭), 잘려 있으면 잠시 뒤 다 보이게(사용자 탁자 onTap과 같음)
+  const onTap = (t: TapInfo) => {
+    const id = t.id
+    if (!id || id === sel) return
+    if (!inHead(t.target) && !window.matchMedia('(pointer: coarse)').matches) blurOtherCard(id)
+    board.current?.dropFocusReveal()
+    tapRev.arm(() => {
+      const c = cardsRef.current.find((x) => x.key === id)
+      if (c && navRef.current.sel === id && !keyboardOwnsCam() && !listOpen()) revealCardCam(board.current, id, shownOf(c))
+    })
+  }
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(서버 탁자 초점-1과 같음)
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? cardsRef.current.find((x) => x.key === t.id) : undefined
@@ -258,9 +267,9 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
   const renderItem = useCallback(
     (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => (
       isList(it.id) ? (
-        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} folded={!!api.cards.find((c) => c.key === it.id)?.folded} onFold={(f) => api.fold(it.id, f)} />
+        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} folded={!!api.cards.find((c) => c.key === it.id)?.folded} onFold={(f) => api.fold(it.id, f)} />
       ) : (
-        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={() => api.close(it.id)} />
+        <Card cardKey={it.id} selected={ctx.selected} copy={ctx.copy} onClose={() => api.close(it.id)} />
       )
     ),
     [Card, api],
@@ -304,6 +313,8 @@ function DeskBody({ spec }: { spec: AdminSpec }) {
         }}
         selected={sel}
         onSelect={onSelect}
+        tapFocus
+        onTap={onTap}
         onItemsChange={onItemsChange}
         onDoubleTap={onDoubleTap}
         canGrab={(_id, target) => inHead(target)}

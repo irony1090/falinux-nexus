@@ -26,7 +26,8 @@ import { VideoCard } from '../feature/viewer/VideoCard'
 import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
 import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
-import { ARROW, nearestInDir, revealCam, revealShift, type Dir } from '../feature/desk/nav'
+import { ARROW, nearestInDir, type Dir } from '../feature/desk/nav'
+import { blurOtherCard, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '../feature/desk/tapFocus'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListPill, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
@@ -56,7 +57,6 @@ import { authStore, isGuest } from '../feature/user/store/auth.store'
 // 탁자 화면(F2(탁자·카드 틀)): 서버 카드 -> 보드 항목. 끌면 카메라, 머리 띠를 끌면 카드 이동, 꼭짓점·변 바깥을 끌면 크기(16px 단위).
 // 주소 = /b/:hash(없으면 기본 탁자) + ?cam=. 카드 내용은 F3·F4에서 붙음
 const canOperate = (c: Card) => c.level >= LEVEL.operate
-const REVEAL_MARGIN = 24 // 화면 가장자리에서 띄울 거리(화면 px)
 // 새 단축키는 이 검사를 맨 앞에(MEMORY "앱 단축키"). 단축키-1(카드별 단축키 끄기) = 입력 중인 터미널이 껐으면 탁자가 안 가져감
 // TODO(F7(관리·업데이트·계정 화면)): 설정 '앱 단축키 끄기'(appShortcutsOff)도 여기에 연결
 // 주인 자리 표시: 내가 치웠는데 다른 사람이 아직 보는 터미널 카드(탁자에 옅은 테두리로 남김)
@@ -249,18 +249,19 @@ function Desk() {
     return () => cancelAnimationFrame(raf)
   }, [])
 
-  // 그 카드를 고르고, 화면 밖이면 보이는 만큼만 카메라를 옮김(배율 유지, 결정-E)
+  // 그 카드를 고르고, 잘려 있으면 다 보일 만큼만 카메라를 옮김(배율 유지, 결정-E · 화면보다 긴 카드 = tapFocus.ts)
   const cardsRef = useRef(desk.cards)
   cardsRef.current = desk.cards
+  const [tapRev] = useState(tapReveal) // TF: 탭으로 고른 뒤의 카메라 옮기기 예약
+  useEffect(() => tapRev.watch(), [tapRev])
   const pick = useCallback((id: number) => {
-    const c = cardsRef.current.get(id), h = board.current, k = h?.cam(), v = h?.view()
+    const c = cardsRef.current.get(id)
     if (!c) return
     if (c.hidden) return void showCard(id) // 내가 치운 터미널 카드 = 다시 보기(모음-5)
     setSel(String(id))
-    if (!h || !k || !v) return
-    const d = revealShift(c, v, REVEAL_MARGIN / k.s, 0)
-    if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
-  }, [])
+    tapRev.drop()
+    revealCardCam(board.current, String(id), c)
+  }, [tapRev])
 
   // 카드 몸통이 연 카드·이미 있던 카드로 가기(cardActs.revealCard). 카드가 아직 안 왔으면 올 때까지 기다림
   const reveal = useStore(revealStore)
@@ -277,8 +278,7 @@ function Desk() {
     if (window.matchMedia('(pointer: coarse)').matches) return
     const uid = cardsRef.current.get(id)?.processUid
     if (uid && focusTerm(uid)) return
-    const a = document.activeElement
-    if (a instanceof HTMLElement && a.closest('[data-board-item]')) a.blur()
+    blurOtherCard(String(id))
   }, [])
 
   const navRef = useRef({ sel, shown, all })
@@ -299,8 +299,8 @@ function Desk() {
       const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
       const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
       if (to !== undefined) {
+        moveInput(to) // 순서 의존: 포커스 먼저 -> pick이 긴 터미널은 커서 쪽으로 한 번만 옮김(tapFocus.ts revealCardCam)
         pick(to)
-        moveInput(to)
       }
     },
     [pick, moveInput],
@@ -357,18 +357,17 @@ function Desk() {
     if (t.it && t.memo) saveKbCam(t.it, k, t.area)
   }, [])
 
-  const selectRef = useRef<(id?: string) => void>(() => {})
   const renderItem = useCallback(
     (it: BoardItem, ctx: { selected: boolean; copy: boolean }) => {
       const c = desk.cards.get(Number(it.id))
       if (!c) return null
-      if (c.kind === 'terminal') return isSeat(c) ? <TermSeat card={c} onShow={() => void showCard(c.id)} /> : <TermCard card={c} selected={ctx.selected} onPick={() => selectRef.current(it.id)} />
+      if (c.kind === 'terminal') return isSeat(c) ? <TermSeat card={c} onShow={() => void showCard(c.id)} /> : <TermCard card={c} selected={ctx.selected} />
       const closable = KINDS[c.kind].closable && (canOperate(c) || KINDS[c.kind].holdsProc)
       const Body = BODY[c.kind]
-      if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onPick={() => selectRef.current(it.id)} onClose={closable ? () => void closeCard(c.id) : undefined} />
+      if (Body) return <Body card={c} selected={ctx.selected} copy={ctx.copy} onClose={closable ? () => void closeCard(c.id) : undefined} />
       return (
         <CardFrame card={c} onClose={closable ? () => void closeCard(c.id) : undefined}>
-          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} onSelect={() => selectRef.current(it.id)} titleFor={listTitle} tailFor={listTail} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
+          {c.kind === 'root' ? <RootCardBody card={c} cards={all.filter((x) => x.id !== c.id)} onPick={pick} titleFor={listTitle} tailFor={listTail} copy={ctx.copy} /> : <CardPlaceholder card={c} />}
         </CardFrame>
       )
     },
@@ -398,8 +397,19 @@ function Desk() {
     const c = id ? card(id) : undefined
     if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
   }
-  // 새-4(누르면 고름): 몸통은 data-board-ui라 보드가 누름을 안 봄. 카메라 모드면 안 고름(몸통 onPick은 React capture라 보드보다 먼저 옴, 시험 ④)
-  selectRef.current = (id) => !camActive() && !selModeStore.get().on && id !== sel && onSelect(id)
+  // TF(탭 포커스, vault REF-tap-focus.md): 탭으로 새로 고른 카드. 몸통 탭이면 PC는 키보드 입력도 그 카드로(보드가 pointerdown을 막아 브라우저가 포커스를 안 옮김),
+  // 잘려 있으면 잠시 뒤 다 보이게(긴 축은 그대로). 폰 키보드가 열려 있거나 입력칸에 포커스가 가면 키보드 맞춤(N7)에 맡김
+  const onTap = (t: TapInfo) => {
+    const id = t.id
+    if (!id || id === sel) return
+    if (!inHead(t.target)) moveInput(Number(id))
+    board.current?.dropFocusReveal()
+    if (kbStore.get().open) return
+    tapRev.arm(() => {
+      const c = cardsRef.current.get(Number(id))
+      if (c && navRef.current.sel === id && !keyboardOwnsCam() && !listOpen()) revealCardCam(board.current, id, c)
+    })
+  }
   // 머리 띠 두 번 누르기 = 그 카드를 가로 맞춤(초점-1). 단 탁자 주인이 제목 글자를 두 번 누르면 이름 고치기(이름-Q5(어떻게))
   const onDoubleTap = (t: TapInfo) => {
     const c = t.id ? card(t.id) : undefined
@@ -542,6 +552,8 @@ function Desk() {
         }}
         selected={sel}
         onSelect={onSelect}
+        tapFocus
+        onTap={onTap}
         onItemsChange={onItemsChange}
         onDoubleTap={onDoubleTap}
         canDrag={(id) => !!card(id) && canOperate(card(id)!)}

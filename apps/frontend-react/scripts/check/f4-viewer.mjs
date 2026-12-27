@@ -94,9 +94,11 @@ export async function gViewer() {
   })
 
   await step('이미지 확대·이동', async () => {
-    const bb = await rect(box('big'))
+    let bb = await rect(box('big'))
     await page.mouse.click(bb.x + bb.w / 2, bb.y + bb.h / 2)
     await sleep(600)
+    await settleCam(page)
+    bb = await rect(box('big')) // TF: 새로 고른 카드가 가장자리 24px 안이면 탭 뒤 카메라가 맞춰짐(여기선 4px) -> 다시 잼
     check('누르기만 = 맞춤 유지(저장 안 함)', !(`c${cards.big}` in (await views())), await views())
 
     await patchCard(cards.big, { w: 400, h: 304 })
@@ -162,8 +164,11 @@ export async function gViewer() {
     await open()
     await sleep(500)
     check('새로 고침 뒤 확대 상태 유지', (await pct('big')) === '100%' && JSON.stringify((await views())[`c${cards.big}`]) === JSON.stringify(storedFit), { storedFit, pct: await pct('big') })
-    const rr = await rect(img('big'))
-    check('새로 고침 뒤 위치 유지', Math.abs(rr.x - rd.x) < 1.5 && Math.abs(rr.y - rd.y) < 1.5, { rr, rd })
+    // 새로 고침은 카메라를 주소의 cam으로 되돌림(TF의 탭 뒤 이동이 사라짐) -> 카드 안에서의 자리로 비교
+    const rr = await rect(img('big')), cardRr = await rect(el('big'))
+    const inCard = (i, c) => ({ x: i.x - c.x, y: i.y - c.y })
+    const pr = inCard(rr, cardRr), pd = inCard(rd, itemAfter)
+    check('새로 고침 뒤 위치 유지', Math.abs(pr.x - pd.x) < 1.5 && Math.abs(pr.y - pd.y) < 1.5, { pr, pd })
     await el('big').locator('[data-act=fit]').click()
     check('맞춤 버튼', await waitFor(async () => (await pct('big')) === fitBig, 3000))
     await waitFor(async () => !(`c${cards.big}` in (await views())), 3000) // 저장 지움은 조금 늦게(다음 항목의 기준값)

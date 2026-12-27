@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAIN, png } from './f4-env.mjs'
 import {
-  T, allow, api, camOf, cardsOf, center, check, chip, chipText, chipTo, cleanup, countKind, dragTo, goBoard, item, kidNames, kids, look, mk, newBoard,
+  T, allow, api, camOf, cardsOf, center, check, chip, chipText, chipTo, cleanup, countKind, dragTo, goBoard, item, kidNames, kids, look, mk, newBoard, tapSelect,
   info, newPage, openCard, parkRoot, rect, skip, sleep, step, touchOf, waitFor,
 } from './f4-lib.mjs'
 
@@ -55,6 +55,7 @@ export async function gDrag() {
     await goBoard(page, hash, '0,0,1', [c1, ...extra])
     await page.locator(`${item(c1)} [data-node-id]`).first().waitFor()
     for (const id of extra) await page.locator(`${item(id)} [data-board-scroll]`).waitFor()
+    await tapSelect(page, c1) // TF: 끌기 출발 카드를 먼저 고름
   }
 
   await step('폴더: 칸 순서 바꾸기(가장자리 1/4)', async () => {
@@ -221,6 +222,7 @@ export async function gDrag() {
     await goBoard(page, h, '0,0,1', [lc])
     const sc = page.locator(`${item(lc)} [data-board-scroll]`)
     await cell(lc, first[0]).waitFor()
+    await tapSelect(page, lc)
     const top0 = () => sc.evaluate((e) => e.scrollTop)
     const before = await kidNames(long)
     const r = await rect(sc)
@@ -266,10 +268,11 @@ export async function gDrag() {
   const only = async () => {
     for (const c of await cardsOf(dh)) if (![da, db].includes(c.id) && c.kind !== 'root') await api('DELETE', `/cards/${c.id}`)
   }
-  const openD = async (pg = page) => {
+  const openD = async (pg = page, touch = false) => {
     await goBoard(pg, dh, '0,0,1', [da, db])
     await entry(da, 'hello.txt', pg).waitFor()
     await pg.locator(`${item(db)} [data-dir-cell], ${item(db)} [data-list-empty]`).first().waitFor()
+    await tapSelect(pg, da, { touch }) // TF: 끌기·길게 누르기 출발 카드를 먼저 고름
   }
 
   await step('장비: 다른 장비 카드 폴더로 보내기(copyTo)', async () => {
@@ -293,9 +296,11 @@ export async function gDrag() {
     await entry(da, 'hello.txt').waitFor()
     await cell(fc, ids.d1).waitFor()
     const before = await kidNames(top), onDisk = await entries(da)
+    await tapSelect(page, fc)
     await dragTo(page, await center(cell(fc, ids.d1)), await center(list(db), 0.5, 0.7))
     check('폴더 칸 -> 장비 카드 = 놓을 글 없음', (await chip(page).count()) === 1 && (await chipTo(page)) === '', await chipText(page))
     await drop()
+    await tapSelect(page, da)
     await dragTo(page, await center(entry(da, 'pic.png')), await center(page.locator(`${item(fc)} [data-board-scroll]`), 0.5, 0.8))
     check('장비 칸 -> 폴더 카드 = 놓을 글 없음', (await chip(page).count()) === 1 && (await chipTo(page)) === '', await chipText(page))
     await drop()
@@ -337,6 +342,7 @@ export async function gDrag() {
     await goBoard(page, h, '0,0,1', [mc])
     const sc = list(mc)
     await entry(mc, 'f001.txt').waitFor()
+    await tapSelect(page, mc)
     const r = await rect(sc)
     await dragTo(page, await center(entry(mc, 'f001.txt')), { x: r.x + r.w / 2, y: r.y + r.h - 8 })
     // 속도는 약속에 없어 "계속 늘어남"만 판정(항목이 많으면 느려짐 -> 속도를 알림으로 남김)
@@ -355,7 +361,7 @@ export async function gDrag() {
     writeFileSync(join(A, 'touch.png'), png(40, 30))
     await only()
     const tp = await newPage({ viewport: VIEW, touch: true, who: 'drag-touch' })
-    await openD(tp)
+    await openD(tp, true)
     await entry(da, 'touch.png', tp).waitFor()
     const touch = await touchOf(tp)
     const from = await center(entry(da, 'touch.png', tp)), to = await center(list(db, tp), 0.5, 0.8)

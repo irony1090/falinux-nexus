@@ -25,7 +25,7 @@ const instSub = (i: Updater) =>
 
 // 장비 카드(메인키) — 접속 키·updater.json · 인스턴스(별칭·메모·설치 경로) · 빌드 목록(빌드마다 열기 / Run·Log) · 새 빌드
 // vault REF-update-deploy.md "화면" 순서 1~2 · REF-update-p2.md 단위-2(키·권한 화면)·단위-7(인스턴스 화면)
-export function UpdDeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdDeviceCard({ cardKey, copy, onClose }: AdminCardProps) {
   const { mainKey } = updTargetOf(cardKey)
   const desk = useAdminDesk()
   const { busy, message, run } = useUpdRun()
@@ -98,7 +98,7 @@ export function UpdDeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps
 
   return (
     <AdminFrame cardKey={cardKey} title={mainKey} sub="장비" onClose={onClose}>
-      <CardBox onPick={onPick}>
+      <CardBox>
         <Scroll>
           {!d && q.isError && <Empty>장비를 찾을 수 없습니다(지워졌을 수 있습니다)</Empty>}
           {d && (

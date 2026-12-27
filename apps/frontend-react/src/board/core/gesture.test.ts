@@ -1555,3 +1555,151 @@ describe('gesture PC 확대 감도', () => {
   it('터치 두 번 탭 끌기 = 예전 그대로(1px = log 0.01)', () => expect(drag('touch')).toBeCloseTo(Math.exp(0.5), 5))
   it('마우스 두 번 클릭 끌기 = log 배율 x PC_ZOOM_SENS', () => expect(drag('mouse')).toBeCloseTo(Math.exp(0.5 * PC_ZOOM_SENS), 5))
 })
+
+// TF(탭 포커스, vault REF-tap-focus.md): 고르지 않은 항목(guard)의 몸통 누름도 보드가 받음
+describe('gesture TF(탭 포커스)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+    ;(globalThis as Record<string, unknown>).window = globalThis
+    ;(globalThis as Record<string, unknown>).Element = FakeEl
+  })
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()))
+
+  const tf = (guard = true, opt: GestureOptions = {}) => {
+    const picks: string[] = []
+    const g = setup({ guard: () => guard, ...opt }, true, 1, { pick: (id) => void picks.push(id) })
+    const ui = new FakeEl({ 'data-board-ui': '' }, g.card)
+    const stops = { prevent: 0, stop: 0 }
+    const fire = (k: string, x: number, y: number, pointerType = 'touch', button = 0, target: unknown = ui, id = 1) =>
+      g.fire(k, { pointerId: id, clientX: x, clientY: y, target, pointerType, button, preventDefault: () => void stops.prevent++, stopPropagation: () => void stops.stop++ })
+    return { g, ui, picks, stops, fire }
+  }
+
+  it('몸통을 끌면 화면 이동(탭·고르기 없음), 터치는 pointerdown 기본 동작을 안 막음', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10)
+    expect(t.stops).toEqual({ prevent: 0, stop: 1 })
+    t.fire('pointermove', 40, 10)
+    t.fire('pointermove', 60, 10)
+    t.fire('pointerup', 60, 10)
+    expect(t.g.log).toContain('pan')
+    expect(t.g.log).toContain('panEnd')
+    expect(t.g.log).not.toContain('tap:c1')
+    expect(t.picks).toEqual([])
+    expect(t.g.log.at(-1)).toBe('release')
+  })
+
+  it('움직이지 않고 떼면 탭(뗄 때 고름), 이어진 누름은 두 번 탭 후보가 아님', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10)
+    expect(t.g.log).not.toContain('tap:c1')
+    t.fire('pointerup', 10, 10)
+    expect(t.g.log).toContain('tap:c1')
+    vi.advanceTimersByTime(90)
+    t.fire('pointerdown', 10, 10)
+    expect(t.g.log).not.toContain('down2')
+  })
+
+  it('마우스는 pointerdown 기본 동작을 막고(포커스·글자 선택 없음), 오래 누르다 떼도 탭', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10, 'mouse')
+    expect(t.stops).toEqual({ prevent: 1, stop: 1 })
+    vi.advanceTimersByTime(1000)
+    expect(t.picks).toEqual([])
+    t.fire('pointerup', 10, 10, 'mouse')
+    expect(t.g.log).toContain('tap:c1')
+  })
+
+  it('터치로 N 동안 누르면 고르고 누름을 항목에 넘김(그 뒤 떼도 탭 없음, 끌어도 화면 이동 없음)', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10)
+    vi.advanceTimersByTime(399)
+    expect(t.picks).toEqual([])
+    vi.advanceTimersByTime(2)
+    expect(t.picks).toEqual(['c1'])
+    expect(t.g.log.at(-1)).toBe('release')
+    t.fire('pointermove', 60, 10)
+    t.fire('pointerup', 60, 10)
+    expect(t.g.log).not.toContain('pan')
+    expect(t.g.log).not.toContain('tap:c1')
+  })
+
+  it('오른쪽 클릭 = 고르기만(누름은 브라우저에)', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10, 'mouse', 2)
+    expect(t.picks).toEqual(['c1'])
+    expect(t.stops).toEqual({ prevent: 0, stop: 0 })
+    expect(t.g.log).not.toContain('down')
+  })
+
+  it('머리 띠 안 단추(끌기 자리)에서 끌어도 항목을 들지 않고 화면 이동', () => {
+    const t = tf(true, { carry: () => true })
+    t.fire('pointerdown', 10, 10)
+    t.fire('pointermove', 40, 10)
+    expect(t.g.log).not.toContain('lift:c1')
+    expect(t.g.log).toContain('pan')
+  })
+
+  it('누르는 중 둘째 손가락 = 탁자 확대·이동(탭 없음)', () => {
+    const t = tf()
+    t.fire('pointerdown', 10, 10)
+    t.fire('pointerdown', 60, 10, 'touch', 0, t.ui, 2)
+    t.fire('pointermove', 80, 10, 'touch', 0, t.ui, 2)
+    vi.advanceTimersByTime(50)
+    t.fire('pointermove', 100, 10, 'touch', 0, t.ui, 2)
+    expect(t.g.log).toContain('zoom')
+    t.fire('pointerup', 100, 10, 'touch', 0, t.ui, 2)
+    t.fire('pointerup', 10, 10)
+    expect(t.g.log).not.toContain('tap:c1')
+    expect(t.picks).toEqual([])
+  })
+
+  it('guard가 아닌 항목(고른 항목)의 몸통 = 예전처럼 브라우저에(보드는 pick만 알림)', () => {
+    const t = tf(false)
+    t.fire('pointerdown', 10, 10, 'mouse')
+    expect(t.picks).toEqual(['c1'])
+    expect(t.stops).toEqual({ prevent: 0, stop: 0 })
+    t.fire('pointermove', 60, 10, 'mouse')
+    t.fire('pointerup', 60, 10, 'mouse')
+    expect(t.g.log).not.toContain('pan')
+    expect(t.g.log).not.toContain('tap:c1')
+  })
+
+  it('휠 버튼·이동 키 누름: 끌지 않고 떼면 고름, 끌면(되돌아와도) 화면 이동만(F3)', () => {
+    const t = tf(true, { panKey: () => true })
+    for (const button of [0, 1]) {
+      t.picks.length = 0
+      t.fire('pointerdown', 10, 10, 'mouse', button)
+      expect(t.picks).toEqual([])
+      t.fire('pointermove', 12, 10, 'mouse', button)
+      t.fire('pointerup', 12, 10, 'mouse', button)
+      expect(t.picks).toEqual(['c1'])
+      t.fire('pointerdown', 10, 10, 'mouse', button)
+      t.fire('pointermove', 60, 10, 'mouse', button)
+      t.fire('pointermove', 10, 10, 'mouse', button)
+      t.fire('pointerup', 10, 10, 'mouse', button)
+      expect(t.picks).toEqual(['c1'])
+    }
+  })
+
+  it('펼침 목록을 마우스로 탭 = 고른 뒤 mousedown·mouseup을 대신 보냄(F2). 터치·끌기·다른 요소는 안 보냄', () => {
+    vi.stubGlobal('MouseEvent', class { constructor(public type: string) {} })
+    const t = tf()
+    const box = new FakeEl({ role: 'combobox', 'data-board-ui': '' }, t.g.card)
+    const orig = box.closest.bind(box)
+    box.closest = (sel: string) => (sel === '[role="combobox"]' ? box : orig(sel))
+    ;(box as unknown as { dispatchEvent(e: { type: string }): void }).dispatchEvent = (e) => void t.g.log.push(e.type)
+    const sent = () => t.g.log.filter((x) => x.startsWith('mouse') || x === 'tap:c1')
+    t.fire('pointerdown', 10, 10, 'mouse', 0, box)
+    t.fire('pointerup', 10, 10, 'mouse', 0, box)
+    expect(sent()).toEqual(['tap:c1', 'mousedown', 'mouseup'])
+    t.fire('pointerdown', 10, 10, 'mouse', 0, box)
+    t.fire('pointermove', 60, 10, 'mouse', 0, box)
+    t.fire('pointerup', 60, 10, 'mouse', 0, box)
+    t.fire('pointerdown', 10, 10, 'touch', 0, box)
+    t.fire('pointerup', 10, 10, 'touch', 0, box)
+    expect(sent()).toEqual(['tap:c1', 'mousedown', 'mouseup', 'tap:c1'])
+  })
+})

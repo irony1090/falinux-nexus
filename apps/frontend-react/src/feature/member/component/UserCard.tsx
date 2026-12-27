@@ -18,7 +18,7 @@ import { DeviceRow } from './ListCard'
 import { ask, CardBody, CardFooter, Empty, ErrorLine, Fields, Label, Section, Value, WallGroup } from './parts'
 
 // 회원 카드(관리자, 옛 Vue MemberUserTile.vue): 상태·상한·권한 + 그 회원 장비 줄(누르면 장비 카드, 화-8(회원 -> 장비)) + 정지·삭제 — 회원-5(관리자 화면)
-export function UserCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UserCard({ cardKey, copy, onClose }: AdminCardProps) {
   const id = userIdOf(cardKey)
   const { open, close, has } = useAdminDesk()
   const me = useStore(authStore).auth?.id === id
@@ -70,7 +70,7 @@ export function UserCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
   return (
     <AdminFrame cardKey={cardKey} title={u?.nickname ?? `#${id}`} sub="회원" onClose={onClose}>
       <CardBody
-        onPick={onPick}
+       
         footer={
           u && (
             <CardFooter note={note}>

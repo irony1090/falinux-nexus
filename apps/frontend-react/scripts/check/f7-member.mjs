@@ -3,6 +3,7 @@ import {
   A, APPDLG, LIST, LIST_KEYS, PW, account, accounts, allowStatus, answer, apiLoginStatus, attr, card, cardAt, check, clipboard, supervisorLog, dialogText, edges, ensureDevices, expect, fakeInstance, fit, go, headBlank, info,
   keysOn, layout, look, open, parentOf, rawT, rs, settle, sleep, sql, step, textOf, waitFor,
 } from './f7-lib.mjs'
+import { SUPERVISOR_PORT } from './f2-env.mjs'
 
 const row = (page, key, rowKey) => card(page, key).locator(`[data-row="${rowKey}"]`)
 const rows = (page, key = 'list') => card(page, key).locator('[data-row]')
@@ -243,7 +244,7 @@ export async function gMine() {
     await expect('창 문구 = "열린 장비 카드의 instance 중 ..."(디렉토리 아님)', () => textOf(dlg), (v) => v.includes('열린 장비 카드의 instance 중'))
     await dlg.locator('[data-dialog-btn="ok"]').click()
     await expect('주소를 비우면 거절 안내', () => textOf(dlg.locator('[role="alert"]')), (v) => v.includes('필수'))
-    await dlg.locator('input[aria-label="호스트:포트"]').fill('127.0.0.1:5051') // 지금 붙어 있는 주소 그대로(격리 worker)
+    await dlg.locator('input[aria-label="호스트:포트"]').fill(`127.0.0.1:${SUPERVISOR_PORT}`) // 지금 붙어 있는 주소 그대로(격리 worker)
     await dlg.locator('[data-dialog-btn="ok"]').click()
     await expect('"저장만" 결과 표시', () => textOf(dlg), (v) => v.includes('1개 저장'))
     await look(ad, 'mine-move')

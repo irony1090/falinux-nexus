@@ -6,12 +6,11 @@ import { CtGroup } from '@/components/Chaltteok'
 
 // 회원·장비 카드 공용 부품(옛 Vue styles/member.scss의 mb-*). 벽에 닿는 끝만 곧게(찰떡)
 
-// 몸통 = 스크롤 칸 + 아래 줄. data-board-ui = 보드가 누름을 끌기로 안 가져감(누르면 onPick으로 카드를 고름)
-export function CardBody({ onPick, top, footer, form, children }: { onPick(): void; top?: ReactNode; footer?: ReactNode; form?: (e: React.FormEvent) => void; children?: ReactNode }) {
+// 몸통 = 스크롤 칸 + 아래 줄. data-board-ui = 고른 카드면 보드가 누름을 안 가져감(고르는 것은 보드가 함, TF 탭 포커스)
+export function CardBody({ top, footer, form, children }: { top?: ReactNode; footer?: ReactNode; form?: (e: React.FormEvent) => void; children?: ReactNode }) {
   return (
     <Box
       data-board-ui=""
-      onPointerDownCapture={onPick}
       {...(form && { component: 'form' as const, onSubmit: form, noValidate: true })}
       sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, m: 0 }}
     >

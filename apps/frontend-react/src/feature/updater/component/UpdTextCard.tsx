@@ -12,7 +12,7 @@ import { CodeArea } from './CodeArea'
 import { CardBox, Empty, ErrorLine, Foot, Hint, monoSx } from './parts'
 
 // Script 카드 — 빌드·공용 묶음의 텍스트 파일 하나 편집(Files 목록에서 연다). `.sh`는 서버가 LF로 저장
-export function UpdTextCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdTextCard({ cardKey, copy, onClose }: AdminCardProps) {
   const t = updTargetOf(cardKey)
   const bundle = t.ref!, path = t.path!
   const { busy, setBusy, message, setMessage } = useUpdRun()
@@ -66,7 +66,7 @@ export function UpdTextCard({ cardKey, copy, onPick, onClose }: AdminCardProps) 
   return (
     <AdminFrame cardKey={cardKey} title={path} tip={path} sub={`${bundle.owner} / ${bundle.version}`} onClose={close}>
       <CardBox
-        onPick={onPick}
+       
         onKeyDown={(e: KeyboardEvent) => {
           e.stopPropagation()
           if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return

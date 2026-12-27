@@ -3,7 +3,7 @@
 import { MAIN } from './f4-env.mjs'
 import {
   T, allow, api, camOf, cardsOf, check, cleanup, goBoard, item, kidNames, look, mk, newBoard, newPage, openCard, parkRoot, settleCam, skip, sleep, step,
-  touchOf, waitFor,
+  touchOf, waitFor, tapSelect,
 } from './f4-lib.mjs'
 
 export async function gShared() {
@@ -177,6 +177,7 @@ export async function gShared() {
     const touch = await touchOf(tp)
     for (const [label, card] of [['모아 보기(내 루트)', root], ['폴더 카드', fc], ['장비 카드', dc]]) {
       const sc = tp.locator(`${item(card)} [data-board-scroll]`).last() // 모아 보기 카드는 탭 줄(가로 스크롤)도 data-board-scroll이라 목록 칸 = 마지막
+      await tapSelect(tp, card, { touch: true }) // TF: 안 고른 카드의 몸통 쓸기 = 카메라 -> 먼저 고름
       const m = await sc.evaluate((e) => ({ over: e.scrollHeight - e.clientHeight, ta: getComputedStyle(e).touchAction }))
       const b = await sc.boundingBox()
       const cam0 = await camOf(tp)
