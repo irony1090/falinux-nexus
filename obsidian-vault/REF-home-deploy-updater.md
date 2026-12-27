@@ -18,6 +18,7 @@
 - 내용 = master 태그 `supervisor-261227-tapfocus`(`bb4007f`, 이번엔 태그가 빌드보다 먼저): 탭 포커스 → `REF-tap-focus.md`. **프론트만 바뀜, 마이그레이션·env 없음**
 - 빌드 확인: linux 실행 파일로 `f19`(drag,tap,fix) 166/166(격리 5053), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-HCf2ETq6.js`(nexus·direct), 직전 `index-aXpyXrm2.js` = `text/html`
+- **결과(12-27 21:46)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-HCf2ETq6.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards` 401 · `/robots.txt` 200 · 이 PC worker는 잠깐 8013에 붙었다가 21:44:56 집 서버로 돌아옴 — Claude가 curl·로그로 확인
 - `-win` 지움(`cmp` 같음 확인 뒤). 최신 3벌 규칙상 가장 옛 벌 = `261222-spotpad`인데 보관 터미널 4개가 linux `worker`를 씀(12-27 확인) = linux 폴더는 못 지움
 
 ## 12-25 알약 포커스 묶음 `261225-pillfocus` (Claude가 만듦, 업로드·배포 = 사용자)

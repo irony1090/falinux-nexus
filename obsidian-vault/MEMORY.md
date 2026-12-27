@@ -96,7 +96,7 @@ sqlc.yaml  README.md  .gitignore
 - **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 · **보드 세 층 will-change는 배율로만 정하고 터치 기기 0.75 미만에선 안 올림**(올리면 폰에서 멈춰 있어도 타일이 비는 깜빡임, `REF-rest-flicker.md`) · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → `INDEX-desk-1208.md`
 - **불변(탁자 키)**: "이동 모드" = 카메라 모드 + 위치 판(왼쪽 Shift 길게·두 번), "간이 이동 모드" = Shift 누른 채 · 선택 모드 = Ctrl · 알약 포커스 = 왼쪽 Alt 길게·두 번(셋 다 기본값, 계정 설정으로 바뀜) · Ctrl+Alt 탁자 키 없음 · keyHold·footFocus 창 capture 순서 의존 → `INDEX-desk-1225.md`·`REF-move-mode.md`
 - **불변(웹 푸시 VAPID 키 12-10)**: 운영 키(test3·집 서버 같은 한 쌍)·개발 키는 **바꾸지 않는다**(바꾸면 구독 전부 죽음) · 원본 `~/.config/nexus/vapid-prod.env`·`vapid-dev.env`(git 밖) · 키를 화면·git·vault에 적지 않음 · 다음 집 서버 묶음에서는 `vapidenv` 단계·`vapid.env`를 뺌 → `REF-web-push.md` "VAPID 키"
-- **진행 중 파트**: 탭 포커스(12-27 dev 머지·배포 전, 안 고른 카드 = 끌면 카메라·탭하면 포커스·다 보이게) → `REF-tap-focus.md` · 폰 정지 깜빡임·발열 조사 → `REF-rest-flicker.md` / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
+- **진행 중 파트**: 탭 포커스(12-27 집 서버 배포, 안 고른 카드 = 끌면 카메라·탭하면 포커스·다 보이게) → `REF-tap-focus.md` · 폰 정지 깜빡임·발열 조사 → `REF-rest-flicker.md` / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
 - **불변(H2 터미널 WebGL)**: 터미널 그리기 코드를 건드리면 먼저 → `INDEX-term-webgl.md`
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)
 - 통신/PTY 상세 PLAN: `PLAN-agent-comm.md` / 구독 모델: `PLAN-subscription.md`
