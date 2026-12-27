@@ -41,3 +41,8 @@
 | `apps/frontend-react/public/robots.txt` | `User-agent: * / Allow: /`(2026-11-02 고침) — `Disallow`면 크롤러가 noindex를 못 읽어 알려진 URL이 주소만 색인될 수 있다. 빌드본에 자동 포함. **M-5(옛 것 지우기, 12-04)에서 옛 파일과 같이 빠졌다가 12-16 되살림**(빠진 동안 `/robots.txt` = SPA HTML -> 크롤러는 전부 허용으로 처리, 색인은 ① 헤더가 막음) |
 - 12-16 확인: test3·집 서버 `/`·`/page/push`·`/api/me`·`/robots.txt` 모두 `X-Robots-Tag` 있음. 공개 안내 `/page/*`도 noindex(검색에 내지 않음 = 지금 의도)
 - 확인 = `go run ./cmd/supervisor -env dev.env` 뒤 `curl -sI localhost:8012/`·`/api/me` 둘 다 `X-Robots-Tag: noindex, nofollow` (2026-10-30)
+
+## test2에 확인용 화면 (2026-12-24, 8011을 다른 프로젝트가 쓰는 동안)
+- `apps/frontend-react`에서(`CLAUDE*`·`HERDR_*`·`NEXUS_*` 변수 빼고): `PORT=8012 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test2.falinux.com SUPERVISOR_URL=http://127.0.0.1:8013 setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8012 --bypass-lock`
+- 백엔드 = test3와 같은 8013 = **실제 계정·데이터**. 확인 = https://test2.falinux.com 화면 200 · `/api/settings` 401 · vite 소켓 101
+- 바깥에 열린 개발 서버라 주소를 알면 로그인 없이 프론트 소스가 보임(`.env*`는 403 확인) -> 사용자가 다 보면 그 PID만 끔(`ss -ltnp | grep 8012`)

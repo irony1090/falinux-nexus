@@ -1,10 +1,15 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-25 — 파트(알약 포커스) 마감, `261225-pillfocus` 배포 끝. 모델 = Opus)
-1. 없음 — 사용자 지시를 기다린다(집 서버·test3 모두 `261225-pillfocus`, 확인 끝) · 다음 파트 = `BACKLOG.md`에서 고름
+## 세션 시작 시 먼저 할 것 (12-27 밤 — 파트(탭 포커스) 끝, dev 머지함)
+1. 없음 — 사용자 지시를 기다린다. 푸시는 사용자가 말할 때, master·태그·빌드는 배포 때만
+2. 정리 남음: 사용자가 다 봤다고 하면 test2(8012, vite PID 3197792, 내가 띄움)를 그 PID만 끔(`ss -ltnp | grep 8012`로 확인) · 시험 칸 `w7:pQ` 닫기
+
+## 하던 일 — 없음(파트(탭 포커스) 끝)
+- 정한 것·동작·**어기면 안 되는 것** → `REF-tap-focus.md` / 경위·시험 결과 → `history/tap-focus.md`. 프론트만(마이그레이션·env 없음), 집 서버·test3에는 아직 안 나감
+- 바로 앞에 끝난 파트 = 알약 포커스(12-25) → `INDEX-desk-1225.md`
 
 ## 계속 쓰는 메모
-- 배포 상태(12-25): 집 서버·test3 8013 = `261225-pillfocus`(태그 `supervisor-261225-pillfocus`, master `db77724`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-25 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker)·test1 = 꺼짐
+- 배포 상태(12-25): 집 서버·test3 8013 = `261225-pillfocus`(태그 `supervisor-261225-pillfocus`, master `db77724`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-25 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1 = 꺼짐, test2(8012) = 12-27 확인용 화면이 떠 있음, 8011 = 다른 프로젝트가 씀
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
@@ -38,7 +43,7 @@
   - 간이 이동: `setDeskMode`의 포커스 해제는 (기본·간이) -> (이동·선택)일 때만(QM-A) · `stepDir`는 `watchModeKeys` effect 의존 — 바뀌지 않게(순서 의존)
   - FL(던져 맞추기)·CT(카드 터치)·ZM1·GT1(마감 12-12): 코드를 다시 건드리면 → `INDEX-desk-1211.md` "어기면 안 되는 것" 원문 · 각 REF "지킬 것"
   - H2(터미널 WebGL 그리기, 마감): 터미널 그리기 코드를 다시 건드리면 → `INDEX-term-webgl.md` 원문 · `REF-term-webgl.md`
-  - 측정 때: e2e 묶음은 같은 포트(5051·5062)라 동시에 둘 못 돌림 · 사용자 PC에 부하를 거는 일(e2e·headless)은 알리고, 끄라면 바로 끔(12-11 "지금 느려")
+  - 측정 때: e2e를 동시에 돌리려면 포트·DB를 줄마다 다르게(`REF-test-isolation.md` "화면 시험 동시에") · 사용자 PC에 부하를 거는 일(e2e·headless)은 알리고, 끄라면 바로 끔(12-11 "지금 느려")
   - 용어: "이동 모드" = 카메라 모드 + 위치 판(이동 모드 키 길게·두 번, 기본 = 왼쪽 Shift) · "간이 이동 모드" = 그 키를 누른 채 또는 [이동] 길게 누름(판 없음) · "포커스" = 고른 카드 푸른 테두리. 해석 확인 질문에 답이 없으면 다시 묻는다
   - 코드 수정은 명시 승인 뒤에만 · 시험 문제는 모아 보고 + 고칠 모델 물음 · 시험 칸이 headless를 돌리는 동안 `src`·시험 스크립트를 고치지 않음
   - `keyHold.ts` 순서 의존 → `REF-move-mode.md` "순서 의존" · 보드 세 층 will-change = 기기로만 → `REF-rest-flicker.md`
@@ -48,11 +53,11 @@
 
 ## 운영 상태 (12-15 확인)
 - 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-PILLFOCUS-261225` · `WORKER-PILLFOCUS-261225`(12-25 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-18 저녁)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261225-pillfocus`, 12-25 08:41) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-24 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261225-pillfocus`·`261224-shortcuts`·`261222-spotpad`(각 linux + home-update, 12-25 `261219-basezoom` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- **지금 떠 있는 것(12-26 확인)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261225-pillfocus`, 12-25 08:41) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 4개 = `261222-spotpad/worker -hold`(12-26 확인) = **그 폴더 지우지 말 것** · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261225-pillfocus`·`261224-shortcuts`·`261222-spotpad`(각 linux + home-update, 12-25 `261219-basezoom` 지움). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
 - **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-25: `feat/pill-focus` -> dev(`9155dd0`) -> master, 태그 `supervisor-261225-pillfocus`, push 끝. 작업 폴더 = dev**(배포 기록까지 master에 올린 전례 = 태그 `supervisor-261224-shortcuts-deployed`). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
-- **계속 지킬 것**: **12-24 현재 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 8012 + `SUPERVISOR_URL=http://127.0.0.1:8013`. test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 전체 한 번 + 실패 묶음만 · 프론트 시험은 5051·5062 · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
-- **herdr 칸(12-18)**: 내 세션 = `w7:pE`, 시험 칸 = 없음(12-24 닫음). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
+- **계속 지킬 것**: **12-26 현재도 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 test2(8012) + 백엔드 8013 → `REF-external-access.md` "test2에 확인용 화면". test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 닿는 것만 한 번 + 실패 묶음만 · 프론트 시험은 기본 5051·5062(동시 실행 = `REF-test-isolation.md` "화면 시험 동시에") · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
+- **herdr 칸(12-27)**: 내 세션 = `w7:pE`, 시험 칸 = `w7:pQ`(`tf-test`, 12-27 탭 포커스 시험 끝, 닫으면 됨). 5051은 12-27 community의 test2 서버가 씀 = 끄지 말 것(시험은 5053~). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 - **외부 접속**: test1 = https://test1.falinux.com(8011 vite) · test3 = 8013 · 8012 = 12-07 밤 비어 있음(옛 test2 개발 supervisor 자리, 지금 개발 supervisor = 127.0.0.1:8022) → `REF-external-access.md`
 - **API 키가 든 파일(남에게 넘기지 말 것)**: `build/supervisor.env.bak-261123`(chmod 600) · `build/worker-261123.log`(평문 줄)
@@ -62,6 +67,6 @@
 - 옛 줄 원문: 12-07 밤 내린 11-02 운영 상태·옛 포인터·Vue 시절 유지 사항 → `history/current-archive-14.md` / 그 전 → `INDEX-current-archive.md`
 
 ## 현재 날짜
-2026-12-25
+2026-12-27
 
 > 완료·커밋된 작업의 상세는 `history/*.md`, 설계·재사용 지식은 `REF-*.md`, 마감 파트는 `INDEX-*.md`. 여기는 **현재 상태 + 다음 할 것 + 미해결**만.
