@@ -26,7 +26,7 @@ const MINE = { showKey: showMyDeviceKey, reissueKey: reissueMyDeviceKey, remove:
 const ADMIN = { showKey: adminShowKey, reissueKey: adminReissueKey, remove: adminDeleteDevice, label: adminLabelInstance }
 const MASK = `${API_KEY_PREFIX}${'•'.repeat(18)}`
 
-export function DeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function DeviceCard({ cardKey, copy, onClose }: AdminCardProps) {
   const mainKey = mainKeyOf(cardKey)
   const { spec, cards, close } = useAdminDesk()
   const admin = spec.page === 'admin'
@@ -135,7 +135,7 @@ export function DeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
   return (
     <AdminFrame cardKey={cardKey} title={mainKey} sub={sub} onClose={onClose}>
       <CardBody
-        onPick={onPick}
+       
         footer={
           d && (
             <CardFooter note="키를 바꾸면 옛 키의 worker는 다음 접속부터 거부됩니다">

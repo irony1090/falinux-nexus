@@ -62,7 +62,7 @@ function VarsButton({ cardKey }: { cardKey: string }) {
 
 const colHead = { flex: 'none', height: 28, display: 'flex', alignItems: 'center', px: 1.5, fontSize: 12, color: 'text.secondary', bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' } as const
 
-export function PageEditCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function PageEditCard({ cardKey, copy, onClose }: AdminCardProps) {
   const isNew = cardKey === PAGE_NEW_KEY
   const id = isNew ? 0 : pageIdOf(cardKey)
   const { close, replace } = useAdminDesk()
@@ -183,7 +183,7 @@ export function PageEditCard({ cardKey, copy, onPick, onClose }: AdminCardProps)
     <AdminFrame cardKey={cardKey} title={isNew ? '새 페이지' : (doc?.slug ?? `#${id}`)} sub="페이지" actions={<VarsButton cardKey={cardKey} />} onClose={requestClose}>
       <Box onKeyDown={onKeyDown} sx={{ height: '100%' }}>
         <CardBody
-          onPick={onPick}
+         
           form={onSubmit}
           top={
             ready && (

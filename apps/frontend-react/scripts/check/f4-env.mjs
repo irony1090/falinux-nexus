@@ -9,7 +9,7 @@ import { Api, CORE, SUPERVISOR_PORT, SUPERVISOR_URL, FRONT, PW, WEB_PORT, WEB_UR
 import { leftovers } from './f3-env.mjs'
 
 export { Api, SUPERVISOR_URL, PW, WEB_URL, mkNode, leftovers }
-export const DB = 'nexus_f4cards_tmp'
+export const DB = process.env.F4_DB || 'nexus_f4cards_tmp' // 동시에 돌릴 때 줄마다 다르게(SUPERVISOR_PORT·WEB_PORT와 함께)
 export const MAIN = 'f4-chk' // 시험용 장비 이름(개발 worker desk-dev와 다름)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -46,6 +46,10 @@ export async function startEnv(log = console.log) {
       await sleep(300)
     }
     env.leftPids = leftovers(work)
+    // vite 캐시(node_modules/.vite)를 같이 쓰므로 실행 중 재최적화 = 화면이 다시 로드됨 -> 그 실행은 믿지 않음
+    try {
+      if (/optimized dependencies changed/i.test(readFileSync(env.viteLog, 'utf8'))) log('WARN vite 재최적화(reload) 발생: 이 실행은 다시 돌릴 것')
+    } catch {}
     try {
       psql(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`, 'workspace')
     } catch (e) {

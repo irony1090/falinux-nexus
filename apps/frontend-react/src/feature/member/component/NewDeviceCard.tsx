@@ -16,7 +16,7 @@ import { CardBody, CardFooter, ErrorLine, Fields, inputSx, Label, monoSx } from 
 
 // 장비 등록 카드(옛 Vue MemberNewTile.vue): 이름·(관리자: 주인)·붙여넣을 키. 등록하면 같은 자리에 장비 카드(키·env 펼침) — 회원-3·회원-Q17(대신 등록)
 
-export function NewDeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function NewDeviceCard({ cardKey, copy, onClose }: AdminCardProps) {
   const { spec, replace } = useAdminDesk()
   const admin = spec.page === 'admin'
   const auth = useStore(authStore).auth
@@ -54,7 +54,7 @@ export function NewDeviceCard({ cardKey, copy, onPick, onClose }: AdminCardProps
   return (
     <AdminFrame cardKey={cardKey} title={admin ? '대신 등록' : '장비 등록'} sub={admin ? '장비' : '내 장비'} onClose={onClose}>
       <CardBody
-        onPick={onPick}
+       
         form={submit}
         footer={
           <CardFooter note={note}>

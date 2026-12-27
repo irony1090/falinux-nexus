@@ -939,6 +939,10 @@ async function gKeep() {
     await waitLine(page, uid, /^foo bar baz$/, 8000)
     await expectGl(page, uid, 'gl', `배율 ${s}: WebGL`)
     await sleep(500)
+    // TF(탭 포커스): 안 고른 카드의 몸통 끌기 = 카메라 -> 머리 띠를 눌러 먼저 고름(잘려 있으면 350ms 뒤 카메라가 맞춰지므로 기다림)
+    const head = await box(page, `[data-board-item="${cardId}"] [data-card-head]`)
+    await page.mouse.click(head.x + 60 * s, head.y + head.height / 2)
+    await sleep(700)
     const r = await lastIndex(page, uid, new RegExp(`^${LONG}$`))
     for (const [c0, c1] of [[0, 10], [60, 70]]) {
       await dragSelect(page, uid, r, c0, c1)

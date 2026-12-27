@@ -49,10 +49,10 @@ import { deviceTitle, runsText } from './util/text'
 
 // 폴더 카드 — F4-2(폴더 카드). 동작 원본 = Vue FolderTileBody.vue, 약속 = vault REF-react-rework-f4.md
 // 칸 끌기 = F4-5b(폴더 칸 끌기) hook/useFolderDrag(순서·머물러 넣기·다른 카드·빈 곳 = 새 카드)
-export function FolderCard({ card, selected, copy, onPick, onClose }: CardBodyProps) {
+export function FolderCard({ card, selected, copy, onClose }: CardBodyProps) {
   return (
     <CardFrame card={card} onClose={onClose}>
-      <FolderBody card={card} selected={selected} copy={copy} onPick={onPick} />
+      <FolderBody card={card} selected={selected} copy={copy} />
     </CardFrame>
   )
 }
@@ -72,7 +72,7 @@ const below = (e: MouseEvent<HTMLElement>): [number, number] => {
   return [r.left, r.bottom + 2]
 }
 
-function FolderBody({ card, selected, copy, onPick }: { card: Card; selected: boolean; copy?: boolean; onPick(): void }) {
+function FolderBody({ card, selected, copy }: { card: Card; selected: boolean; copy?: boolean }) {
   const nodeId = card.nodeId // null = 내 루트 목록
   const listQ = useListChildren(nodeId)
   const pathQ = useNodePath(nodeId)
@@ -393,7 +393,7 @@ function FolderBody({ card, selected, copy, onPick }: { card: Card; selected: bo
         ref={setRootEl}
         card={card}
         busy={busy || pasting}
-        onPick={onPick}
+       
         note={isOwner && nodeId === null && card.zoneId !== null ? <ZoneNote text="구역 사람에게 보이지 않는 카드입니다. 폴더 안으로 들어가면 공유됩니다." /> : undefined}
         sx={drag.cardInto ? (t) => ({ boxShadow: `inset 0 0 0 2px ${t.palette.primary.main}` }) : undefined}
         bar={

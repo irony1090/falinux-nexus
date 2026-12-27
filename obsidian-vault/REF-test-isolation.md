@@ -37,3 +37,8 @@
 - 함정(2026-10-27): `setsid cmd &`의 `$!` = setsid pid(실제 프로세스 아님) → 끄기는 `/proc/<pid>/exe` 경로로 고른다 · `pgrep -f '<문자열>'`은 그 문자열을 담은 **내 bash 명령도** 잡아 자기를 죽임 → exe가 node인지 확인 후 kill · 헤드리스 `<input readonly>`는 키보드 커서가 안 움직임(Chromium) → 상세 `REF-ui-chaltteok.md`
 - 함정(2026-11-24, `scripts/check/dropped/dropped.py` 작성 때): 보관 프로세스 소켓 경로 107바이트 제한 → scratchpad(~90자)를 TMPDIR로 못 씀, 짧은 `/tmp/dropchk-XXXX` · 장비 만들기 `POST /devices`는 admin만으론 403, perms에 `worker_register` 필요 · `GET /workers/:m/:s/unregistered`는 `?folderId=`(장비 폴더 id) 필수 · "강제 종료 기록됐는데 프로세스 살아 있는 채 worker 끊김" 재현 = worker에 SIGSTOP → kill `{force:true}` → worker SIGKILL(SQL 조작 없이)
 - 경합 시험 방법(2026-11-24 `dropped.py` 1c): 스레드로 kill과 worker SIGTERM을 ms 단위로 어긋나게 보내고(`RACE_OFFSETS`, `RACE_N`) 회차별 로그 줄 순서·소켓 STATUS 횟수를 센다. 겹치는 틈이 좁아 한 구간만 재현됨 → 먼저 넓게 훑고 재현 구간을 기본값으로
+
+## 화면 시험 동시에 (2026-12-27, `apps/frontend-react/scripts/check/f*.mjs`)
+- 줄마다 다르게 줄 환경 변수: `SUPERVISOR_PORT`(기본 5051) · `WEB_PORT`(기본 5062, 5060·5061은 브라우저가 막음) · `F4_DB`(기본 `nexus_f4cards_tmp`, 12-27 추가). `f2`·`f3` 환경의 DB 이름은 고정(`nexus_f2desk_tmp`·`nexus_f3term_tmp`) = 같은 환경을 쓰는 시험끼리는 동시에 못 돌림
+- 시간에 민감한 몸짓 시험(`f6-gesture`·`f5-fling`·`f16-holdpick`)은 혼자. 동시에 돌리다 실패한 묶음은 혼자 한 번 더(통과 = 흔들림)
+- 상태: 세 줄 동시 실행은 12-27 탭 포커스 시험에서 처음 씀, 문제 없이 끝남 → `history/tap-focus.md`

@@ -13,25 +13,24 @@ import { dirKeyOf, dirKeysOn } from './dirKeys'
 import { PathInput, type PathCand } from './PathInput'
 
 // 목록 카드(폴더·장비)의 몸통 짜임: 경로 줄(CardNav + 경로 + 도구) + 진행 막대 + 스크롤 몸통. 경로 줄 위치 = 설정 '메뉴 줄 위치'(F7-7c, 위/아래).
-// 몸통 전체가 data-board-ui(보드가 누름을 끌기로 가져가지 않음) + data-board-scroll(터치 스크롤이 먼저). 누르면 그 카드를 고름(onPick)
+// 몸통 전체가 data-board-ui(보드가 누름을 끌기로 가져가지 않음) + data-board-scroll(터치 스크롤이 먼저). 고르는 것은 보드가 함(TF 탭 포커스)
 
 interface CardScrollProps extends Omit<ComponentProps<'div'>, 'onScroll'> {
   card: Card
   bar: ReactNode
   note?: ReactNode // 목록 위에 고정하는 알림(스크롤 안 됨)
   busy?: boolean // 목록 읽는 중 등(카드에 걸린 요청은 busyStore가 따로)
-  onPick?(): void
   onScroll?(el: HTMLDivElement): void
   sx?: SxProps<Theme>
   children?: ReactNode
 }
 
-export const CardScroll = forwardRef<HTMLDivElement, CardScrollProps>(function CardScroll({ card, bar, note, busy, onPick, onScroll, sx, children, ...rest }, ref) {
+export const CardScroll = forwardRef<HTMLDivElement, CardScrollProps>(function CardScroll({ card, bar, note, busy, onScroll, sx, children, ...rest }, ref) {
   const reqBusy = useStore(busyStore).has(card.id)
   const at = useStoreSel(settingsStore, (s) => s.value.tileBarAt)
   const down = at === 'bottom'
   return (
-    <Box data-board-ui="" data-bar-at={at} onPointerDownCapture={onPick} sx={{ height: '100%', display: 'flex', flexDirection: down ? 'column-reverse' : 'column', minHeight: 0 }}>
+    <Box data-board-ui="" data-bar-at={at} sx={{ height: '100%', display: 'flex', flexDirection: down ? 'column-reverse' : 'column', minHeight: 0 }}>
       <Box sx={(t) => ({ flex: 'none', position: 'relative', zIndex: 2, [down ? 'borderTop' : 'borderBottom']: `1px solid ${t.palette.divider}` })}>
         <BarAtContext.Provider value={at}>{bar}</BarAtContext.Provider>
         <Box sx={{ position: 'absolute', left: 0, right: 0, [down ? 'top' : 'bottom']: -1, height: 2 }}>{(busy || reqBusy) && <LinearProgress sx={{ height: 2 }} data-card-busy="" />}</Box>

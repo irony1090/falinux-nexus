@@ -56,7 +56,7 @@
 |---|---|---|
 | 카드 사이 이동 단축키 | **화살표 + 목록 번호**: Ctrl+Alt+화살표 = 그 방향 가장 가까운 카드(주축 거리 + 옆축 x2, 주축보다 옆으로 먼 카드는 뺌), Ctrl+Alt+숫자 = 모아 보기 목록 n번째(목록에 번호, 내가 치운 터미널 카드는 번호 없음). 카드 위엔 번호 안 붙임 | `feature/desk/nav.ts`(+ 시험 3개) · `RootCardBody` `listNumbers` · `Table.tsx` keydown(`e.code`, 앱 단축키 끄기 설정은 F7에서 연결 = TODO 한 곳) |
 | 고른 카드를 닫은 뒤 | **안 고름**(옛 타일의 "위치 번호 이웃"은 탁자에 없음) | 닫힌 카드가 고른 카드면 선택만 풂 |
-| 다른 카드로 갈 때 카메라 | **화면 밖일 때만** 보이는 만큼(배율 그대로, 가장자리 24px). 카드가 화면보다 크면 왼쪽 위를 맞춤 | `revealShift` -> `revealCam`(화면 = 보드 x s + t 이므로 `tx + dx*s`) |
+| 다른 카드로 갈 때 카메라 | **화면 밖일 때만** 보이는 만큼(배율 그대로, 가장자리 24px). 카드가 화면보다 크면 왼쪽 위를 맞춤 (**12-27 밤 바뀜**: 옆·위 0·아래 32, 큰 카드 = 빈 곳만 채움 → `REF-tap-focus.md`) | `revealShift` -> `revealCam`(화면 = 보드 x s + t 이므로 `tx + dx*s`) |
 
 ### F2 시험 — 12-02
 - 스크립트 = `apps/frontend-react/scripts/check/f2-desk.mjs` + `f2-env.mjs`(Sonnet 에이전트 작성, herdr 칸 `react-f0f1`). 임시 DB `nexus_f2desk_tmp` + desk 5051 + 두 번째 vite 5062(5061은 Chrome이 막는 포트), 끝나면 자기 PID·DB만 정리. 실행 `node scripts/check/f2-desk.mjs`(`ONLY=open,frame,move,edge,cam,keys,signal,visitor,error` · `KEEP=1`), 약 100초, 스크린샷 `scripts/check/out/f2-*.png`

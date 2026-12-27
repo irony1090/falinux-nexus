@@ -18,7 +18,7 @@ import { PAGE_FILTERS, SERVICE_GUIDE_SLUG, pageUrl, savedText } from '../util/pa
 const Q_DELAY = 500 // 검색어는 입력이 멈추고 이만큼 뒤에 보냄
 
 // 페이지 목록 카드(PP, AL(관리자 탁자 목록 셋)): 검색·필터·줄 수·쪽. 줄을 누르면 편집 카드 — REF-public-page.md
-export function PageListCard({ cardKey, copy, onPick, folded, onFold }: AdminCardProps) {
+export function PageListCard({ cardKey, copy, folded, onFold }: AdminCardProps) {
   const { open } = useAdminDesk()
   // 머리 띠 개수·접힘 요약 = 검색과 무관한 전체
   const counts = usePageList({ size: 1 }).data?.counts
@@ -44,12 +44,12 @@ export function PageListCard({ cardKey, copy, onPick, folded, onFold }: AdminCar
         </ButtonBase>
       }
     >
-      <PageListBody copy={copy} onPick={onPick} />
+      <PageListBody copy={copy} />
     </AdminFrame>
   )
 }
 
-function PageListBody({ copy, onPick }: { copy: boolean; onPick(): void }) {
+function PageListBody({ copy }: { copy: boolean }) {
   const { has, open } = useAdminDesk()
   const [s, patch] = usePageListState()
   const list = usePageList({ q: s.q, f: s.filter, page: s.page, size: s.size })
@@ -77,7 +77,7 @@ function PageListBody({ copy, onPick }: { copy: boolean; onPick(): void }) {
 
   return (
     <CardBody
-      onPick={onPick}
+     
       top={
         <Box sx={{ flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
           <Box sx={{ px: 1.25, pt: 1.25 }}>

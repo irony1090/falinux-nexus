@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SUPERVISOR_PORT, cleanEnv, psql } from './f2-env.mjs'
 import { Api, DB, MAIN, PW, WEB_URL, dbExists, mkNode, png, startEnv } from './f4-env.mjs'
-import { ERR, FIVE, T, allow, camOf, center, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
+import { ERR, FIVE, T, allow, camOf, center, chipTo, dragTo, setGroup as setF4Group, settleCam, sleep, tapSelect, unexpectedErrors, waitFor, watch } from './f4-lib.mjs'
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out/f8')
 mkdirSync(OUT, { recursive: true })
@@ -1337,6 +1337,7 @@ async function gRowdir() {
     await goBoard(p, hash, '0,0,1', [dc.id])
     await cell(dc.id, join(FX, 'sub')).waitFor()
     await sleep(400)
+    await tapSelect(p, dc.id) // TF: 끌기 출발 카드를 먼저 고름
     await dragTo(p, await center(cell(dc.id, join(FX, 'sub'))), { x: 700, y: 640 })
     await waitFor(async () => (await chipTo(p)) === '→ 새 카드로 열기', 3000)
     check('칩 "→ 새 카드로 열기"', (await chipTo(p)) === '→ 새 카드로 열기', await chipTo(p))

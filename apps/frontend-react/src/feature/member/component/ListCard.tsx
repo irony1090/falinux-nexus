@@ -25,7 +25,7 @@ import { CardBody, Empty, ErrorLine, inputSx, Row, Tag } from './parts'
 const Q_DELAY = 500 // 검색어는 입력이 멈추고 이만큼 뒤에 보냄
 
 // /admin = 회원(LIST_KEY)·장비(DEV_LIST_KEY) 카드 둘(AL(관리자 탁자 목록 셋), 탭 없음), /devices = 내 장비 하나. 접으면 요약 한 줄
-export function ListCard({ cardKey, copy, onPick, folded, onFold }: AdminCardProps) {
+export function ListCard({ cardKey, copy, folded, onFold }: AdminCardProps) {
   const { spec, cards } = useAdminDesk()
   const admin = spec.page === 'admin'
   const auth = useStore(authStore).auth
@@ -41,7 +41,7 @@ export function ListCard({ cardKey, copy, onPick, folded, onFold }: AdminCardPro
     const mine = `${myCount} / ${auth?.workerLimit ?? 0}`
     return (
       <AdminFrame cardKey={cardKey} title="내 장비" sub={mine} folded={folded} onFold={onFold} summary={`등록 ${mine}`}>
-        <MemberListBody copy={copy} onPick={onPick} move={move} />
+        <MemberListBody copy={copy} move={move} />
       </AdminFrame>
     )
   }
@@ -49,7 +49,7 @@ export function ListCard({ cardKey, copy, onPick, folded, onFold }: AdminCardPro
   const summary = !c ? '불러오는 중…' : tab === 'users' ? `관리자 ${c.admin ?? 0} · 정지 ${c.suspended ?? 0} · 등록 막힘 ${c.noreg ?? 0}` : `접속 중 ${c.on ?? 0} · 꺼짐 ${c.off ?? 0} · 기록 없음 ${c.none ?? 0}`
   return (
     <AdminFrame cardKey={cardKey} title={tab === 'users' ? '회원' : '장비'} sub={c ? String(c.all ?? 0) : undefined} folded={folded} onFold={onFold} summary={summary} actions={tab === 'devices' && <DeviceHeadActions move={move} copy={copy} />}>
-      <MemberListBody copy={copy} onPick={onPick} move={move} tab={tab} />
+      <MemberListBody copy={copy} move={move} tab={tab} />
     </AdminFrame>
   )
 }
@@ -84,7 +84,7 @@ const offTitleSx = { '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default
 // 목록 몸통(탭·검색·필터·줄 수·쪽 + 줄). 관리 탁자 목록 카드와 모아 보기 카드 `내 장비` 탭이 같이 씀.
 // lead = 맨 위 줄 왼쪽(탭 대신 넣을 것), onDir·onUnreg = 장비 줄 끝의 장비 디렉토리 열기·미등록 process(탁자에서만)
 // tab = 탭이 정해진 카드(/admin 회원·장비): 탭·맨 위 줄 없음(버튼은 카드 머리 띠)
-export function MemberListBody({ copy, onPick, lead, move, onDir, onUnreg, tab }: { copy: boolean; onPick(): void; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void; onUnreg?(d: DeviceResponse): void; tab?: MemberTab }) {
+export function MemberListBody({ copy, lead, move, onDir, onUnreg, tab }: { copy: boolean; lead?: ReactNode; move: MoveTarget; onDir?(d: DeviceResponse): void; onUnreg?(d: DeviceResponse): void; tab?: MemberTab }) {
   const { spec, has, open } = useAdminDesk()
   const page = spec.page as MemberPage
   const admin = page === 'admin'
@@ -143,7 +143,7 @@ export function MemberListBody({ copy, onPick, lead, move, onDir, onUnreg, tab }
 
   return (
     <CardBody
-        onPick={onPick}
+       
         top={
           <Box sx={{ flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
             {!tab && <Box sx={{ display: 'flex', alignItems: 'stretch', height: 36, borderBottom: 1, borderColor: 'divider' }}>

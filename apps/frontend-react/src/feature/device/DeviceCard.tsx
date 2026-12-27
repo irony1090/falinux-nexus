@@ -38,7 +38,7 @@ import { UnregisteredDialog } from './UnregisteredDialog'
 const LOAD_MORE_PX = 300 // 바닥까지 이만큼 남으면 다음 페이지
 const SUGGEST_MAX = 50
 
-export function DeviceCard({ card, selected: cardSelected, copy, onPick, onClose }: CardBodyProps) {
+export function DeviceCard({ card, selected: cardSelected, copy, onClose }: CardBodyProps) {
   const { instance, level } = card
   const folderId = folderIdOf(card)
   const { entries, cur, crumbs, parent, total, loading, error, reload, loadMore } = useWorkerDir(instance, folderId, card.path ?? '')
@@ -312,7 +312,6 @@ export function DeviceCard({ card, selected: cardSelected, copy, onPick, onClose
       <Box
         data-board-ui=""
         data-drop={dropping || dragInto ? '' : undefined}
-        onPointerDownCapture={onPick}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={(e) => void onDrop(e)}

@@ -23,7 +23,7 @@ const NAME_RULE = { pattern: NAME_PATTERN, patternMsg: NAME_PATTERN_MSG }
 const devSub = (d: UpdDevice) => [`빌드 ${d.buildCount}`, `인스턴스 ${d.instanceCount}`, d.memo].filter(Boolean).join(' · ')
 
 // updater 목록 카드 — [장비 | 공용 묶음] · 검색 · 필터 · 쪽. 줄을 누르면 카드(vault REF-update-deploy.md "화면" 순서 1)
-export function UpdList({ cardKey, copy, onPick, onClose }: AdminCardProps) {
+export function UpdList({ cardKey, copy, onClose }: AdminCardProps) {
   useUpdWatch(!copy) // 늘 떠 있는 카드라 여기서 구독
   const desk = useAdminDesk()
   const theme = useTheme()
@@ -93,7 +93,7 @@ export function UpdList({ cardKey, copy, onPick, onClose }: AdminCardProps) {
 
   return (
     <AdminFrame cardKey={cardKey} title="목록" onClose={onClose}>
-      <CardBox onPick={onPick} data-upd-list="">
+      <CardBox data-upd-list="">
         {/* 탭 = 왼쪽 벽 묶음, 추가 = 오른쪽 벽 묶음 */}
         <Box sx={(t) => ({ flex: 'none', display: 'flex', justifyContent: 'space-between', gap: 1, height: 37, borderBottom: `1px solid ${t.palette.divider}` })}>
           <CtGroup edge="l" size="lg" role="group" aria-label="목록 종류" sx={{ height: 36, fontSize: 13 }}>
