@@ -13,6 +13,13 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-27 탭 포커스 묶음 `261227-tapfocus` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261227-tapfocus/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-TAPFOCUS-261227`) · `worker.exe`(`WORKER-TAPFOCUS-261227`), 둘 다 코드 변경 없음 · `web/`(`index-HCf2ETq6.js`, linux 빌드의 web 복사) + `261225-pillfocus`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
+- 내용 = master 태그 `supervisor-261227-tapfocus`(`bb4007f`, 이번엔 태그가 빌드보다 먼저): 탭 포커스 → `REF-tap-focus.md`. **프론트만 바뀜, 마이그레이션·env 없음**
+- 빌드 확인: linux 실행 파일로 `f19`(drag,tap,fix) 166/166(격리 5053), 빌드된 web을 headless로 열어 로그인 화면·페이지 오류 0
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-HCf2ETq6.js`(nexus·direct), 직전 `index-aXpyXrm2.js` = `text/html`
+- `-win` 지움(`cmp` 같음 확인 뒤). 최신 3벌 규칙상 가장 옛 벌 = `261222-spotpad`인데 보관 터미널 4개가 linux `worker`를 씀(12-27 확인) = linux 폴더는 못 지움
+
 ## 12-25 알약 포커스 묶음 `261225-pillfocus` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261225-pillfocus/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-PILLFOCUS-261225`) · `worker.exe`(`WORKER-PILLFOCUS-261225`), 둘 다 코드 변경 없음 · `web/`(`index-aXpyXrm2.js`, linux 빌드의 web 복사) + `261224-shortcuts`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
 - 내용 = master 태그 `supervisor-261225-pillfocus`(dev `9155dd0`): 알약 포커스 · 이동 모드 기본 키 왼쪽 Shift → `REF-pill-focus.md`. **프론트만 바뀜, 마이그레이션·env 없음**
