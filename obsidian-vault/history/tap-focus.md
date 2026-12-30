@@ -29,4 +29,12 @@
 - 화면 시험(여백·큰 카드): 20:49 시험 칸에 맡김(`tf-fill-test.md`: `f19` 전체·`f4-cards viewer`·`f6-keyboard cam`·`f17-shortcuts dir,key`)
   - 결과(21:10): `f19` 391/391 · `f6-keyboard` cam 115/115 · `f17` dir·key 259/259 · `f4-cards` viewer 83/87(전부터 있던 터치 4건). 앱 버그 없음. `big` 첫 실행의 실패 6건 = 시험이 "새 카드" 단추를 누른 것(시험을 고침)
   - Y1(긴 터미널 탭에서 누른 곳이 화면 밖으로): 커서 보정 때문. 사용자 "지금대로 두고" = 커서 우선 유지
-- 12-27 밤: 사용자 "커밋하고 dev에 머지해줘" -> `feat/tap-focus` 커밋, dev에 `--no-ff` 머지(푸시 안 함)
+- 12-27 밤: 사용자 "커밋하고 dev에 머지해줘" -> `feat/tap-focus` 커밋, dev에 `--no-ff` 머지 -> dev·master 푸시, 태그 `supervisor-261227-tapfocus` -> 빌드 `261227-tapfocus` -> 집 서버(21:46 확인)·test3(21:48) 배포 끝 → `REF-home-deploy-updater.md` "12-27"
+
+## CURRENT에서 내린 맨 위 블록 (12-30)
+> ## 세션 시작 시 먼저 할 것 (12-27 밤 — 파트(탭 포커스) 끝, dev·master 푸시함)
+> 1. 없음 — 사용자 지시를 기다린다. 집 서버 `261227-tapfocus` 배포·확인 끝(12-27 21:46), test3 교체 끝(21:48), dev 푸시함
+> 2. 12-27 밤 사용자 요청으로 dev 푸시, master 머지 + 태그 `supervisor-261227-tapfocus` 푸시. **빌드보다 태그가 먼저**인 점이 평소와 다름. test2(8012)·시험 칸 `w7:pQ`는 닫음
+> ## 바로 앞에 끝난 것 — 파트(탭 포커스)
+> - 정한 것·동작·**어기면 안 되는 것** → `REF-tap-focus.md` / 경위·시험 결과 → `history/tap-focus.md`. 프론트만(마이그레이션·env 없음), 집 서버·test3 배포 끝
+> - 바로 앞에 끝난 파트 = 알약 포커스(12-25) → `INDEX-desk-1225.md`

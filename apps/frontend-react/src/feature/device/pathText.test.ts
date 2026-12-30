@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { badFileName, isWinPath, sepAfter, sepEnd, splitPath, submitPath } from './pathText'
+import { badFileName, isWinPath, lastName, samePath, sepAfter, sepEnd, splitPath, submitPath } from './pathText'
 
 describe('경로 글자 규칙', () => {
   it('Windows 판정 = 드라이브 경로 또는 드라이브 목록', () => {
@@ -8,6 +8,22 @@ describe('경로 글자 규칙', () => {
     expect(isWinPath('/tmp', '/tmp')).toBe(false)
     expect(isWinPath(null, 'd:/x')).toBe(true) // 읽기 실패면 요청한 경로로 판정
     expect(isWinPath(null, '')).toBe(false)
+  })
+
+  it('마지막 이름(루트는 경로 그대로)', () => {
+    expect(lastName('/var/log', false)).toBe('log')
+    expect(lastName('/var/log/', false)).toBe('log')
+    expect(lastName('/', false)).toBe('/')
+    expect(lastName('/a\\b', false)).toBe('a\\b') // Linux에서 `\\`는 이름 글자
+    expect(lastName('C:\\Users\\me', true)).toBe('me')
+    expect(lastName('C:\\', true)).toBe('C:\\')
+  })
+
+  it('같은 폴더(Windows만 대소문자·구분자 종류 무시)', () => {
+    expect(samePath('C:\\Users', 'c:/users/', true)).toBe(true)
+    expect(samePath('/Tmp', '/tmp', false)).toBe(false)
+    expect(samePath('/tmp/', '/tmp', false)).toBe(true)
+    expect(samePath('/', '/tmp', false)).toBe(false)
   })
 
   it('끝에 구분자를 붙임(이미 있으면 그대로)', () => {

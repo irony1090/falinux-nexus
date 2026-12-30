@@ -123,3 +123,5 @@
 - **한글 조합 위치 재기의 강제 배치**(xterm `updateCompositionElements` -> `getBoundingClientRect`, 타자 구간 7.6%) · 12-11 · H2 뒤에도 타자가 늦으면(DOM이 줄면 같이 싸질 것) · `REF-term-latency-trace.md` L11
 - **집 서버 DB 이름 `nexus_desk` -> `nexus`(또는 `nexus_supervisor`)** · 12-15 · 사용자가 꺼낼 때(12-15 "나중으로") · 12-04 M 갈아타기 때 `deskmove`가 `nexus`를 `nexus_desk`로 복사, 12-10 RN에선 집 env 값이라 그대로 둠. 바꾸려면 DB 이름 바꾸기 + 집 env `DB_NAME` + 보관소 표시 `.nexus-db` 정리 + 재시작(되돌리기 까다로움), 옛 `nexus` DB가 아직 남았는지 먼저 확인 → `REF-react-rework-m-home.md`
 - **공개 안내 `/page/push`에 herdr 한계 한 줄** · 12-15 · 사용자가 꺼낼 때 · herdr 칸 안 셸은 서버를 띄운 카드의 `NEXUS_PUSH_LINK`를 물려받음, 우리는 도우미 `~/.claude/tools/nexus-push-link.py`로 고름(크기 같은 카드 둘은 못 가림) → `REF-push-jump.md` "herdr 칸"
+- **낡은 시험 `f1-login` 로그아웃·`f9-userenv` check 8건** · 12-30 · 시험을 손볼 때 · 로그아웃이 계정 메뉴로 옮겨짐 · 12-14 `NEXUS_` 이름 허용(`ef79c84`)을 f9가 안 따라감 → `history/dir-marks.md`
+- **외부 AI·서비스가 API 키로 Nexus 터미널에 접근(E1)** · 12-30 · 터미널 간 통신(T1)이 끝난 뒤 · 같은 도구에 키로 들어오는 길만 추가. 먼저 물을 것 MC-Q3(붙일 AI·서비스 = 인증 방식이 정해짐, OAuth만 받는 곳이 있을 수 있음) → `REF-agent-mcp.md`

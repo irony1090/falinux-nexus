@@ -40,7 +40,7 @@ func (r *supervisorRouter) Exec(startedBy int64, authKey string, kind protocol.E
 		return "", err
 	}
 	uid := entry.Record.Uid
-	userEnv = withPushLink(userEnv, linkBoard, uid)
+	userEnv = withAgentToken(withPushLink(userEnv, linkBoard, uid), linkBoard, uid, startedBy == node.OwnerUserID)
 
 	// 2. 본문 선배치 — spec과 같은 WorkerNodePath. EXEC = 0755 / EDIT = 0644, 실패하면 등록 롤백
 	destPath := process.WorkerNodePath(node, *entry.Record)
@@ -68,7 +68,7 @@ func (r *supervisorRouter) ExecFile(ownerID, startedBy int64, authKey, cmd strin
 		return "", err
 	}
 	uid := entry.Record.Uid
-	return uid, r.launch(worker, entry, tabID, "", root, withPushLink(userEnv, linkBoard, uid))
+	return uid, r.launch(worker, entry, tabID, "", root, withAgentToken(withPushLink(userEnv, linkBoard, uid), linkBoard, uid, startedBy == ownerID))
 }
 
 // launch: 등록된 process를 worker에서 시작한다. 실패하면 FAILED로 닫는다. label = 스크립트 노드 이름(미등록 process 표시용)

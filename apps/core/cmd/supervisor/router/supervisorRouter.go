@@ -50,6 +50,7 @@ type supervisorRouter struct {
 	subscribeHub   *subscribe.Hub[*transport.Conn, protocol.MsgType]
 	processManager *process.ProcessManager                       // 실행 상태 레지스트리(UID→entry). 라우팅은 여기 router가.
 	sizeOwners     *sizeOwners                                   // uid -> PTY 크기 소유 탭(sizeOwner.go)
+	inputs         *inputGate                                    // uid -> 사용자·에이전트 입력 한 줄(agentInput.go)
 	screens        *screens                                      // uid -> 화면 복원 버퍼(screen.go)
 	accessMu       sync.Mutex                                    // 출력 구독 재계산·연결 구독을 한 줄로(subscribe.go)
 	transfers      *manager.KeyValManager[string, *transferItem] // 전송 목록(transferList.go)
@@ -106,6 +107,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 		subscribeHub:   subscribeHub,
 		processManager: process.NewProcessManager(),
 		sizeOwners:     newSizeOwners(),
+		inputs:         newInputGate(),
 		screens:        newScreens(),
 		transfers:      manager.NewKeyValManager[string, *transferItem](),
 		uploadDir:      newUploadDir(),
@@ -167,6 +169,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountTransfers(api)
 	router.mountSettings(api)
 	router.mountEnvPresets(api)
+	router.mountDirMarks(api)
 	router.mountBoards(api)
 	router.mountZones(api)
 	router.mountViewers(api)
@@ -174,6 +177,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountPush(api)
 	router.mountSitePages(api, e) // /api/admin/pages + /page/{slug}
 	router.mountGlobalEnv(api)    // /api/admin/env(GE)
+	router.mountAgent(api)        // /api/mcp(에이전트 도구)
 
 	return e, router
 }

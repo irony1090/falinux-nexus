@@ -79,3 +79,27 @@ func TestScreenSeed(t *testing.T) {
 		t.Fatalf("after seed: got (%q, %d)", data, off)
 	}
 }
+
+func TestScreenPaste(t *testing.T) {
+	s := NewScreen(64)
+	if _, known := s.Paste(); known {
+		t.Fatal("처음엔 모름이어야 함")
+	}
+	s.Write([]byte("abc\x1b[?20"))
+	s.Write([]byte("04h$ ")) // 묶음 경계에 걸침
+	if on, known := s.Paste(); !on || !known {
+		t.Fatalf("켬: %v %v", on, known)
+	}
+	s.Write([]byte("\x1b[?2004h x \x1b[?2004l"))
+	if on, _ := s.Paste(); on {
+		t.Fatal("나중 것(끔)이 이겨야 함")
+	}
+	s.Seed([]byte("no mode here"), 1000, false)
+	if on, known := s.Paste(); on || !known {
+		t.Fatal("스냅샷에 없으면 알던 값을 둠")
+	}
+	s.Seed([]byte("\x1b[?2004h"), 2000, false)
+	if on, _ := s.Paste(); !on {
+		t.Fatal("스냅샷의 값")
+	}
+}

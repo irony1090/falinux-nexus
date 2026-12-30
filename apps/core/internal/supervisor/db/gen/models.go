@@ -20,35 +20,37 @@ type Board struct {
 }
 
 type Card struct {
-	ID         int64
-	BoardID    int64
-	Kind       string
-	ParentID   pgtype.Int8
-	X          int32
-	Y          int32
-	W          int32
-	H          int32
-	Z          int64
-	Rev        int64
-	ZoneID     pgtype.Int8
-	NodeID     pgtype.Int8
-	ProcessUid pgtype.Text
-	Instance   pgtype.Text
-	Path       pgtype.Text
-	State      []byte
-	CreatedBy  pgtype.Int8
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	RootNodeID pgtype.Int8
-	RootPath   pgtype.Text
-	Name       pgtype.Text
-	SnapSlot   pgtype.Text
-	PreW       pgtype.Int4
-	PreH       pgtype.Int4
-	AreaKey    pgtype.Text
-	AreaSlot   pgtype.Text
-	AreaPreW   pgtype.Int4
-	AreaPreH   pgtype.Int4
+	ID          int64
+	BoardID     int64
+	Kind        string
+	ParentID    pgtype.Int8
+	X           int32
+	Y           int32
+	W           int32
+	H           int32
+	Z           int64
+	Rev         int64
+	ZoneID      pgtype.Int8
+	NodeID      pgtype.Int8
+	ProcessUid  pgtype.Text
+	Instance    pgtype.Text
+	Path        pgtype.Text
+	State       []byte
+	CreatedBy   pgtype.Int8
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	RootNodeID  pgtype.Int8
+	RootPath    pgtype.Text
+	Name        pgtype.Text
+	SnapSlot    pgtype.Text
+	PreW        pgtype.Int4
+	PreH        pgtype.Int4
+	AreaKey     pgtype.Text
+	AreaSlot    pgtype.Text
+	AreaPreW    pgtype.Int4
+	AreaPreH    pgtype.Int4
+	AgentAccess string
+	AgentOpener pgtype.Text
 }
 
 type CardHide struct {
@@ -64,6 +66,15 @@ type Device struct {
 	ApiKeyEnc   []byte
 	CreatedAt   pgtype.Timestamptz
 	KeyIssuedAt pgtype.Timestamptz
+}
+
+type DirMark struct {
+	ID        int64
+	UserID    int64
+	MainKey   string
+	Path      string
+	Name      string
+	CreatedAt pgtype.Timestamptz
 }
 
 type EmailAttempt struct {
@@ -147,6 +158,8 @@ type Process struct {
 	KillRequestedAt pgtype.Timestamptz
 	KillForced      bool
 	DirNodeID       pgtype.Int8
+	AgentTainted    bool
+	AgentJoined     bool
 }
 
 type PushInbox struct {

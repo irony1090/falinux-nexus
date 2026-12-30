@@ -1,4 +1,5 @@
 import { onUnauthorized, type CatchErrorResponse } from '@/common/api/api.util'
+import { queryClient } from '@/common/api/queryClient'
 import type { SocketContext } from '@/common/socket/socket'
 import { createStore, type ReadStore } from '@/common/util/store'
 import { clearUserPrefs } from '@/common/util/userPrefs.util'
@@ -25,13 +26,17 @@ let pending: Promise<void> | null = null
 const expire = () => {
   patch({ auth: null })
   clearUserPrefs()
+  queryClient.clear() // 재발 방지(BM-B1): 다음 계정에 앞 계정의 목록·값이 보임
 }
 
 const confirm = (): Promise<void> => {
   if (pending) return pending
   patch({ loading: true })
   pending = checkSession()
-    .then((res) => patch({ auth: res, offline: false }))
+    .then((res) => {
+      if (store.get().auth?.id !== res.id) queryClient.clear() // 다른 탭에서 계정이 바뀐 경우도(BM-B1)
+      patch({ auth: res, offline: false })
+    })
     .catch((err: CatchErrorResponse) => {
       if (err?.status === 401) {
         patch({ offline: false })

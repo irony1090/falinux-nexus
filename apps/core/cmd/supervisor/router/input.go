@@ -2,6 +2,7 @@ package router
 
 import (
 	"log"
+	"time"
 
 	"nexus/internal/execute"
 	"nexus/internal/protocol"
@@ -32,6 +33,17 @@ func (r *supervisorRouter) input(userID int64, body protocol.DataEvent) {
 	}
 	if entry.Record.Status != execute.CommandProcess.String() {
 		return // 실행 직후 RUNNING 전 PENDING 포함
+	}
+	// 순서 의존: 남의 입력은 적고 나서 보낸다 — 먼저 보내면 토큰을 읽어 갔는데 도구가 켜진 채일 수 있다. 못 적으면 보내지 않음
+	if entry.Record.OwnerUserID != userID && !passiveInput(body.Data) && !taintAgent(body.UID) {
+		return
+	}
+	held, entered := r.inputs.user(body.UID, body.Data, time.Now())
+	if entered && agents.answered(body.UID, false) {
+		r.publishAgent(body.UID, "") // 사람이 답함 -> 질문 표시 끔
+	}
+	if held {
+		return // 에이전트가 보내는 중 — 끝나면 순서대로 나간다(agentInput.go)
 	}
 	if err := entry.Inter.Write(body.Data); err != nil {
 		log.Printf("[process] 입력 전달 실패 uid=%s: %v", body.UID, err)

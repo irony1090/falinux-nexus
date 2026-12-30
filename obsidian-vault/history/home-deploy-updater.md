@@ -7,3 +7,5 @@
 - 12-24 `261224-shortcuts` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · `261218-wheel` 두 벌 지움 → REF "12-24"
 - 12-22 `261222-spotpad` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · `261215-unreg` 두 벌 지움 · 사용자 배포 끝 + curl 확인 → REF "12-22"
 - 12-25 `261225-pillfocus` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · `261219-basezoom` 두 벌 지움 · 사용자 배포 끝 + curl 확인 → REF "12-25"
+- 12-27 `261227-tapfocus` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · test3 교체 → REF "12-27"
+- 12-30 `261230-agent` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 배포 대기 → REF "12-30"

@@ -424,6 +424,15 @@ const (
 	MsgProcessInput MsgType = "PROCESS:INPUT"
 )
 
+// PROCESS:<uid> 토픽 — 다른 터미널의 AI가 이 터미널을 만지는 중(카드 머리 로봇 단추, REF-agent-mcp.md "약속")
+const MsgProcessAgent MsgType = "PROCESS:AGENT" // sup→browser EVENT: AgentEvent
+
+// AgentEvent: State = read·write(받은 쪽이 3초 뒤 스스로 끔) / ask(""가 올 때까지) / ""
+type AgentEvent struct {
+	UID   string `json:"uid"`
+	State string `json:"state"`
+}
+
 // SizeOwnerEvent: 받는 탭이 크기 소유자가 됨 / Lost = 잃음(크기-2(잃음 알림)), By = 가져간 다른 계정 닉네임(K5(빼앗긴 탭 안내))
 type SizeOwnerEvent struct {
 	UID  string `json:"uid"`
@@ -645,4 +654,11 @@ type MoveRequest struct {
 // AddrsResponse: 저장된 목록(1순위부터)
 type AddrsResponse struct {
 	Addrs []string `json:"addrs"`
+}
+
+// 장비 디렉토리 경로 북마크가 바뀜 — USER:<userId> 토픽, 화면은 그 장비의 목록을 다시 읽는다(REF-dir-marks.md)
+const MsgDirMarkChange MsgType = "DIRMARK:CHANGE" // sup→browser EVENT: DirMarkChangeEvent
+
+type DirMarkChangeEvent struct {
+	MainKey string `json:"mainKey"`
 }

@@ -162,6 +162,8 @@ func (r *supervisorRouter) subscribeViewers(uid string) {
 // cleanupProcessTopic: process가 완전히 끝난 뒤(relay.Wait() 반환 후)에만 구독을 전부 해제한다.
 // Kill은 신호만 보내고 종료는 STATUS로 늦게 오므로, 더 일찍 해제하면 마지막 상태 이벤트를 놓친다
 func (r *supervisorRouter) cleanupProcessTopic(uid string) {
+	agents.drop(uid)
+	r.inputs.drop(uid)
 	r.screens.drop(uid) // S4(끝난 process): 끝나면 버림
 	topic := processTopic(uid)
 	for _, conn := range r.subscribeHub.Subscribers(topic) {

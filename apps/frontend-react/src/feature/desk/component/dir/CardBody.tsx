@@ -50,8 +50,8 @@ export const CardScroll = forwardRef<HTMLDivElement, CardScrollProps>(function C
   )
 })
 
-// 경로 줄 맨 앞 [뒤로 | 앞으로 | 새로 고침] — 뒤로-1(카드 안 이동 기록 = 서버 card.state.back·fwd). 카드 왼쪽 벽에 붙는 묶음(찰떡)
-export function CardNav({ card, busy, onRefresh }: { card: Card; busy?: boolean; onRefresh(): void }) {
+// 경로 줄 맨 앞 [뒤로 | 앞으로 | 새로 고침 | children(장비 = 북마크)] — 뒤로-1(카드 안 이동 기록 = 서버 card.state.back·fwd). 카드 왼쪽 벽에 붙는 묶음(찰떡)
+export function CardNav({ card, busy, onRefresh, children }: { card: Card; busy?: boolean; onRefresh(): void; children?: ReactNode }) {
   const canGo = card.level >= LEVEL.operate
   return (
     <CtGroup edge="l" data-card-nav="" sx={{ height: 28, mr: 0.5, '& > *': { minWidth: 40 } }}>
@@ -64,6 +64,7 @@ export function CardNav({ card, busy, onRefresh }: { card: Card; busy?: boolean;
       <CtSeg data-nav="refresh" title="새로 고침" disabled={busy} onClick={onRefresh}>
         <MdiIcon path={mdiRefresh} size={15} />
       </CtSeg>
+      {children}
     </CtGroup>
   )
 }

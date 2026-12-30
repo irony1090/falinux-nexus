@@ -29,3 +29,7 @@
 - 작업J 키보드 카메라 카드별 기억(12-07 사용자 폰 확인 끝, 커밋 `9c88b38`·머지 `a7b4acc`) → `history/kb-cam-memo.md` ↔ `REF-kb-cam-memo.md`
 - 탁자 손질 12-07(작업K 모드 포커스 해제·작업L 구역 포커스 여백·작업M 크기 라벨·작업N 맞춘 카드 맞바꾸기, 12-07 마감 `a39042b`) → `history/desk-1207.md` ↔ `REF-desk-1207.md`
 - 작업I 폰 핀치 깜빡임 → `history/pinch-flicker.md` ↔ `REF-pinch-flicker.md` (12-06 1차·12-07 2차 마감 — 세 층 늘 레이어)
+
+## MEMORY에서 내린 불변 줄 원문 (12-30, 지금도 지킬 것)
+> will-change만 12-09 FD1a로 바뀜: 보드 세 층은 PC = 늘 올림, 터치 기기 = 늘 안 올림 → `REF-rest-flicker.md`
+- **불변(탁자 12-06~07)**: 보드 카드·아래·위 층은 늘 `will-change` · 모드 전환 포커스 = `setDeskMode` 한 곳 · 보드는 키보드 기억을 모름(`onKeyboardCam`·`refitKeyboard`만) · 키 길게 누르기 취소는 keydown만 믿지 않음(한글 조합 = compositionstart·input·keyup) → `INDEX-desk-1207.md`

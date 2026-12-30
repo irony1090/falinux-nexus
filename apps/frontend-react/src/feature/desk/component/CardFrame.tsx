@@ -14,6 +14,7 @@ import { kbStore } from '@/feature/process/store/kb.store'
 // 머리 띠 = 이동 손잡이(Table의 canGrab이 data-card-head를 봄). 창 버튼 묶음은 data-board-ui라 보드가 누름을 가져가지 않음
 export const HEAD_ATTR = 'data-card-head'
 export const TITLE_ATTR = 'data-card-title' // 주인이 두 번 누르면 이름 고치기(Table onDoubleTap)
+export const NARROW_HEAD = '@container card-head (max-width: 419px)' // 좁은 카드의 머리 띠(화면이 아니라 카드 폭, 배율 무관)
 
 export interface CardFrameProps {
   card: Card
@@ -131,7 +132,7 @@ export function FrameShell({ kind, icon, color, title, pill, actions, closeTitle
       <Box
         {...{ [HEAD_ATTR]: '', 'data-board-grip-to': '' }}
         onMouseDown={keepKbFocus}
-        sx={(t) => ({ flex: 'none', height: t.card.head, display: 'flex', alignItems: 'stretch', minWidth: 0, borderBottom: 1, borderColor: t.card.border, cursor: 'grab', userSelect: 'none' })}
+        sx={(t) => ({ flex: 'none', height: t.card.head, display: 'flex', alignItems: 'stretch', minWidth: 0, borderBottom: 1, borderColor: t.card.border, cursor: 'grab', userSelect: 'none', containerType: 'inline-size', containerName: 'card-head' })}
       >
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, pl: 1.25 }}>
           <MdiIcon path={icon} sx={(t) => ({ color: color(t) })} />

@@ -25,3 +25,6 @@
 - 알려진 한계(파일 경로는 Enter에서 "폴더가 아닙니다"·장비 후보 50개·`/` 이름은 목록으로만·내 루트가 공유 루트보다 먼저) → `REF-path-input.md`
 - 모바일 확인 OK(2026-10-23 사용자): 자동완성을 눌러도 키보드가 안 내려감(`mousedown.prevent`) → `REF-mobile-viewport.md` 5-1절. 못 본 것 = 외부 접속(nginx 뒤)
 - 사용자 빌드 `build/directory_path`(test3)는 Windows `C:` 고치기 전 커밋 상태(Linux 무관). VM `worker-test3.exe`는 고친 것
+
+## 마감 뒤에 더한 이력 (HISTORY에서 옮긴 원문, 12-30)
+- 2026-10-26 `history/path-input.md`에 장비 타일 자동완성 비침(`.crumbs` z-index, `fix/phone-layout`)

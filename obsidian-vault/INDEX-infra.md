@@ -42,3 +42,6 @@ worker<->supervisor 통신 토대(transport·subscribe Hub·call 상관관계·E
 - 2026-06-17 Nexus 프로젝트 분리 & vault 신규 구성
 - 2026-06-17 apps/core 스캐폴딩 & 레포 초기 커밋
 - 2026-06-18 worker 리팩토링(router 패턴) + SQLite 정체성 영속
+
+## 마감 뒤에 더한 이력 (HISTORY에서 옮긴 원문, 12-30)
+- 2026-10-13 `history/supervisor-web.md`에 파트(서버 정리) 정리-2(세션 키 env)·정리-3(createdAt)·정리-4(확인) → 파트(서버 정리) 마감·커밋

@@ -95,6 +95,7 @@ type execSpot struct {
 	at       *board.Point
 	view     *board.Point
 	zone     pgtype.Int8
+	private  bool // 구역 밖에만 놓음(에이전트가 연 셸이 남에게 보이지 않게)
 }
 
 type execCardResponse struct {
@@ -193,7 +194,7 @@ func dirNode(folderID int64) pgtype.Int8 {
 // spotOnBoard: 그 탁자에서 새 카드가 놓일 자리와 구역(S1 자리 계산). 탁자 행을 잠근 뒤에 부를 것.
 // 기준 = at / 부모 카드(지금도 있으면) / was(부모가 있던 자리) / 모아 보기 카드.
 // pin = 방문자가 만든 카드가 놓여야 하는 구역 — 그 안으로 밀어 넣는다(크기가 줄 수 있음). 그 사이 구역이 지워졌으면 그냥 놓인 자리의 구역
-func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
+func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8, private bool) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
 	cards, err := q.ListCards(ctx, boardID)
 	if err != nil {
 		return board.Rect{}, pgtype.Int8{}, pgtype.Int8{}, err
@@ -219,7 +220,12 @@ func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, ki
 	if anchor == nil {
 		anchor = root
 	}
-	p := board.Place(size, anchor, at, view, others)
+	var p board.Point
+	if private {
+		p = board.PlaceClear(size, anchor, append(others, zoneRects(zones)...))
+	} else {
+		p = board.Place(size, anchor, at, view, others)
+	}
 	rect := board.Rect{X: p.X, Y: p.Y, W: size.W, H: size.H}
 	if z, ok := findZone(zones, pin); ok {
 		rect = board.FitZone(rect, kind.Min, zoneRect(z))
@@ -233,7 +239,7 @@ func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, ki
 // 이미 카드가 있으면(실행과 고아 안전망이 겹침) 그 카드를 돌려준다 — process 1 : 카드 1은 process_uid UNIQUE가 지킨다
 func insertProcCard(ctx context.Context, q *supervisordb.Queries, b supervisordb.Board, uid string, spot execSpot, createdBy int64) (supervisordb.Card, error) {
 	kind := board.Kinds[board.KindTerminal]
-	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.view, spot.zone)
+	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.view, spot.zone, spot.private)
 	if err != nil {
 		return supervisordb.Card{}, err
 	}
@@ -264,7 +270,7 @@ func (r *supervisorRouter) placeProcCard(spot execSpot, uid string, userID int64
 			if _, err = q.LockBoard(ctx, b.ID); err != nil {
 				return err
 			}
-			at = execSpot{}
+			at = execSpot{private: spot.private}
 		} else if err != nil {
 			return err
 		}
@@ -366,7 +372,11 @@ func cardViews(c echo.Context, userID int64, b supervisordb.Board, acc boardAcce
 		}
 		hidden := slices.Contains(hiddenBy[card.ID], userID)
 		out[i].Hidden = &hidden
+		out[i].AgentOpened = card.AgentOpener.Valid
+		out[i].AgentAsk = agents.asking(card.ProcessUid.String)
 		if acc.owner {
+			access := card.AgentAccess
+			out[i].AgentAccess = &access
 			audience := []int64{b.OwnerUserID}
 			for _, m := range members[card.ZoneID.Int64] {
 				if !m.InviteID.Valid { // 손님 안 셈(cardAudience와 같게)
@@ -501,7 +511,7 @@ func moveLiveProcCards(c echo.Context, from, def supervisordb.Board) []superviso
 		} else if card.AreaKey.Valid { // 위치 영역의 칸에 놓인 카드도 놓기 전 크기로
 			size = board.Size{W: int(card.AreaPreW.Int32), H: int(card.AreaPreH.Int32)}
 		}
-		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, nil, pgtype.Int8{})
+		rect, _, zone, err := spotOnBoard(ctx, q, def.ID, cardKind(card), size, nil, nil, nil, nil, pgtype.Int8{}, false)
 		if err == nil {
 			card, err = q.MoveCardToBoard(ctx, supervisordb.MoveCardToBoardParams{ID: card.ID, BoardID: def.ID, X: int32(rect.X), Y: int32(rect.Y), ZoneID: zone})
 		}
