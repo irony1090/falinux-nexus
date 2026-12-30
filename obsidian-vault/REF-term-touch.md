@@ -50,6 +50,7 @@
 ### 안 나 구현 (2026-10-19, 사용자 "진행")
 - 결정(추천대로): 크기 고정 화면 = **상자 먼저, 끝에 닿으면 터미널** / 관성 **넣음**. 전체보기는 이미 `TileFrame--overview`의 `pointer-events: none`으로 터치가 안 옴(따로 끌 필요 없음)
 - `feature/process/util/touchScroll.util.ts` `bindTouchScroll(el, getTerm, scrollBox)`: 1손가락·`.scrollbar` 밖에서만 / 10px(`TAP_SLOP`) 전엔 탭으로 둠(포커스·키보드) / 가로가 더 크면 브라우저에 맡김(`touch-action: pan-x`) / 쓸기 중 `preventDefault`(뒤따르는 click 막음) / 관성 = 마지막 100ms 속도, 16ms당 0.95
+- **12-30 PF8 뒤 지금 코드**: 가로 쓸기도 `touchScroll.ts`가 함, 터미널 상자 `touch-action: none`(`pan-x`면 두 손가락이 끊김) → `REF-agent-place.md` "PF8"
 - 넘기는 곳: 정상 화면 = `term.scrollLines`(px를 셀 높이로 나눠 쌓음) / alt 화면·마우스 모드 = 합성 `WheelEvent`(xterm 코어가 `deltaY`로 화살표 키·휠 보고)
 - **함정(재발 방지)**: 정상 화면에 합성 휠 이벤트는 안 먹음 — VS Code 스크롤 요소(`StandardWheelEvent`)가 옛 `wheelDeltaY`를 읽고, 스크립트로 만든 이벤트는 그 값이 늘 0
 - 크기 고정 상자: `scrollTop` 정수 반올림 찌꺼기가 스크롤백으로 새지 않게 상자가 끝에 닿았을 때만 남은 양을 넘김 / 크기 소유(`overflow: hidden`)일 땐 상자를 안 건드림(hidden이어도 `scrollTop`은 바뀌어 화면이 밀림)

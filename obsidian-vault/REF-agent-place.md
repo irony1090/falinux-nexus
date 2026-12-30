@@ -53,6 +53,12 @@
 - **고침**: `agentWrite.go` `agentSizeOwner` = `screensOn`(마지막으로 만진 순)에서 `takeSizeOwner`가 되는 첫 화면, 없으면 `resyncSizeOwners`. **열 때만** — `place_terminal`·나중의 만짐은 주인을 안 바꿈
 - 시험: `f21-agent.mjs` `owner`(창 둘, "이 탭 크기로 맞추기"를 안 누름). 옛 코드에서 4건 실패 -> 통과. 셸 크기를 잴 때는 잴 때마다 표식을 다르게(앞 줄을 다시 읽어 틀린 실패가 났음)
 
+### PF8(고른 터미널 두 손가락 끊김) = 사용자 신고 "폰에서 확대는 되나 축소가 안됨"
+- 원인: 이 폰이 크기 주인이 아니면 터미널 상자 = `overflow: auto` + `touch-action: pan-x`. 사람 손은 둘이 동시에 안 닿음 -> 첫 손가락이 옆으로 약 60ms 먼저 움직이면 브라우저가 가로 스크롤로 가져가 `pointercancel` -> 보드 `takeTwo`가 둘을 못 모음. 안 고른 카드는 `guardDown`이 막아 줘서 괜찮았음. 키보드·기준 배율 걸림과 무관
+- **고침**: `TermView.tsx` `touchAction: 'none'` + 가로 쓸기도 `util/touchScroll.ts`가 함(`scrollSide`, 처음 방향으로 고정, 관성, 크기 고정 상자일 때만). **`pan-x`로 되돌리지 말 것**. updater 로그 상자(`runParts.tsx`)는 탁자 밖이라 `pan-x` 그대로
+- 시험: `f6-pinch.mjs`(`ONLY=pinch node scripts/check/f6-keyboard.mjs`, `PINCH=out,in,own,side`로 나눠 동시에). 옛 코드에서 10건 실패 -> 통과. 두 손가락 시험은 **첫 손가락을 먼저 움직여야** 이 끊김이 보임(동시에 대면 늘 통과)
+- 미확인: 실기에서 확대는 되고 축소만 안 된 까닭(재현은 둘 다 끊김)
+
 ### 재현 스크립트(`~/.cache/nexus-claude/ct/agent-place/`)
 - `repro-gl-stretch-gen.py`(PF7)·`repro-size-owner-gen.py`(PF6): `apps/frontend-react/scripts/check`에서 실행하면 `f21-agent.mjs`를 바탕으로 `tmp-size.mjs`를 만듦(PF7은 브라우저 인자에 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` 추가 필요, 설정 `termGl: 'on'`). `ONLY=near,away`(PF7)·`ONLY=one,hid`(PF6) + `F4_DB`·`SUPERVISOR_PORT`·`WEB_PORT`를 따로. 끝나면 `tmp-size.mjs`를 지움. 약 30초
 - `built-web-login.mjs` = 빌드된 `web/`의 로그인 화면 확인(폴더 이름만 바꿔 씀) · 시험은 포트·DB를 나눠 동시에(단 `f21` 두 벌은 스크린샷 폴더가 겹쳐 `ONLY`로 나눠야 함)
