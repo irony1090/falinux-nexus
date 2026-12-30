@@ -1,6 +1,6 @@
 // H2(터미널 WebGL 그리기) 시험: 터미널 카드를 실제 supervisor + 시험용 worker(장비 f3-chk)에 붙여 headless Chrome 두 가지(GPU 켠 것 = 하드웨어 GL, 기본 = SwiftShader)로 확인한다.
 // 환경 = f3-env(임시 DB nexus_f3term_tmp + supervisor 5051 + worker + vite 5062). 개발 서버·개발 DB·systemd 서비스는 안 건드림. 다른 f3 시험과 동시에 못 돌림(포트가 같음).
-// 실행: node scripts/check/f3-gl.mjs     환경변수: ONLY=pick,same,set,max,away,lost,keep(골라 실행) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+// 실행: node scripts/check/f3-gl.mjs     환경변수: ONLY=pick,same,set,max,away,offsize,lost,keep(골라 실행) SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
 // 필요: /usr/bin/google-chrome + 이 PC에서 Vulkan으로 하드웨어 GL(pick 묶음 첫 통제 항목이 확인). lost = 약 2분, 전체 = 약 6분
 // 값(항목 이름·시간·개수·칸 폭)은 프론트 상수를 읽지 않고 이 파일에 직접 적었다. 문서에 없는 동작은 "(약속 밖)" 표시
 // 터미널 값은 개발 빌드의 window.__term(handleOf(uid).term · usesGl() · gl() · store.get())으로 읽는다
@@ -809,6 +809,46 @@ async function gAway() {
   await expectGl(page, B.uid, 'gl', '처음부터 밖이던 B도 보이면 WebGL', { ms: 5000 })
 }
 
+// PF7(화면 밖에서 크기 바뀌면 글자가 늘어남): 화면 밖 터미널의 카드 크기를 바꾸고 10초 안에 보러 가도 가로 배율이 그대로 맞음
+async function gOffSize() {
+  for (const dpr of [1, 1.75]) {
+    const at = `배율 ${dpr * 100}%`
+    const { kind, device } = await hwAt(dpr)
+    const { page, run, ready, owned } = await shellScene(`gl-밖크기-${dpr}`, kind, { device })
+    const resize = (w, h) => fx.A.must('PATCH', `/cards/${run.cardId}`, { w, h })
+    const drawn = () =>
+      page.evaluate((u) => {
+        const t = window.__term.handleOf(u).term, sc = t.element.querySelector('.xterm-screen')
+        const bar = t.element.querySelector('.xterm-viewport')?.getBoundingClientRect()
+        return { cols: t.cols, w: sc.getBoundingClientRect().width, box: bar?.width ?? 0, x: bar?.x ?? 0, k: Number(/scaleX\(([\d.]+)\)/.exec(sc.style.transform)?.[1] ?? 1), cell: t._core._renderService.dimensions.css.cell.width }
+      }, run.uid)
+    // 배율의 기대값은 "DOM 칸 폭 / 그려진 칸 폭"(정수 반올림 몫만큼 봐줌)
+    const fits = (v) => near(v.k, CELL_DOM / v.cell, 0.01) && v.w <= v.box + 1 && v.w > v.box * 0.93
+    await resize(480, 300)
+    check(`${at}: (준비) 터미널이 뜨고 이 탭이 크기 주인`, ready && owned)
+    await expectGl(page, run.uid, 'gl', `${at}: (준비) WebGL`)
+    await sleep(800)
+    let was = await drawn()
+    check(`${at}: (준비) 처음 480 폭에서 배율이 맞음`, fits(was), fmt(was))
+    for (const [w, h, what] of [[760, 450, '키우고'], [480, 300, '줄이고']]) {
+      await pan(page, -900)
+      const left = Date.now()
+      const gone = await drawn()
+      check(`${at}: (준비) 화면 밖(${what})`, gone.x + gone.box < 0, fmt(gone))
+      await resize(w, h)
+      const moved = await waitFor(async () => (await drawn()).cols !== was.cols, 3000)
+      check(`${at}: (준비) 화면 밖에서 칸 수가 바뀜(${what})`, moved, fmt(await drawn()))
+      await sleep(500)
+      await pan(page, 900)
+      await sleep(500)
+      check(`${at}: (준비) 10초 안에 돌아와 WebGL을 떼지 않음(${what})`, Date.now() - left < 9000 && isGl(await glState(page, run.uid)))
+      was = await drawn()
+      check(`${at}: 화면 밖에서 ${what} 보러 가도 글자가 늘어나지 않음`, fits(was), fmt(was))
+      await page.screenshot({ path: `${OUT}/f3-gl-offsize-${dpr}-${w}.png` })
+    }
+  }
+}
+
 // P7: 컨텍스트를 잃음
 async function gLost() {
   const hash = await newBoard('gl-잃음')
@@ -1072,6 +1112,7 @@ const GROUPS = [
   ['set', '설정', gSet],
   ['max', '최대 8개', gMax],
   ['away', '화면 밖', gAway],
+  ['offsize', '화면 밖에서 크기 바뀜', gOffSize],
   ['lost', '컨텍스트 잃음', gLost],
   ['keep', '그대로여야 하는 것', gKeep],
 ]

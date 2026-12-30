@@ -13,12 +13,20 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-30 글자 늘어남·크기 주인 묶음 `261230-termstretch` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261230-termstretch/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-TERMSTRETCH-261230`) · `worker.exe`(`WORKER-TERMSTRETCH-261230`, 기능 변경 없음) · `web/`(`index-vKo4AGf_.js`·`index-jKPZ3RQU.css`) + `261230-agentplace`의 `steps.json`·`nexus-steps/`와 같음
+- 내용 = master 태그 `supervisor-261230-termstretch`: PF7·PF6 → `REF-agent-place.md` "PF6·PF7". **supervisor·web 바뀜, 마이그레이션·env 없음**, 안내 페이지 변경 없음
+- 빌드 확인: linux 실행 파일로 `agent.py` 226/226 · `f21` 67/67 + 98/98 · 빌드된 web 로그인 화면·페이지 오류 0
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-vKo4AGf_.js`(nexus·direct), 직전 `index-CkRy1vvY.js` = `text/html` · `/api/mcp`·`/api/boards` 401
+- test3 = **링크만**(supervisor 꺼진 채·worker 재시작 안 함) · `-win`·`261230-envlist` 두 벌 지움(쓰는 프로세스 0)
+
 ## 12-30 자리 도구·연결선 묶음 `261230-agentplace` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261230-agentplace/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-AGENTPLACE-261230`) · `worker.exe`(`WORKER-AGENTPLACE-261230`, 기능 변경 없음) · `web/`(`index-CkRy1vvY.js`) + `261230-envlist`의 `steps.json`·`nexus-steps/`와 같음
 - 내용 = master 태그 `supervisor-261230-agentplace`: 에이전트 자리 도구·연결선 → `REF-agent-place.md`. **supervisor·web 바뀜, 마이그레이션·env 없음**
 - 빌드 확인: linux 실행 파일로 `agent.py` 226/226 · `f21` 67/67 + 90/91(실패 1 = 시험 구간 6초가 3초 간격과 겹침, 5초로 고쳐 `place` 50/50) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CkRy1vvY.js`(nexus·direct), 직전 `index-BHi74njO.js` = `text/html` · `/api/mcp`·`/api/boards` 401
 - 배포 뒤 사용자가 할 것 = 안내 `/page/agent`·`/page/guide` 다시 붙여넣기(원고 `user/site-pages/agent.md`·`guide.md`) · 이미 켠 Claude는 다시 켜야 새 도구가 보임
+- **결과(12-30 17:04)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CkRy1vvY.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401 · `/page/agent`·`/page/guide` = 새 원고와 같음 · 이 PC worker 17:04:11 `direct`로 다시 붙음 · MCP 도구 9개 — Claude가 curl·로그로 확인
 - test3 = **링크만** `261230-agentplace`(12-30 사용자 "실행만 하지말고 업데이트"), supervisor 꺼진 채·worker 재시작 안 함 · `-win`·`261230-agent` 두 벌 지움(쓰는 프로세스 0)
 
 ## 12-30 환경 변수 한 표 묶음 `261230-envlist` (Claude가 만듦, 업로드·배포 = 사용자)

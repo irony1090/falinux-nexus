@@ -5,7 +5,7 @@
 
 ## 상황 색인 (INDEX — 그 상황일 때만 연다)
 - 빌드·배포(빌드 스크립트·test3 교체·집 서버 묶음·보드 worker·집 서버 접속) → `INDEX-deploy.md`
-- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 19개)을 찾을 때 → `INDEX-current-archive.md`
+- CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 20개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
 - 에이전트 자리 도구(12-30~: AI가 탁자 배치·보는 화면을 읽고 터미널 카드를 옮김) → `history/agent-place.md` ↔ `REF-agent-place.md`

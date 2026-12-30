@@ -1,25 +1,27 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-30 저녁 — 에이전트 자리 도구 진행 중)
-1. **집 서버 배포를 기다린다**: 사용자가 `build/home-update/261230-agentplace/`를 updater로 올림. 올렸다고 하면 `REF-home-deploy-updater.md` "12-30 자리 도구·연결선"대로 curl 확인
-2. 배포 뒤: 새로 켠 Claude에서 `view_desk`·`place_terminal`·연결선을 실제로 써 봄 + 사용자 폰 확인 · 사용자가 안내 원고 둘(`user/site-pages/agent.md`·`guide.md`)을 다시 붙여넣음 · `~/.claude/tools/nexus-terminal.md` "카드 위치는 못 정함" 줄을 고침
-3. 사용자가 마감을 확인하면 파트를 INDEX로 접음. push는 요청 때만
+## 세션 시작 시 먼저 할 것 (12-30 저녁)
+1. 사용자가 `261230-termstretch`를 집 서버에 올렸다고 하면 배포 확인(curl, `REF-home-deploy-updater.md` 맨 위 묶음 절 "배포 뒤 확인할 것"). 아직이면 기다린다
+2. 확인 뒤 폰·iPad 확인 → 파트(에이전트 자리 도구) 마감(INDEX로 접기)을 사용자에게 물음
+3. push는 하지 않음(요청 때만)
 
 ## 하던 일 / 다음 한 걸음
-- **파트 = 에이전트 자리 도구**(브랜치 `feat/agent-place`, 12-30 dev·master 머지, 태그 `supervisor-261230-agentplace`, push 안 함) → **`REF-agent-place.md`(결정·도구·어기면 안 되는 것·PL6 하는 법)** · 이력 `history/agent-place.md`
+- **파트 = 에이전트 자리 도구** → `REF-agent-place.md` · 이력 `history/agent-place.md`. dev·master 머지, 태그 `supervisor-261230-agentplace`, 집 서버 배포(12-30 17:04)·실사용 확인 끝. 연결선은 사용자 PC에서 "선 잘 보여" 확인
 
 | 작업 | 상태 |
 |---|---|
-| PL1(자리 보기)·PL2(옮기기·크기)·PL5(화면 보기)·PL3(화면 글) | 구현 끝(Opus 직접). typecheck · vitest 643 · Go 단위 시험 통과 |
-| PL4(시험) | 끝(12-30 16:35, Sonnet). 서버 158/158·5xx 0, 화면 123/125 -> 실패 2건은 시험 쪽을 고쳐 `place` 41/41. 구현 문제 PF1~PF4 = `REF-agent-place.md` "시험에서 나온 것" |
-| PL6(연결선)·PF1~PF5(시험에서 나온 다섯 건) | 구현·재시험 끝(12-30). 화면 155/155 · 서버 자리 117/117 · 연결선 56/56(5xx 0) · 기존 procs 자동 삭제 17/17 |
+| PL1~PL6(자리·크기·화면 보기·연결선), PF1~PF5(시험에서 나온 다섯 건) | 끝, 배포됨 |
+| PF7(화면 밖에서 크기 바뀌면 글자가 늘어남) · PF6(AI가 연 터미널의 크기 주인) | 끝(12-30). 빌드 `261230-termstretch`, master·태그, test3 링크까지. **집 서버 업로드 = 사용자** |
+| 폰·iPad 확인, 파트 마감(INDEX로 접기) | PF6·PF7 배포 뒤 사용자 확인을 받고 |
 
-- 열린 터미널: 나(`move-nexus`)만. 시험 터미널은 닫음
-- 그 전 파트: 에이전트 간 통신·환경 변수 한 표 = 12-30 마감 → `INDEX-agent-1230.md`
+- 결정: 둘 다 Opus가 직접(시험도 직접, 재현 스크립트가 있음). PF6은 **에이전트가 열 때만** 마지막으로 만진 화면에 줌, 사용자가 "이 탭 크기로 맞추기"로 정한 것은 안 바꿈
+- 열린 터미널: `move-nexus`(나) · `자리·연결선 확인`(Haiku, 내가 연 확인용. 닫아도 되는지 물었는데 답은 아직 = 그대로 둠). `모델앱-0.9.0`은 다른 AI가 연 것 = 건드리지 않음. 사용자에게 말할 때 터미널은 번호가 아니라 제목으로
+- 이 세션의 nexus 도구는 옛 목록일 수 있음(`view_desk`가 안 보이면 `~/.cache/nexus-claude/ct/agent-place/mcp-call.py`처럼 토큰으로 직접 부름, 값은 출력하지 않음)
+- 사용자가 켜 둔 다른 프로그램(node)이 8013을 씀(12-30) = 끄지 않음
 
 ## 계속 쓰는 메모
-- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-agentplace`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
-- 배포 상태(12-30): 집 서버 = `261230-envlist`(태그 `supervisor-261230-envlist`, master `97a840a`). test3 = 링크만 `261230-agentplace`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
+- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-termstretch`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
+- 배포 상태(12-30): 집 서버 = `261230-agentplace`(태그 `supervisor-261230-agentplace`). 올릴 묶음 = `261230-termstretch`. test3 = 링크만 `261230-termstretch`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
 - **일 맡기기 = nexus 터미널 먼저, herdr은 남겨 둠**(12-30) → `~/.claude/tools/nexus-terminal.md`. 계획 표의 추천 모델 칸에 `(nexus 터미널)`로 적음. 사용자가 연 터미널은 무엇을 시킬지 먼저 묻고 허락받은 일에만
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
@@ -27,8 +29,6 @@
 - 확인 스크립트(돌릴 때 **`env -u NEXUS_PUSH_URL -u PUSH_KEY -u NEXUS_PUSH_KEY -u CLAUDECODE`**, 시험 포트 5051·5062): 저장소 `apps/frontend-react/scripts/check/*`(예: `ONLY=rowdir node scripts/check/f8-rootdev.mjs`) · 임시 = `~/.cache/nexus-claude/ct/smoke/`
 - **하지 말 것**: 시험 칸이 headless 도는 동안 `src`·시험 스크립트 고치기 · `npx prettier --write` · goldmark `WithUnsafe` · 사용자 성능 기록 `obsidian-vault/성능/`·`apps/core/cmd/worker/log/`·`node_modules/` 커밋(12-24부터 루트 `.gitignore`가 제외)
 - 교훈(12-12, 메모리 `feedback_check_current_ui`): **지금 화면 동작은 `REF-react-rework-*`와 코드로 확인**
-- 12-14 밤까지의 맨 위 블록 원문·12-15에 내린 줄 → `history/current-archive-16.md`
-- 12-15 `/vault` ~ 12-18 오전의 맨 위 블록 원문(12-15·12-16에 한 것, 다음 일 후보) → `history/current-archive-17.md`
 
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
@@ -41,7 +41,6 @@
 | ZM15(구역 시험 낡음) | `zones.py` `area_migration`이 마지막 마이그레이션을 00011로 가정(지금 00015) -> 실패 1, 이번 변경과 무관 | `scripts/check/supervisor/zones.py:5438` |
 | F8R1(f8 관리자 목록 대기 초과) | 12-15 `f8-rootdev` `ONLY=rowdir` "내 장비 페이지·관리자 목록에는 디렉토리 버튼 없음" 실패: `[data-board-item="list"] [data-act="move"]` 15초 안에 안 보임. MD1 전 코드로도 같음. 원인 미확인(12-14 AM 관리 탁자 모드 뒤 화면이 바뀐 낡은 시험일 가능성). 12-15 저녁 전체 실행에서 `[group]` /admin도 같은 줄에서 멈춤 · 같은 때 `f7-admin` mine·admin 122/122 = 관리자 목록 화면은 정상 → f8 시험 쪽 | `scripts/check/f8-rootdev.mjs` 또는 관리 목록 카드 — 먼저 원인 볼 것 |
 | GB3(폭 360 이동 모드 알약) | `f6-gesture` GB3: 오른쪽 틈 -6px(알약이 6px 넘침). FL이 바꾼 코드가 아님, 원인·언제부터인지 미확인 | `CameraTools.tsx` `CamPill` — 먼저 dev에서도 실패하는지 볼 것 |
-- 시험에서 나와 고친 것(12-10, FL-B1~B3·FL-C1~C4) = 모두 커밋·배포 끝 → `REF-fling.md`·`REF-fling-area.md` "시험에서 나온 것"
 - `f5-overlap` 두 손가락 이동 1건 = BACKLOG의 낡은 시험(그대로) · `f6-gesture` I 묶음(가장자리 카메라 밀기)은 흔들림(12-10 부하 7~13일 때 실패 항목이 매번 바뀜 · **12-11 부하 1~2에서도 I1 한 번 실패, 다시 돌리면 37/37** — 부하만의 문제가 아닐 수 있음, 원인 미확인)
 
 ## 그 밖에 이어지는 일
@@ -64,12 +63,11 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-AGENTPLACE-261230` · `WORKER-AGENTPLACE-261230`(12-30 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-27 확인)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261227-tapfocus`, 12-27 21:48) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = 위 "배포 상태" 줄 · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261230-agentplace`·`261230-envlist`·`261227-tapfocus`(각 linux + home-update). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-TERMSTRETCH-261230` · `WORKER-TERMSTRETCH-261230`(12-30 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-27 확인)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261227-tapfocus`, 12-27 21:48) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = 위 "배포 상태" 줄 · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261230-termstretch`·`261230-agentplace`·`261227-tapfocus`(각 linux + home-update). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
-- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). **12-27: `feat/tap-focus` -> dev(`06abf7b`) -> master(`bb4007f`), 태그 `supervisor-261227-tapfocus`, push 끝. 12-30: `feat/dir-bookmark` -> dev 머지, push 안 함, `feat/agent-mcp` -> dev -> master + 태그 `supervisor-261230-agent`, `feat/env-registry` -> dev -> master + 태그 `supervisor-261230-envlist`, push 끝**(배포 기록까지 master에 올린 전례 = 태그 `supervisor-261224-shortcuts-deployed`). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
+- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). 12-30 끝 = master·태그 `supervisor-261230-termstretch`(그 뒤 dev는 push 안 함). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: **12-26 현재도 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 test2(8012) + 백엔드 8013 → `REF-external-access.md` "test2에 확인용 화면". test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 닿는 것만 한 번 + 실패 묶음만 · 프론트 시험은 기본 5051·5062(동시 실행 = `REF-test-isolation.md` "화면 시험 동시에") · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
-- **herdr 칸(12-27)**: 내 세션 = `w7:pE`, 시험 칸은 12-27 닫음(없음). 5051은 12-27 community의 test2 서버가 씀 = 끄지 말 것(시험은 5053~). herdr 서버는 pts/5 카드(`proc=M03FF…`)에서 띄움, 클라이언트 pts/2 = `kscyz…`(내 칸을 봄)·pts/1 = `GBgWc…`. 칸 지시문·임시 스크립트 = `~/.cache/nexus-claude/ct/`. 새로 켜는 법·대기 함정 = 메모리 `herdr_agent_usage.md`. 다시 쓰기 전 `/context` 70% 확인 또는 `/exit` 뒤 새로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 - **외부 접속**: test1 = https://test1.falinux.com(8011 vite) · test3 = 8013 · 8012 = 12-07 밤 비어 있음(옛 test2 개발 supervisor 자리, 지금 개발 supervisor = 127.0.0.1:8022) → `REF-external-access.md`
 - **API 키가 든 파일(남에게 넘기지 말 것)**: `build/supervisor.env.bak-261123`(chmod 600) · `build/worker-261123.log`(평문 줄)
