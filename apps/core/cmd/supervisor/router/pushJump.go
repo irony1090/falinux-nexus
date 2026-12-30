@@ -14,19 +14,9 @@ import (
 // NJ(알림 눌러 카드로, vault REF-push-jump.md): 셸 env NEXUS_PUSH_LINK = 그 터미널 카드로 가는 앱 안 링크.
 // 카드는 실행 뒤에 생기므로 카드 id가 아니라 process uid로 가리킨다(NJ-5). 보낼 때 받는 사람마다 그 카드를 볼 수 있는지 다시 본다(NJ-4)
 
-const pushLinkEnv = "NEXUS_PUSH_LINK"
-
 var jumpPathRe = regexp.MustCompile(`^/b/[0-9a-f]{12}$`)
 
 func pushJumpLink(hash, uid string) string { return "/b/" + hash + "?proc=" + url.QueryEscape(uid) }
-
-// withPushLink: 맨 앞에 둔다 — 셸 env는 앞의 것이 이김(프리셋에 같은 이름이 있어도 이 값)
-func withPushLink(env []string, hash, uid string) []string {
-	if hash == "" {
-		return env
-	}
-	return append([]string{pushLinkEnv + "=" + pushJumpLink(hash, uid)}, env...)
-}
 
 // jumpUID: 링크가 /b/<hash>?proc=<uid> 모양(그 밖의 쿼리·조각 없음)이면 uid
 func jumpUID(link string) (string, bool) {

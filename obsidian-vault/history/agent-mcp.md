@@ -31,3 +31,10 @@
 - 실제 Claude로 두 번 더 고침: ① 커서를 옮긴 뒤 Ctrl+U는 뒤 글자가 남음 ② 그 상태가 End 뒤에도 안 풀려 빈 입력칸을 계속 막음
 - 마이그레이션 00015에 `processes.agent_tainted`·`agent_joined`를 더함(배포 전이라 같은 파일)
 - `agent.py`를 돌리면 `/tmp/procschk-*` 폴더 3개가 남음(`procs.py`가 import 때 만듦)
+- 12-30 배포 뒤 사용자가 집 서버에서 직접 씀: "이거 끝내준다. nexus를 기반으로 다른 PC로 AI가 확장되네"(이 PC에 `claude mcp add` 등록 끝, 변수 이름으로 저장된 것 확인)
+
+## 2026-12-30 마감 — CURRENT에서 내린 줄 원문
+- 무엇 = 터미널 안의 AI가 같은 탁자의 다른 터미널을 보고 일을 시킴. 사용자 승인 12-30(빠른 진행안, 시안 안 A) → **`REF-agent-mcp.md`(결정·약속·작업·쓰기 도구·어기면 안 되는 것)**, 이력 `history/agent-mcp.md`
+- 끝: AM1(화면 글자) · AM2(토큰·허용 값) · AM3(읽기 도구) · AM4(쓰기 도구) · AM5(보고) · AM6(카드 머리) · AM7(안내, `/page/agent`·`/page/guide` 공개 끝)
+- AF1~AF7(시험에서 나온 문제) 고침 끝(12-30, Opus) → `REF-agent-mcp.md` "시험에서 나온 문제"·"치다 만 글". 배포 끝. **집 서버에서 사용자가 직접 써 봄(12-30): "끝내준다. nexus를 기반으로 다른 PC로 AI가 확장되네"** = 다른 장비 터미널에 일 시키기. 아직 못 본 것 = 실제 폰
+- 확인(고친 뒤) = `agent.py` 53/53 · `f21-agent.mjs` 87/87(마지막 작은 고침 뒤에는 mix·ask 17/17) · vitest 643 · Go 단위 시험 · `f3-term` keys 19/19 · 실제 Claude 입력칸 7가지

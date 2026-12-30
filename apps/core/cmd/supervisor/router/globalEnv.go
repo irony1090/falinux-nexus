@@ -17,22 +17,6 @@ import (
 
 // GE(전역 환경 변수) — 관리자가 정하는 모든 회원 셸의 환경 변수와 서버 값 직접 값. 결정 → REF-global-env.md
 
-const (
-	envPushURL      = "NEXUS_PUSH_URL"
-	envServiceGuide = "NEXUS_SERVICE_GUIDE"
-)
-
-var (
-	serverEnvNames = []string{envPushURL, envServiceGuide}                     // 서버 값: 직접 값이 없으면 자동(GE-3)
-	fixedEnvNames  = []string{"TERM", pushLinkEnv, agentTokenEnv, agentURLEnv} // 관리하지 않는 값(worker·카드가 정함)
-)
-
-type serverEnvItem struct {
-	Name  string  `json:"name"`
-	Value *string `json:"value"` // 직접 값, null = 자동
-	Auto  *string `json:"auto"`  // 지금 계산한 자동 값, null = 자동으로는 안 들어감
-}
-
 type globalVarItem struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
@@ -43,6 +27,7 @@ type globalVarItem struct {
 
 type globalEnvResponse struct {
 	Server []serverEnvItem `json:"server"`
+	Fixed  []fixedEnvItem  `json:"fixed"` // 늘 들어가지만 관리하지 않는 값(보기만)
 	Vars   []globalVarItem `json:"vars"`
 }
 
@@ -104,8 +89,10 @@ func shellEnvAt(ctx context.Context, q *supervisordb.Queries, base string, userI
 			env = append(env, s.Name+"="+*a)
 		}
 	}
-	if base != "" {
-		env = append(env, agentURLEnv+"="+base+APIPrefix+agentMCPPath)
+	for _, f := range fixedEnvAt(ctx, q, base) {
+		if f.Value != nil {
+			env = append(env, f.Name+"="+*f.Value)
+		}
 	}
 	run, err := runEnv(ctx, q, userID, ids)
 	if err != nil {
@@ -128,33 +115,8 @@ func listGlobalEnv(c echo.Context) []supervisordb.GlobalEnv {
 	return rows
 }
 
-// serverEnvOf: 서버 값마다 직접 값(행)과 자동 값. 자동 = PUBLIC_URL, 없으면 요청의 Origin 기준(PL2(주소 자동 주입)), 안내는 guide 페이지가 공개일 때만(SG)
 func serverEnvOf(c echo.Context, rows []supervisordb.GlobalEnv) []serverEnvItem {
 	return serverEnvAt(c.Request().Context(), TxQueries(c), pushBase(c), rows)
-}
-
-func serverEnvAt(ctx context.Context, q *supervisordb.Queries, base string, rows []supervisordb.GlobalEnv) []serverEnvItem {
-	out := make([]serverEnvItem, len(serverEnvNames))
-	for i, name := range serverEnvNames {
-		out[i].Name = name
-		if j := slices.IndexFunc(rows, func(g supervisordb.GlobalEnv) bool { return strings.EqualFold(g.Name, name) }); j >= 0 {
-			out[i].Value = &rows[j].Value
-		}
-		if base == "" {
-			continue
-		}
-		switch name {
-		case envPushURL:
-			a := base + APIPrefix + "/push/send"
-			out[i].Auto = &a
-		case envServiceGuide:
-			if ok, err := q.SitePagePublic(ctx, serviceGuideSlug); err == nil && ok {
-				a := base + "/page/" + serviceGuideSlug
-				out[i].Auto = &a
-			}
-		}
-	}
-	return out
 }
 
 // ===== 관리자 API =====
@@ -168,7 +130,7 @@ func (r *supervisorRouter) adminGetGlobalEnv(c echo.Context) error {
 			vars = append(vars, globalVarOut(g))
 		}
 	}
-	return c.JSON(200, globalEnvResponse{Server: serverEnvOf(c, rows), Vars: vars})
+	return c.JSON(200, globalEnvResponse{Server: serverEnvOf(c, rows), Fixed: fixedEnvAt(c.Request().Context(), TxQueries(c), pushBase(c)), Vars: vars})
 }
 
 func (r *supervisorRouter) adminCreateGlobalVar(c echo.Context) error {

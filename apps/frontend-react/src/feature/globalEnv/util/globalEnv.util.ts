@@ -1,18 +1,16 @@
 import { checkVarName, nameKey } from '@/feature/env/env.util'
-import { FIXED_ENV, type GlobalEnv, type GlobalVarForm, type ServerEnv } from '../api/globalEnv.api'
+import type { GlobalEnv, GlobalVarForm, ServerEnv } from '../api/globalEnv.api'
 
 // GE 화면 순수 함수 — 이름 규칙은 서버를 미리 비춰 볼 뿐, 최종 판정(겹침 409 포함)은 서버
 
-const SERVER_NAMES = ['NEXUS_PUSH_URL', 'NEXUS_SERVICE_GUIDE']
-
 // 관리자 변수 이름: 문제가 없으면 ''
-export function checkGlobalName(name: string): string {
+export function checkGlobalName(name: string, { server, fixed }: Pick<GlobalEnv, 'server' | 'fixed'>): string {
   const bad = checkVarName(name)
   if (bad) return bad
   const key = nameKey(name)
-  if (SERVER_NAMES.includes(key)) return `서버 값 이름입니다 — 위 '서버 값'에서 고칩니다(${key})`
-  const fixed = FIXED_ENV.find((f) => nameKey(f.name) === key)
-  return fixed ? `늘 들어가는 값이라 쓸 수 없습니다(${fixed.name})` : ''
+  const has = (l: readonly { name: string }[]) => l.some((x) => nameKey(x.name) === key)
+  if (has(server)) return `서버 값 이름입니다 — 위 '서버 값'에서 고칩니다(${key})`
+  return has(fixed) ? `늘 들어가는 값이라 쓸 수 없습니다(${key})` : ''
 }
 
 export const envSummary = (d: GlobalEnv) =>

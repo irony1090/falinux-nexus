@@ -24,19 +24,6 @@ func TestAgentToken(t *testing.T) {
 	}
 }
 
-func TestWithAgentToken(t *testing.T) {
-	loadTestEnv(t, "")
-	if got := withAgentToken([]string{"A=1"}, "h", "u", false); len(got) != 1 {
-		t.Error("방문자가 연 셸에 토큰이 들어감")
-	}
-	if got := withAgentToken([]string{"A=1"}, "", "u", true); len(got) != 1 {
-		t.Error("편집 실행에 토큰이 들어감")
-	}
-	if got := withAgentToken([]string{agentTokenEnv + "=x"}, "h", "u", true); got[0] != agentTokenEnv+"="+agentToken("u") {
-		t.Error("토큰이 맨 앞이 아님")
-	}
-}
-
 func TestAgentJudge(t *testing.T) {
 	mk := func(uid string, owner, boardID int64, access, status string) supervisordb.GetAgentTermRow {
 		return supervisordb.GetAgentTermRow{
