@@ -14,13 +14,17 @@ const MARK = 36           // 마우스 끌기 표시 원 지름(px)
 // 세로 이동은 scrollBox()면 el 상자 스크롤을 먼저 쓰고, 남은 양을 터미널에 넘긴다:
 // 정상 화면 = scrollLines로 스크롤백 / alt 화면·마우스 모드 = 휠 이벤트(xterm이 화살표 키·휠 보고로 PC 휠과 같게 처리).
 // 정상 화면에 휠 이벤트를 못 쓰는 이유: 그 경로(VS Code 스크롤 요소)는 옛 wheelDeltaY를 읽는데 스크립트로 만든 이벤트는 늘 0이다.
+// 가로 이동도 scrollBox()면 여기서 상자를 스크롤한다. 재발 방지(PF8): 터미널 카드에서 브라우저에 맡기면(touch-action: pan-x) 먼저 옆으로 움직인
+// 첫 손가락을 브라우저가 가져가(pointercancel) 두 손가락 확대·축소가 끊긴다 → vault REF-agent-place.md "PF8"
 // scrollBox()가 false일 때 el을 건드리면 안 된다: overflow hidden이어도 scrollTop은 바뀌어 화면이 밀린다.
 // 작업G(터치로 터미널 안 끌기): 앱이 마우스 모드면 길게 누른 뒤 끌기 = 합성 mousedown·mousemove·mouseup(herdr 분할선 끌기 등). 마우스 모드가 아니면 길게 눌러도 지금처럼
 export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undefined, scrollBox: () => boolean): (() => void) => {
   let active = false
   let dragging = false
-  let startX = 0, startY = 0, lastX = 0, lastY = 0
-  let samples: { t: number; y: number }[] = []
+  let side = false   // 이번 쓸기 = 가로(처음 방향으로 고정)
+  let left = 0   // 가로 쓸기 중 상자 자리(scrollLeft 반올림이 쌓이지 않게 소수로 듦)
+  let startX = 0, startY = 0, startT = 0, lastX = 0, lastY = 0
+  let samples: { t: number; at: number }[] = []   // at = 쓸기 방향의 손가락 자리
   let target: Element | null = null
   let raf = 0
   let rest = 0   // 한 줄이 안 되는 px(정상 화면 scrollLines용)
@@ -66,6 +70,11 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
       clientX: lastX, clientY: lastY,   // 마우스 모드 앱에 보고되는 위치
       bubbles: true, cancelable: true,
     }))
+  }
+
+  const scrollSide = (screenDx: number) => {
+    left = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, left + screenDx / scale()))
+    el.scrollLeft = left
   }
 
   const clearHold = () => {
@@ -128,11 +137,11 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
     // 탁자 카메라 모드(data-board-cam)면 쓸기는 탁자 이동이라 터미널은 스크롤하지 않음(REF-camera-mode)
     active = e.touches.length === 1 && !!p && !target?.closest('.scrollbar') && !el.closest('[data-board-cam]')
     if (!active || !p) return
-    dragging = false
+    dragging = side = false
     rest = 0
     startX = lastX = p.clientX
     startY = lastY = p.clientY
-    samples = [{ t: e.timeStamp, y: p.clientY }]
+    startT = e.timeStamp
     hold = window.setTimeout(startDrag, HOLD_MS)
   }
 
@@ -156,21 +165,25 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
       const dx = p.clientX - startX, dy = p.clientY - startY
       if (Math.hypot(dx, dy) < TAP_SLOP) return
       clearHold()
-      // 가로 쓸기는 브라우저(touch-action: pan-x, 크기 고정 상자의 가로 스크롤)에 맡긴다
-      if (Math.abs(dx) > Math.abs(dy)) {
+      side = Math.abs(dx) > Math.abs(dy)
+      if (side && !scrollBox()) {   // 옆으로 스크롤할 상자가 없음
         active = false
         return
       }
       dragging = true
-      lastY = p.clientY   // 탭 판정 거리만큼 튀지 않게 여기서부터 잰다
+      left = el.scrollLeft
+      samples = [{ t: startT, at: side ? startX : startY }]
+      lastX = p.clientX   // 탭 판정 거리만큼 튀지 않게 여기서부터 잰다
+      lastY = p.clientY
     }
     if (e.cancelable) e.preventDefault()   // 쓸기 뒤 click(포커스) 막음
-    const dy = lastY - p.clientY
+    const dx = lastX - p.clientX, dy = lastY - p.clientY
     lastX = p.clientX
     lastY = p.clientY
-    samples.push({ t: e.timeStamp, y: p.clientY })
+    samples.push({ t: e.timeStamp, at: side ? p.clientX : p.clientY })
     samples = samples.filter(s => s.t >= e.timeStamp - VELOCITY_WINDOW)
-    scroll(dy)
+    if (side) scrollSide(dx)
+    else scroll(dy)
   }
 
   const onEnd = (e: TouchEvent) => {
@@ -185,13 +198,14 @@ export const bindTouchScroll = (el: HTMLElement, getTerm: () => Terminal | undef
     const recent = samples.filter(s => s.t >= e.timeStamp - VELOCITY_WINDOW)
     const first = recent[0], last = recent[recent.length - 1]
     if (!first || !last || last.t <= first.t) return
-    let v = (first.y - last.y) / (last.t - first.t)   // px/ms, 양수 = 아래(뒤쪽 출력)로
+    let v = (first.at - last.at) / (last.t - first.t)   // px/ms, 양수 = 아래(뒤쪽 출력)·오른쪽으로
     if (Math.abs(v) < MIN_SPEED) return
     let prev = performance.now()
     const step = (now: number) => {
       const dt = now - prev
       prev = now
-      scroll(v * dt)
+      if (side) scrollSide(v * dt)
+      else scroll(v * dt)
       v *= FRICTION ** (dt / 16)
       raf = Math.abs(v) >= MIN_SPEED ? requestAnimationFrame(step) : 0
     }
