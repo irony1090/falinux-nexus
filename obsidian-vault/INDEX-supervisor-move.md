@@ -22,3 +22,6 @@ supervisor를 옮기거나 업데이트할 때 worker 연결을 끊지 않고 �
 - 주인 = 붙어 있는 supervisor: 가져오기는 가져온 쪽 장비 주인 것, worker가 옛 쪽으로 돌아가면 옛 행으로 이어짐(추가 기록 없음, 사용자 ①)
 - 가져오기는 EXEC만(EDIT는 결과 저장 노드를 확정 못 해 끄기만)
 - 키는 supervisor DB마다 따로 — 새 DB로 옮기면 장비를 같은 키로 등록해야 worker가 붙음
+
+## 마감 뒤에 더한 이력 (HISTORY에서 옮긴 원문, 12-30)
+- 2026-11-04 `history/supervisor-move.md`에 주소 순위 눌러 입력(`feat/addr-rank-pick`)

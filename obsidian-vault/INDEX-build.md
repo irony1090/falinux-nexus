@@ -22,3 +22,6 @@
 ## 이 파트에만 해당하는 결정
 - 함정(빌드 스크립트): `npm run build`는 `--outDir`를 vite root로 넘김 -> `type-check` + `npx vite build --outDir` 따로 / `IsDev()`는 실행 파일 경로에 `/tmp`가 있으면 개발로 판정 -> `/tmp` 아래 빌드본은 `-env` 상대 경로 = 소스 폴더
 - 다른 파트에도 지킬 것(8013 끄지 않기, 개발 실행 `-env dev.env` 필수, embed `cmd/*/env` = 배포 값)은 MEMORY 불변 결정 "빌드본 = 사용용"에 남김
+
+## 마감 뒤에 더한 이력 (HISTORY에서 옮긴 원문, 12-30)
+- 2026-11-12 `history/build.md`에 test3 worker 교체(옛 빌드 폴더 삭제로 새 process 실행 실패 -> 새 빌드 worker로)
