@@ -1,6 +1,6 @@
 // F21 시험: 에이전트(터미널 간 통신) 화면 — 카드 머리 로봇 단추·상태·창, 질문, 열기, 입력 섞임, 공유, 좁은 카드·폰. 약속 = vault REF-agent-mcp.md
 // 격리 환경(f4-env: 임시 DB + supervisor 5071 + 시험용 worker f4-chk + vite 5072). 개발 서버·개발 DB는 안 건드림. AI 노릇은 셸의 토큰으로 /api/mcp를 직접 부른다(토큰 값은 출력하지 않음).
-// 실행: node scripts/check/f21-agent.mjs     환경변수: ONLY=access,state,ask,log,open,mix,share,small,phone  SUPERVISOR_PORT·WEB_PORT·F4_DB KEEP=1
+// 실행: node scripts/check/f21-agent.mjs     환경변수: ONLY=access,state,ask,log,open,mix,share,small,phone,place,edge  SUPERVISOR_PORT·WEB_PORT·F4_DB KEEP=1
 // 결과: PASS/FAIL + FIND(설계상 위험을 재현한 것이 있으면 적음, 실패로 세지 않음). 스크린샷 = out/f21/
 import { chromium } from 'playwright-core'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -82,8 +82,8 @@ const ERR = []
 const FIVE = []
 const PC = { width: 1600, height: 1000 }
 
-async function newCtx({ state = STATE.a, viewport = PC, phone = false, scheme = 'light' } = {}) {
-  const ctx = await browser.newContext({ viewport, storageState: state, colorScheme: scheme, locale: 'ko-KR', ...(phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) })
+async function newCtx({ state = STATE.a, viewport = PC, phone = false, scheme = 'light', userAgent } = {}) {
+  const ctx = await browser.newContext({ viewport, storageState: state, colorScheme: scheme, locale: 'ko-KR', ...(userAgent && { userAgent }), ...(phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) })
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(WEB_URL).origin })
   cur().ctxs.push(ctx)
   return ctx
@@ -207,13 +207,13 @@ const newBoard = async (name) => {
   return hash
 }
 // 셸 = 토큰을 파일에 남기는 스크립트 노드. 실행은 탁자를 안 보는 실행 탭(runner)이 함
-async function mkTerm(hash, name, at) {
+async function mkTerm(hash, name, at, parentId) {
   const out = join(env.fx, `${name}.tok`)
   const nodeId = await mkNode(A, 'SCRIPT', `${name}.sh`, { parent: folder, content: `#!/bin/bash\numask 077\nprintf %s "$NEXUS_AGENT_TOKEN" > ${out}.t; mv ${out}.t ${out}\nexport PS1="${name}> "\nexec bash --norc -i\n` })
   const r = await runner.evaluate(async (body) => {
     const res = await fetch('/api/processes/exec', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tab-Id': sessionStorage.getItem('nexus.tabId') }, body: JSON.stringify(body) })
     return { status: res.status, body: await res.json() }
-  }, { nodeId, authKey: inst, type: 'EXEC', place: { hash, at } })
+  }, { nodeId, authKey: inst, type: 'EXEC', place: { hash, at, ...(parentId && { parentId }) } })
   if (r.status !== 200) throw new Error(`실행 실패 ${r.status} ${J(r.body).slice(0, 200)}`)
   if (!(await waitFor(() => existsSync(out), 10000))) throw new Error('토큰 파일이 안 생김')
   return { name, card: r.body.card.id, uid: r.body.process.uid, token: readFileSync(out, 'utf8') }
@@ -267,7 +267,7 @@ async function gAccess() {
   check('막으면 AI 읽기 거절', !r.ok && r.text.includes('막아'), r.text)
   await p.locator('[data-agent-set="write"]').click()
   check('읽기+쓰기 -> 서버·다른 탭', await waitFor(async () => (await getCard(b.card)).agentAccess === 'write' && (await accessOf(p2, b.card)) === 'write'))
-  check('읽기+쓰기 경고 글', (await panel(p).innerText()).includes('명령을 실행할 수 있게'))
+  check('읽기+쓰기 경고 글', (await panel(p).innerText()).includes('명령을 실행하고, 카드의 자리와 크기를 바꿀 수 있게'))
   await shot(p, '01-panel-write')
   await closePanel(p)
   await p.keyboard.type('echo back-$((1+1))')
@@ -643,6 +643,502 @@ async function gPhone() {
   }
 }
 
+// ===== 9. 자리 도구: 보는 화면(TAB:CAMERA)·in_view·크기·폰과 PC·로봇 창 (약속 = vault REF-agent-mcp.md "자리 도구") =====
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36' // 실제 폰처럼 'Mobile'이 있어야 "폰·태블릿"
+const BAND = 40 // 아래 배율 알약 띠(zoneCam PILL_BAND)
+
+// view_desk의 "보는 화면" 줄들
+async function deskScreens(token) {
+  const r = await tool(token, 'view_desk')
+  return r.text.split('[구역]')[0].split('\n').flatMap((l) => {
+    const m = l.match(/^\d+ \| (.+?) \| 보이는 영역 (-?\d+), (-?\d+) (\d+)x(\d+) \| 배율 (\d+)% \| 창 (\d+)x(\d+)px \| (.+)$/)
+    return m ? [{ kind: m[1], x: +m[2], y: +m[3], w: +m[4], h: +m[5], zoom: +m[6] / 100, vw: +m[7], vh: +m[8], ago: m[9] }] : []
+  })
+}
+const domBox = (page, sel) => page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().toJSON() ?? null, sel)
+// 화면(DOM)에서 거꾸로 셈한 "보이는 영역": 기준 카드의 화면 자리 <-> 서버 좌표
+async function seenRect(page, id) {
+  const [host, card, c] = [await domBox(page, '[data-board-host]'), await domBox(page, item(id)), await getCard(id)]
+  const s = card.width / c.w
+  return { x: c.x - (card.left - host.left) / s, y: c.y - (card.top - host.top) / s, w: host.width / s, h: (host.height - BAND) / s, s }
+}
+const sameView = (a, b) => !!a && Math.abs(a.x - b.x) <= 3 / b.s && Math.abs(a.y - b.y) <= 3 / b.s && Math.abs(a.w - b.w) <= 3 / b.s && Math.abs(a.h - b.h) <= 3 / b.s && Math.abs(a.zoom - b.s) <= 0.01
+// 서버의 첫 줄이 DOM과 같아질 때까지 걸린 ms(안 같아지면 false)
+async function viewMatches(token, page, id, ms = 3000) {
+  const t = Date.now()
+  let last
+  const ok = await waitFor(async () => {
+    const want = await seenRect(page, id)
+    last = { got: (await deskScreens(token))[0], want }
+    return sameView(last.got, want)
+  }, ms, 50)
+  return { ok: !!ok, ms: Date.now() - t, last }
+}
+// 카드가 화면에 다 보이나: 탁자 안 + 알약 띠 위 + 격자점마다 맨 위가 그 카드(다른 것에 안 덮임)
+const covered = (page, id) =>
+  page.evaluate(([sel, band]) => {
+    const el = document.querySelector(sel), r = el.getBoundingClientRect()
+    const h = document.querySelector('[data-board-host]').getBoundingClientRect()
+    const out = r.left < h.left - 0.5 || r.top < h.top - 0.5 || r.right > h.right + 0.5 || r.bottom > h.bottom - band + 0.5
+    const hits = new Set()
+    const N = 16
+    for (let i = 0; i <= N; i++)
+      for (let j = 0; j <= N; j++) {
+        const x = r.left + 3 + ((r.width - 6) * i) / N, y = r.top + 3 + ((r.height - 6) * j) / N
+        // 크기 조절 손잡이는 투명해서 "가림"이 아님(카드끼리 붙어 있으면 이웃의 손잡이가 올라옴 -> 따로 FIND)
+        const top = document.elementsFromPoint(x, y).find((e) => !e.closest('[data-board-resize]'))
+        if (top && !el.contains(top)) {
+          const tag = top.closest('[data-board-item],[data-act],[aria-label],button,header,nav') ?? top
+          const name = tag.getAttribute('data-board-item') ?? tag.getAttribute('data-act') ?? tag.getAttribute('aria-label') ?? ((tag.textContent ?? '').slice(0, 30) || [...top.attributes].map((t) => `${t.name}=${t.value.slice(0, 40)}`).join(' '))
+          if (![...hits].some((v) => v.startsWith(`${tag.tagName.toLowerCase()} ${name} @`))) hits.add(`${tag.tagName.toLowerCase()} ${name} @${Math.round(x - r.left)},${Math.round(y - r.top)}(${Math.round(r.width)}x${Math.round(r.height)}) in ${top.parentElement?.closest('[data-board-item]')?.getAttribute('data-board-item') ?? '-'}`)
+        }
+      }
+    return { out, hits: [...hits].slice(0, 6), card: [r.left, r.top, r.right, r.bottom].map(Math.round), host: [h.left, h.top, h.right, h.bottom].map(Math.round) }
+  }, [item(id), BAND])
+// 카드 없는 화면에서, 서버에 알린 "보이는 영역" 위를 덮는 것(떠 있는 단추·띠 등)
+const overlays = (page) =>
+  page.evaluate((band) => {
+    const host = document.querySelector('[data-board-host]'), h = host.getBoundingClientRect()
+    const found = new Map()
+    for (let x = h.left + 17; x < h.right - 16; x += 12)
+      for (let y = h.top + 17; y < h.bottom - band - 16; y += 12) {
+        const top = document.elementFromPoint(x, y)
+        if (!top || top.closest('[data-board-item]') || top === host) continue
+        const tag = top.closest('[data-act],[aria-label],button,header,nav,[role]')
+        if (!tag || tag === host || tag.contains(host)) continue
+        const key = `${tag.tagName.toLowerCase()} ${tag.getAttribute('data-act') ?? tag.getAttribute('aria-label') ?? tag.getAttribute('role') ?? (tag.textContent ?? '').slice(0, 20)}`
+        const r = tag.getBoundingClientRect()
+        found.set(key, [r.left, r.top, r.width, r.height].map(Math.round))
+      }
+    return [...found]
+  }, BAND)
+const meets = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+// 새로 고치지 않고 화면의 카드가 서버 자리·크기로 옮겨졌나
+const moved = (page, ref, id, ms = 4000) =>
+  waitFor(async () => {
+    const v = await seenRect(page, ref), c = await getCard(id), host = await domBox(page, '[data-board-host]'), r = await domBox(page, item(id))
+    return Math.abs((r.left - host.left) / v.s + v.x - c.x) <= 3 / v.s && Math.abs((r.top - host.top) / v.s + v.y - c.y) <= 3 / v.s && Math.abs(r.width / v.s - c.w) <= 3 / v.s && Math.abs(r.height / v.s - c.h) <= 3 / v.s
+  }, ms)
+const xsize = (page, uid) => page.evaluate((u) => { const t = window.__term.handleOf(u).term; return { cols: t.cols, rows: t.rows } }, uid)
+
+async function gPlace() {
+  const hash = await newBoard('pl')
+  const a = await mkTerm(hash, 'pl-a', { x: 40, y: 56 })
+  const b = await mkTerm(hash, 'pl-b', { x: 5000, y: 3000 })
+  await A.must('PUT', `/cards/${b.card}/agent`, { access: 'write' })
+  const screens = () => deskScreens(a.token)
+  check('(준비) 탁자를 보는 화면이 없으면 "없음"', (await screens()).length === 0 && (await tool(a.token, 'view_desk')).text.includes('없음'))
+
+  // --- 1. 보는 화면 ---
+  const p = await newPage(await newCtx(), 'pl-pc')
+  const sent = []
+  p.on('websocket', (ws) => ws.on('framesent', (f) => String(f.payload).includes('TAB:CAMERA') && sent.push(Date.now())))
+  await go(p, hash, [a.card])
+  let m = await viewMatches(a.token, p, a.card)
+  let rows = await screens()
+  check('탁자를 열기만 해도 view_desk에 PC 화면이 나옴', rows.length === 1 && rows[0].kind === 'PC' && rows[0].ago === '만진 적 없음', rows)
+  check('보이는 영역·배율이 실제 화면과 같음(아래 띠 뺌)', m.ok, m.last)
+  await sleep(3500)
+  const host = await domBox(p, '[data-board-host]')
+  const empty = { x: host.left + host.width - 200, y: host.top + host.height - 200 }
+  await p.mouse.move(empty.x, empty.y)
+  const camOf = async () => J(await seenRect(p, a.card))
+  let before = await camOf()
+  await p.mouse.wheel(60, 90)
+  await sleep(100)
+  m = await viewMatches(a.token, p, a.card, 2500)
+  check('카메라를 옮기면 약 1초 안에 값이 바뀜', (await camOf()) !== before && m.ok && m.ms < 1500, { ms: m.ms, ...m.last })
+  info(`카메라를 옮긴 뒤 서버 반영까지 약 ${m.ms + 100}ms`)
+  check('만진 뒤에는 "n초 전에 만짐"', /^\d+초 전에 만짐$/.test((await screens())[0]?.ago), (await screens())[0])
+
+  // 계속 움직이는 5초(3초 간격의 배수면 간격 알림이 "멈춘 뒤"에 섞여 세어짐)
+  await sleep(3500)
+  let n0 = sent.length, moves = 0
+  const t0 = Date.now()
+  while (Date.now() - t0 < 5000) {
+    await p.mouse.wheel(0, moves % 40 < 20 ? 25 : -25)
+    moves++
+    await sleep(50)
+  }
+  const during = sent.length - n0
+  check(`움직이는 동안 TAB:CAMERA가 계속 나가지 않음(휠 ${moves}번 · 5초)`, moves > 50 && during <= 3, `${during}번`)
+  n0 = sent.length
+  await sleep(1200)
+  const after = sent.length - n0
+  check('멈추면 한 번 보냄', after === 1, `${after}번`)
+  n0 = sent.length
+  await sleep(4000)
+  check('가만히 두면 더 안 보냄', sent.length === n0, `${sent.length - n0}번`)
+  m = await viewMatches(a.token, p, a.card, 500)
+  check('멈춘 뒤 값 = 실제 화면', m.ok, m.last)
+  info(`움직이는 5초 동안 ${during}번, 멈춘 뒤 ${after}번`)
+
+  // 마우스로 끌어 옮기기
+  await go(p, hash, [a.card])
+  await viewMatches(a.token, p, a.card)
+  await sleep(3200)
+  before = await camOf()
+  await p.mouse.move(empty.x, empty.y)
+  n0 = sent.length
+  await p.mouse.down()
+  for (let i = 1; i <= 40; i++) (await p.mouse.move(empty.x - i * 4, empty.y - i * 3), await sleep(50))
+  const dragging = sent.length - n0
+  await p.mouse.up()
+  const dragged = (await camOf()) !== before
+  if (dragged) {
+    check('끄는 동안 TAB:CAMERA는 누른 때 한 번뿐', dragging <= 1, `${dragging}번`)
+    m = await viewMatches(a.token, p, a.card, 1500)
+    check('끌기를 놓으면 값이 따라옴', m.ok, m.last)
+  } else info('PC에서 빈 곳 끌기는 카메라를 옮기지 않음(끌기 검사 생략)')
+
+  await p.setViewportSize({ width: 1200, height: 800 })
+  m = await viewMatches(a.token, p, a.card, 2500)
+  check('창 크기를 바꾸면 값이 따라옴', m.ok && m.last.got.w < 1300 / m.last.want.s, m.last)
+  await p.setViewportSize(PC)
+
+  // --- 2. in_view ---
+  await go(p, hash, [a.card])
+  m = await viewMatches(a.token, p, a.card)
+  check('(준비) 다시 열면 값이 맞음', m.ok, m.last)
+  let r = await tool(a.token, 'place_terminal', { terminal: b.card, in_view: true })
+  check('place_terminal(in_view) 성공', r.ok, r.text)
+  check('새로 고치지 않아도 화면에서 옮겨짐', await moved(p, a.card, b.card), [await domBox(p, item(b.card)), await getCard(b.card)])
+  await sleep(600)
+  let c = await covered(p, b.card)
+  check('옮긴 카드가 화면 안에 다 보임(알약 띠·다른 것에 안 가림)', !c.out && !c.hits.length, c)
+  check('다른 카드와 안 겹침', !meets(await domBox(p, item(a.card)), await domBox(p, item(b.card))))
+  await shot(p, '18-place-in-view')
+
+  // 아래쪽밖에 자리가 없을 때: 알약 띠 위에서 끝나야 함
+  let v = (await screens())[0]
+  await A.must('PATCH', `/cards/${a.card}`, { x: v.x + 16, y: v.y + 16, w: v.w - 32, h: 400 })
+  await A.must('PATCH', `/cards/${b.card}`, { x: 6000, y: 3000 })
+  await sleep(700)
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, in_view: true, width: 800, height: v.h - 16 - (16 + 400 + 32) })
+  check('위가 차 있으면 아래 자리(화면 아래 끝까지 쓰는 크기)', r.ok, r.text)
+  await moved(p, a.card, b.card)
+  await sleep(600)
+  c = await covered(p, b.card)
+  check('아래 끝에 놓아도 알약 띠에 안 가림', r.ok && !c.out && !c.hits.length, c)
+  await shot(p, '19-place-bottom')
+
+  // 축소한 화면·옮긴 화면
+  await A.must('PATCH', `/cards/${a.card}`, { x: 40, y: 56, w: 720, h: 450 })
+  await A.must('PATCH', `/cards/${b.card}`, { x: 6000, y: 3000, w: 720, h: 450 })
+  const d = await mkTerm(hash, 'pl-d', { x: 7000, y: 3000 })
+  await A.must('PUT', `/cards/${d.card}/agent`, { access: 'write' })
+  await go(p, hash, [a.card], '150,100,0.5')
+  m = await viewMatches(a.token, p, a.card)
+  check('축소 배율에서도 값 = 실제 화면', m.ok && Math.abs(m.last.got.zoom - 0.5) < 0.01, m.last)
+  const r1 = await tool(a.token, 'place_terminal', { terminal: b.card, in_view: true })
+  const r2 = await tool(a.token, 'place_terminal', { terminal: d.card, in_view: true })
+  await moved(p, a.card, b.card)
+  await moved(p, a.card, d.card)
+  await sleep(600)
+  const cs = [await covered(p, b.card), await covered(p, d.card)]
+  const boxes = await Promise.all([a, b, d].map((t) => domBox(p, item(t.card))))
+  check('축소 화면에 둘을 차례로 놓기: 다 보이고 서로 안 겹침', r1.ok && r2.ok && cs.every((x) => !x.out && !x.hits.length) && !meets(boxes[0], boxes[1]) && !meets(boxes[0], boxes[2]) && !meets(boxes[1], boxes[2]), { cs, r1: r1.text, r2: r2.text })
+  const placed = await Promise.all([a, b, d].map((t) => getCard(t.card)))
+  const apart = (x, y) => x.x >= y.x + y.w + 32 || y.x >= x.x + x.w + 32 || x.y >= y.y + y.h + 32 || y.y >= x.y + x.h + 32
+  check('in_view로 놓은 카드는 다른 카드와 32 이상 띄움(PF1)', apart(placed[1], placed[0]) && apart(placed[2], placed[0]) && apart(placed[1], placed[2]), placed.map((x) => [x.x, x.y, x.w, x.h]))
+  await shot(p, '20-place-zoomed')
+
+  // 빈 화면 위를 덮는 것(in_view가 그 밑에 놓을 수 있는 곳)
+  await go(p, hash, [], '-20000,-20000,1')
+  await sleep(500)
+  const over = await overlays(p)
+  if (over.length) find(`PC: 서버에 알린 보이는 영역 위에 떠 있는 것(그 밑에 카드가 놓일 수 있음): ${J(over)}`)
+  else info('PC: 보이는 영역 위에 떠 있는 것 없음')
+
+  // --- 3. 크기 ---
+  await A.must('PATCH', `/cards/${d.card}`, { x: 7000, y: 3000 })
+  await A.must('PATCH', `/cards/${b.card}`, { x: 800, y: 56, w: 720, h: 450 })
+  await go(p, hash, [a.card, b.card])
+  await takeSize(p, b)
+  await waitLine(p, b.uid, /> /)
+  const box0 = await domBox(p, item(b.card)), size0 = await xsize(p, b.uid)
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, width: 500, height: 300 })
+  check('크기 바꾸기 성공', r.ok, r.text)
+  const shrunk = await waitFor(async () => {
+    const x = await domBox(p, item(b.card)), z = await xsize(p, b.uid)
+    return Math.abs(x.width - 500) < 2 && Math.abs(x.height - 300) < 2 && z.cols < size0.cols && z.rows < size0.rows
+  }, 6000)
+  const size1 = await xsize(p, b.uid)
+  check('화면 카드 크기와 터미널 칸 수(cols·rows)가 줄어듦', shrunk && box0.width > 700, { box: await domBox(p, item(b.card)), size0, size1 })
+  await sleep(800)
+  await tool(a.token, 'send_input', { terminal: b.card, text: 'echo stty:$(stty size)' })
+  const stty = await waitLine(p, b.uid, /^stty:\d+ \d+$/)
+  check('셸(PTY)의 크기도 같음', stty === `stty:${size1.rows} ${size1.cols}`, [stty, size1])
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, width: 1000, height: 640 })
+  const grown = await waitFor(async () => { const z = await xsize(p, b.uid); return z.cols > size0.cols && z.rows > size0.rows }, 6000)
+  check('키우면 칸 수가 늘어남', r.ok && grown, { size0, now: await xsize(p, b.uid) })
+  await A.must('PATCH', `/cards/${b.card}`, { w: 720, h: 450 })
+
+  // --- 4. PC와 폰 ---
+  await A.must('PATCH', `/cards/${b.card}`, { x: 6000, y: 3000 })
+  await go(p, hash, [a.card])
+  const ph = await newPage(await newCtx({ viewport: { width: 390, height: 844 }, phone: true, userAgent: PHONE_UA }), 'pl-phone')
+  const phSent = []
+  ph.on('websocket', (ws) => ws.on('framesent', (f) => String(f.payload).includes('TAB:CAMERA') && phSent.push(Date.now())))
+  await go(ph, hash, [a.card], '0,0,0.5')
+  check('PC와 폰이 둘 다 보임', await waitFor(async () => (await screens()).map((s) => s.kind).sort().join() === 'PC,폰·태블릿', 3000), await screens())
+  const first = async (kind, ms = 2000) => waitFor(async () => (await screens())[0]?.kind === kind, ms, 50)
+  const tapEmpty = () => ph.touchscreen.tap(200, 640)
+  const clickEmpty = () => p.mouse.click(empty.x, empty.y)
+  await sleep(3300)
+  await clickEmpty()
+  check('PC를 만지면 PC가 첫 줄', await first('PC'), await screens())
+  await sleep(1200)
+  await tapEmpty()
+  check('폰을 만지면 폰이 첫 줄', await first('폰·태블릿'), await screens())
+  await sleep(3300)
+  await clickEmpty()
+  check('다시 PC를 만지면 PC가 첫 줄', await first('PC'), await screens())
+  await sleep(3300)
+  await tapEmpty()
+  check('다시 폰을 만지면 폰이 첫 줄', await first('폰·태블릿'), await screens())
+  // PF4(만짐 3초 간격): 간격 안의 만짐도 버리지 않고 간격이 차면 한 번 보냄
+  await sleep(3300)
+  await clickEmpty() // PC 알림
+  await sleep(500)
+  await tapEmpty() // 폰 알림
+  await sleep(700)
+  let n0pc = sent.length
+  await clickEmpty() // PC: 앞 알림에서 1.2초 -> 미뤘다 보냄
+  await sleep(150)
+  await clickEmpty()
+  await sleep(150)
+  await clickEmpty()
+  check('3초 안에 번갈아 만져도 마지막에 만진 PC가 첫 줄', await first('PC', 3500), await screens())
+  await sleep(1500)
+  check('간격 안에 여러 번 만진 것은 한 번만 보냄', sent.length - n0pc === 1, `${sent.length - n0pc}번`)
+  await sleep(3300)
+  await tapEmpty() // 폰 알림
+  await sleep(500)
+  await clickEmpty() // PC 알림
+  await sleep(600)
+  await tapEmpty() // 폰: 앞 알림에서 1.1초 -> 미뤘다 보냄
+  check('반대로도: 마지막에 만진 폰이 첫 줄', await first('폰·태블릿', 3500), await screens())
+  // 번갈아 빠르게 여러 번 — 마지막에 만진 쪽이 남음
+  for (const [last, taps] of [['PC', [tapEmpty, clickEmpty, tapEmpty, clickEmpty]], ['폰·태블릿', [clickEmpty, tapEmpty, clickEmpty, tapEmpty]]]) {
+    for (const t of taps) (await t(), await sleep(400))
+    await sleep(3400)
+    check(`0.4초 간격으로 번갈아 만진 뒤 첫 줄 = ${last}`, (await screens())[0]?.kind === last, await screens())
+  }
+  // 열자마자(3초 안) 톡 한 번 만진 폰
+  phSent.length = 0
+  await go(ph, hash, [a.card], '0,0,0.5')
+  await waitFor(async () => (await screens()).length === 2 && phSent.length > 0, 3000)
+  const since = Date.now() - phSent[0]
+  await tapEmpty()
+  check('(준비) 첫 알림에서 3초 안에 만짐', since < 2900, `${since}ms`)
+  const freshOf = async () => (await screens()).find((s) => s.kind !== 'PC')
+  check('열고 3초 안에 한 번만 톡 만진 폰도 "만짐"으로 알려짐', await waitFor(async () => /초 전에 만짐$/.test((await freshOf())?.ago ?? ''), 4000), await freshOf())
+  check('그 폰이 첫 줄', await first('폰·태블릿', 1000), await screens())
+
+  // 폰을 만진 뒤 in_view -> 폰 화면에
+  await sleep(3300)
+  await tapEmpty()
+  await first('폰·태블릿')
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, in_view: true, width: 640, height: 400 })
+  check('폰을 만진 뒤 in_view = 폰 화면에 놓임', r.ok && (await moved(ph, a.card, b.card)), r.text)
+  await sleep(700)
+  c = await covered(ph, b.card)
+  check('폰: 카드가 화면 안에 다 보임(알약 띠·다른 것에 안 가림)', r.ok && !c.out && !c.hits.length, c)
+  await shot(ph, '21-place-phone')
+  await go(ph, hash, [], '-20000,-20000,1')
+  await sleep(500)
+  const phOver = await overlays(ph)
+  if (phOver.length) find(`폰: 보이는 영역 위에 떠 있는 것(그 밑에 카드가 놓일 수 있음): ${J(phOver)}`)
+  else info('폰: 보이는 영역 위에 떠 있는 것 없음')
+  await ph.context().close()
+  check('닫은 폰 화면은 목록에서 빠짐', await waitFor(async () => (await screens()).map((s) => s.kind).join() === 'PC', 5000), await screens())
+
+  // --- 5. 로봇 창 ---
+  await A.must('PATCH', `/cards/${b.card}`, { x: 800, y: 56, w: 720, h: 450 })
+  await go(p, hash, [a.card, b.card])
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, x: 820, y: 80, width: 700, height: 420 })
+  await moved(p, a.card, b.card)
+  await openPanel(p, b.card)
+  const text = (await panel(p).innerText()).replace(/\s+/g, ' ')
+  check('읽기+쓰기 안내 글에 자리·크기 말', /자리/.test(text) && /크기/.test(text), text.slice(0, 200))
+  const logs = await panel(p).locator('[data-agent-log="place"]').allInnerTexts()
+  check('기록에 "자리: …"', r.ok && logs.some((l) => l.replace(/\s+/g, ' ').includes('자리: 820, 80 700x420')), [logs, text.slice(0, 300)])
+  const bx = await panelBox(p)
+  check('창이 화면 안', inView(bx) && !bx.cut.length, bx)
+  await shot(p, '22-panel-place')
+  await p.locator('[data-agent-set="read"]').click()
+  check('읽기만으로 바꾸면 자리 말 안내가 없음', await waitFor(async () => !(await panel(p).innerText()).includes('자리와 크기'), 3000))
+  await closePanel(p)
+  r = await tool(a.token, 'place_terminal', { terminal: b.card, x: 0, y: 0 })
+  check('읽기만으로 바꾼 뒤 옮기기 거절', !r.ok && r.text.includes('읽기만'), r.text)
+}
+
+// ===== 10. 연결선(PL6): open_terminal로 연 카드 <- 부른 터미널 카드 =====
+// 이음선 하나(좌표 = 탁자). 없으면 null
+const edgeOf = (page, from, to) =>
+  page.evaluate((k) => {
+    const g = document.querySelector(`[data-board-host] g[data-k="${k}"]`)
+    if (!g) return null
+    const [path, dot, , end] = g.children
+    const at = (c) => ({ x: +c.getAttribute('cx'), y: +c.getAttribute('cy') })
+    return { d: path.getAttribute('d'), s: at(dot), e: at(end), len: path.getTotalLength(), shown: g.checkVisibility({ visibilityProperty: true, opacityProperty: true }) }
+  }, `${from}-${to}`)
+const edgeKeys = (page) => page.evaluate(() => [...document.querySelectorAll('[data-board-host] g[data-k]')].map((g) => g.getAttribute('data-k')).sort())
+const onBorder = (p, c, tol = 1.5) => {
+  const inX = p.x >= c.x - tol && p.x <= c.x + c.w + tol, inY = p.y >= c.y - tol && p.y <= c.y + c.h + tol
+  return (inX && (Math.abs(p.y - c.y) <= tol || Math.abs(p.y - c.y - c.h) <= tol)) || (inY && (Math.abs(p.x - c.x) <= tol || Math.abs(p.x - c.x - c.w) <= tol))
+}
+// 선이 지금 두 카드(자리 = 서버)의 테두리를 잇나
+async function joins(page, from, to, ms = 5000) {
+  let last
+  const ok = await waitFor(async () => {
+    const e = await edgeOf(page, from, to), a = await getCard(from), b = await getCard(to)
+    last = { e, from: [a.x, a.y, a.w, a.h], to: [b.x, b.y, b.w, b.h] }
+    return e && e.shown && e.len > 8 && onBorder(e.s, a) && onBorder(e.e, b)
+  }, ms)
+  return { ok: !!ok, last }
+}
+// 화면에 실제로 그려지나: 카드 밖을 지나는 점 둘레를 선이 있을 때·숨겼을 때 찍어 비교
+async function painted(page, from, to) {
+  const key = `[data-board-host] g[data-k="${from}-${to}"]`
+  const clip = await page.evaluate((k) => {
+    const g = document.querySelector(k)
+    if (!g) return null
+    const path = g.children[0], m = path.getScreenCTM(), L = path.getTotalLength()
+    const cards = [...document.querySelectorAll('[data-board-item]')].map((e) => e.getBoundingClientRect())
+    for (let i = 1; i < 20; i++) {
+      const q = path.getPointAtLength((L * i) / 20).matrixTransform(m)
+      if (q.x > 4 && q.y > 4 && q.x < innerWidth - 4 && q.y < innerHeight - 4 && !cards.some((r) => q.x > r.left - 3 && q.x < r.right + 3 && q.y > r.top - 3 && q.y < r.bottom + 3))
+        return { x: q.x - 3, y: q.y - 3, width: 6, height: 6 }
+    }
+    return null
+  }, key)
+  if (!clip) return false
+  const withIt = await page.screenshot({ clip })
+  await page.evaluate((k) => (document.querySelector(k).style.display = 'none'), key)
+  const without = await page.screenshot({ clip })
+  await page.evaluate((k) => (document.querySelector(k).style.display = ''), key)
+  return !withIt.equals(without)
+}
+// 머리를 마우스로 끌어 옮김(화면 px)
+async function dragHead(page, id, dx, dy) {
+  const h = await page.locator(`${item(id)} [data-card-head]`).first().boundingBox()
+  const x = h.x + 40, y = h.y + h.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 12; i++) await page.mouse.move(x + (dx * i) / 12, y + (dy * i) / 12)
+  await sleep(150)
+  await page.mouse.up()
+  await sleep(700)
+}
+const fromPage = (page, method, path, body) =>
+  page.evaluate(async ([m, u, b]) => {
+    const r = await fetch('/api' + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-Tab-Id': sessionStorage.getItem('nexus.tabId') }, ...(b && { body: JSON.stringify(b) }) })
+    return { status: r.status, body: await r.json().catch(() => null) }
+  }, [method, path, body])
+const openKid = async (t) => {
+  const r = await tool(t.token, 'open_terminal', { folder: env.fx })
+  return { ...r, card: r.ok ? +r.text.match(/터미널 (\d+)을/)[1] : 0 }
+}
+// 끝난 터미널 카드의 닫기 단추를 누름
+async function closeByUi(page, t) {
+  await clickTerm(page, t)
+  await page.keyboard.type('exit')
+  await page.keyboard.press('Enter')
+  await waitFor(async () => ['COMPLETED', 'FAILED'].includes((await A.must('GET', `/processes/lookup?uids=${t.uid}`))[0]?.status), 8000)
+  await sleep(800)
+  await page.locator(`${item(t.card)} [data-act="close"]`).first().click()
+  return waitFor(async () => (await page.locator(item(t.card)).count()) === 0, 8000)
+}
+
+async function gEdge() {
+  const hash = await newBoard('eg')
+  const F = (await A.must('POST', `/boards/${hash}/cards`, { kind: 'folder', nodeId: folder, at: { x: 40, y: 56 } })).id
+  const a = await mkTerm(hash, 'eg-a', { x: 640, y: 56 }, F)
+  const p = await newPage(await newCtx(), 'eg')
+  await go(p, hash, [a.card], '0,0,0.5')
+  await takeSize(p, a)
+  await waitLine(p, a.uid, /> /)
+  let j = await joins(p, F, a.card)
+  check('(준비) 폴더 -> 부른 터미널 이음선', j.ok, j.last)
+
+  // 1. 열면 선이 보임(새로 고치지 않고)
+  const k = await openKid(a)
+  check('open_terminal 성공', k.ok, k.text)
+  j = await joins(p, a.card, k.card)
+  check('새로 고치지 않아도 부른 카드 -> 연 카드 이음선이 보임', j.ok, j.last)
+  check('이음선이 화면에 실제로 그려짐', await painted(p, a.card, k.card), await edgeOf(p, a.card, k.card))
+  check('이음선 = 폴더->터미널 + 부른->연 둘뿐', J(await edgeKeys(p)) === J([`${F}-${a.card}`, `${a.card}-${k.card}`].sort()), await edgeKeys(p))
+  await sleep(800)
+  await shot(p, '30-edge-open')
+
+  // 2. 옮기면 따라옴
+  let was = (await edgeOf(p, a.card, k.card))?.d
+  let c0 = await getCard(k.card)
+  await dragHead(p, k.card, 160, 180)
+  let c1 = await getCard(k.card)
+  j = await joins(p, a.card, k.card)
+  check('연 카드를 끌어 옮기면 선이 따라옴', (c1.x !== c0.x || c1.y !== c0.y) && j.ok && j.last.e.d !== was && c1.parentId === a.card, { c0: [c0.x, c0.y], c1: [c1.x, c1.y], ...j.last })
+  was = j.last.e?.d
+  c0 = await getCard(a.card)
+  await dragHead(p, a.card, -40, 220)
+  c1 = await getCard(a.card)
+  j = await joins(p, a.card, k.card)
+  const j0 = await joins(p, F, a.card)
+  check('부른 카드를 끌어 옮기면 두 선이 따라옴', (c1.x !== c0.x || c1.y !== c0.y) && j.ok && j0.ok && j.last.e.d !== was, { c0: [c0.x, c0.y], c1: [c1.x, c1.y], j: j.last, j0: j0.last })
+  await A.must('PUT', `/cards/${k.card}/agent`, { access: 'write' })
+  was = j.last.e?.d
+  const r = await tool(a.token, 'place_terminal', { terminal: k.card, x: 1900, y: 900 })
+  j = await joins(p, a.card, k.card)
+  check('AI가 옮겨도 선이 따라옴', r.ok && j.ok && j.last.e.d !== was, { r: r.text, ...j.last })
+  check('옮긴 뒤에도 그려짐', await painted(p, a.card, k.card))
+  await shot(p, '31-edge-moved')
+
+  // 3. 부른 카드를 닫으면 선이 부모(폴더)로
+  check('(준비) 끝난 부른 카드를 화면에서 닫음', await closeByUi(p, a), await edgeKeys(p))
+  j = await joins(p, F, k.card)
+  check('부른 카드를 닫으면 선이 폴더 -> 연 카드로(새로 고치지 않고)', j.ok && (await getCard(k.card)).parentId === F, j.last)
+  check('옛 선은 없음 · 새 선이 그려짐', J(await edgeKeys(p)) === J([`${F}-${k.card}`]) && (await painted(p, F, k.card)), await edgeKeys(p))
+  await sleep(500)
+  await shot(p, '32-edge-raised')
+
+  // 4. 종료 요청 뒤 실행 중에 치우는 길에서도 화면의 선이 옮겨짐
+  const b = await mkTerm(hash, 'eg-b', { x: 640, y: 1100 }, F)
+  const kb = await openKid(b)
+  j = await joins(p, b.card, kb.card)
+  check('(준비) 둘째 부른 카드의 이음선', kb.ok && j.ok, j.last)
+  const kill = await fromPage(p, 'POST', `/processes/kill/${b.uid}`, { force: false })
+  await sleep(400)
+  const hide = await fromPage(p, 'DELETE', `/cards/${b.card}`)
+  check('(준비) 종료 요청 + 실행 중 치우기', kill.status < 300 && hide.status === 200 && hide.body?.kind === 'terminal', [kill, hide])
+  j = await joins(p, F, kb.card, 20000)
+  check('끝나서 지워지면 선이 폴더 -> 연 카드로', j.ok && (await getCard(kb.card)).parentId === F, { ...j.last, keys: await edgeKeys(p) })
+  check('부른 카드와 옛 선이 화면에서 사라짐', (await p.locator(item(b.card)).count()) === 0 && !(await edgeKeys(p)).includes(`${b.card}-${kb.card}`), await edgeKeys(p))
+  // 지워진 카드 신호를 받으면 한 번 다시 읽고 404로 치움(desk.store refetch) -> 그 404만 콘솔 오류에서 뺌
+  await sleep(300)
+  for (let i = ERR.length - 1; i >= 0; i--) if (ERR[i].who === 'eg' && ERR[i].text.includes('404') && ERR[i].text.endsWith(` /api/cards/${b.card}`)) ERR.splice(i, 1)
+
+  // 5. 부모가 없는 부른 카드를 닫으면 선이 없어짐
+  const c = await mkTerm(hash, 'eg-c', { x: 2000, y: 56 })
+  await waitFor(async () => (await p.locator(`${item(c.card)} .xterm`).count()) > 0, 10000)
+  await takeSize(p, c)
+  await waitLine(p, c.uid, /> /)
+  const kc = await openKid(c)
+  j = await joins(p, c.card, kc.card)
+  check('(준비) 부모 없는 부른 카드의 이음선', kc.ok && j.ok, j.last)
+  check('(준비) 끝난 부른 카드를 화면에서 닫음', await closeByUi(p, c), await edgeKeys(p))
+  check('연 카드에 닿는 선이 없어짐', await waitFor(async () => !(await edgeKeys(p)).some((key) => key.endsWith(`-${kc.card}`)) && (await getCard(kc.card)).parentId === null, 5000), await edgeKeys(p))
+  await sleep(1500) // 닫는 연출이 끝난 뒤 찍음
+  check('닫은 카드가 화면에 안 남음', (await p.locator(item(c.card)).count()) === 0 && !(await p.locator('[data-board-host]').innerText()).includes(c.uid.slice(-8)), await p.locator('[data-board-host]').innerText())
+  await shot(p, '33-edge-noparent')
+
+  // 6. 새로 고쳐도 같음
+  const before = await edgeKeys(p)
+  await go(p, hash, [], '0,0,0.5')
+  check('새로 고쳐도 이음선이 같음', await waitFor(async () => J(await edgeKeys(p)) === J(before), 8000), [before, await edgeKeys(p)])
+}
+
 // ===== 실행 =====
 env = await startEnv()
 try {
@@ -671,8 +1167,8 @@ try {
     lane(['access', gAccess], ['log', gLog], ['share', async () => (await gShare(), await gShareOpen())]),
     lane(['state', gState], ['open', gOpen]),
     lane(['ask', gAsk], ['mix', gMix]),
-    lane(['small', gSmall]),
-    lane(['phone', gPhone]),
+    lane(['small', gSmall], ['edge', gEdge]),
+    lane(['phone', gPhone], ['place', gPlace]),
   ])
 
   check('콘솔 오류 없음', !ERR.length, ERR.slice(0, 5).map((e) => `${e.who} ${e.text}`))

@@ -95,7 +95,8 @@ type execSpot struct {
 	at       *board.Point
 	view     *board.Point
 	zone     pgtype.Int8
-	private  bool // 구역 밖에만 놓음(에이전트가 연 셸이 남에게 보이지 않게)
+	agent    bool        // 에이전트가 엶 — 구역 밖에만 놓고(셸이 남에게 보이지 않게) 부른 터미널 카드를 부모로 둠(PL6(연결선))
+	size     *board.Size // nil = 기본 크기
 }
 
 type execCardResponse struct {
@@ -194,7 +195,7 @@ func dirNode(folderID int64) pgtype.Int8 {
 // spotOnBoard: 그 탁자에서 새 카드가 놓일 자리와 구역(S1 자리 계산). 탁자 행을 잠근 뒤에 부를 것.
 // 기준 = at / 부모 카드(지금도 있으면) / was(부모가 있던 자리) / 모아 보기 카드.
 // pin = 방문자가 만든 카드가 놓여야 하는 구역 — 그 안으로 밀어 넣는다(크기가 줄 수 있음). 그 사이 구역이 지워졌으면 그냥 놓인 자리의 구역
-func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8, private bool) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
+func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, kind board.Kind, size board.Size, parentID *int64, was *board.Rect, at, view *board.Point, pin pgtype.Int8, agent bool) (board.Rect, pgtype.Int8, pgtype.Int8, error) {
 	cards, err := q.ListCards(ctx, boardID)
 	if err != nil {
 		return board.Rect{}, pgtype.Int8{}, pgtype.Int8{}, err
@@ -210,7 +211,7 @@ func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, ki
 	for _, card := range cards {
 		rect := cardRect(card)
 		others = append(others, rect)
-		if parentID != nil && card.ID == *parentID && cardKind(card).CanParent {
+		if parentID != nil && card.ID == *parentID && (cardKind(card).CanParent || agent) {
 			anchor, parent = &rect, pgtype.Int8{Int64: card.ID, Valid: true}
 		}
 		if card.Kind == board.KindRoot {
@@ -221,7 +222,7 @@ func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, ki
 		anchor = root
 	}
 	var p board.Point
-	if private {
+	if agent {
 		p = board.PlaceClear(size, anchor, append(others, zoneRects(zones)...))
 	} else {
 		p = board.Place(size, anchor, at, view, others)
@@ -239,7 +240,11 @@ func spotOnBoard(ctx context.Context, q *supervisordb.Queries, boardID int64, ki
 // 이미 카드가 있으면(실행과 고아 안전망이 겹침) 그 카드를 돌려준다 — process 1 : 카드 1은 process_uid UNIQUE가 지킨다
 func insertProcCard(ctx context.Context, q *supervisordb.Queries, b supervisordb.Board, uid string, spot execSpot, createdBy int64) (supervisordb.Card, error) {
 	kind := board.Kinds[board.KindTerminal]
-	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, kind.Default, spot.parentID, spot.was, spot.at, spot.view, spot.zone, spot.private)
+	size := kind.Default
+	if spot.size != nil {
+		size = *spot.size
+	}
+	rect, parent, zone, err := spotOnBoard(ctx, q, b.ID, kind, size, spot.parentID, spot.was, spot.at, spot.view, spot.zone, spot.agent)
 	if err != nil {
 		return supervisordb.Card{}, err
 	}
@@ -270,7 +275,7 @@ func (r *supervisorRouter) placeProcCard(spot execSpot, uid string, userID int64
 			if _, err = q.LockBoard(ctx, b.ID); err != nil {
 				return err
 			}
-			at = execSpot{private: spot.private}
+			at = execSpot{agent: spot.agent, size: spot.size}
 		} else if err != nil {
 			return err
 		}
@@ -465,11 +470,24 @@ func (r *supervisorRouter) closeProcCard(c echo.Context, userID int64, card supe
 		r.publishHideAfterCommit(c, b, userID, card.ID)
 		return c.JSON(http.StatusOK, cardView(c, userID, b, acc, card))
 	}
-	if err := q.DeleteCard(ctx, card.ID); err != nil {
+	raised, err := deleteProcCard(ctx, q, card)
+	if err != nil {
 		panic(web.Err(500, "%v", err))
 	}
-	r.publishCardsAfterCommit(c, b.Hash, card.ID)
-	return c.JSON(http.StatusOK, cardCloseResponse{ID: card.ID, Raised: []int64{}})
+	r.publishCardsAfterCommit(c, b.Hash, append([]int64{card.ID}, raised...)...)
+	return c.JSON(http.StatusOK, cardCloseResponse{ID: card.ID, Raised: raised})
+}
+
+// deleteProcCard: 터미널 카드를 지우고 이 터미널의 AI가 연 카드(자식)를 그 부모로 올린다. 탁자 행을 잠근 뒤에 부를 것(closeCard와 같은 까닭)
+func deleteProcCard(ctx context.Context, q *supervisordb.Queries, card supervisordb.Card) ([]int64, error) {
+	raised, err := q.RaiseChildren(ctx, supervisordb.RaiseChildrenParams{Closing: int8Ptr(&card.ID), NewParent: card.ParentID})
+	if err != nil {
+		return nil, err
+	}
+	if raised == nil {
+		raised = []int64{}
+	}
+	return raised, q.DeleteCard(ctx, card.ID)
 }
 
 // POST /cards/:id/show — 다시 보기: 내 치움 기록을 지운다
@@ -615,6 +633,7 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 	defer cancel()
 	var hash string
 	var zone pgtype.Int8
+	var raised []int64
 	err := inTx(ctx, func(q *supervisordb.Queries) error {
 		card, err := q.GetCard(ctx, cardID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -655,7 +674,8 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 			}
 		}
 		hash, zone = b.Hash, card.ZoneID
-		return q.DeleteCard(ctx, cardID)
+		raised, err = deleteProcCard(ctx, q, card)
+		return err
 	})
 	if err != nil {
 		log.Printf("[card] 치움 다시 판정 실패 card=%d: %v", cardID, err)
@@ -667,6 +687,9 @@ func (r *supervisorRouter) sweepHiddenCard(cardID int64) {
 			zones = append(zones, zone.Int64)
 		}
 		r.publishCardsTo(hash, "", zones, cardID)
+		if len(raised) > 0 {
+			r.publishCards(hash, "", raised...)
+		}
 	}
 }
 

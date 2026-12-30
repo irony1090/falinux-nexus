@@ -524,14 +524,23 @@ func (r *supervisorRouter) placeCard(c echo.Context) error {
 	return c.JSON(http.StatusOK, cardView(c, sess.Data.ID, b, acc, card))
 }
 
+// freeSize: 맞춤·위치 영역에서 풀렸을 때의 크기(안 맞췄으면 지금 크기). 영역(FL-6a)이 구역 맞춤보다 우선
+func freeSize(card supervisordb.Card) board.Size {
+	switch {
+	case card.AreaKey.Valid:
+		return board.Size{W: int(card.AreaPreW.Int32), H: int(card.AreaPreH.Int32)}
+	case card.SnapSlot.Valid:
+		return board.Size{W: int(card.PreW.Int32), H: int(card.PreH.Int32)}
+	}
+	return board.Size{W: int(card.W), H: int(card.H)}
+}
+
 // placeAt: 카드를 (x, y, w, h)에 놓는다 — placeCard·moveCards 공통. sized = 크기를 준 요청, zones = 바뀔 때만 부름.
 // 탁자 행·카드 행을 잠그고 단계를 확인한 뒤에 부를 것. 반환 = 바뀐 카드, 바뀌었는지
 func placeAt(c echo.Context, acc boardAccess, zones func() []supervisordb.Zone, card supervisordb.Card, x, y, w, h int, sized bool) (supervisordb.Card, bool) {
-	if card.SnapSlot.Valid && !sized && (x != int(card.X) || y != int(card.Y)) {
-		w, h = int(card.PreW.Int32), int(card.PreH.Int32) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
-	}
-	if card.AreaKey.Valid && !sized && (x != int(card.X) || y != int(card.Y)) {
-		w, h = int(card.AreaPreW.Int32), int(card.AreaPreH.Int32) // 영역의 칸에서 끌어냄 = 놓기 전 크기로(FL-6a). 옛 프론트·다른 기기도 같은 길
+	if (card.SnapSlot.Valid || card.AreaKey.Valid) && !sized && (x != int(card.X) || y != int(card.Y)) {
+		free := freeSize(card) // 자리만 주고 맞춤을 풀면 맞추기 전 크기로(시험-S5-2(큰 맞춘 카드를 풀 때 크기))
+		w, h = free.W, free.H
 	}
 	if !board.ValidPos(x, y) {
 		panic(web.Err(400, "자리가 탁자 범위를 벗어났습니다"))

@@ -306,3 +306,49 @@ func TestPlaceTowardView(t *testing.T) {
 		t.Errorf("at 우선: %+v", got)
 	}
 }
+
+func TestPlaceSide(t *testing.T) {
+	p, size := Rect{0, 0, 100, 100}, Size{50, 40}
+	wall := []Rect{p, {120, -10, 80, 200}, {240, 0, 60, 60}, {0, 130, 100, 50}}
+	for _, c := range []struct {
+		side Side
+		want Point
+	}{
+		{SideRight, Point{332, 0}}, // 막는 카드 둘을 지나감
+		{SideBelow, Point{0, 212}}, // 하나를 지나감
+		{SideLeft, Point{-82, 0}},  // 빈자리
+		{SideAbove, Point{0, -72}},
+	} {
+		got, ok := PlaceSide(size, p, c.side, wall)
+		if !ok || got != c.want {
+			t.Errorf("%s: %v %v, 기대 %v", c.side, got, ok, c.want)
+		}
+	}
+	if _, ok := PlaceSide(size, p, "up", nil); ok {
+		t.Error("모르는 쪽이 통과")
+	}
+}
+
+func TestPlaceIn(t *testing.T) {
+	area := Rect{0, 0, 1000, 600}
+	if p, ok := PlaceIn(Size{200, 100}, area, nil); !ok || p != (Point{400, 250}) {
+		t.Errorf("빈 화면은 가운데: %v %v", p, ok)
+	}
+	blocks := []Rect{{300, 100, 400, 400}, {5000, 0, 10, 10}}
+	p, ok := PlaceIn(Size{250, 500}, area, blocks)
+	if got := (Rect{p.X, p.Y, 250, 500}); !ok || overlapsAny(got, blocks) || got.X < 0 || got.X+got.W > 1000 || got.Y < 0 || got.Y+got.H > 600 {
+		t.Errorf("막힌 가운데 옆: %v %v", p, ok)
+	}
+	if p, _ := PlaceIn(Size{200, 100}, area, []Rect{{400, 250, 200, 100}}); p != (Point{400, 382}) {
+		t.Errorf("옆 카드와 간격을 둠: %v", p)
+	}
+	if p, ok := PlaceIn(Size{300, 600}, area, blocks); !ok || p != (Point{0, 0}) {
+		t.Errorf("띄울 틈이 없으면 붙임: %v %v", p, ok)
+	}
+	if _, ok := PlaceIn(Size{350, 500}, area, blocks); ok {
+		t.Error("안 들어가는 크기가 통과")
+	}
+	if _, ok := PlaceIn(Size{1001, 10}, area, nil); ok {
+		t.Error("화면보다 큰 카드가 통과")
+	}
+}
