@@ -18,6 +18,7 @@
 - 내용 = master 태그 `supervisor-261230-termpinch`: PF8 → `REF-agent-place.md` "PF6·PF7"(그 아래 PF8). **web만 바뀜**, 마이그레이션·env·안내 페이지 변경 없음
 - 빌드 확인: 빌드된 실행 파일로 `agent.py` 실패 0 · `f6-keyboard` `pinch` 24/24(화면은 vite) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CuL48W_E.js`(nexus·direct), 직전 `index-vKo4AGf_.js` = `text/html` · `/api/mcp`·`/api/boards` 401
+- **결과(12-30 22:48)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CuL48W_E.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401 · 이 PC worker 22:48:00 `direct`로 다시 붙음 — Claude가 curl·로그로 확인
 - test3 = **링크만**(supervisor 꺼진 채) · `-win`·`261230-agentplace` 두 벌 지움(쓰는 프로세스 0)
 
 ## 12-30 글자 늘어남·크기 주인 묶음 `261230-termstretch` (Claude가 만듦, 업로드·배포 = 사용자)
