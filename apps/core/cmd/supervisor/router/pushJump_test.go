@@ -13,13 +13,3 @@ func TestJumpUID(t *testing.T) {
 		}
 	}
 }
-
-func TestWithPushLink(t *testing.T) {
-	if got := withPushLink([]string{"A=1"}, "", "u"); len(got) != 1 {
-		t.Fatalf("no board = unchanged, got %v", got)
-	}
-	got := withPushLink([]string{"NEXUS_PUSH_LINK=preset"}, "0123456789ab", "u")
-	if len(got) != 2 || got[0] != "NEXUS_PUSH_LINK=/b/0123456789ab?proc=u" {
-		t.Fatalf("link first, got %v", got)
-	}
-}

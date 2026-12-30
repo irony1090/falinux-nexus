@@ -13,13 +13,21 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-30 환경 변수 한 표 묶음 `261230-envlist` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261230-envlist/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-ENVLIST-261230`) · `worker.exe`(`WORKER-ENVLIST-261230`, 기능 변경 없음) · `web/`(`index-BHi74njO.js`) + `261230-agent`의 `steps.json`·`nexus-steps/`와 같음(그때 `updstore` 검사 0)
+- 내용 = master 태그 `supervisor-261230-envlist`: 셸 변수 표 하나 + 관리자 환경 변수 카드에 4줄 → `REF-global-env.md` "한 표". **마이그레이션·env 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BHi74njO.js`(nexus·direct), 직전 `index-DzMhCiMT.js` = `text/html`
+- test3 링크는 안 바꿈(`261230-agent`) · `-win`·`261225-pillfocus` 두 벌 지움(쓰는 프로세스 0)
+
 ## 12-30 에이전트 간 통신 묶음 `261230-agent` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261230-agent/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-AGENT-261230`) · `worker.exe`(`WORKER-AGENT-261230`, 기능 변경 없음) · `web/`(`index-DzMhCiMT.js`) + `261227-tapfocus`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0
 - 내용 = master 태그 `supervisor-261230-agent`: 에이전트 간 통신 → `REF-agent-mcp.md` · 장비 디렉토리 경로 북마크 → `INDEX-desk-1230.md`. **supervisor 바뀜, 마이그레이션 00014·00015(자동, 칸·표 추가만), 새 env 없음**
 - 빌드 확인: linux 실행 파일로 `f21` 87/87 · test3 DB 사본(TEMPLATE)에 띄워 마이그레이션 13 -> 15, 행 수 그대로, 로그인 화면 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-DzMhCiMT.js`(nexus·direct), 직전 `index-HCf2ETq6.js` = `text/html` · `/api/mcp` 401(토큰 없이) · `/api/boards` 401
 - 배포 뒤 사용자가 할 것 = 안내 `/page/agent` 다시 붙여넣기(원고 `user/site-pages/agent.md`) · 도구는 **배포 뒤 새로 연 터미널부터**(토큰이 셸 env)
-- **test3 교체 = 아직**(서비스가 12-29부터 꺼져 있음, 사용자 요청 때 `REF-test3-service.md` "새 빌드로 교체")
+- **결과(12-30 14:47)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-DzMhCiMT.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards`·`/api/mcp` 401 · `/robots.txt` 200 · `/page/agent` = 새 원고와 같음 · 이 PC worker 14:47:34 `direct`로 다시 붙음 — Claude가 curl·로그로 확인
+- `build/` 정리: `-win`·`261222-spotpad`·`261224-shortcuts` 두 벌씩 지움(쓰는 프로세스 0, 사용자 확인) -> 남은 것 `261230-agent`·`261227-tapfocus`(이 PC worker·보관 터미널이 씀 = 지우지 말 것)·`261225-pillfocus`
+- **test3 = 링크만 바꿈(12-30, 사용자 "바꾸기만하고 켜지 마")**: `build/CURR/{supervisor,worker}` -> `261230-agent`. supervisor는 꺼 둔 채, worker는 재시작 안 함(`261227-tapfocus`로 계속 돎). 다음에 켜질 때 마이그레이션 13 -> 15
 
 ## 12-27 탭 포커스 묶음 `261227-tapfocus` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261227-tapfocus/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-TAPFOCUS-261227`) · `worker.exe`(`WORKER-TAPFOCUS-261227`), 둘 다 코드 변경 없음 · `web/`(`index-HCf2ETq6.js`, linux 빌드의 web 복사) + `261225-pillfocus`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)

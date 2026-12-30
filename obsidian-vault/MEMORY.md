@@ -96,7 +96,8 @@ sqlc.yaml  README.md  .gitignore
 - **불변(탁자 12-08)**: 보드 세 층 will-change = PC 늘 올림·터치 기기 늘 안 올림(움직임마다 켜고 끄지 않음, `REF-rest-flicker.md`) · 창(`[role=dialog]`) 안 키는 탁자로 안 샘 · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → 위치 판 키 순서·휠 가속까지 `INDEX-desk-1208.md`
 - **불변(탁자 키)**: "이동 모드" = 카메라 모드 + 위치 판(왼쪽 Shift 길게·두 번), "간이 이동 모드" = Shift 누른 채 · 선택 모드 = Ctrl · 알약 포커스 = 왼쪽 Alt 길게·두 번(셋 다 기본값, 계정 설정으로 바뀜) · Ctrl+Alt 탁자 키 없음 · keyHold·footFocus 창 capture 순서 의존 → `INDEX-desk-1225.md`·`REF-move-mode.md`
 - **불변(웹 푸시 VAPID 키 12-10)**: 운영 키(test3·집 서버 같은 한 쌍)·개발 키는 **바꾸지 않는다**(바꾸면 구독 전부 죽음) · 원본 `~/.config/nexus/vapid-prod.env`·`vapid-dev.env`(git 밖) · 키를 화면·git·vault에 적지 않음 · 다음 집 서버 묶음에서는 `vapidenv` 단계·`vapid.env`를 뺌 → `REF-web-push.md` "VAPID 키"
-- **진행 중 파트**: 에이전트 MCP(구현 중, 12-30) → `REF-agent-mcp.md` · 폰 정지 깜빡임·발열 조사 → `REF-rest-flicker.md` / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
+- **진행 중 파트**: 없음(조사만: 폰 정지 깜빡임·발열 → `REF-rest-flicker.md`) / 마감 파트 = `HISTORY.md` "마감 파트"(REF가 필요하면 INDEX부터)
+- **불변(에이전트 간 통신 12-30)**: 터미널 토큰(`NEXUS_AGENT_TOKEN`)을 화면·로그·DB·응답에 내지 않음 · 셸에 늘 넣는 변수 = `router/shellVars.go` 표 하나(SSOT) → `INDEX-agent-1230.md`
 - **불변(12-27~30)**: 로그인 계정이 바뀌면 `queryClient`를 비움(query 키에 계정이 없음) · 카드 몸통에 `onPointerDownCapture`로 고르기를 달지 않음 → `INDEX-desk-1230.md`
 - **불변(H2 터미널 WebGL)**: 터미널 그리기 코드를 건드리면 먼저 → `INDEX-term-webgl.md`
 - 작업 이력: `HISTORY.md`가 색인(`history/{주제}.md`, REF와 1:1)

@@ -1,6 +1,6 @@
 # REF — 에이전트가 터미널 카드를 보고 조작 (MCP, 2026-12-30 조율 중)
 
-> → 이력 `history/agent-mcp.md` · 진행 `CURRENT.md` · 바탕 = `REF-process-input.md`(입력 권한) · `REF-process-snapshot.md`(화면) · `REF-web-push-api.md`(송신 키 전례)
+> → 색인 `INDEX-agent-1230.md` · 이력 `history/agent-mcp.md` · 진행 `CURRENT.md` · 바탕 = `REF-process-input.md`(입력 권한) · `REF-process-snapshot.md`(화면) · `REF-web-push-api.md`(송신 키 전례)
 
 **상태: 12-30 구현 승인(빠른 진행안), 브랜치 `feat/agent-mcp`**
 
@@ -29,7 +29,7 @@
 ## 알아 둘 것
 - 스냅샷 API는 제어 문자가 섞인 원본 -> 화면 글자로 바꾸는 단계가 필요
 - 입력은 지금 브라우저 소켓(`PROCESS:INPUT`)뿐 · 토큰은 `processes.env`에 저장 금지(방문자 응답에 나감, `REF-user-env.md`)
-- herdr 칸들은 토큰을 물려받아 같은 터미널로 보임 · 이미 열린 터미널엔 토큰이 없음
+- herdr·tmux 칸들은 서버를 처음 띄운 터미널의 토큰을 물려받아 같은 터미널로 보임(칸끼리 못 시킴, 밖에서 넣은 입력은 포커스 칸으로. 안내 글에 12-30 추가, 사용자가 다시 올려야 함) · 이미 열린 터미널엔 토큰이 없음
 - E1 때 물을 것: MC-Q3(외부 대상 = 붙일 AI·서비스, 인증 방식이 정해짐)
 
 ## 시안 (12-30)

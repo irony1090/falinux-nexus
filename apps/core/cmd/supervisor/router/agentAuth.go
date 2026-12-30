@@ -19,10 +19,8 @@ import (
 // 막는 것은 Nexus 도구를 통한 접근뿐: 같은 OS 계정의 프로그램은 서로의 환경 변수(토큰)를 읽을 수 있다
 
 const (
-	agentTokenEnv = "NEXUS_AGENT_TOKEN"
-	agentURLEnv   = "NEXUS_MCP_URL"
-	agentMCPPath  = "/mcp"
-	agentPrefix   = "nxt_"
+	agentMCPPath = "/mcp"
+	agentPrefix  = "nxt_"
 
 	agentBlock = "block"
 	agentRead  = "read"
@@ -46,14 +44,6 @@ func agentTokenUID(token string) (string, bool) {
 	}
 	uid := rest[:i]
 	return uid, hmac.Equal([]byte(rest[i+1:]), []byte(agentMAC(uid)))
-}
-
-// withAgentToken: 맨 앞에 둔다(셸 env는 앞의 것이 이김). own = 주인이 직접 실행함 — 방문자가 연 셸에는 안 넣는다(주인의 다른 터미널에 닿게 되므로)
-func withAgentToken(env []string, hash, uid string, own bool) []string {
-	if hash == "" || !own {
-		return env
-	}
-	return append([]string{agentTokenEnv + "=" + agentToken(uid)}, env...)
 }
 
 // agentDenied: 에이전트에게 그대로 보여 줄 거절 이유

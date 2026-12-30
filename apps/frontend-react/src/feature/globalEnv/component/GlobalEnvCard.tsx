@@ -9,7 +9,7 @@ import { AdminFrame } from '@/feature/admin/AdminFrame'
 import type { AdminCardProps } from '@/feature/admin/spec'
 import { ask, CardBody, Empty, ErrorLine, Tag } from '@/feature/member/component/parts'
 import { authStore } from '@/feature/user/store/auth.store'
-import { createGlobalVar, deleteGlobalVar, FIXED_ENV, patchGlobalVar, putServerEnv, type GlobalEnv, type GlobalVar, type ServerEnv } from '../api/globalEnv.api'
+import { createGlobalVar, deleteGlobalVar, patchGlobalVar, putServerEnv, type GlobalEnv, type GlobalVar, type ServerEnv } from '../api/globalEnv.api'
 import { invalidateGlobalEnv, useGlobalEnv } from '../api/queries'
 import { envColor } from '../globalEnvSpec'
 import { closeEdit, editStore, ownEdit, runEdit, startEdit, typeEdit, type EditState, type EnvEdit } from '../store/edit.store'
@@ -111,11 +111,11 @@ function EnvList({ data, uid, state, copy }: { data: GlobalEnv; uid: number | un
       )}
 
       <Head>관리자 변수 {data.vars.length} · 이기는 순서: 장비 자신 &gt; 서버 값 &gt; 회원 프리셋 &gt; 여기</Head>
-      {editor && adding && <VarEditor {...editor} />}
+      {editor && adding && <VarEditor {...editor} names={data} />}
       {data.vars.map((v) => (
         <Box key={v.id}>
           {editor && editedVar === v.id ? (
-            <VarEditor {...editor} />
+            <VarEditor {...editor} names={data} />
           ) : (
             <VarRow v={v} disabled={busy} toggling={toggling.includes(v.id)} onToggle={() => toggle(v)} onOpen={() => startEdit(uid, { kind: 'var', id: v.id, name: v.name, value: v.value, base: { name: v.name, value: v.value } })} />
           )}
@@ -125,13 +125,12 @@ function EnvList({ data, uid, state, copy }: { data: GlobalEnv; uid: number | un
       {!data.vars.length && !adding && <Empty>아직 없습니다</Empty>}
 
       <Head>늘 들어가는 값 · 관리 안 함</Head>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2.25, px: 1.5, py: 1, fontSize: 12, color: 'text.disabled' }}>
-        {FIXED_ENV.map((f) => (
-          <Box key={f.name} component="span" data-fixed={f.name}>
-            <Box component="span" sx={(t) => ({ fontFamily: t.mono })}>{f.name}</Box> = {f.note}
-          </Box>
-        ))}
-      </Box>
+      {data.fixed.map((f) => (
+        <Box key={f.name} data-fixed={f.name} sx={{ px: 1.5, py: 1, ...rowLine }}>
+          <Box component="span" title={f.name} sx={nameSx}>{f.name}</Box>
+          <Box component="span" data-env-value="" title={f.value ?? f.note} sx={valueSx('text.secondary')}>{f.value ?? f.note}</Box>
+        </Box>
+      ))}
     </Box>
   )
 }
@@ -315,11 +314,11 @@ function ServerEditor({ edit, uid, busy, error, copy, server }: EditorProps & { 
   )
 }
 
-function VarEditor({ edit, uid, busy, error, copy }: EditorProps) {
+function VarEditor({ edit, uid, busy, error, copy, names }: EditorProps & { names: Pick<GlobalEnv, 'server' | 'fixed'> }) {
   const id = edit.kind === 'var' ? edit.id : null
   const isNew = id === null
   // 안 바꾼 이름은 다시 검사하지 않음 · 새 변수의 빈 이름은 빨갛게 하지 않음
-  const nameBad = !isNew && edit.name === edit.base.name ? '' : checkGlobalName(edit.name)
+  const nameBad = !isNew && edit.name === edit.base.name ? '' : checkGlobalName(edit.name, names)
   const shownBad = isNew && !edit.name ? '' : nameBad
   const canSave = !copy && !busy && !nameBad
   const cancel = () => closeEdit(uid)
