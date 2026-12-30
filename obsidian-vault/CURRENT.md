@@ -1,8 +1,8 @@
 # CURRENT
 
 ## 세션 시작 시 먼저 할 것 (12-30 저녁)
-1. `261230-termstretch` 집 서버 배포(12-30 17:31)·Claude 확인 끝. 남은 것 = 사용자가 폰·iPad에서 확인
-2. 확인을 받으면 파트(에이전트 자리 도구) 마감(INDEX로 접기)을 사용자에게 물음
+1. **PF8(고른 터미널 두 손가락 끊김)을 고칠지 답을 받았는지 본다**(아래 "모아 둔 문제", 12-30 폰 확인에서 나옴, 코드는 안 고침). 같이 부탁한 폰 확인 = 카드의 "이 탭 크기로 맞추기"를 누르면 축소가 되는지
+2. `261230-termstretch` 집 서버 배포(12-30 17:31)·Claude 확인 끝. PF8을 정리한 뒤 파트(에이전트 자리 도구) 마감을 사용자에게 물음
 3. push는 하지 않음(요청 때만)
 
 ## 하던 일 / 다음 한 걸음
@@ -38,6 +38,7 @@
 ## 고치지 않고 모아 둔 문제
 | 번호(이름) | 내용 | 고칠 곳 |
 |---|---|---|
+| PF8(고른 터미널 두 손가락 끊김) | 폰에서 고른 터미널 안 두 손가락 축소가 안 됨(사용자 12-30: 키보드 열림·내림 모두, 한 손가락을 배경에 두면 됨). 원인(headless 재현): 이 폰이 크기 주인이 아니면 터미널 상자가 `overflow: auto` + `touch-action: pan-x` -> 첫 손가락이 옆으로 약 60ms 먼저 움직이면 브라우저가 가로 스크롤로 가져가 `pointercancel`. 폰이 주인·안 고른 카드·세로 방향·`touch-action: none`이면 전부 됨. 확대도 같은 조건이면 끊김(실기에서 축소만 안 되는 까닭은 미확인). 키보드 자체는 무관, 12-30 변경과도 무관 | `TermView.tsx` `touchAction` -> none + `touchScroll.ts`가 가로 쓸기도 맡음. 재현 = `~/.cache/nexus-claude/ct/agent-place/repro-term-pinch.mjs`(`scripts/check`에 복사해 `ONLY=a,b,c,d`) |
 | ZM15(구역 시험 낡음) | `zones.py` `area_migration`이 마지막 마이그레이션을 00011로 가정(지금 00015) -> 실패 1, 이번 변경과 무관 | `scripts/check/supervisor/zones.py:5438` |
 | F8R1(f8 관리자 목록 대기 초과) | 12-15 `f8-rootdev` `ONLY=rowdir` "내 장비 페이지·관리자 목록에는 디렉토리 버튼 없음" 실패: `[data-board-item="list"] [data-act="move"]` 15초 안에 안 보임. MD1 전 코드로도 같음. 원인 미확인(12-14 AM 관리 탁자 모드 뒤 화면이 바뀐 낡은 시험일 가능성). 12-15 저녁 전체 실행에서 `[group]` /admin도 같은 줄에서 멈춤 · 같은 때 `f7-admin` mine·admin 122/122 = 관리자 목록 화면은 정상 → f8 시험 쪽 | `scripts/check/f8-rootdev.mjs` 또는 관리 목록 카드 — 먼저 원인 볼 것 |
 | GB3(폭 360 이동 모드 알약) | `f6-gesture` GB3: 오른쪽 틈 -6px(알약이 6px 넘침). FL이 바꾼 코드가 아님, 원인·언제부터인지 미확인 | `CameraTools.tsx` `CamPill` — 먼저 dev에서도 실패하는지 볼 것 |
