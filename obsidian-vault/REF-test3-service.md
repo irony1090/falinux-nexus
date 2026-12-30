@@ -29,3 +29,10 @@
 
 ## 남은 것
 - 실제 재부팅 확인(12-02): PC가 09:57에 재부팅된 뒤 `nexus-supervisor`·`nexus-worker` 둘 다 active, 8013 LISTEN, `postgres15` 실행 중 — 손대지 않고 다시 뜸
+
+## 커밋 전 버전을 test3에 잠깐 켜기 (2026-12-30, DB 사본 + 임시 worker)
+- 조건: 8013이 비어 있고(`ss -ltnp`) `nexus-supervisor`가 꺼져 있을 때(TEMPLATE 복사는 원본 DB에 접속이 없어야 됨). 실제 test3 DB에 새 마이그레이션이 들어가지 않게 사본을 씀
+- 폴더 `~/.cache/nexus-claude/<이름>/`(`/tmp` 아래면 dev 판정)에 `go build` supervisor·worker + `VITE_API_URL= npx vite build --outDir <폴더>/web`
+- `CREATE DATABASE <사본> TEMPLATE nexus_build_supervisor` → `build/supervisor.env`를 복사해 `DB_NAME`=사본, `BREVO_API_KEY` 비움, `VIEW_CACHE_DIR="./view"`, `UPDATE_STORE_DIR=""`. VAPID·KEY_SECRET·SESSION_KEY는 그대로
+- 임시 worker: 사본 `devices`에 행 추가(`api_key_hash` = 키의 sha256 hex, `api_key_enc` = 아무 바이트), `worker.env`에 `WS_HOST="localhost:8013"`·`NAME`·`API_KEY`. 여는 곳 = 모아 보기 카드 "내 장비" 탭
+- 띄울 때 `CLAUDE*`·`HERDR_*`·`NEXUS_*`·`PUSH*` 변수를 뺌. 끌 때 `/proc/<pid>/exe`가 그 폴더인 것만(`-hold` 포함) → 사본 DB·폴더 삭제

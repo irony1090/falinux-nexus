@@ -36,3 +36,6 @@
 - 관리 페이지 폰에서 상세를 다 닫으면 목록 칸으로(가(화면 이동만)), 목록 active 표시는 안 함
 - 남은 것 → `BACKLOG.md`: 주소 목록 3개 상한이 지금 주소를 밀어냄(`REF-device-move.md` "확인") · Windows 터미널 출력 줄 빠짐
 - 남긴 DB: `nexus_member_tmp`·`nexus_api_tmp`(격리 시험 데이터, 필요 없으면 DROP)
+
+## 마감 뒤에 더한 이력 (HISTORY에서 옮긴 원문, 12-30)
+- 2026-11-03 `history/member-ui.md`에 화-7(채우는 순서) 개정 — Grid 폭 = 쓴 열 수(배치 버그, `feat/update-files-tile`에서)

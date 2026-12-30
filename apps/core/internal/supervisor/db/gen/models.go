@@ -66,6 +66,15 @@ type Device struct {
 	KeyIssuedAt pgtype.Timestamptz
 }
 
+type DirMark struct {
+	ID        int64
+	UserID    int64
+	MainKey   string
+	Path      string
+	Name      string
+	CreatedAt pgtype.Timestamptz
+}
+
 type EmailAttempt struct {
 	ID        int64
 	UserID    int64

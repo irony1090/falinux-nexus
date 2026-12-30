@@ -646,3 +646,10 @@ type MoveRequest struct {
 type AddrsResponse struct {
 	Addrs []string `json:"addrs"`
 }
+
+// 장비 디렉토리 경로 북마크가 바뀜 — USER:<userId> 토픽, 화면은 그 장비의 목록을 다시 읽는다(REF-dir-marks.md)
+const MsgDirMarkChange MsgType = "DIRMARK:CHANGE" // sup→browser EVENT: DirMarkChangeEvent
+
+type DirMarkChangeEvent struct {
+	MainKey string `json:"mainKey"`
+}

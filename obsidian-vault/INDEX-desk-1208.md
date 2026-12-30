@@ -25,3 +25,7 @@
 
 ## HISTORY 줄 (원문)
 - 탁자 손질 12-08(작업Q 위치 판 + 큰 화면 키보드 기억 = 구현·시험 통과 / 탁자 이름·지우기 = 재시험 중 / 휠 가속 = 결정, 구현 전) → `history/desk-1208.md` ↔ `REF-desk-1208.md` · `history/cam-spots.md` ↔ `REF-cam-spots.md` "작업Q" · `history/kb-cam-memo.md` ↔ `REF-kb-cam-memo.md` KQ0~KQ2 (둘 다 원래 `INDEX-desk-1207.md` 파트 파일)
+
+## MEMORY에서 내린 불변 줄 원문 (12-30, 지금도 지킬 것)
+> will-change만 12-09 FD1a로 바뀜: 보드 세 층은 PC = 늘 올림, 터치 기기 = 늘 안 올림 → `REF-rest-flicker.md`
+- **불변(탁자 12-08)**: 위치 판 키 = 창 capture에서 keyHold(탁자 마운트) 다음에 등록돼야 함(순서 의존) · 휠 가속은 휠 이벤트만(터치·터치패드 핀치 = Ctrl+deltaY 22 미만은 그대로) · 창(`[role=dialog]`) 안 키는 탁자 길게 누르기로 안 샘 · 기본 탁자엔 이름 바꾸기·지우기 없음 · **보드 세 층 will-change는 배율로만 정하고 터치 기기 0.75 미만에선 안 올림**(올리면 폰에서 멈춰 있어도 타일이 비는 깜빡임, `REF-rest-flicker.md`) · 사용자 말 "포커스" = 고른 카드 푸른 테두리 → `INDEX-desk-1208.md`
