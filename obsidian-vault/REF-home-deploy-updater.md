@@ -19,6 +19,8 @@
 - 빌드 확인: linux 실행 파일로 `f21` 87/87 · test3 DB 사본(TEMPLATE)에 띄워 마이그레이션 13 -> 15, 행 수 그대로, 로그인 화면 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-DzMhCiMT.js`(nexus·direct), 직전 `index-HCf2ETq6.js` = `text/html` · `/api/mcp` 401(토큰 없이) · `/api/boards` 401
 - 배포 뒤 사용자가 할 것 = 안내 `/page/agent` 다시 붙여넣기(원고 `user/site-pages/agent.md`) · 도구는 **배포 뒤 새로 연 터미널부터**(토큰이 셸 env)
+- **결과(12-30 14:47)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-DzMhCiMT.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · `/api/boards`·`/api/mcp` 401 · `/robots.txt` 200 · `/page/agent` = 새 원고와 같음 · 이 PC worker 14:47:34 `direct`로 다시 붙음 — Claude가 curl·로그로 확인
+- `build/` 정리: `-win`·`261222-spotpad`·`261224-shortcuts` 두 벌씩 지움(쓰는 프로세스 0, 사용자 확인) -> 남은 것 `261230-agent`·`261227-tapfocus`(이 PC worker·보관 터미널이 씀 = 지우지 말 것)·`261225-pillfocus`
 - **test3 = 링크만 바꿈(12-30, 사용자 "바꾸기만하고 켜지 마")**: `build/CURR/{supervisor,worker}` -> `261230-agent`. supervisor는 꺼 둔 채, worker는 재시작 안 함(`261227-tapfocus`로 계속 돎). 다음에 켜질 때 마이그레이션 13 -> 15
 
 ## 12-27 탭 포커스 묶음 `261227-tapfocus` (Claude가 만듦, 업로드·배포 = 사용자)
