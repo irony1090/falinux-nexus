@@ -16,7 +16,7 @@ const (
 
 type agentLogItem struct {
 	At         int64  `json:"at"`
-	Kind       string `json:"kind"` // open·read·write·report
+	Kind       string `json:"kind"` // open·read·write·place·report
 	FromUID    string `json:"fromUid"`
 	FromCardID *int64 `json:"fromCardId"`
 	FromTitle  string `json:"fromTitle"`

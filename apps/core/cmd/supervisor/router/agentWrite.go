@@ -51,6 +51,7 @@ type agentSendIn struct {
 type agentOpenIn struct {
 	Folder string `json:"folder,omitempty" jsonschema:"새 셸이 시작할 폴더의 절대 경로. 비우면 이 터미널이 처음 열린 폴더"`
 	Name   string `json:"name,omitempty" jsonschema:"카드에 붙일 이름(목록에서 구분하기 쉽게)"`
+	agentSpot
 }
 
 type agentCloseIn struct {
@@ -61,7 +62,8 @@ type agentCloseIn struct {
 func (r *supervisorRouter) addAgentWriteTools(s *mcp.Server) {
 	yes := true
 	mcp.AddTool(s, &mcp.Tool{Name: "send_input", Description: "터미널에 글과 키를 입력한다(허용 값이 읽기+쓰기인 터미널만). 사용자가 치는 중이면 잠깐 기다렸다 보낸다", Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes}}, agentTool(r, r.agentSend))
-	mcp.AddTool(s, &mcp.Tool{Name: "open_terminal", Description: fmt.Sprintf("이 터미널과 같은 장비에 새 셸 터미널을 연다(동시에 %d개까지). 연 터미널에는 바로 입력할 수 있다", agentOpenMax)}, agentTool(r, r.agentOpen))
+	mcp.AddTool(s, &mcp.Tool{Name: "open_terminal", Description: fmt.Sprintf("이 터미널과 같은 장비에 새 셸 터미널을 연다(동시에 %d개까지). 연 터미널에는 바로 입력할 수 있다. 자리를 안 주면 이 터미널 옆 빈자리", agentOpenMax)}, agentTool(r, r.agentOpen))
+	mcp.AddTool(s, &mcp.Tool{Name: "place_terminal", Description: "터미널 카드의 자리·크기를 바꾼다(허용 값이 읽기+쓰기인 터미널만, 이 터미널 자신은 안 됨). 자리는 beside / in_view / x·y 중 하나로, 크기만 바꿔도 됨. 구역 안팎으로는 못 옮긴다"}, agentTool(r, r.agentPlace))
 	mcp.AddTool(s, &mcp.Tool{Name: "close_terminal", Description: "open_terminal로 연 터미널을 종료한다", Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes}}, agentTool(r, r.agentClose))
 }
 
@@ -176,6 +178,9 @@ func (r *supervisorRouter) agentOpen(ctx context.Context, q *supervisordb.Querie
 	if utf8.RuneCountInString(name) > agentNameMax {
 		return "", agentDenied(fmt.Sprintf("name은 %d자까지입니다", agentNameMax))
 	}
+	if err := in.agentSpot.check(); err != nil {
+		return "", err
+	}
 	cwd := in.Folder
 	if cwd == "" {
 		cwd = me.Process.Cwd
@@ -224,7 +229,7 @@ func (r *supervisorRouter) agentOpen(ctx context.Context, q *supervisordb.Querie
 	r.agentFirstSize(uid, me.Process.Uid)
 
 	rect, id := cardRect(me.Card), me.Card.ID
-	card, b, err := r.placeProcCard(execSpot{board: home, parentID: &id, was: &rect, private: true}, uid, owner, "")
+	card, b, err := r.placeProcCard(execSpot{board: home, parentID: &id, was: &rect, agent: true, size: in.agentSpot.newSize()}, uid, owner, "")
 	if err == nil {
 		// 요청 컨텍스트를 안 쓴다 — 끊겨서 연 쪽을 못 적으면 한도에 안 잡히는 터미널이 남는다
 		bg, cancel := context.WithTimeout(context.Background(), procCardTimeout)
@@ -239,11 +244,25 @@ func (r *supervisorRouter) agentOpen(ctx context.Context, q *supervisordb.Querie
 		}
 		return "", fmt.Errorf("연 터미널의 카드 저장 uid=%s: %w", uid, err)
 	}
+	placed := ""
+	if in.agentSpot.sizeOnly() {
+		placed = " " + agentPlaced{rect: cardRect(card), changed: true}.text(card.ID)
+	} else if in.agentSpot.any() { // 자리를 못 잡아도 연 터미널은 남긴다(이유를 같이 알림)
+		var denied agentDenied
+		if out, err := r.agentPut(ctx, me, uid, in.agentSpot); err == nil {
+			placed = " " + out.text(card.ID)
+		} else if errors.As(err, &denied) {
+			placed = " 자리는 바꾸지 못했습니다: " + err.Error()
+		} else {
+			log.Printf("[agent] 연 터미널 자리 uid=%s: %v", uid, err)
+			placed = " 자리는 바꾸지 못했습니다."
+		}
+	}
 	r.publishCards(b.Hash, "", card.ID)
 	r.resyncSizeOwners([]string{uid}) // 그 탁자를 보는 탭이 있으면 크기 주인이 됨
 	agents.note(uid, agentLogItem{At: time.Now().Unix(), Kind: "open", FromUID: myUID, FromCardID: &id, FromTitle: agentTitle(me.Process, me.Card, me.NodeName)})
 	r.agentReady(ctx, uid)
-	return fmt.Sprintf("터미널 %d을 열었습니다(셸, 폴더 %s). send_input으로 명령을 보내고 wait_terminal로 기다리세요. 다 쓰면 close_terminal로 닫으세요.", card.ID, cwd), nil
+	return fmt.Sprintf("터미널 %d을 열었습니다(셸, 폴더 %s). send_input으로 명령을 보내고 wait_terminal로 기다리세요. 다 쓰면 close_terminal로 닫으세요.%s", card.ID, cwd, placed), nil
 }
 
 // agentDeviceOK: 그 장비에서 주인으로 실행할 수 있나(사람이 여는 길과 같은 판정, 방문자 길은 없음)

@@ -110,7 +110,7 @@ const clock = (sec: number) => {
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   return d.toDateString() === new Date().toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`
 }
-const logText = ({ kind, text }: AgentLogItem) => (kind === 'open' ? '이 터미널을 엶' : kind === 'read' ? '화면 읽음' : `${kind === 'write' ? '입력' : '보고'}: ${text}`)
+const logText = ({ kind, text }: AgentLogItem) => (kind === 'open' ? '이 터미널을 엶' : kind === 'read' ? '화면 읽음' : `${kind === 'write' ? '입력' : kind === 'place' ? '자리' : '보고'}: ${text}`)
 
 // 이어진 같은 터미널의 일을 한 묶음으로(머리 줄 하나 + 그 아래 일들)
 const bySender = (items: readonly AgentLogItem[]) =>
@@ -148,7 +148,7 @@ function AgentPanel({ card, access, onGo }: { card: Card; access: AgentAccess; o
           </CtSeg>
         ))}
       </CtGroup>
-      {access === 'write' && <Typography sx={note}>이 장비에서 명령을 실행할 수 있게 됩니다.</Typography>}
+      {access === 'write' && <Typography sx={note}>이 장비에서 명령을 실행하고, 카드의 자리와 크기를 바꿀 수 있게 됩니다.</Typography>}
       <Box sx={{ borderTop: 1, borderColor: 'divider', mt: access === 'write' ? 0 : 1 }}>
         <Typography sx={{ ...note, pb: 0.5 }}>최근 한 일</Typography>
         <Box sx={{ maxHeight: 240, overflowY: 'auto', pb: 1 }}>
