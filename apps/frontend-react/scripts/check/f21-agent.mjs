@@ -474,9 +474,10 @@ async function gMix() {
   await p.keyboard.type('zzzz', { delay: 60 })
   await p.keyboard.press('Enter')
   await busy
-  await waitFor(async () => (await lines(p, b.uid)).filter((l) => l === 'zzzz').length >= 2, 5000)
-  ls = (await lines(p, b.uid)).filter(Boolean)
-  check('AI가 보내는 중에 친 글자는 뒤에 이어짐(글 중간에 안 끼어듦)', ls.filter((l) => l.trim() === 'AAAA').length === 2 && ls.filter((l) => l === 'zzzz').length === 2, ls.slice(-6))
+  // 친 글자의 표시(z)가 cat의 출력(AAAA)보다 먼저 찍힐 수 있어 줄 앞의 z는 떼고 봄. cat이 받은 줄 = 마지막 zzzz
+  const whole = () => ls.filter((l) => l.trim().replace(/^z+/, '') === 'AAAA').length === 2 && ls.at(-1) === 'zzzz' && ls.join('').replace(/[^z]/g, '').length === 8
+  await waitFor(async () => ((ls = (await lines(p, b.uid)).filter(Boolean)), whole()), 5000)
+  check('AI가 보내는 중에 친 글자는 뒤에 이어짐(글 중간에 안 끼어듦)', whole(), ls.slice(-6))
   await p.keyboard.press('Control+C')
   await sleep(300)
 
