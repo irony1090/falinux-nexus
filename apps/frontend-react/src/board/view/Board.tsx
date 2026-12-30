@@ -1418,7 +1418,7 @@ export function Board(p: BoardProps) {
       <style>{'[data-board-host] [data-board-scroll]{touch-action:none}'}</style>
       {/* 재발 방지: data-board-ui 안(또는 같은 요소)의 스크롤 칸은 보드가 누름을 무시함 -> touch-action:none이면 아무도 스크롤 못 함(F4 장비 카드 실기 확인) */}
       <style>{'[data-board-host] [data-board-ui] [data-board-scroll],[data-board-host] [data-board-ui][data-board-scroll]{touch-action:pan-x pan-y}'}</style>
-      {/* 카메라·선택 모드: 카드 안 터미널(pan-x)·스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
+      {/* 카메라·선택 모드: 카드 안 스크롤 칸이 터치를 가져가 끌기가 pointercancel로 끊김(시험 ②) */}
       {(p.camMode || grabSel) && <style>{'[data-board-cam] [data-board-item],[data-board-cam] [data-board-item] *{touch-action:none!important}'}</style>}
       <style>{`@keyframes board-appear{from{opacity:0;transform:scale(${look.appear.scale})}to{opacity:1;transform:none}}@keyframes board-leave{to{opacity:0;transform:scale(${look.appear.scale})}}`}</style>
       {vp && cam && p.under && <div ref={underEl} data-board-under="" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', willChange: layered, transform: worldTransform(cam), pointerEvents: 'none' }}>{p.under(us)}</div>}

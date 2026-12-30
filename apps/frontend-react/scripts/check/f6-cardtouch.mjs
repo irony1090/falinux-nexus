@@ -2096,7 +2096,7 @@ async function gGrab() {
           const d = (await take(page)).find((e) => e.k === 'down')
           if (!d) continue
           if (d.shifted) seen.push(`${fx}/${r}:${d.target.split(' < ')[0]} x${+d.panX}y${+d.panY}`)
-          const pans = c.name === 'terminal' ? d.panX : d.panX && d.panY
+          const pans = c.name === 'terminal' || (d.panX && d.panY) // 터미널은 브라우저 쓸기 없음(PF8) = 옮겨지기만 하면 봄
           if (d.shifted && d.onHead && d.item === String(c.id) && pans && !found.some((s) => s.d.target === d.target)) found.push({ p, fx, r, d })
         }
       }
@@ -2295,11 +2295,14 @@ async function gGrab() {
       const spot = spots[c.name]?.[0]
       if (!spot) continue
       const v = await drag(old, fg, c, spot, 1, 0)
-      check(`${c.name}: 고치기 전 = pointercancel, 카드가 끝까지 안 옴`, v.cancel && v.dx < (DIST / LOW) * 0.6, v)
+      // 터미널은 브라우저 쓸기를 안 쓰므로(PF8, 12-30) TD1 고침 없이도 안 끊김
+      if (c === term) check(`${c.name}: TD1 고침이 없어도 pointercancel 없음, 카드가 끝까지 옴`, !v.cancel && near(v.dx, DIST / LOW, GRID), v)
+      else check(`${c.name}: 고치기 전 = pointercancel, 카드가 끝까지 안 옴`, v.cancel && v.dx < (DIST / LOW) * 0.6, v)
       info(`대조 ${c.name} 오른쪽 끌기: cancel ${v.cancel}, 옮겨진 양 ${v.dx},${v.dy}`)
       if (c === term) {
         const w = await drag(old, fg, c, spot, 0, 1)
         info(`대조 terminal 아래 끌기: cancel ${w.cancel}, 옮겨진 양 ${w.dx},${w.dy}, 터미널 스크롤 ${JSON.stringify(w.t0)} -> ${JSON.stringify(w.t1)}`)
+        await resetCard(old, c.id, c.rect) // 옮겨진 채 두면 폴더 카드를 덮음
       }
     }
     for (const c of cards) {
