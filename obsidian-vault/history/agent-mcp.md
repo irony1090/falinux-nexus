@@ -38,3 +38,8 @@
 - 끝: AM1(화면 글자) · AM2(토큰·허용 값) · AM3(읽기 도구) · AM4(쓰기 도구) · AM5(보고) · AM6(카드 머리) · AM7(안내, `/page/agent`·`/page/guide` 공개 끝)
 - AF1~AF7(시험에서 나온 문제) 고침 끝(12-30, Opus) → `REF-agent-mcp.md` "시험에서 나온 문제"·"치다 만 글". 배포 끝. **집 서버에서 사용자가 직접 써 봄(12-30): "끝내준다. nexus를 기반으로 다른 PC로 AI가 확장되네"** = 다른 장비 터미널에 일 시키기. 아직 못 본 것 = 실제 폰
 - 확인(고친 뒤) = `agent.py` 53/53 · `f21-agent.mjs` 87/87(마지막 작은 고침 뒤에는 mix·ask 17/17) · vitest 643 · Go 단위 시험 · `f3-term` keys 19/19 · 실제 Claude 입력칸 7가지
+
+## 2026-12-30 herdr 대신 쓰기 (전역 규칙)
+- 사용자: 터미널 간 통신으로 herdr을 대신해 봄, 계획 표에 분배 방향을 똑같이 적음. 전역 `~/.claude/CLAUDE.md` + 방법 `~/.claude/tools/nexus-terminal.md`(코드 변경 없음)
+- 확인: 새 터미널 251(`시험-haiku`)에 Haiku를 켜고 지시문 파일로 맡김 -> `report(끝남)` 받음, 결과 맞음. `/context` 읽기도 됨
+- 사용자 질문 "터미널의 위치도 마음대로 가능해?" -> 지금은 안 됨(`open_terminal`은 폴더·이름만, 자리는 `board.PlaceClear`)

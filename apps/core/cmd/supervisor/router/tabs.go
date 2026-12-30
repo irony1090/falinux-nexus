@@ -26,6 +26,7 @@ type browserTab struct {
 	tabID       string
 	connectedAt time.Time // 처음 연결된 시각(같은 id로 다시 붙어도 유지) — 크기 우선권 다음 후보 순서
 	viewing     string    // 보는 탁자 hash(TAB:VIEW로 받음), "" = 아직 안 보냄 — 카드 신호 구독·크기 주인 후보·보는 중 표시
+	camera      tabCamera // 비추는 영역(TAB:CAMERA로 받음) — agentPlace.go
 	userAgent   string    // 소켓 연결 때 User-Agent 원문 — SH7(브라우저 이름). 다시 붙으면 새 값
 	nickname    string    // 소켓 연결 때 세션의 닉네임
 }
@@ -283,6 +284,15 @@ func (t *tabRegistry) setView(conn *transport.Conn, hash string) (prev string, o
 	}
 	prev, tab.viewing = tab.viewing, hash
 	return prev, true
+}
+
+// setCamera는 conn 탭이 비추는 영역을 기록한다.
+func (t *tabRegistry) setCamera(conn *transport.Conn, cam tabCamera) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if tab, ok := t.conns[conn]; ok {
+		tab.camera = cam
+	}
 }
 
 // onlineUsers는 연결된 탭이 하나라도 있는 계정 id를 반환한다.

@@ -77,6 +77,7 @@ func (r *supervisorRouter) handleSubscribeWS(c echo.Context) error {
 	r.subscribeHub.Subscribe(userTopic(userID), conn)
 	r.onProcessInput(conn, userID)
 	r.onTabView(conn, userID)
+	r.onTabCamera(conn)
 	r.onTabActive(conn)
 	r.onUpdWatch(conn, userID)
 	conn.Handle(protocol.MsgPing, func(protocol.Frame) (any, error) { return nil, nil })

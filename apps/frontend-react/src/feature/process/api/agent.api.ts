@@ -6,7 +6,7 @@ import type { AgentAccess, Card } from '@/feature/desk/api/desk.api'
 
 export interface AgentLogItem {
   at: number // unix 초
-  kind: 'open' | 'read' | 'write' | 'report'
+  kind: 'open' | 'read' | 'write' | 'place' | 'report'
   fromUid: string
   fromCardId: number | null
   fromTitle: string

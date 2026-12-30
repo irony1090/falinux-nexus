@@ -457,6 +457,21 @@ type TabViewEvent struct {
 	Hash string `json:"hash"`
 }
 
+// 탭이 지금 비추는 탁자 영역 — 카메라·창 크기가 멈췄을 때·연결 직후·한동안 만에 만졌을 때(REF-agent-mcp.md "보는 화면"). 저장하지 않는다
+const MsgTabCamera MsgType = "TAB:CAMERA" // browser→sup EVENT: TabCameraEvent
+
+type TabCameraEvent struct {
+	Hash string  `json:"hash"`
+	X    int     `json:"x"` // 보이는 영역(탁자 좌표)
+	Y    int     `json:"y"`
+	W    int     `json:"w"`
+	H    int     `json:"h"`
+	Zoom float64 `json:"zoom"`
+	VW   int     `json:"vw"` // 창 크기(px)
+	VH   int     `json:"vh"`
+	Idle int64   `json:"idle"` // 이 화면을 마지막으로 만진 뒤 지난 ms, 만진 적 없으면 -1
+}
+
 // 탭의 active 타일 대상 — 바뀔 때만·연결 직후 1번. 둘 다 없음 = 해제. 터미널 = UID / 폴더 = NodeID (REF-node-ui-active.md)
 const MsgTabActive MsgType = "TAB:ACTIVE" // browser→sup EVENT: TabActiveEvent
 

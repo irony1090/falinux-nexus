@@ -1,6 +1,9 @@
 package board
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // 새 카드 자리 계산 — 자리-1(부모와 이음선) ~ 자리-3(완전히 가리면 사선으로), REF-react-rework-s1.md "자리 계산"
 
@@ -156,4 +159,82 @@ func stepOff(size Size, p Point, others []Rect) Point {
 		p = Point{others[pick].X + Gap, others[pick].Y + Gap}
 	}
 	return p
+}
+
+// Side: 기준 카드의 어느 쪽에 놓을지
+type Side string
+
+const (
+	SideRight Side = "right"
+	SideBelow Side = "below"
+	SideLeft  Side = "left"
+	SideAbove Side = "above"
+)
+
+// PlaceSide: p의 side 쪽으로 Gap 띄운 자리. 막혔으면 같은 방향으로 막는 것을 하나씩 지나간다. 모르는 side = false
+func PlaceSide(size Size, p Rect, side Side, blocks []Rect) (Point, bool) {
+	i := slices.Index([]Side{SideRight, SideBelow, SideLeft, SideAbove}, side)
+	if i < 0 {
+		return Point{}, false
+	}
+	at := around(size, p)[i]
+	cur := Rect{at.X, at.Y, size.W, size.H}
+	for moved := true; moved; { // 한 방향으로만 가고 blocks는 유한해서 끝난다
+		moved = false
+		for _, b := range blocks {
+			if !cur.overlaps(b) {
+				continue
+			}
+			next := around(size, b)[i]
+			if side == SideRight || side == SideLeft {
+				cur.X = next.X
+			} else {
+				cur.Y = next.Y
+			}
+			moved = true
+		}
+	}
+	return Point{cur.X, cur.Y}, true
+}
+
+// PlaceIn: area 안에 다 들어가고 blocks와 안 겹치는 자리 중 area 가운데에 가장 가까운 곳. Gap 띄운 자리가 없을 때만 붙여 놓는다. 없으면 false
+func PlaceIn(size Size, area Rect, blocks []Rect) (Point, bool) {
+	if p, ok := placeIn(size, area, blocks, Gap); ok {
+		return p, true
+	}
+	return placeIn(size, area, blocks, 0)
+}
+
+func placeIn(size Size, area Rect, blocks []Rect, gap int) (Point, bool) {
+	maxX, maxY := area.X+area.W-size.W, area.Y+area.H-size.H
+	if maxX < area.X || maxY < area.Y {
+		return Point{}, false
+	}
+	mid := Point{(area.X + maxX) / 2, (area.Y + maxY) / 2}
+	xs, ys := []int{mid.X, area.X, maxX}, []int{mid.Y, area.Y, maxY}
+	var near []Rect // 간격만큼 넓힌 막는 것
+	for _, b := range blocks {
+		b = Rect{b.X - gap, b.Y - gap, b.W + 2*gap, b.H + 2*gap}
+		if !area.overlaps(b) {
+			continue
+		}
+		near = append(near, b)
+		xs = append(xs, b.X+b.W, b.X-size.W)
+		ys = append(ys, b.Y+b.H, b.Y-size.H)
+	}
+	var best Point
+	found, least := false, 0
+	for _, y := range ys {
+		for _, x := range xs {
+			if x < area.X || x > maxX || y < area.Y || y > maxY {
+				continue
+			}
+			d := (x-mid.X)*(x-mid.X) + (y-mid.Y)*(y-mid.Y)
+			if (found && d >= least) || overlapsAny(Rect{x, y, size.W, size.H}, near) {
+				continue
+			}
+			best, least, found = Point{x, y}, d, true
+		}
+	}
+	return best, found
 }

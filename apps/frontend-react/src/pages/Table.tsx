@@ -44,6 +44,7 @@ import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { clearSnap, dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
 import { PILL_BAND } from '../feature/desk/zone/zoneCam'
+import { watchDeskView } from '../feature/desk/viewReport'
 import { flingIntoZone } from '../feature/desk/zone/flingZone'
 import { flingIntoSpot, spotAreas } from '../feature/desk/spotSnap'
 import { SpotAreas } from '../feature/desk/component/SpotAreas'
@@ -135,6 +136,7 @@ function Desk() {
   const look = boardLooks[theme.palette.mode]
   const url = useBoardUrl()
   const board = useRef<BoardHandle>(null)
+  useEffect(() => (desk.hash ? watchDeskView(desk.hash, () => board.current) : undefined), [desk.hash])
   const baseZoom = useBaseZoom() // BZ: 기기 종류별 기준 배율(설정)
   // 칸 끌기가 빈 곳 좌표·가장자리 카메라에 씀(F4-5a(끌기 바탕))
   useEffect(() => {
