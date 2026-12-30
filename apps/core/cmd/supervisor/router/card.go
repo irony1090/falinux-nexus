@@ -53,6 +53,10 @@ type cardResponse struct {
 	Level    int16 `json:"level"`
 	Hidden   *bool `json:"hidden,omitempty"`
 	Watchers *int  `json:"watchers,omitempty"`
+	// 에이전트(REF-agent-mcp.md "약속"): 값은 주인에게만(그 밖 null), 질문 상태는 서버 메모리
+	AgentAccess *string `json:"agentAccess"`
+	AgentOpened bool    `json:"agentOpened"`
+	AgentAsk    bool    `json:"agentAsk"`
 }
 
 // cardSnap: 맞춘 칸과 맞추기 전 크기(맞춤을 풀 때 프론트가 이 크기로 되돌림, 분할-2(빼면 원래 크기))

@@ -21,6 +21,8 @@ export interface SharedBoard {
   ownerNickname: string
 }
 
+export type AgentAccess = 'block' | 'read' | 'write' // 다른 터미널의 AI가 이 터미널을: 막기 / 읽기 / 읽기+쓰기
+
 export interface Card {
   id: number
   boardId: number
@@ -48,6 +50,10 @@ export interface Card {
   level: number // 이 카드에서 내 단계(주인 40, 보기 10·조작 20·편집 30)
   hidden?: boolean // 터미널 카드만: 내가 치웠나
   watchers?: number // 터미널 카드·주인만: 아직 안 치운 다른 사람 수
+  // 아래 셋은 터미널 카드만(vault REF-agent-mcp.md "약속"). 옛 서버는 안 줌
+  agentAccess?: AgentAccess | null // 주인에게만, 남에게는 null
+  agentOpened?: boolean // AI가 연 카드
+  agentAsk?: boolean // 읽은 때의 질문 상태(그 뒤는 PROCESS:AGENT)
 }
 
 // 맞춤 칸: 반(l·r = 좌우로 나눈 구역, t·b = 위아래로 나눈 구역), 꽉, 네 귀 — 서버 internal/supervisor/board/snap.go와 같게

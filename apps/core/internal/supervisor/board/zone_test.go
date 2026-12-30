@@ -89,3 +89,20 @@ func TestPathUnder(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaceClear(t *testing.T) {
+	size, p := Size{W: 720, H: 480}, Rect{0, 0, 720, 480}
+	for _, blocks := range [][]Rect{
+		{p},
+		{p, {740, 0, 900, 640}}, // 오른쪽 구역 -> 아래
+		{p, {740, 0, 900, 640}, {-3000, 490, 9000, 900}, {-3000, -900, 2990, 1300}, {-10, -900, 800, 890}}, // 네 쪽 다 막힘
+	} {
+		c := PlaceClear(size, &p, blocks)
+		if overlapsAny(Rect{c.X, c.Y, size.W, size.H}, blocks) {
+			t.Errorf("겹침: %+v %+v", c, blocks)
+		}
+	}
+	if c := PlaceClear(size, &p, []Rect{p}); c != (Point{752, 0}) {
+		t.Errorf("빈 탁자면 오른쪽: %+v", c)
+	}
+}
