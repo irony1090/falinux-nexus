@@ -71,4 +71,4 @@
 - 고친 것: `termGl.ts` `stretch`(WebGL일 때 `.xterm-screen`에 `scaleX(domWidth(cols) / 렌더러 css.canvas.width)`, 원점 왼쪽 위, 뗄 때 풂) — 계산 시점 = 붙인 뒤·`term.onResize`·`_renderService.onDimensionsChange`의 **다음 프레임**(`restretch`). 재발 방지: 크기 알림이 렌더러가 폭을 다시 계산하기 전에 와서 그때 읽으면 옛 칸 수(80칸 640px) 기준으로 1.077배 넘쳤음, 화면 요소 style 폭도 같은 이유로 안 읽음 · `scaleMouse.ts` 가로·세로 비율 따로(늘림은 가로만) · 한글 조합 상자(`.xterm-helpers`)는 화면 안이라 같이 늘어남(xterm `CoreBrowserTerminal` 구조 확인)
 - 시험: typecheck · vitest 534 · 빠른 확인 `~/.cache/nexus-claude/ct/smoke/stretch-smoke.mjs`(하드웨어 GL + 실제 배율 1.75 — Playwright 배율 흉내 말고 `--force-device-scale-factor` + `viewport: null`): WebGL 보이는 폭 689 = DOM 689, `scaleX(1.0503)`, 오른쪽 끝 단어 더블클릭 = 그 단어 · `f3-term` scale·drag·copy·wheel 66/66 · `f3-gl` 전체 261/265 -> 실패 4 = 빈 띠를 기대하던 옛 항목(`:513`·`:515`) -> 사용자 "고쳐줘" -> 보이는 폭 = DOM ±1·늘림 걸림 / 그리는 칸 폭(렌더러 내부) = 8.0으로 바꿈 -> `ONLY=same` 80/80
 - 사용자 확인(test1): "잘맞는다. 폰에서도 괜찮고 서피스도 괜찮"(12-12)
-
+- **남은 버그(12-30 찾음)**: 화면 밖에서 칸 수가 바뀌면 늘림이 옛 폭으로 계산돼 글자가 커 보임 → `REF-agent-place.md` "PF7"

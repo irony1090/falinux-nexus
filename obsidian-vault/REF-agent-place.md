@@ -40,3 +40,19 @@
 | PF3(열 때 크기만) | 기본 크기로 자리를 잡고 키워 겹침 | `newSize`를 `execSpot.size`로 넘겨 그 크기로 빈자리 찾기 |
 | PF4(만짐 3초 간격) | 3초 안의 톡 한 번이 안 알려짐 | 버리지 않고 간격이 찰 때 보냄 |
 | PF5(자동 삭제 때 선 끊김) | 끝난 지 7일 된 부른 카드를 FK로 지워 자식의 부모가 null, 신호 없음 | process를 지우기 전에 카드마다 `deleteProcCard`(잠근 뒤 한 장씩 다시 읽음 = 부모·자식이 같이 지워져도 순서 무관) |
+
+## PF6·PF7 (배포 뒤 사용 중에 나옴, 12-30 승인 — 고치기 전)
+### PF7(화면 밖에서 크기 바뀌면 글자가 늘어남) = 사용자 신고 "글자 크기가 평소보다 큰 느낌"
+- 원인: 화면 밖 터미널은 xterm이 그리기 크기 바꿈을 미룸(`RenderService.ts` `_pausedResizeTask`) -> `feature/process/store/termGl.ts` `stretch`가 `term.onResize` 다음 프레임에 **옛 캔버스 폭**(`css.canvas.width`)으로 나눔 -> 가로 배율이 새 칸 수/옛 칸 수만큼 커짐(56->80칸 = 1.5배, 정상 1.05). 다시 보일 때 크기는 맞춰지지만 `restretch`를 부르는 사람이 없어 남음. 화면 밖 10초(`GL_AWAY_MS`)에 WebGL을 떼었다 다시 붙이면 풀림
+- 원래 있던 버그(V1(가로 늘림) → `REF-term-webgl-build.md`). 줄·칸 수와 내용은 정상, 보이는 모습만
+- 고치는 법: 그린 폭을 `dimensions.css.cell.width * term.cols`로(칸 폭은 칸 수와 무관 = 때를 안 탐). 안 되면 `watcher`에서 보이게 될 때 `restretch`. 배율 1.75 띠(V1)가 그대로 없어지는지 같이 볼 것
+- 시험: `f3-gl.mjs`에 "화면 밖에서 크기를 바꾸고 보러 감" 추가(그린 폭 <= 상자 폭, 배율 ~1.05). 고친 뒤 `f3-gl`과 `f3-term`의 scale·wheel 묶음
+
+### PF6(AI가 연 터미널의 크기 주인)
+- 원인: `agentOpen` 끝의 `resyncSizeOwners` -> `sizeOwnerCandidates`가 **연결된 순서**로 첫 탭을 고름. 탭·기기가 둘이면 보는 화면이 주인이 아님(격리 재현 `owner 0`), 눌러 포커스해도 안 넘어오고 "이 탭 크기로 맞추기" 단추만. 먼저 연결된 탭이 가려져 있으면 크기가 늦거나 안 바뀜(추정: 가려진 탭은 ResizeObserver가 안 돎)
+- 고치는 법: `agentWrite.go` `agentOpen`에서 `screensOn(주인, 탁자)`의 첫 화면(마지막으로 만진 것)에 `takeSizeOwner`로 주고, 화면이 없거나 후보가 아니면 지금처럼 `resyncSizeOwners`. `place_terminal`은 주인을 안 바꿈
+- 시험: `f21-agent.mjs` `place`·`open`이 `takeSize`를 먼저 눌러 못 잡았음 -> 탭 둘(먼저 연 탭은 안 만짐)에서 AI가 열면 만진 탭이 `data-term-owner="1"`, 안 만지고 크기를 바꿔도 `stty size`가 맞음
+
+### 재현 스크립트(`~/.cache/nexus-claude/ct/agent-place/`)
+- `repro-gl-stretch-gen.py`(PF7)·`repro-size-owner-gen.py`(PF6): `apps/frontend-react/scripts/check`에서 실행하면 `f21-agent.mjs`를 바탕으로 `tmp-size.mjs`를 만듦(PF7은 브라우저 인자에 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` 추가 필요, 설정 `termGl: 'on'`). `ONLY=near,away`(PF7)·`ONLY=one,hid`(PF6) + `F4_DB`·`SUPERVISOR_PORT`·`WEB_PORT`를 따로. 끝나면 `tmp-size.mjs`를 지움. 약 30초
+- `built-web-login.mjs` = 빌드된 `web/`의 로그인 화면 확인(폴더 이름만 바꿔 씀) · 시험은 포트·DB를 나눠 동시에(단 `f21` 두 벌은 스크린샷 폴더가 겹쳐 `ONLY`로 나눠야 함)
