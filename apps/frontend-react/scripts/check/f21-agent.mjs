@@ -1,6 +1,6 @@
 // F21 시험: 에이전트(터미널 간 통신) 화면 — 카드 머리 로봇 단추·상태·창, 질문, 열기, 입력 섞임, 공유, 좁은 카드·폰. 약속 = vault REF-agent-mcp.md
 // 격리 환경(f4-env: 임시 DB + supervisor 5071 + 시험용 worker f4-chk + vite 5072). 개발 서버·개발 DB는 안 건드림. AI 노릇은 셸의 토큰으로 /api/mcp를 직접 부른다(토큰 값은 출력하지 않음).
-// 실행: node scripts/check/f21-agent.mjs     환경변수: ONLY=access,state,ask,log,open,mix,share,small,phone,place,edge  SUPERVISOR_PORT·WEB_PORT·F4_DB KEEP=1
+// 실행: node scripts/check/f21-agent.mjs     환경변수: ONLY=access,state,ask,log,open,mix,share,small,phone,place,edge,owner  SUPERVISOR_PORT·WEB_PORT·F4_DB KEEP=1
 // 결과: PASS/FAIL + FIND(설계상 위험을 재현한 것이 있으면 적음, 실패로 세지 않음). 스크린샷 = out/f21/
 import { chromium } from 'playwright-core'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -1139,6 +1139,57 @@ async function gEdge() {
   check('새로 고쳐도 이음선이 같음', await waitFor(async () => J(await edgeKeys(p)) === J(before), 8000), [before, await edgeKeys(p)])
 }
 
+// ===== 12. AI가 연 터미널의 크기 주인 = 마지막으로 만진 화면(PF6). "이 탭 크기로 맞추기"는 끝까지 안 누른다 =====
+async function gOwner() {
+  const hash = await newBoard('ow')
+  const a = await mkTerm(hash, 'ow-a', { x: 40, y: 56 })
+  const first = await newPage(await newCtx(), 'ow-first') // 먼저 붙고 안 만지는 화면
+  await go(first, hash, [a.card])
+  const second = await newPage(await newCtx(), 'ow-second')
+  await go(second, hash, [a.card])
+  const ownerOf = (page, uid) => page.evaluate((u) => document.querySelector(`[data-term-uid="${u}"]`)?.getAttribute('data-term-owner') ?? null, uid)
+  const open = async (spot = {}) => {
+    const r = await tool(a.token, 'open_terminal', { folder: '/tmp', ...spot })
+    const card = Number(r.text.match(/터미널 (\d+)을/)?.[1])
+    if (!card) throw new Error(r.text)
+    const uid = (await getCard(card)).processUid
+    for (const p of [first, second]) await p.waitForSelector(`${item(card)} .xterm`, { state: 'attached' })
+    return { card, uid }
+  }
+  const touch = async (page) => {
+    const h = await domBox(page, '[data-board-host]')
+    await page.mouse.click(h.left + h.width - 60, h.top + h.height - 200)
+    await sleep(3600) // 만짐은 3초에 한 번까지 알림
+  }
+  const owners = async (uid) => [await ownerOf(first, uid), await ownerOf(second, uid)]
+  const isOwners = (uid, want) => waitFor(async () => J(await owners(uid)) === J(want), 4000)
+  let nth = 0 // 앞서 잰 줄이 화면에 남아 있어 잴 때마다 표식을 다르게
+  const ptyFits = async (page, t) => {
+    await sleep(800)
+    const tag = `stty${++nth}:`
+    await tool(a.token, 'send_input', { terminal: t.card, text: `echo ${tag}$(stty size)` })
+    const got = await waitLine(page, t.uid, new RegExp(`^${tag}\\d+ \\d+$`))
+    const v = await page.evaluate((u) => { const h = window.__term.handleOf(u), f = h.fitSize(); return { term: `${h.term.rows} ${h.term.cols}`, fit: `${f?.rows} ${f?.cols}` } }, t.uid)
+    return { ok: got === tag + v.term && got === tag + v.fit, got, ...v }
+  }
+
+  const t0 = await open()
+  check('아무도 안 만졌으면 먼저 붙은 화면이 크기 주인', await isOwners(t0.uid, ['1', '0']), await owners(t0.uid))
+  await touch(second)
+  const t1 = await open({ width: 500, height: 300 })
+  check('나중에 붙은 화면을 만졌으면 그 화면이 크기 주인', await isOwners(t1.uid, ['0', '1']), await owners(t1.uid))
+  let f = await ptyFits(second, t1)
+  check('연 크기에 셸(PTY)이 맞음', f.ok, f)
+  const pl = await tool(a.token, 'place_terminal', { terminal: t1.card, width: 700, height: 420 })
+  f = await ptyFits(second, t1)
+  check('크기를 바꿔도 단추를 누르지 않고 셸(PTY)이 맞음', pl.ok && f.ok, [pl.text, f])
+  check('place_terminal은 크기 주인을 안 바꿈', J(await owners(t1.uid)) === J(['0', '1']), await owners(t1.uid))
+  await touch(first)
+  check('다른 화면을 만져도 이미 연 터미널의 주인은 그대로', J(await owners(t1.uid)) === J(['0', '1']), await owners(t1.uid))
+  const t2 = await open()
+  check('먼저 붙은 화면을 나중에 만졌으면 그쪽이 새 터미널의 주인', await isOwners(t2.uid, ['1', '0']), await owners(t2.uid))
+}
+
 // ===== 실행 =====
 env = await startEnv()
 try {
@@ -1167,7 +1218,7 @@ try {
     lane(['access', gAccess], ['log', gLog], ['share', async () => (await gShare(), await gShareOpen())]),
     lane(['state', gState], ['open', gOpen]),
     lane(['ask', gAsk], ['mix', gMix]),
-    lane(['small', gSmall], ['edge', gEdge]),
+    lane(['small', gSmall], ['edge', gEdge], ['owner', gOwner]),
     lane(['phone', gPhone], ['place', gPlace]),
   ])
 

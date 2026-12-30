@@ -259,7 +259,7 @@ func (r *supervisorRouter) agentOpen(ctx context.Context, q *supervisordb.Querie
 		}
 	}
 	r.publishCards(b.Hash, "", card.ID)
-	r.resyncSizeOwners([]string{uid}) // 그 탁자를 보는 탭이 있으면 크기 주인이 됨
+	r.agentSizeOwner(uid, owner, home.Hash)
 	agents.note(uid, agentLogItem{At: time.Now().Unix(), Kind: "open", FromUID: myUID, FromCardID: &id, FromTitle: agentTitle(me.Process, me.Card, me.NodeName)})
 	r.agentReady(ctx, uid)
 	return fmt.Sprintf("터미널 %d을 열었습니다(셸, 폴더 %s). send_input으로 명령을 보내고 wait_terminal로 기다리세요. 다 쓰면 close_terminal로 닫으세요.%s", card.ID, cwd, placed), nil
@@ -277,6 +277,16 @@ func agentDeviceOK(ctx context.Context, q *supervisordb.Queries, userID, folderI
 	}()
 	deviceFolder(ctx, q, userID, folderID, mainKey)
 	return true
+}
+
+// agentSizeOwner: 에이전트가 연 터미널의 크기 주인 = 마지막으로 만진 화면(PF6). 그런 화면이 없으면 그 탁자를 보는 첫 탭
+func (r *supervisorRouter) agentSizeOwner(uid string, owner int64, hash string) {
+	for _, t := range r.screensOn(owner, hash) {
+		if r.takeSizeOwner(uid, t.tabID, owner, true) == nil {
+			return
+		}
+	}
+	r.resyncSizeOwners([]string{uid})
 }
 
 // agentFirstSize: 탭 없이 연 터미널의 처음 크기 = 연 터미널의 크기(0이면 화면이 안 그려진다). 나중에 보는 탭이 자기 크기로 바꾼다

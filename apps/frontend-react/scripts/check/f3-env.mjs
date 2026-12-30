@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Api, CORE, SUPERVISOR_PORT, SUPERVISOR_URL, FRONT, PW, WEB_PORT, WEB_URL, cleanEnv, mkNode, portFree, psql, waitHttp } from './f2-env.mjs'
 
 export { Api, SUPERVISOR_URL, PW, WEB_URL, mkNode }
-const DB = 'nexus_f3term_tmp'
+const DB = process.env.F3_DB ?? 'nexus_f3term_tmp' // 동시에 돌릴 때 줄마다 다르게
 export const MAIN = 'f3-chk' // 시험용 장비 이름(개발 worker desk-dev와 다름)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
