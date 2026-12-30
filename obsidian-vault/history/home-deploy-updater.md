@@ -9,4 +9,4 @@
 - 12-25 `261225-pillfocus` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · `261219-basezoom` 두 벌 지움 · 사용자 배포 끝 + curl 확인 → REF "12-25"
 - 12-27 `261227-tapfocus` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · test3 교체 → REF "12-27"
 - 12-30 `261230-agent` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · `261222-spotpad`·`261224-shortcuts` 두 벌씩 지움 → REF "12-30"
-- 12-30 `261230-envlist` 빌드(linux·win) + 집 서버 묶음(176개) · `261225-pillfocus` 두 벌 지움 · 배포 대기 → REF "12-30 환경 변수 한 표"
+- 12-30 `261230-envlist` 빌드(linux·win) + 집 서버 묶음(176개) · `261225-pillfocus` 두 벌 지움 · 사용자 배포 끝 + curl 확인 → REF "12-30 환경 변수 한 표"

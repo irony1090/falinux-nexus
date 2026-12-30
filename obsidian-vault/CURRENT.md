@@ -1,15 +1,14 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-30 — 파트 마감, `261230-envlist` 배포 대기)
-1. 사용자가 집 서버에 배포했다고 하면 curl로 확인 → `REF-home-deploy-updater.md` "12-30 환경 변수 한 표"
-2. 그 밖은 없음 — 사용자 지시를 기다린다. 다음 파트 후보 = E1(외부 접근, API 키) 또는 `BACKLOG.md`
+## 세션 시작 시 먼저 할 것 (12-30 — 파트 마감, `261230-envlist` 배포 끝)
+없음 — 사용자 지시를 기다린다. 다음 파트 후보 = E1(외부 접근, API 키) 또는 `BACKLOG.md`
 
 ## 하던 일 / 다음 한 걸음
 - 진행 중 파트 없음. 에이전트 간 통신·환경 변수 한 표 = 12-30 마감 → `INDEX-agent-1230.md`(사용자가 집 서버에서 직접 써 보고 만족)
 
 ## 계속 쓰는 메모
 - **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-envlist`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
-- 배포 상태(12-30): 집 서버 = `261230-agent`. 다음 묶음 = `261230-envlist`(태그 `supervisor-261230-envlist`, 배포 대기). test3 = 링크만 `261230-envlist`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
+- 배포 상태(12-30): 집 서버 = `261230-envlist`(태그 `supervisor-261230-envlist`, master `97a840a`). test3 = 링크만 `261230-envlist`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
