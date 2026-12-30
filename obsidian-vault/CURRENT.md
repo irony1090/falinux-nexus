@@ -1,14 +1,26 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-30 — 파트 마감, `261230-envlist` 배포 끝)
-없음 — 사용자 지시를 기다린다. 다음 파트 후보 = E1(외부 접근, API 키) 또는 `BACKLOG.md`
+## 세션 시작 시 먼저 할 것 (12-30 저녁 — 에이전트 자리 도구 진행 중)
+1. **열린 질문 Q12(커밋·배포)를 다시 묻는다**(답을 받았으면 건너뜀). 구현·시험은 모두 끝, 아직 아무것도 커밋 안 함
+2. 배포하면: 새로 연 Claude 터미널에서 `view_desk`·`place_terminal`을 실제로 써 봄 + 사용자 폰 확인 · `~/.claude/tools/nexus-terminal.md` "카드 위치는 못 정함" 줄을 고침 · 커밋 전에 파트 마감(INDEX) 정리
+3. 시험 터미널 둘은 닫음(사용자 12-30 요청). 사용자가 연 터미널은 건드리지 않음
 
 ## 하던 일 / 다음 한 걸음
-- 진행 중 파트 없음. 에이전트 간 통신·환경 변수 한 표 = 12-30 마감 → `INDEX-agent-1230.md`(사용자가 집 서버에서 직접 써 보고 만족)
+- **파트 = 에이전트 자리 도구**(브랜치 `feat/agent-place`, dev에서 갈라짐, 전부 커밋 전) → **`REF-agent-place.md`(결정·도구·어기면 안 되는 것·PL6 하는 법)** · 이력 `history/agent-place.md`
+
+| 작업 | 상태 |
+|---|---|
+| PL1(자리 보기)·PL2(옮기기·크기)·PL5(화면 보기)·PL3(화면 글) | 구현 끝(Opus 직접). typecheck · vitest 643 · Go 단위 시험 통과 |
+| PL4(시험) | 끝(12-30 16:35, Sonnet). 서버 158/158·5xx 0, 화면 123/125 -> 실패 2건은 시험 쪽을 고쳐 `place` 41/41. 구현 문제 PF1~PF4 = `REF-agent-place.md` "시험에서 나온 것" |
+| PL6(연결선)·PF1~PF5(시험에서 나온 다섯 건) | 구현·재시험 끝(12-30). 화면 155/155 · 서버 자리 117/117 · 연결선 56/56(5xx 0) · 기존 procs 자동 삭제 17/17 |
+
+- 열린 터미널: 나(`move-nexus`)만. 시험 터미널은 닫음
+- 그 전 파트: 에이전트 간 통신·환경 변수 한 표 = 12-30 마감 → `INDEX-agent-1230.md`
 
 ## 계속 쓰는 메모
 - **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-envlist`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
 - 배포 상태(12-30): 집 서버 = `261230-envlist`(태그 `supervisor-261230-envlist`, master `97a840a`). test3 = 링크만 `261230-envlist`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
+- **일 맡기기 = nexus 터미널 먼저, herdr은 남겨 둠**(12-30) → `~/.claude/tools/nexus-terminal.md`. 계획 표의 추천 모델 칸에 `(nexus 터미널)`로 적음. 사용자가 연 터미널은 무엇을 시킬지 먼저 묻고 허락받은 일에만
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
 - 웹 푸시 보내기: 전역 CLAUDE.md 규칙 = `NEXUS_SERVICE_GUIDE` 안내(`.md`)를 읽고 따름(키 `NEXUS_PUSH_KEY`, 늘 `printf 'header = ...' | curl -K -`). **herdr 칸 안이면 `NEXUS_PUSH_LINK="$(python3 ~/.claude/tools/nexus-push-link.py)"`로 덮어씀**(12-15). 폰에서 "열기"가 안 옮기면 먼저 새로고침(옛 번들) → `REF-push-jump.md`
@@ -21,11 +33,13 @@
 ## 열린 질문 (답을 못 받은 것)
 | 번호(이름) | 질문 원문 | 의도 | 선택지 · 추천 | 맥락 |
 |---|---|---|---|---|
+| Q12(커밋·배포) | "커밋하고 dev에 머지할까요? 배포까지 할까요?" | 파트가 끝남, 커밋·배포는 승인 뒤에만 | 커밋·머지 + 집 서버 묶음 빌드까지 추천(배포해야 실제 AI·폰 확인 가능) | `INDEX-deploy.md` |
 | Q9(경계 넘으면 켤지) | "50% 경계를 넘으면 핀치 중에도 이름표를 켜기를 원하시나요?" | 취향 문제, 지금(안 켬)으로 사용자 폰 확인 끝 | 지금대로 두기 추천 — 사용자가 꺼낼 때만 다시 | `REF-pinch-flicker.md` |
 
 ## 고치지 않고 모아 둔 문제
 | 번호(이름) | 내용 | 고칠 곳 |
 |---|---|---|
+| ZM15(구역 시험 낡음) | `zones.py` `area_migration`이 마지막 마이그레이션을 00011로 가정(지금 00015) -> 실패 1, 이번 변경과 무관 | `scripts/check/supervisor/zones.py:5438` |
 | F8R1(f8 관리자 목록 대기 초과) | 12-15 `f8-rootdev` `ONLY=rowdir` "내 장비 페이지·관리자 목록에는 디렉토리 버튼 없음" 실패: `[data-board-item="list"] [data-act="move"]` 15초 안에 안 보임. MD1 전 코드로도 같음. 원인 미확인(12-14 AM 관리 탁자 모드 뒤 화면이 바뀐 낡은 시험일 가능성). 12-15 저녁 전체 실행에서 `[group]` /admin도 같은 줄에서 멈춤 · 같은 때 `f7-admin` mine·admin 122/122 = 관리자 목록 화면은 정상 → f8 시험 쪽 | `scripts/check/f8-rootdev.mjs` 또는 관리 목록 카드 — 먼저 원인 볼 것 |
 | GB3(폭 360 이동 모드 알약) | `f6-gesture` GB3: 오른쪽 틈 -6px(알약이 6px 넘침). FL이 바꾼 코드가 아님, 원인·언제부터인지 미확인 | `CameraTools.tsx` `CamPill` — 먼저 dev에서도 실패하는지 볼 것 |
 - 시험에서 나와 고친 것(12-10, FL-B1~B3·FL-C1~C4) = 모두 커밋·배포 끝 → `REF-fling.md`·`REF-fling-area.md` "시험에서 나온 것"
