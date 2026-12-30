@@ -1,9 +1,9 @@
 # CURRENT
 
 ## 세션 시작 시 먼저 할 것 (12-30 저녁 — 에이전트 자리 도구 진행 중)
-1. **집 서버 배포를 기다린다**: 사용자가 `build/home-update/261230-agentplace/`를 updater로 올림. 올렸다고 하면 `REF-home-deploy-updater.md` "12-30 자리 도구·연결선"대로 curl 확인
-2. 배포 뒤: 새로 켠 Claude에서 `view_desk`·`place_terminal`·연결선을 실제로 써 봄 + 사용자 폰 확인 · 사용자가 안내 원고 둘(`user/site-pages/agent.md`·`guide.md`)을 다시 붙여넣음 · `~/.claude/tools/nexus-terminal.md` "카드 위치는 못 정함" 줄을 고침
-3. 사용자가 마감을 확인하면 파트를 INDEX로 접음. push는 요청 때만
+1. **사용자 확인을 기다린다**: 배포 끝(12-30 17:04)·도구 실사용 확인 끝. 남은 것 = 연결선이 화면에 보이는지(확인용 터미널 `자리·연결선 확인`을 `move-nexus` 위에 열어 둠) · 폰
+2. 마감이라고 하면 파트를 INDEX로 접고, 확인용 터미널은 닫으라고 할 때 닫음. `모델앱-0.9.0`은 다른 AI가 연 것 = 건드리지 않음
+3. push는 요청 때만
 
 ## 하던 일 / 다음 한 걸음
 - **파트 = 에이전트 자리 도구**(브랜치 `feat/agent-place`, 12-30 dev·master 머지, 태그 `supervisor-261230-agentplace`, push 안 함) → **`REF-agent-place.md`(결정·도구·어기면 안 되는 것·PL6 하는 법)** · 이력 `history/agent-place.md`
@@ -14,12 +14,12 @@
 | PL4(시험) | 끝(12-30 16:35, Sonnet). 서버 158/158·5xx 0, 화면 123/125 -> 실패 2건은 시험 쪽을 고쳐 `place` 41/41. 구현 문제 PF1~PF4 = `REF-agent-place.md` "시험에서 나온 것" |
 | PL6(연결선)·PF1~PF5(시험에서 나온 다섯 건) | 구현·재시험 끝(12-30). 화면 155/155 · 서버 자리 117/117 · 연결선 56/56(5xx 0) · 기존 procs 자동 삭제 17/17 |
 
-- 열린 터미널: 나(`move-nexus`)만. 시험 터미널은 닫음
+- 열린 터미널: 나(`move-nexus`) · `자리·연결선 확인`(Haiku, 사용자 확인용)
 - 그 전 파트: 에이전트 간 통신·환경 변수 한 표 = 12-30 마감 → `INDEX-agent-1230.md`
 
 ## 계속 쓰는 메모
 - **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-agentplace`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
-- 배포 상태(12-30): 집 서버 = `261230-envlist`(태그 `supervisor-261230-envlist`, master `97a840a`). test3 = 링크만 `261230-agentplace`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
+- 배포 상태(12-30): 집 서버 = `261230-agentplace`(태그 `supervisor-261230-agentplace`). test3 = 링크만 `261230-agentplace`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
 - **일 맡기기 = nexus 터미널 먼저, herdr은 남겨 둠**(12-30) → `~/.claude/tools/nexus-terminal.md`. 계획 표의 추천 모델 칸에 `(nexus 터미널)`로 적음. 사용자가 연 터미널은 무엇을 시킬지 먼저 묻고 허락받은 일에만
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터

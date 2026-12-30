@@ -19,6 +19,7 @@
 - 빌드 확인: linux 실행 파일로 `agent.py` 226/226 · `f21` 67/67 + 90/91(실패 1 = 시험 구간 6초가 3초 간격과 겹침, 5초로 고쳐 `place` 50/50) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CkRy1vvY.js`(nexus·direct), 직전 `index-BHi74njO.js` = `text/html` · `/api/mcp`·`/api/boards` 401
 - 배포 뒤 사용자가 할 것 = 안내 `/page/agent`·`/page/guide` 다시 붙여넣기(원고 `user/site-pages/agent.md`·`guide.md`) · 이미 켠 Claude는 다시 켜야 새 도구가 보임
+- **결과(12-30 17:04)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CkRy1vvY.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401 · `/page/agent`·`/page/guide` = 새 원고와 같음 · 이 PC worker 17:04:11 `direct`로 다시 붙음 · MCP 도구 9개 — Claude가 curl·로그로 확인
 - test3 = **링크만** `261230-agentplace`(12-30 사용자 "실행만 하지말고 업데이트"), supervisor 꺼진 채·worker 재시작 안 함 · `-win`·`261230-agent` 두 벌 지움(쓰는 프로세스 0)
 
 ## 12-30 환경 변수 한 표 묶음 `261230-envlist` (Claude가 만듦, 업로드·배포 = 사용자)
