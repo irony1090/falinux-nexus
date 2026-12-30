@@ -2,7 +2,7 @@
 
 ## 세션 시작 시 먼저 할 것 (12-30 — `261230-agent` 빌드·태그 끝, 배포 대기)
 1. 사용자가 집 서버에 배포했다고 하면 curl로 확인 → `REF-home-deploy-updater.md` "12-30"(확인할 것 목록)
-2. 물어 둔 것 셋의 답을 받는다: **push**(dev·master·태그, 아직 안 함) · **test3 교체**(링크만 바꾸거나 켜기까지) · **옛 빌드 지우기**(`261222-spotpad`·`261224-shortcuts` 두 벌, 12-30에 쓰는 프로세스 0)
+2. 물어 둔 것 둘의 답을 받는다: **push**(dev·master·태그, 아직 안 함) · **옛 빌드 지우기**(`261222-spotpad`·`261224-shortcuts` 두 벌, 12-30에 쓰는 프로세스 0)
 
 ## 하던 일 / 다음 한 걸음 — 에이전트 MCP (커밋·dev·master 머지 끝, 태그 `supervisor-261230-agent`)
 - 무엇 = 터미널 안의 AI가 같은 탁자의 다른 터미널을 보고 일을 시킴. 사용자 승인 12-30(빠른 진행안, 시안 안 A) → **`REF-agent-mcp.md`(결정·약속·작업·쓰기 도구·어기면 안 되는 것)**, 이력 `history/agent-mcp.md`
@@ -12,7 +12,7 @@
 - 배포 전인 것 = `261230-agent`에 다 들어 있음(경로 북마크 00014 + 에이전트 간 통신 00015) → `REF-home-deploy-updater.md` "12-30"
 
 ## 계속 쓰는 메모
-- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
+- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-agent`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
 - 배포 상태(12-27): 집 서버·test3 8013 = `261227-tapfocus`(태그 `supervisor-261227-tapfocus`, master `bb4007f`). **보관 터미널이 `261222-spotpad/worker -hold`로 돎(12-27 확인) = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1 = 꺼짐, test2(8012) = 꺼짐(12-27), 8011 = 다른 프로젝트가 씀
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터

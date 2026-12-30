@@ -19,7 +19,7 @@
 - 빌드 확인: linux 실행 파일로 `f21` 87/87 · test3 DB 사본(TEMPLATE)에 띄워 마이그레이션 13 -> 15, 행 수 그대로, 로그인 화면 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-DzMhCiMT.js`(nexus·direct), 직전 `index-HCf2ETq6.js` = `text/html` · `/api/mcp` 401(토큰 없이) · `/api/boards` 401
 - 배포 뒤 사용자가 할 것 = 안내 `/page/agent` 다시 붙여넣기(원고 `user/site-pages/agent.md`) · 도구는 **배포 뒤 새로 연 터미널부터**(토큰이 셸 env)
-- **test3 교체 = 아직**(서비스가 12-29부터 꺼져 있음, 사용자 요청 때 `REF-test3-service.md` "새 빌드로 교체")
+- **test3 = 링크만 바꿈(12-30, 사용자 "바꾸기만하고 켜지 마")**: `build/CURR/{supervisor,worker}` -> `261230-agent`. supervisor는 꺼 둔 채, worker는 재시작 안 함(`261227-tapfocus`로 계속 돎). 다음에 켜질 때 마이그레이션 13 -> 15
 
 ## 12-27 탭 포커스 묶음 `261227-tapfocus` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261227-tapfocus/`(파일 176개, 52M): `supervisor.exe`(`SUPERVISOR-TAPFOCUS-261227`) · `worker.exe`(`WORKER-TAPFOCUS-261227`), 둘 다 코드 변경 없음 · `web/`(`index-HCf2ETq6.js`, linux 빌드의 web 복사) + `261225-pillfocus`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0(임시 시험)
