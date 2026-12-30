@@ -39,6 +39,7 @@
 - 경합 시험 방법(2026-11-24 `dropped.py` 1c): 스레드로 kill과 worker SIGTERM을 ms 단위로 어긋나게 보내고(`RACE_OFFSETS`, `RACE_N`) 회차별 로그 줄 순서·소켓 STATUS 횟수를 센다. 겹치는 틈이 좁아 한 구간만 재현됨 → 먼저 넓게 훑고 재현 구간을 기본값으로
 
 ## 화면 시험 동시에 (2026-12-27, `apps/frontend-react/scripts/check/f*.mjs`)
-- 줄마다 다르게 줄 환경 변수: `SUPERVISOR_PORT`(기본 5051) · `WEB_PORT`(기본 5062, 5060·5061은 브라우저가 막음) · `F4_DB`(기본 `nexus_f4cards_tmp`, 12-27 추가). `f2`·`f3` 환경의 DB 이름은 고정(`nexus_f2desk_tmp`·`nexus_f3term_tmp`) = 같은 환경을 쓰는 시험끼리는 동시에 못 돌림
+- 줄마다 다르게 줄 환경 변수: `SUPERVISOR_PORT`(기본 5051) · `WEB_PORT`(기본 5062, 5060·5061은 브라우저가 막음) · `F4_DB`(기본 `nexus_f4cards_tmp`, 12-27 추가). `F3_DB`(기본 `nexus_f3term_tmp`, 12-30 추가). `f2` 환경의 DB 이름은 고정(`nexus_f2desk_tmp`) = f2끼리는 동시에 못 돌림
+- 12-30: 여섯 줄을 한꺼번에 시작하니 f3 다섯 줄은 통과, `f21`만 페이지 열기 10초 초과 -> 혼자 다시 돌려 통과. 서너 줄까지가 무난
 - 시간에 민감한 몸짓 시험(`f6-gesture`·`f5-fling`·`f16-holdpick`)은 혼자. 동시에 돌리다 실패한 묶음은 혼자 한 번 더(통과 = 흔들림)
 - 상태: 세 줄 동시 실행은 12-27 탭 포커스 시험에서 처음 씀, 문제 없이 끝남 → `history/tap-focus.md`

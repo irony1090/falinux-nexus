@@ -1,9 +1,9 @@
 # CURRENT
 
-## 세션 시작 시 먼저 할 것 (12-30 저녁, `/compact` 직전에 씀)
-1. **바로 고치기 시작한다**(승인 끝 — 사용자 12-30 "응 둘 다 고치고 빌드랑 test3 링크까지 진행해줘. 단 진행전에 compact를 위해 vault 정리한번만 하자"). 다시 묻지 않는다
-2. 순서: 브랜치 `fix/term-stretch`(dev에서) -> PF7(글자 늘어남) -> PF6(크기 주인) -> 시험 -> 커밋 -> dev 머지 -> 빌드 -> master 머지 + 태그 -> test3 **링크만**(켜지 않음) -> 웹 푸시 + 보고. **고치는 법·시험·재현 = `REF-agent-place.md` "PF6·PF7"**, 빌드·묶음 = `REF-home-deploy-updater.md` 맨 위 묶음 절을 따라 함
-3. push는 하지 않음(요청 때만). 집 서버 업로드는 사용자가
+## 세션 시작 시 먼저 할 것 (12-30 저녁)
+1. 사용자가 `261230-termstretch`를 집 서버에 올렸다고 하면 배포 확인(curl, `REF-home-deploy-updater.md` 맨 위 묶음 절 "배포 뒤 확인할 것"). 아직이면 기다린다
+2. 확인 뒤 폰·iPad 확인 → 파트(에이전트 자리 도구) 마감(INDEX로 접기)을 사용자에게 물음
+3. push는 하지 않음(요청 때만)
 
 ## 하던 일 / 다음 한 걸음
 - **파트 = 에이전트 자리 도구** → `REF-agent-place.md` · 이력 `history/agent-place.md`. dev·master 머지, 태그 `supervisor-261230-agentplace`, 집 서버 배포(12-30 17:04)·실사용 확인 끝. 연결선은 사용자 PC에서 "선 잘 보여" 확인
@@ -11,7 +11,7 @@
 | 작업 | 상태 |
 |---|---|
 | PL1~PL6(자리·크기·화면 보기·연결선), PF1~PF5(시험에서 나온 다섯 건) | 끝, 배포됨 |
-| PF7(화면 밖에서 크기 바뀌면 글자가 늘어남) · PF6(AI가 연 터미널의 크기 주인) | **승인됨, 시작 전. 다음 한 걸음 = PF7** |
+| PF7(화면 밖에서 크기 바뀌면 글자가 늘어남) · PF6(AI가 연 터미널의 크기 주인) | 끝(12-30). 빌드 `261230-termstretch`, master·태그, test3 링크까지. **집 서버 업로드 = 사용자** |
 | 폰·iPad 확인, 파트 마감(INDEX로 접기) | PF6·PF7 배포 뒤 사용자 확인을 받고 |
 
 - 결정: 둘 다 Opus가 직접(시험도 직접, 재현 스크립트가 있음). PF6은 **에이전트가 열 때만** 마지막으로 만진 화면에 줌, 사용자가 "이 탭 크기로 맞추기"로 정한 것은 안 바꿈
@@ -20,8 +20,8 @@
 - 사용자가 켜 둔 다른 프로그램(node)이 8013을 씀(12-30) = 끄지 않음
 
 ## 계속 쓰는 메모
-- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-agentplace`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
-- 배포 상태(12-30): 집 서버 = `261230-agentplace`(태그 `supervisor-261230-agentplace`). test3 = 링크만 `261230-agentplace`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
+- **test3(8013) supervisor = 12-29 사용자 요청으로 꺼 둠**(며칠 동안 다른 프로젝트와 번갈아 씀, 아래 "떠 있는 것"보다 이 줄이 최신). `nexus-worker`·보관 터미널은 그대로. 서비스는 `enabled` 그대로라 재부팅하면 다시 켜짐. **링크는 12-30에 `261230-termstretch`로 바꿔 둠(켜지 않음)**. 켜기 = `systemctl --user start nexus-supervisor`(사용자 요청 때만) · 보관 터미널 3개는 12-29 재부팅 뒤 `261227-tapfocus/worker`로 돎
+- 배포 상태(12-30): 집 서버 = `261230-agentplace`(태그 `supervisor-261230-agentplace`). 올릴 묶음 = `261230-termstretch`. test3 = 링크만 `261230-termstretch`, 꺼짐. **이 PC worker와 보관 터미널이 `261227-tapfocus/worker`로 돎 = 그 폴더 지우지 말 것** · 개발 쪽(8022·개발 worker)·test1·test2 = 꺼짐, 8011 = 다른 프로젝트가 씀
 - **일 맡기기 = nexus 터미널 먼저, herdr은 남겨 둠**(12-30) → `~/.claude/tools/nexus-terminal.md`. 계획 표의 추천 모델 칸에 `(nexus 터미널)`로 적음. 사용자가 연 터미널은 무엇을 시킬지 먼저 묻고 허락받은 일에만
 - **atcha(`/home/jh-bae/irony/community`)는 건드리지 않는다**(12-18 사용자)
 - 몸짓을 바꾸면 `REF-gesture-rules.md`(원본, atcha도 참고)부터
@@ -63,10 +63,10 @@
 - 공유 구역 크기 조절 뒤 칸 수 안 바뀜(12-08 신고) = 덮어둠 → `BACKLOG.md` ZQ1
 
 ## 운영 상태 (12-15 확인)
-- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-AGENTPLACE-261230` · `WORKER-AGENTPLACE-261230`(12-30 빌드, 다음 빌드 때 바꿀 것)
-- **지금 떠 있는 것(12-27 확인)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261227-tapfocus`, 12-27 21:48) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = 위 "배포 상태" 줄 · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261230-agentplace`·`261230-envlist`·`261227-tapfocus`(각 linux + home-update). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
+- 지금 코드 = `apps/core`(`cmd/supervisor` · `cmd/worker` · `cmd/updater`) + `apps/frontend-react`. 설계 문서 = `INDEX-react-rework.md` -> `REF-react-rework.md` "문서 지도". 빌드 = `scripts/build.sh <폴더> [supervisor worker frontend-react updater] [--os windows]`(대상 생략 = supervisor worker frontend-react) → `REF-build-scripts.md` · 지금 태그 줄 = `SUPERVISOR-TERMSTRETCH-261230` · `WORKER-TERMSTRETCH-261230`(12-30 빌드, 다음 빌드 때 바꿀 것)
+- **지금 떠 있는 것(12-27 확인)**: test3 8013 = **`nexus-supervisor` 서비스**(`build/supervisor.env`, 빌드 `261227-tapfocus`, 12-27 21:48) · `nexus-worker`(이 PC, 집 서버 `wss://nexus.irony1090.app`에 붙음) · 보관 터미널 = 위 "배포 상태" 줄 · 개발 쪽(8011·8022·개발 worker) = 꺼짐(12-18 저녁). **`build/`** = `261230-termstretch`·`261230-agentplace`·`261227-tapfocus`(각 linux + home-update). **8013·systemd 서비스·기존 worker를 끄지 않는다(사용자 요청 때만)**
 - 8022 다시 켜는 법 = PID로 `supervisor`와 부모 `go` 끄고(`/proc/<pid>/cwd`가 `cmd/supervisor`인지 확인) `cmd/supervisor`에서 `CLAUDE*`·`HERDR_*` 빼고 `setsid nohup go run . -env dev.env > log/supervisor.log` · 개발 worker = `cmd/worker`에서 `go run . -env local.env`(8022가 다시 켜지면 스스로 다시 붙음) · 그 전 기록 = `history/current-archive-15.md`
-- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). 12-30 끝 = master·태그 `supervisor-261230-agentplace`(그 뒤 dev는 push 안 함). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
+- **git**: **평소 = 파트 브랜치 -> dev(`--no-ff`), push = dev만. master = 배포할 최종 빌드가 완성됐을 때만 dev 머지 + 태그**(MEMORY "git 브랜치"). 12-30 끝 = master·태그 `supervisor-261230-termstretch`(그 뒤 dev는 push 안 함). 원격 = ssh + `id_irony1090`(메모리 `git_remote_push`). 푸시는 요청 때만 · 커밋 제외 = `apps/core/cmd/irony/`·`cmd/worker/test.env`·`cmd/worker/log/`·user vault · **커밋 메시지는 제목 다음 줄을 비울 것** · `git merge`는 `-F -`가 안 됨(`-m` 두 번)
 - **계속 지킬 것**: **12-26 현재도 8011은 다른 프로젝트(`falinux_mes` apps/web)의 개발 서버 = 끄지 말 것**, 그동안 확인은 test2(8012) + 백엔드 8013 → `REF-external-access.md` "test2에 확인용 화면". test1(8011)은 폰 확인 부탁 전에 떠 있는지 봄(12-14·12-15 사용자가 끄라고 해서 지금 꺼짐, `ss -ltnp | grep 8011`, 없으면 `apps/frontend-react`에서 `CLAUDE*`·`HERDR_*` 변수 빼고 `PORT=8011 HMR_CLIENT_PORT=443 __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=test1.falinux.com setsid nohup node_modules/.bin/vite --host 0.0.0.0 --port 8011 --bypass-lock`) · 시험은 닿는 것만 한 번 + 실패 묶음만 · 프론트 시험은 기본 5051·5062(동시 실행 = `REF-test-isolation.md` "화면 시험 동시에") · desk API 시험 = `scripts/check/supervisor/api-run.sh`(5051, 시험 이름 인자로 하나만) · `pkill`·`killall` 금지 · `journalctl -u nexus-supervisor`·옛 `-u nexus-desk` 출력을 그대로 붙이지 않음(옛 빌드 로그에는 아직 DB 비밀번호가 남아 있음) · 에이전트는 vault·git 금지 · 커밋은 파트 단위로 물음 · 마이그레이션 번호는 착수 때 실제 다음 번호로
 - 고치지 않고 모아 둔 것: vite 화면 JS 1.5MB 경고 · `dbTail`은 잘못된 바이트가 많으면 4096바이트를 조금 넘을 수 있음(`text` 칸이라 무해)
 - **외부 접속**: test1 = https://test1.falinux.com(8011 vite) · test3 = 8013 · 8012 = 12-07 밤 비어 있음(옛 test2 개발 supervisor 자리, 지금 개발 supervisor = 127.0.0.1:8022) → `REF-external-access.md`

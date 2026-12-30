@@ -13,6 +13,13 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-30 글자 늘어남·크기 주인 묶음 `261230-termstretch` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261230-termstretch/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-TERMSTRETCH-261230`) · `worker.exe`(`WORKER-TERMSTRETCH-261230`, 기능 변경 없음) · `web/`(`index-vKo4AGf_.js`·`index-jKPZ3RQU.css`) + `261230-agentplace`의 `steps.json`·`nexus-steps/`와 같음
+- 내용 = master 태그 `supervisor-261230-termstretch`: PF7·PF6 → `REF-agent-place.md` "PF6·PF7". **supervisor·web 바뀜, 마이그레이션·env 없음**, 안내 페이지 변경 없음
+- 빌드 확인: linux 실행 파일로 `agent.py` 226/226 · `f21` 67/67 + 98/98 · 빌드된 web 로그인 화면·페이지 오류 0
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-vKo4AGf_.js`(nexus·direct), 직전 `index-CkRy1vvY.js` = `text/html` · `/api/mcp`·`/api/boards` 401
+- test3 = **링크만**(supervisor 꺼진 채·worker 재시작 안 함) · `-win`·`261230-envlist` 두 벌 지움(쓰는 프로세스 0)
+
 ## 12-30 자리 도구·연결선 묶음 `261230-agentplace` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261230-agentplace/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-AGENTPLACE-261230`) · `worker.exe`(`WORKER-AGENTPLACE-261230`, 기능 변경 없음) · `web/`(`index-CkRy1vvY.js`) + `261230-envlist`의 `steps.json`·`nexus-steps/`와 같음
 - 내용 = master 태그 `supervisor-261230-agentplace`: 에이전트 자리 도구·연결선 → `REF-agent-place.md`. **supervisor·web 바뀜, 마이그레이션·env 없음**
