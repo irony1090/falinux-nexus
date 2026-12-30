@@ -27,7 +27,7 @@ INSERT INTO processes (
     started_by,
     dir_node_id
 ) VALUES ( $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 )
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 type CreateProcessParams struct {
@@ -86,6 +86,8 @@ func (q *Queries) CreateProcess(ctx context.Context, arg CreateProcessParams) (P
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -121,7 +123,7 @@ WHERE ($1::boolean OR p.uid = ANY($2::text[]))
         )
       )
   )
-RETURNING p.uid, p.type, p.owner_user_id, p.node_id, p.device_key, p.cmd, p.args, p.env, p.cwd, p.rows, p.cols, p.status, p.pid, p.exit_code, p.created_at, p.started_at, p.finished_at, p.updated_at, p.started_by, p.kill_requested_at, p.kill_forced, p.dir_node_id
+RETURNING p.uid, p.type, p.owner_user_id, p.node_id, p.device_key, p.cmd, p.args, p.env, p.cwd, p.rows, p.cols, p.status, p.pid, p.exit_code, p.created_at, p.started_at, p.finished_at, p.updated_at, p.started_by, p.kill_requested_at, p.kill_forced, p.dir_node_id, p.agent_tainted, p.agent_joined
 `
 
 type ForceAbandonedKillsParams struct {
@@ -171,6 +173,8 @@ func (q *Queries) ForceAbandonedKills(ctx context.Context, arg ForceAbandonedKil
 			&i.KillRequestedAt,
 			&i.KillForced,
 			&i.DirNodeID,
+			&i.AgentTainted,
+			&i.AgentJoined,
 		); err != nil {
 			return nil, err
 		}
@@ -183,7 +187,7 @@ func (q *Queries) ForceAbandonedKills(ctx context.Context, arg ForceAbandonedKil
 }
 
 const getProcess = `-- name: GetProcess :one
-SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id FROM processes WHERE uid = $1
+SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined FROM processes WHERE uid = $1
 `
 
 func (q *Queries) GetProcess(ctx context.Context, uid string) (Process, error) {
@@ -212,6 +216,8 @@ func (q *Queries) GetProcess(ctx context.Context, uid string) (Process, error) {
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -232,7 +238,7 @@ func (q *Queries) HasPendingKills(ctx context.Context) (bool, error) {
 }
 
 const listActiveByDevice = `-- name: ListActiveByDevice :many
-SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id FROM processes
+SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined FROM processes
 WHERE device_key = $1
   AND status IN ('PENDING','PROCESS')
 `
@@ -269,6 +275,8 @@ func (q *Queries) ListActiveByDevice(ctx context.Context, deviceKey string) ([]P
 			&i.KillRequestedAt,
 			&i.KillForced,
 			&i.DirNodeID,
+			&i.AgentTainted,
+			&i.AgentJoined,
 		); err != nil {
 			return nil, err
 		}
@@ -420,7 +428,7 @@ func (q *Queries) ListOrphanProcesses(ctx context.Context, arg ListOrphanProcess
 }
 
 const listProcessesByOwner = `-- name: ListProcessesByOwner :many
-SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id FROM processes
+SELECT uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined FROM processes
 WHERE owner_user_id = $1
 ORDER BY created_at DESC
 `
@@ -457,6 +465,8 @@ func (q *Queries) ListProcessesByOwner(ctx context.Context, ownerUserID int64) (
 			&i.KillRequestedAt,
 			&i.KillForced,
 			&i.DirNodeID,
+			&i.AgentTainted,
+			&i.AgentJoined,
 		); err != nil {
 			return nil, err
 		}
@@ -476,7 +486,7 @@ SET status      = $2,
     updated_at  = NOW()
 WHERE uid = $1
   AND status <> 'DROPPED'
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 type MarkProcessDoneParams struct {
@@ -512,6 +522,8 @@ func (q *Queries) MarkProcessDone(ctx context.Context, arg MarkProcessDoneParams
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -521,7 +533,7 @@ UPDATE processes
 SET status     = 'PENDING',
     updated_at = NOW()
 WHERE uid = $1
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 func (q *Queries) MarkProcessPending(ctx context.Context, uid string) (Process, error) {
@@ -550,6 +562,8 @@ func (q *Queries) MarkProcessPending(ctx context.Context, uid string) (Process, 
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -561,7 +575,7 @@ SET status     = 'PROCESS',
     started_at = NOW(),
     updated_at = NOW()
 WHERE uid = $1
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 type MarkProcessRunningParams struct {
@@ -595,6 +609,8 @@ func (q *Queries) MarkProcessRunning(ctx context.Context, arg MarkProcessRunning
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -606,7 +622,7 @@ SET kill_requested_at = COALESCE(kill_requested_at, NOW()),
     updated_at        = NOW()
 WHERE uid = $2
   AND status IN ('PENDING','PROCESS')
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 type RequestProcessKillParams struct {
@@ -641,6 +657,8 @@ func (q *Queries) RequestProcessKill(ctx context.Context, arg RequestProcessKill
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }
@@ -651,7 +669,7 @@ SET rows       = $2,
     cols       = $3,
     updated_at = NOW()
 WHERE uid = $1
-RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id
+RETURNING uid, type, owner_user_id, node_id, device_key, cmd, args, env, cwd, rows, cols, status, pid, exit_code, created_at, started_at, finished_at, updated_at, started_by, kill_requested_at, kill_forced, dir_node_id, agent_tainted, agent_joined
 `
 
 type UpdateProcessLayoutParams struct {
@@ -686,6 +704,8 @@ func (q *Queries) UpdateProcessLayout(ctx context.Context, arg UpdateProcessLayo
 		&i.KillRequestedAt,
 		&i.KillForced,
 		&i.DirNodeID,
+		&i.AgentTainted,
+		&i.AgentJoined,
 	)
 	return i, err
 }

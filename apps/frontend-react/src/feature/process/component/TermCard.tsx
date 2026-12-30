@@ -16,6 +16,7 @@ import { kbModeStore, kbStore, setKbMode } from '../store/kb.store'
 import { focusTerm, isRunning, kill, sendText, takeSize, termStore } from '../store/term.store'
 import { keysOffStore, setKeysOff } from '../util/keysOff'
 import { termBoxOf } from '../util/xtermDom'
+import { AgentHead } from './AgentHead'
 import { TermView } from './TermView'
 
 // 터미널 카드(F3, vault REF-react-rework-f3.md "머리 띠·닫기"): 머리 띠 = 이름 · 경로 | 상태 칩 … [단축키 | 크기 가져오기 | X]
@@ -84,6 +85,7 @@ export function TermCard({ card, selected }: { card: Card; selected: boolean }) 
   const kbHere = useStoreSel(kbStore, (k) => k.open && k.termUid === uid) // 키 줄이 PgUp·PgDn을 맡음
   const proc = procs[uid]
   const title = titleOf(card, proc)
+  const auto = autoOf(card, proc)
   const [ask, setAsk] = useState<'kill' | 'force' | null>(null)
   const [taking, setTaking] = useState(false)
 
@@ -119,7 +121,7 @@ export function TermCard({ card, selected }: { card: Card; selected: boolean }) 
   return (
     <CardFrame
       card={card}
-      title={autoOf(card, proc)} // CardFrame이 주인이 붙인 이름을 얹음
+      title={card.agentOpened ? { ...auto, sub: ['AI가 엶', auto.sub].filter(Boolean).join(' · ') } : auto} // CardFrame이 주인이 붙인 이름을 얹음
       pill={
         <CtGroup data-term-pill="" size="sm" sx={{ height: 20, mr: 0.5 }}>
           <CtSeg tone={pill.color ?? 'txt'}>{pill.text}</CtSeg>
@@ -127,6 +129,7 @@ export function TermCard({ card, selected }: { card: Card; selected: boolean }) 
       }
       actions={
         <>
+          <AgentHead card={card} running={running} />
           {touch && (
             // pointerdown 기본 동작을 막아 터미널 포커스(= 열린 키보드)를 지킨다
             <ButtonBase data-act="kb-mode" data-kb-mode={kbMode} title={kbMode === 'float' ? '키보드가 열리면: 띄우기 (누르면 카메라 맞춤으로)' : '키보드가 열리면: 카메라 맞춤 (누르면 띄우기로)'} onPointerDown={(e) => e.preventDefault()} onClick={() => setKbMode(kbMode === 'float' ? 'cam' : 'float')} sx={headBtn}>

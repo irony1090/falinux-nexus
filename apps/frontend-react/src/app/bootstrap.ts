@@ -7,6 +7,7 @@ import { bindNodes } from '../feature/node/store/nodeSignals'
 import { bindDevices } from '../feature/worker/store/roster'
 import { bindTransfers } from '../feature/worker/store/transfers'
 import { bindTerm, resetTerms } from '../feature/process/store/term.store'
+import { bindAgent, resetAgents } from '../feature/process/store/agent.store'
 import { authStore, bindSessionEnd, getAuth } from '../feature/user/store/auth.store'
 import { bindSettings } from '../feature/settings/settings.store'
 import { bindPush } from '../feature/push/push.store'
@@ -24,6 +25,7 @@ export function bootstrap() {
   bindDesk(appSocket)
   bindPresence(appSocket)
   bindTerm(appSocket)
+  bindAgent(appSocket)
   bindNodes(appSocket)
   bindDevices(appSocket)
   bindTransfers(appSocket)
@@ -37,6 +39,7 @@ export function bootstrap() {
     else {
       appSocket.disconnect()
       resetTerms() // 이전 계정의 터미널 화면을 비움
+      resetAgents()
     }
   })
 }

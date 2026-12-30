@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -22,8 +23,8 @@ const (
 )
 
 var (
-	serverEnvNames = []string{envPushURL, envServiceGuide} // 서버 값: 직접 값이 없으면 자동(GE-3)
-	fixedEnvNames  = []string{"TERM", "NEXUS_PUSH_LINK"}   // 관리하지 않는 값(worker·카드가 정함)
+	serverEnvNames = []string{envPushURL, envServiceGuide}                     // 서버 값: 직접 값이 없으면 자동(GE-3)
+	fixedEnvNames  = []string{"TERM", pushLinkEnv, agentTokenEnv, agentURLEnv} // 관리하지 않는 값(worker·카드가 정함)
 )
 
 type serverEnvItem struct {
@@ -76,25 +77,47 @@ func inNames(names []string, name string) bool {
 
 // ===== 셸에 넣는 값 =====
 
-// shellEnv: 새 셸에 넣는 사용자 값. 앞이 이김(worker addOnlyEnv는 앞의 것을 남기고, 장비 자신의 환경이 그보다 앞) — GE-4: 서버 값 > 회원 프리셋 > 관리자 변수.
-// 핸들러용 — 인가 트랜잭션 안에서(EndTx 전에) 부른다(requireRunEnv와 같음)
+// shellEnv: 새 셸에 넣는 사용자 값. 핸들러용 — 인가 트랜잭션 안에서(EndTx 전에) 부른다
 func shellEnv(c echo.Context, userID int64, ids *[]int64) []string {
-	rows := listGlobalEnv(c)
+	env, err := shellEnvAt(c.Request().Context(), TxQueries(c), pushBase(c), userID, ids)
+	if errors.Is(err, errEnvPreset) {
+		panic(web.Err(400, "%v", err))
+	}
+	if err != nil {
+		panic(web.Err(500, "%v", err))
+	}
+	return env
+}
+
+// shellEnvAt: 앞이 이김(worker addOnlyEnv는 앞의 것을 남기고, 장비 자신의 환경이 그보다 앞) — GE-4: 서버 값 > 회원 프리셋 > 관리자 변수.
+// base = 이 서버의 바깥 주소(pushBase). 요청 없이도 부른다(에이전트 도구가 여는 셸)
+func shellEnvAt(ctx context.Context, q *supervisordb.Queries, base string, userID int64, ids *[]int64) ([]string, error) {
+	rows, err := q.ListGlobalEnv(ctx)
+	if err != nil {
+		return nil, err
+	}
 	env := []string{}
-	for _, s := range serverEnvOf(c, rows) {
+	for _, s := range serverEnvAt(ctx, q, base, rows) {
 		if v := s.Value; v != nil {
 			env = append(env, s.Name+"="+*v)
 		} else if a := s.Auto; a != nil {
 			env = append(env, s.Name+"="+*a)
 		}
 	}
-	env = append(env, requireRunEnv(c, userID, ids)...)
+	if base != "" {
+		env = append(env, agentURLEnv+"="+base+APIPrefix+agentMCPPath)
+	}
+	run, err := runEnv(ctx, q, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	env = append(env, run...)
 	for _, g := range rows {
 		if g.Enabled && !inNames(serverEnvNames, g.Name) && !inNames(fixedEnvNames, g.Name) {
 			env = append(env, g.Name+"="+g.Value)
 		}
 	}
-	return env
+	return env, nil
 }
 
 func listGlobalEnv(c echo.Context) []supervisordb.GlobalEnv {
@@ -107,7 +130,10 @@ func listGlobalEnv(c echo.Context) []supervisordb.GlobalEnv {
 
 // serverEnvOf: 서버 값마다 직접 값(행)과 자동 값. 자동 = PUBLIC_URL, 없으면 요청의 Origin 기준(PL2(주소 자동 주입)), 안내는 guide 페이지가 공개일 때만(SG)
 func serverEnvOf(c echo.Context, rows []supervisordb.GlobalEnv) []serverEnvItem {
-	base := pushBase(c)
+	return serverEnvAt(c.Request().Context(), TxQueries(c), pushBase(c), rows)
+}
+
+func serverEnvAt(ctx context.Context, q *supervisordb.Queries, base string, rows []supervisordb.GlobalEnv) []serverEnvItem {
 	out := make([]serverEnvItem, len(serverEnvNames))
 	for i, name := range serverEnvNames {
 		out[i].Name = name
@@ -122,7 +148,7 @@ func serverEnvOf(c echo.Context, rows []supervisordb.GlobalEnv) []serverEnvItem 
 			a := base + APIPrefix + "/push/send"
 			out[i].Auto = &a
 		case envServiceGuide:
-			if ok, err := TxQueries(c).SitePagePublic(c.Request().Context(), serviceGuideSlug); err == nil && ok {
+			if ok, err := q.SitePagePublic(ctx, serviceGuideSlug); err == nil && ok {
 				a := base + "/page/" + serviceGuideSlug
 				out[i].Auto = &a
 			}

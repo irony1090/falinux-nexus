@@ -913,7 +913,7 @@ async function gKeys() {
   }
   const keysBtn = page.locator(`${S(L.cardId)} [data-act="keys"]`)
   check('머리 띠에 단축키 끄기 버튼(처음엔 aria-pressed=false)', (await keysBtn.count()) === 1 && (await keysBtn.getAttribute('aria-pressed')) === 'false')
-  check('그 단추의 title = 무엇을 터미널로 보내는지', (await keysBtn.getAttribute('title')) === '이 카드에서 탁자 단축키 끄기 (Alt·Ctrl 길게·두 번, Alt+화살표를 터미널로)', await keysBtn.getAttribute('title'))
+  check('그 단추의 title = 무엇을 터미널로 보내는지', (await keysBtn.getAttribute('title')) === '이 카드에서 탁자 단축키 끄기 (왼쪽 Alt·Ctrl 길게·두 번, 왼쪽 Alt+화살표를 터미널로)', await keysBtn.getAttribute('title'))
 
   await clickTerm(page, L.uid)
   check('(준비) 터미널을 누르면 그 카드가 골라짐', fmt(await sel()) === fmt([String(L.cardId)]), fmt(await sel()))

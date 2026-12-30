@@ -22,7 +22,7 @@ VALUES (
     $13, $14,
     $15, $16
 )
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type CreateCardParams struct {
@@ -95,6 +95,8 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -110,7 +112,7 @@ VALUES (
     $9::text, $10, $11
 )
 ON CONFLICT (process_uid) DO NOTHING
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type CreateProcCardParams struct {
@@ -174,6 +176,8 @@ func (q *Queries) CreateProcCard(ctx context.Context, arg CreateProcCardParams) 
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -199,7 +203,7 @@ func (q *Queries) DeleteCardHides(ctx context.Context, cardID int64) error {
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener FROM cards
 WHERE id = $1
 `
 
@@ -236,12 +240,14 @@ func (q *Queries) GetCard(ctx context.Context, id int64) (Card, error) {
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
 
 const getCardByProcess = `-- name: GetCardByProcess :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener FROM cards
 WHERE process_uid = $1::text
 `
 
@@ -278,6 +284,8 @@ func (q *Queries) GetCardByProcess(ctx context.Context, processUid string) (Card
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -377,7 +385,7 @@ func (q *Queries) ListCardZones(ctx context.Context, cardIds []int64) ([]int64, 
 
 const listCards = `-- name: ListCards :many
 
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener FROM cards
 WHERE board_id = $1
 ORDER BY id
 `
@@ -423,6 +431,8 @@ func (q *Queries) ListCards(ctx context.Context, boardID int64) ([]Card, error) 
 			&i.AreaSlot,
 			&i.AreaPreW,
 			&i.AreaPreH,
+			&i.AgentAccess,
+			&i.AgentOpener,
 		); err != nil {
 			return nil, err
 		}
@@ -524,7 +534,7 @@ func (q *Queries) ListDeviceCardRoots(ctx context.Context, arg ListDeviceCardRoo
 }
 
 const listLiveProcCards = `-- name: ListLiveProcCards :many
-SELECT c.id, c.board_id, c.kind, c.parent_id, c.x, c.y, c.w, c.h, c.z, c.rev, c.zone_id, c.node_id, c.process_uid, c.instance, c.path, c.state, c.created_by, c.created_at, c.updated_at, c.root_node_id, c.root_path, c.name, c.snap_slot, c.pre_w, c.pre_h, c.area_key, c.area_slot, c.area_pre_w, c.area_pre_h FROM cards c
+SELECT c.id, c.board_id, c.kind, c.parent_id, c.x, c.y, c.w, c.h, c.z, c.rev, c.zone_id, c.node_id, c.process_uid, c.instance, c.path, c.state, c.created_by, c.created_at, c.updated_at, c.root_node_id, c.root_path, c.name, c.snap_slot, c.pre_w, c.pre_h, c.area_key, c.area_slot, c.area_pre_w, c.area_pre_h, c.agent_access, c.agent_opener FROM cards c
 JOIN processes p ON p.uid = c.process_uid
 WHERE c.board_id = $1 AND p.status IN ('PENDING','PROCESS')
 ORDER BY c.id
@@ -570,6 +580,8 @@ func (q *Queries) ListLiveProcCards(ctx context.Context, boardID int64) ([]Card,
 			&i.AreaSlot,
 			&i.AreaPreW,
 			&i.AreaPreH,
+			&i.AgentAccess,
+			&i.AgentOpener,
 		); err != nil {
 			return nil, err
 		}
@@ -653,7 +665,7 @@ func (q *Queries) ListViewerCards(ctx context.Context, kinds []string) ([]ListVi
 }
 
 const lockCard = `-- name: LockCard :one
-SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h FROM cards
+SELECT id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener FROM cards
 WHERE id = $1
 FOR UPDATE
 `
@@ -691,6 +703,8 @@ func (q *Queries) LockCard(ctx context.Context, id int64) (Card, error) {
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -715,7 +729,7 @@ SET board_id = $1, parent_id = NULL, zone_id = $2, x = $3, y = $4,
     z = (SELECT COALESCE(MAX(c.z), 0) + 1 FROM cards c WHERE c.board_id = $1),
     rev = rev + 1, updated_at = NOW()
 WHERE cards.id = $5
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type MoveCardToBoardParams struct {
@@ -766,6 +780,8 @@ func (q *Queries) MoveCardToBoard(ctx context.Context, arg MoveCardToBoardParams
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -828,7 +844,7 @@ UPDATE cards
 SET z = (SELECT COALESCE(MAX(c.z), 0) + 1 FROM cards c WHERE c.board_id = cards.board_id),
     rev = rev + 1, updated_at = NOW()
 WHERE cards.id = $1
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 // 맨 앞으로. 탁자 행을 잠근 뒤에 부를 것
@@ -865,6 +881,8 @@ func (q *Queries) RaiseCard(ctx context.Context, id int64) (Card, error) {
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -906,7 +924,7 @@ const setCardDevInfo = `-- name: SetCardDevInfo :one
 UPDATE cards
 SET kind = 'devinfo', instance = $1::text, state = '{}', rev = rev + 1, updated_at = NOW()
 WHERE id = $2 AND kind = 'devnew'
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type SetCardDevInfoParams struct {
@@ -948,6 +966,8 @@ func (q *Queries) SetCardDevInfo(ctx context.Context, arg SetCardDevInfoParams) 
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -955,7 +975,7 @@ func (q *Queries) SetCardDevInfo(ctx context.Context, arg SetCardDevInfoParams) 
 const setCardName = `-- name: SetCardName :one
 UPDATE cards SET name = $1, rev = rev + 1, updated_at = NOW()
 WHERE id = $2
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type SetCardNameParams struct {
@@ -997,6 +1017,8 @@ func (q *Queries) SetCardName(ctx context.Context, arg SetCardNameParams) (Card,
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -1005,7 +1027,7 @@ const setCardZone = `-- name: SetCardZone :one
 UPDATE cards
 SET zone_id = $1, snap_slot = NULL, pre_w = NULL, pre_h = NULL, rev = rev + 1, updated_at = NOW()
 WHERE id = $2
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type SetCardZoneParams struct {
@@ -1047,6 +1069,8 @@ func (q *Queries) SetCardZone(ctx context.Context, arg SetCardZoneParams) (Card,
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -1055,7 +1079,7 @@ const shiftZoneCards = `-- name: ShiftZoneCards :many
 UPDATE cards
 SET x = x + $1::int, y = y + $2::int, rev = rev + 1, updated_at = NOW()
 WHERE zone_id = $3::bigint
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type ShiftZoneCardsParams struct {
@@ -1104,6 +1128,8 @@ func (q *Queries) ShiftZoneCards(ctx context.Context, arg ShiftZoneCardsParams) 
 			&i.AreaSlot,
 			&i.AreaPreW,
 			&i.AreaPreH,
+			&i.AgentAccess,
+			&i.AgentOpener,
 		); err != nil {
 			return nil, err
 		}
@@ -1138,7 +1164,7 @@ UPDATE cards
 SET node_id = $1, path = $2, root_node_id = $3, root_path = $4,
     state = $5, rev = rev + 1, updated_at = NOW()
 WHERE id = $6
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type UpdateCardNavParams struct {
@@ -1191,6 +1217,8 @@ func (q *Queries) UpdateCardNav(ctx context.Context, arg UpdateCardNavParams) (C
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }
@@ -1202,7 +1230,7 @@ SET x = $1, y = $2, w = $3, h = $4, zone_id = $5,
     area_key = $9, area_slot = $10, area_pre_w = $11, area_pre_h = $12,
     rev = rev + 1, updated_at = NOW()
 WHERE id = $13
-RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h
+RETURNING id, board_id, kind, parent_id, x, y, w, h, z, rev, zone_id, node_id, process_uid, instance, path, state, created_by, created_at, updated_at, root_node_id, root_path, name, snap_slot, pre_w, pre_h, area_key, area_slot, area_pre_w, area_pre_h, agent_access, agent_opener
 `
 
 type UpdateCardPlaceParams struct {
@@ -1270,6 +1298,8 @@ func (q *Queries) UpdateCardPlace(ctx context.Context, arg UpdateCardPlaceParams
 		&i.AreaSlot,
 		&i.AreaPreW,
 		&i.AreaPreH,
+		&i.AgentAccess,
+		&i.AgentOpener,
 	)
 	return i, err
 }

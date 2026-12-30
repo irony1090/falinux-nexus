@@ -16,6 +16,12 @@ var altSeqs = []struct {
 	{[]byte("\x1b[?47h"), true}, {[]byte("\x1b[?47l"), false},
 }
 
+// 붙여넣기 묶음(bracketed paste) 켬·끔 — 에이전트 입력이 여러 줄을 묶어 보낼지 정한다(REF-agent-mcp.md)
+var pasteSeqs = []struct {
+	seq []byte
+	alt bool
+}{{[]byte("\x1b[?2004h"), true}, {[]byte("\x1b[?2004l"), false}}
+
 const altCarry = 7 // 가장 긴 시퀀스 길이 - 1: 묶음 경계에 걸친 시퀀스용
 
 // Screen은 process 하나의 화면 복원 버퍼다(최근 출력 ring + 지금 alt screen인지).
@@ -25,6 +31,8 @@ type Screen struct {
 	ring *Ring
 	alt  bool
 	tail []byte // 직전 묶음 끝 altCarry 바이트
+
+	paste, pasteKnown bool // 모름 = 본 뒤로 켬·끔이 한 번도 안 나옴(supervisor 재시작 뒤)
 }
 
 func NewScreen(capacity int) *Screen {
@@ -66,6 +74,9 @@ func (s *Screen) Seed(data []byte, end int64, alt bool) (ok bool) {
 	s.ring.Reset(end - int64(len(data)))
 	s.ring.Write(data)
 	s.alt = alt
+	if on, ok := lastSeq(data, pasteSeqs); ok { // 스냅샷에 없으면 알던 값을 둔다
+		s.paste, s.pasteKnown = on, true
+	}
 	s.tail = append(s.tail[:0], data[max(0, len(data)-altCarry):]...)
 	return true
 }
@@ -77,6 +88,11 @@ func (s *Screen) write(p []byte) int64 {
 	}
 	if alt, ok := lastAlt(p); ok { // p 안의 것이 더 나중
 		s.alt = alt
+	}
+	for _, b := range [][]byte{edge, p} {
+		if on, ok := lastSeq(b, pasteSeqs); ok {
+			s.paste, s.pasteKnown = on, true
+		}
 	}
 	src := edge // p가 짧으면 edge = tail + p 전체
 	if len(p) > altCarry {
@@ -101,10 +117,22 @@ func (s *Screen) Off() int64 {
 	return s.ring.Off()
 }
 
+// Paste는 화면의 프로그램이 붙여넣기 묶음을 켰는지 반환한다. known=false면 모름.
+func (s *Screen) Paste() (on, known bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.paste, s.pasteKnown
+}
+
 // lastAlt는 b에서 가장 나중에 나온 진입·해제 시퀀스의 상태를 반환한다. 없으면 ok=false.
-func lastAlt(b []byte) (alt, ok bool) {
+func lastAlt(b []byte) (alt, ok bool) { return lastSeq(b, altSeqs) }
+
+func lastSeq(b []byte, seqs []struct {
+	seq []byte
+	alt bool
+}) (alt, ok bool) {
 	at := -1
-	for _, a := range altSeqs {
+	for _, a := range seqs {
 		if i := bytes.LastIndex(b, a.seq); i > at {
 			at, alt = i, a.alt
 		}

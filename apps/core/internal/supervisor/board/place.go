@@ -45,13 +45,7 @@ func Place(size Size, parent *Rect, at *Point, view *Point, others []Rect) Point
 			base = *first
 			break
 		}
-		// 오른쪽 -> 아래 -> 왼쪽 -> 위. 조금도 안 겹치는 첫 후보
-		cands := []Point{
-			{p.X + p.W + Gap, p.Y},
-			{p.X, p.Y + p.H + Gap},
-			{p.X - Gap - size.W, p.Y},
-			{p.X, p.Y - Gap - size.H},
-		}
+		cands := around(size, p) // 조금도 안 겹치는 첫 후보
 		for _, c := range cands {
 			if !overlapsAny(Rect{c.X, c.Y, size.W, size.H}, others) {
 				return c
@@ -60,6 +54,39 @@ func Place(size Size, parent *Rect, at *Point, view *Point, others []Rect) Point
 		base = cands[0]
 	}
 	return stepOff(size, base, others)
+}
+
+// PlaceClear: blocks(카드·구역) 어느 것과도 조금도 안 겹치는 자리. 부모의 오른쪽 -> 아래 -> 왼쪽 -> 위, 다 막혔으면 오른쪽으로 막는 것을 하나씩 지나간다
+func PlaceClear(size Size, parent *Rect, blocks []Rect) Point {
+	var p Rect
+	if parent != nil {
+		p = *parent
+	}
+	for _, c := range around(size, p) {
+		if !overlapsAny(Rect{c.X, c.Y, size.W, size.H}, blocks) {
+			return c
+		}
+	}
+	cur := Rect{p.X + p.W + Gap, p.Y, size.W, size.H}
+	for moved := true; moved; { // X가 늘기만 하고 blocks는 유한해서 끝난다
+		moved = false
+		for _, b := range blocks {
+			if cur.overlaps(b) {
+				cur.X, moved = b.X+b.W+Gap, true
+			}
+		}
+	}
+	return Point{cur.X, cur.Y}
+}
+
+// around: 부모의 오른쪽 -> 아래 -> 왼쪽 -> 위
+func around(size Size, p Rect) []Point {
+	return []Point{
+		{p.X + p.W + Gap, p.Y},
+		{p.X, p.Y + p.H + Gap},
+		{p.X - Gap - size.W, p.Y},
+		{p.X, p.Y - Gap - size.H},
+	}
 }
 
 // towardView: 작업D(REF-react-rework-s1.md "자리 계산") — 새 카드 중심을 부모 중심에서 view로 가는 선 위, 부모와 Gap 떨어지는

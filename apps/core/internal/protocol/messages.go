@@ -424,6 +424,15 @@ const (
 	MsgProcessInput MsgType = "PROCESS:INPUT"
 )
 
+// PROCESS:<uid> 토픽 — 다른 터미널의 AI가 이 터미널을 만지는 중(카드 머리 로봇 단추, REF-agent-mcp.md "약속")
+const MsgProcessAgent MsgType = "PROCESS:AGENT" // sup→browser EVENT: AgentEvent
+
+// AgentEvent: State = read·write(받은 쪽이 3초 뒤 스스로 끔) / ask(""가 올 때까지) / ""
+type AgentEvent struct {
+	UID   string `json:"uid"`
+	State string `json:"state"`
+}
+
 // SizeOwnerEvent: 받는 탭이 크기 소유자가 됨 / Lost = 잃음(크기-2(잃음 알림)), By = 가져간 다른 계정 닉네임(K5(빼앗긴 탭 안내))
 type SizeOwnerEvent struct {
 	UID  string `json:"uid"`

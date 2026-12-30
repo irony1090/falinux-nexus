@@ -58,6 +58,8 @@ func (r *supervisorRouter) mountBoards(e *echo.Group) {
 	c.GET("/:id", r.readCard)
 	c.PATCH("/:id", r.placeCard)
 	c.PUT("/:id/name", r.nameCard)
+	c.PUT("/:id/agent", r.setCardAgent)     // agentApi.go
+	c.GET("/:id/agent/log", r.cardAgentLog) // agentApi.go
 	c.POST("/:id/go", r.goCard)
 	c.POST("/:id/swap", r.swapCards)
 	c.POST("/:id/fling", r.flingCard)
