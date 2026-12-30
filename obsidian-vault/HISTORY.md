@@ -8,10 +8,10 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 19개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- 에이전트 MCP(12-30~: 터미널 안의 AI가 같은 탁자의 다른 터미널을 보고 일을 시킴) → `history/agent-mcp.md` ↔ `REF-agent-mcp.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **에이전트 간 통신(MCP) · 환경 변수 한 표(마감 12-30, 배포 `261230-agent`·`261230-envlist`)** → `INDEX-agent-1230.md` (agent-mcp·global-env)
 - **탁자 12-27~30 묶음(마감: 탭 포커스 · 장비 디렉토리 경로 북마크)** → `INDEX-desk-1230.md` (tap-focus·dir-marks)
 - **탁자 12-22~25 묶음(마감: SP1 영역 아래 띠 · 단축키·설정 창 · 알약 포커스·이동 모드 키 Shift)** → `INDEX-desk-1225.md` (fling-area·shortcuts·pill-focus)
 - **탁자 12-19 묶음(마감 12-19: BZ 기준 배율 · BZP1~3)** → `INDEX-desk-1219.md` (base-zoom)

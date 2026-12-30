@@ -54,3 +54,10 @@ AM에 붙일 것(사용자 탁자 `pages/Table.tsx` 그대로 따라 함):
   - MB1(메뉴 클릭이 샘, 모든 탁자·이번 전부터): 보드 오른쪽 누름 메뉴가 pointerdown만 막아 click이 밑 단추로 감 -> `Board.tsx` `eatClick`(고른 누름의 click 하나를 삼킴, 뗀 뒤 300ms 또는 다음 누름까지)
   - 작은 것: 모드 안내 글 폭 = 화면 - 24(줄바꿈, 사용자 탁자도 같이) · AR `resetLayout`이 `placeFree`를 씀(겹치면 둘레 빈자리)
   - 시험 2차: 칸 `am2`(지시문 `am-fix-test-instructions.md`) — `f14-quick` P11·`f11-spots` Q12 낡은 기대(관리 탁자 모드 없음)를 AM 기준으로 + MB1 항목
+
+## 한 표 (12-30 사용자 "한곳에서 관리")
+- supervisor가 셸에 늘 넣는 변수 = `router/shellVars.go`의 `shellVars` 표 하나. **변수를 늘리려면 여기 한 줄만** 더한다(이름·관리 여부·설명·값 만드는 함수). 넣기(`shellEnvAt`·`withTermVars`)·이름 막기·관리자 화면이 모두 이 표를 봄
+- `site` = 서버 주소로 정해짐 / `term` = 터미널마다 다름(카드 없는 편집 실행에는 안 넣음) / 둘 다 없음 = worker가 넣음(`TERM`)
+- `GET /admin/env` 응답에 `fixed: [{name, value|null, note}]` 추가. 화면에는 이름 목록을 적지 않음(옛 `FIXED_ENV`·`SERVER_NAMES` 지움). `NEXUS_AGENT_TOKEN`은 설명만(값을 응답에 넣지 않음)
+- `NEXUS_MCP_URL`은 보기만(12-30 사용자 (가)): 잘못 고치면 모든 터미널의 AI 연결이 끊김
+- 따로 남은 것: 안내 페이지 `user/site-pages/guide.md`의 변수 표(글이라 사람이 고침)

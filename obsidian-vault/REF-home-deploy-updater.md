@@ -13,6 +13,12 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 12-30 환경 변수 한 표 묶음 `261230-envlist` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/261230-envlist/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-ENVLIST-261230`) · `worker.exe`(`WORKER-ENVLIST-261230`, 기능 변경 없음) · `web/`(`index-BHi74njO.js`) + `261230-agent`의 `steps.json`·`nexus-steps/`와 같음(그때 `updstore` 검사 0)
+- 내용 = master 태그 `supervisor-261230-envlist`: 셸 변수 표 하나 + 관리자 환경 변수 카드에 4줄 → `REF-global-env.md` "한 표". **마이그레이션·env 없음**
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-BHi74njO.js`(nexus·direct), 직전 `index-DzMhCiMT.js` = `text/html`
+- test3 링크는 안 바꿈(`261230-agent`) · `-win`·`261225-pillfocus` 두 벌 지움(쓰는 프로세스 0)
+
 ## 12-30 에이전트 간 통신 묶음 `261230-agent` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261230-agent/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-AGENT-261230`) · `worker.exe`(`WORKER-AGENT-261230`, 기능 변경 없음) · `web/`(`index-DzMhCiMT.js`) + `261227-tapfocus`의 `steps.json`·`nexus-steps/` 그대로. `updstore.Check`·`CheckRefs` 문제 0
 - 내용 = master 태그 `supervisor-261230-agent`: 에이전트 간 통신 → `REF-agent-mcp.md` · 장비 디렉토리 경로 북마크 → `INDEX-desk-1230.md`. **supervisor 바뀜, 마이그레이션 00014·00015(자동, 칸·표 추가만), 새 env 없음**

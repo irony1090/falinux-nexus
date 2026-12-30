@@ -1,6 +1,6 @@
 # REF — 에이전트가 터미널 카드를 보고 조작 (MCP, 2026-12-30 조율 중)
 
-> → 이력 `history/agent-mcp.md` · 진행 `CURRENT.md` · 바탕 = `REF-process-input.md`(입력 권한) · `REF-process-snapshot.md`(화면) · `REF-web-push-api.md`(송신 키 전례)
+> → 색인 `INDEX-agent-1230.md` · 이력 `history/agent-mcp.md` · 진행 `CURRENT.md` · 바탕 = `REF-process-input.md`(입력 권한) · `REF-process-snapshot.md`(화면) · `REF-web-push-api.md`(송신 키 전례)
 
 **상태: 12-30 구현 승인(빠른 진행안), 브랜치 `feat/agent-mcp`**
 
