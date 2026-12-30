@@ -751,17 +751,17 @@ async function gPlace() {
   info(`카메라를 옮긴 뒤 서버 반영까지 약 ${m.ms + 100}ms`)
   check('만진 뒤에는 "n초 전에 만짐"', /^\d+초 전에 만짐$/.test((await screens())[0]?.ago), (await screens())[0])
 
-  // 계속 움직이는 6초
+  // 계속 움직이는 5초(3초 간격의 배수면 간격 알림이 "멈춘 뒤"에 섞여 세어짐)
   await sleep(3500)
   let n0 = sent.length, moves = 0
   const t0 = Date.now()
-  while (Date.now() - t0 < 6000) {
+  while (Date.now() - t0 < 5000) {
     await p.mouse.wheel(0, moves % 40 < 20 ? 25 : -25)
     moves++
     await sleep(50)
   }
   const during = sent.length - n0
-  check(`움직이는 동안 TAB:CAMERA가 계속 나가지 않음(휠 ${moves}번 · 6초)`, moves > 50 && during <= 3, `${during}번`)
+  check(`움직이는 동안 TAB:CAMERA가 계속 나가지 않음(휠 ${moves}번 · 5초)`, moves > 50 && during <= 3, `${during}번`)
   n0 = sent.length
   await sleep(1200)
   const after = sent.length - n0
@@ -771,7 +771,7 @@ async function gPlace() {
   check('가만히 두면 더 안 보냄', sent.length === n0, `${sent.length - n0}번`)
   m = await viewMatches(a.token, p, a.card, 500)
   check('멈춘 뒤 값 = 실제 화면', m.ok, m.last)
-  info(`움직이는 6초 동안 ${during}번, 멈춘 뒤 ${after}번`)
+  info(`움직이는 5초 동안 ${during}번, 멈춘 뒤 ${after}번`)
 
   // 마우스로 끌어 옮기기
   await go(p, hash, [a.card])
