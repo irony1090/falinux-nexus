@@ -19,12 +19,14 @@ import { useItemPress } from '@/feature/desk/component/dir/useItemPress'
 import { dragView, useCellDrag, useDropTarget, type NewCard } from '@/feature/desk/drag/cellDrag'
 import { LEVEL } from '@/feature/desk/kinds'
 import { probeWorkerFile, suggestWorkerDir, type DirEntry } from '@/feature/worker/api/worker.api'
+import { isGuest } from '@/feature/user/store/auth.store'
 import { useWorkerDir } from '@/feature/worker/hook/useWorkerDir'
 import { instanceOnline, useWorkerRoster } from '@/feature/worker/store/roster'
 import { byCard, copyTo, download, setSpot, transfersStore, upload, type DeviceSpot } from '@/feature/worker/store/transfers'
 import { viewIcon, viewKindOf } from '@/feature/worker/util/fileKind'
 import { entryIcon, isDirLike, isFileLike, linkDest, parentPathOf } from '@/feature/worker/util/workerDir'
 import { DeviceTools } from './DeviceTools'
+import { DirMarks } from './DirMarks'
 import { EntryGrid, EntryHead, type EntryAct } from './EntryGrid'
 import { downloadable, openAs, viewPath } from './entryText'
 import { NewFileDialog } from './NewFileDialog'
@@ -48,6 +50,7 @@ export function DeviceCard({ card, selected: cardSelected, copy, onClose }: Card
   const ready = useStore(tabReady)
   const busy = useSyncExternalStore(busyStore.subscribe, () => busyStore.get().has(card.id))
 
+  const guest = isGuest() // 손님은 북마크 없음(서버도 회원만)
   const canNav = level >= LEVEL.operate
   const canOpenCard = level >= LEVEL.operate
   const canRun = online && ready && !busy && level >= LEVEL.operate
@@ -332,7 +335,11 @@ export function DeviceCard({ card, selected: cardSelected, copy, onClose }: Card
               <PathBar
                 selected={cardSelected}
                 edit={edit}
-                nav={<CardNav card={card} busy={loading} onRefresh={() => void reload()} />}
+                nav={
+                  <CardNav card={card} busy={loading} onRefresh={() => void reload()}>
+                    {instance && !guest && <DirMarks cardId={card.id} instance={instance} folderId={folderId} cur={error ? null : cur} win={win} disabled={!canNav} onGo={go} />}
+                  </CardNav>
+                }
                 crumbs={crumbs.map((c, i) => (
                   <Fragment key={c.path}>
                     {i > 0 && sepAfter(crumbs[i - 1]!.name) && <CrumbSep />}

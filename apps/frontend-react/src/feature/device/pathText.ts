@@ -14,6 +14,18 @@ export const splitPath = (t: string, win: boolean) => {
 // 루트(`/`·`C:\`) 뒤에는 구분자를 안 붙임(이름이 이미 구분자로 끝남)
 export const sepAfter = (name: string) => !/[\\/]$/.test(name)
 
+const trimSep = (p: string, win: boolean) => p.replace(win ? /[\\/]+$/ : /\/+$/, '')
+// 경로의 마지막 이름. 루트(`/`·`C:\`)는 경로 그대로
+export const lastName = (p: string, win: boolean) => {
+  const t = trimSep(p, win)
+  return (!t || (win && /^[A-Za-z]:$/.test(t)) ? '' : t.split(win ? /[\\/]/ : '/').pop()) || p
+}
+// 같은 폴더인지: 끝 구분자 무시, Windows는 대소문자·구분자 종류도 무시
+export const samePath = (a: string, b: string, win: boolean) => {
+  const n = (p: string) => (win ? trimSep(p, win).replace(/\//g, '\\').toLowerCase() : trimSep(p, win))
+  return n(a) === n(b)
+}
+
 // 새 파일 이름에 경로를 넣을 수 없음
 export const badFileName = (name: string, win: boolean) => name === '.' || name === '..' || (win ? /[\\/]/ : /\//).test(name)
 

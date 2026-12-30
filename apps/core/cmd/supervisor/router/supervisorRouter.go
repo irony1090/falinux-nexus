@@ -167,6 +167,7 @@ func NewSupervisorRouter(workerPath, sessionKey string) (*echo.Echo, *supervisor
 	router.mountTransfers(api)
 	router.mountSettings(api)
 	router.mountEnvPresets(api)
+	router.mountDirMarks(api)
 	router.mountBoards(api)
 	router.mountZones(api)
 	router.mountViewers(api)
