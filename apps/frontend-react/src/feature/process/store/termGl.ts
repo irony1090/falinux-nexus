@@ -83,7 +83,7 @@ const mark = (e: Entry) => {
 // V1(가로 늘림, 12-12): WebGL은 칸 폭을 기기 px로 내려(175%에서 8.402 -> 8.0) 칸 수(W-D2 = DOM 폭) x 칸 폭이 상자보다 좁다 -> 오른쪽 빈 띠.
 // 화면을 "DOM이었다면 그렸을 폭 / 그려진 폭"만큼 가로로 늘린다(배율은 따로 안 봄, 빈 띠가 없으면 1). 한글 조합 상자(.xterm-helpers)도 화면 안이라 같이 늘어남.
 // 마우스 칸은 scaleMouse가 가로·세로 비율을 따로 구해 맞춘다
-type Core = { _charSizeService?: { width: number }; _renderService?: { dimensions?: { css: { canvas: { width: number } } }; onDimensionsChange(fn: () => void): { dispose(): void } } }
+type Core = { _charSizeService?: { width: number }; _renderService?: { dimensions?: { css: { cell: { width: number } } }; onDimensionsChange(fn: () => void): { dispose(): void } } }
 const coreOf = (term: Terminal) => (term as unknown as { _core?: Core })._core
 // 크기·칸 수 알림이 렌더러가 폭을 다시 계산하기 전에 올 수 있어(그때 읽으면 옛 칸 수의 폭) 다음 프레임에 계산한다
 const restretch = (e: Entry) => requestAnimationFrame(() => entries.get(e.term) === e && stretch(e))
@@ -91,8 +91,10 @@ function stretch(e: Entry) {
   const screen = screenEl(e.term.element)
   if (!screen) return
   const core = coreOf(e.term), charW = core?._charSizeService?.width ?? 0
-  // 그려진 폭 = 렌더러가 계산한 값(화면 요소의 style 폭은 크기 바뀜 알림보다 늦게 바뀔 수 있어 읽지 않음 — 80칸 폭으로 계산해 넘쳤음)
-  const drawn = core?._renderService?.dimensions?.css.canvas.width ?? screen.offsetWidth
+  // 재발 방지(PF7): 그려진 폭 = 칸 폭 x 지금 칸 수. 캔버스·화면 요소의 폭은 읽지 않는다 — 화면 밖 터미널은 xterm이 그 폭을 보일 때까지 안 바꿔
+  // 옛 칸 수의 폭으로 나누면 글자가 가로로 늘어난 채 남는다(56 -> 80칸 = 1.5배, vault REF-agent-place.md)
+  const cellW = core?._renderService?.dimensions?.css.cell.width ?? 0
+  const drawn = cellW > 0 ? Math.round(cellW * e.term.cols) : screen.offsetWidth
   const want = e.addon && charW > 0 ? domWidth({ boxW: 0, boxH: 0, charW, charH: 0, dpr: window.devicePixelRatio || 1, lineHeight: 1, letterSpacing: e.term.options.letterSpacing ?? 0 }, e.term.cols) : 0
   const k = drawn > 0 && want > 0 ? want / drawn : 1
   const css = Math.abs(k - 1) < 0.001 || !Number.isFinite(k) ? '' : `scaleX(${k.toFixed(5)})`
