@@ -232,7 +232,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   let sizeLast: Pt = { x: 0, y: 0 }, sizeOut: Pt = { x: 0, y: 0 } // 문턱을 뺀 간격 변화 · 가속을 곱해 쌓은 값(resizeMove로 보냄)
   let sizeGain = sizeAccel()
   // TD1(터치 헤더 바로 끌기, vault REF-card-touch.md): 브라우저가 누름 대상을 옮긴 터치(touchTarget이 되돌린 것).
-  // 브라우저의 쓸기 허용(touch-action)은 손가락 자리가 아니라 옮겨진 대상으로 정해진다 -> 그 대상이 쓸기 칸(터미널 pan-x·목록)이면
+  // 브라우저의 쓸기 허용(touch-action)은 손가락 자리가 아니라 옮겨진 대상으로 정해진다 -> 그 대상이 쓸기 칸(목록 등)이면
   // 보드가 끄는 중 브라우저가 쓸기를 가져가 pointercancel로 끊긴다. 보드가 그 손가락을 쥔 동안 touchmove를 막아 쓸기를 못 하게 한다
   const shifted = new Set<number>()
   const holdsShifted = () => {

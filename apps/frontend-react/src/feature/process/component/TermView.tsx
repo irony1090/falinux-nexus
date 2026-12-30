@@ -79,7 +79,7 @@ export function TermView({ uid }: { uid: string }) {
         width: '100%',
         height: '100%',
         overflow: owner ? 'hidden' : 'auto', // 주인 칸 수로 고정된 화면은 카드보다 클 수 있다
-        touchAction: 'pan-x', // 세로 쓸기는 bindTouchScroll이 맡는다
+        touchAction: 'none', // 쓸기는 가로·세로 다 bindTouchScroll이 맡는다. pan-x로 되돌리면 두 손가락이 끊김(PF8)
         // 스크롤바 위 터치를 브라우저가 팬으로 가져가면 pointercancel로 드래그가 끊긴다(지킴-9)
         '& .xterm-scrollable-element > .scrollbar': { touchAction: 'none' },
       }}
