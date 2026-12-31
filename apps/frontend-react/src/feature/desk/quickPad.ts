@@ -21,13 +21,14 @@ export const pressMove = (p: Press, x: number, y: number): Press => (p.drag || M
 // 뗄 때: tap = 지금처럼 이동 모드 / quick = 저장 자리 / place = 뗀 곳에 놓음
 export const pressEnd = (p: Press): 'tap' | 'quick' | 'place' => (p.drag ? 'place' : p.held ? 'quick' : 'tap')
 
-// 십자키 가운데를 영역(w x h) 안으로: 십자키 전체가 보이고 아래 알약 띠는 피함
-export function clampCenter(c: Pt, w: number, h: number): Pt {
+export const PAD_NAV = 52 // 십자키 아래 이전·앞으로 줄(KL7): 띄움 8 + 높이 44
+// 십자키 가운데를 영역(w x h) 안으로: 십자키 전체가 보이고 아래 알약 띠는 피함. foot = 십자키 아래에 붙은 줄의 높이
+export function clampCenter(c: Pt, w: number, h: number, foot = 0): Pt {
   const fit = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)))
-  return { x: fit(c.x, HALF + EDGE, w - HALF - EDGE), y: fit(c.y, HALF + EDGE, h - PILL_BAND - HALF - EDGE) }
+  return { x: fit(c.x, HALF + EDGE, w - HALF - EDGE), y: fit(c.y, HALF + EDGE, h - PILL_BAND - foot - HALF - EDGE) }
 }
-export const defaultCenter = (w: number, h: number): Pt => clampCenter({ x: w / 2, y: h }, w, h) // 알약 바로 위 가운데
-export const centerOf = (at: PadAt | null, w: number, h: number): Pt => (at ? clampCenter({ x: at.fx * w, y: at.fy * h }, w, h) : defaultCenter(w, h))
+export const defaultCenter = (w: number, h: number, foot = 0): Pt => clampCenter({ x: w / 2, y: h }, w, h, foot) // 알약 바로 위 가운데
+export const centerOf = (at: PadAt | null, w: number, h: number, foot = 0): Pt => (at ? clampCenter({ x: at.fx * w, y: at.fy * h }, w, h, foot) : defaultCenter(w, h, foot))
 export const toAt = (c: Pt, w: number, h: number): PadAt => ({ fx: w ? c.x / w : 0.5, fy: h ? c.y / h : 0.5 })
 
 const KEY = 'desk.quickPad'

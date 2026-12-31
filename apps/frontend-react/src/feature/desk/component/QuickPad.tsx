@@ -6,8 +6,9 @@ import { MdiIcon } from '@/components/MdiIcon'
 import { useStore } from '@/common/util/useStore'
 import { quickModeStore, setDeskMode } from '../deskMode'
 import { keepFocus } from '../deskFocus'
+import { navStore } from '../cardNav'
 import type { Dir } from '../nav'
-import { PAD_CELL, PAD_SIZE, centerOf, clampCenter, pressEnd, pressMove, pressStart, QUICK_HOLD_MS, quickPadStore, savePadAt, setGhost, toAt, type Press, type Pt } from '../quickPad'
+import { PAD_CELL, PAD_NAV, PAD_SIZE, centerOf, clampCenter, pressEnd, pressMove, pressStart, QUICK_HOLD_MS, quickPadStore, savePadAt, setGhost, toAt, type Press, type Pt } from '../quickPad'
 
 // 간이 이동 단추(12-09, vault REF-quick-move.md): 십자키 + [이동] 단추 누름 처리. 좌표 = 탁자 영역(data-desk-tools의 부모) 기준 px
 const hostOf = (el: Element) => el.closest('[data-desk-tools]')?.parentElement ?? null
@@ -107,9 +108,13 @@ const DIRS: { dir: Dir; key: string; at: string; icon: string; r: string; label:
 ]
 
 // 십자키(P1(십자키 모양)): 팔 4개(바깥 끝만 반원 — 찰떡 규칙) + 가운데 손잡이(끌면 옮김, D3). 간이 모드 = 진하게, 누르는 중 = 흐린 미리보기
-export function QuickPad({ onDir }: { onDir: (d: Dir) => void }) {
+// nav = 아래에 이전·앞으로 줄(KL7, 사용자 탁자만)
+export interface PadNav { can(k: 'back' | 'fwd'): boolean; go(k: 'back' | 'fwd'): void }
+export function QuickPad({ onDir, nav }: { onDir: (d: Dir) => void; nav?: PadNav }) {
   const on = useStore(quickModeStore).on
   const { ghost, at } = useStore(quickPadStore)
+  useStore(navStore) // 기록이 바뀌면 이전·앞으로 흐림을 다시 판정
+  const foot = nav ? PAD_NAV : 0
   const anchor = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [moving, setMoving] = useState<Pt | null>(null)
@@ -124,7 +129,7 @@ export function QuickPad({ onDir }: { onDir: (d: Dir) => void }) {
     return () => ro.disconnect()
   }, [])
   const show = on || !!ghost
-  const c = moving ?? (on ? centerOf(at, size.w, size.h) : ghost)
+  const c = moving ?? (on ? centerOf(at, size.w, size.h, foot) : ghost && clampCenter(ghost, size.w, size.h, foot))
   const paper = (t: Theme) => ({ bgcolor: 'background.paper', color: 'text.primary', '&:active': { bgcolor: t.palette.action.selected } })
   return (
     <>
@@ -162,7 +167,7 @@ export function QuickPad({ onDir }: { onDir: (d: Dir) => void }) {
               const g = grip.current
               if (!g) return
               const p = local(g.host, e)
-              setMoving(clampCenter({ x: p.x - g.dx, y: p.y - g.dy }, size.w, size.h))
+              setMoving(clampCenter({ x: p.x - g.dx, y: p.y - g.dy }, size.w, size.h, foot))
             }}
             onPointerUp={() => {
               if (grip.current && moving) savePadAt(toAt(moving, size.w, size.h))
@@ -176,6 +181,20 @@ export function QuickPad({ onDir }: { onDir: (d: Dir) => void }) {
           >
             <MdiIcon path={mdiCursorMove} />
           </ButtonBase>
+          {nav && (
+            <Box sx={{ position: 'absolute', top: PAD_SIZE + PAD_NAV - PAD_CELL, left: 0, right: 0, height: PAD_CELL, display: 'flex', gap: '1px' }}>
+              {(['back', 'fwd'] as const).map((k) => (
+                <ButtonBase
+                  key={k} data-quick-nav={k} disabled={!nav.can(k)} title={k === 'back' ? '이전에 포커스한 카드' : '앞으로'} onClick={() => nav.go(k)}
+                  sx={(t) => ({ ...paper(t), flex: 1, gap: 0.25, fontSize: 13, fontWeight: 500, borderRadius: k === 'back' ? '999px 0 0 999px' : '0 999px 999px 0', '&.Mui-disabled': { color: 'text.disabled' } })}
+                >
+                  {k === 'back' && <MdiIcon path={mdiChevronLeft} />}
+                  {k === 'back' ? '이전' : '앞으로'}
+                  {k === 'fwd' && <MdiIcon path={mdiChevronRight} />}
+                </ButtonBase>
+              ))}
+            </Box>
+          )}
         </Box>
       )}
     </>

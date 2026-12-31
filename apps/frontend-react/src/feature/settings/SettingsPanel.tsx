@@ -268,7 +268,12 @@ const FIXED: [string, [string[], string][]][] = [
     [['↑'], '열기(Enter도 같음)'],
     [['↓'], '탁자로 돌아가기(Esc도 같음)'],
   ]],
-  ['탁자', [[['Ctrl', '휠'], '확대 · 축소']]],
+  ['탁자', [
+    [['Ctrl', '휠'], '확대 · 축소'],
+    [['이동 모드 키', '← ↑ ↓ →'], '그 방향의 가까운 카드'],
+    [['이동 모드 키', 'PgUp PgDn'], '이전 · 앞으로 포커스한 카드'],
+    [['이동 모드 키', 'Home End'], '모아 보기 카드 · 가장 최근 카드'],
+  ]],
 ]
 function FixedKeys() {
   const [open, setOpen] = useState(false)

@@ -3,6 +3,7 @@ import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { camModeStore, deskMode, setDeskMode } from './deskMode'
 import { DESK_ZOOM } from './deskZoom'
+import { navKeyOf, type NavKey } from './modeKeys'
 import type { Split } from './zone/snap'
 import { CAM_PAD_BOTTOM } from './zone/zoneCam'
 
@@ -121,7 +122,7 @@ export function spotInDir(spots: Readonly<Spots>, from: { x: number; y: number }
 }
 
 // ---- 위치 판(작업Q, vault REF-cam-spots.md "작업Q") = 이동 모드의 일부(CM1, REF-move-mode.md) ----
-type Hooks = { board(): BoardHandle | null; notify(m: string): void; card?(n: number): void } // card = n번째 카드로 카메라만(CM5)
+type Hooks = { board(): BoardHandle | null; notify(m: string): void; card?(n: number): void; nav?(k: NavKey): void } // card = n번째 카드로 카메라만(CM5), nav = 이전·앞으로·루트·최근 카드로 카메라만(KL4)
 let hooks: Hooks = { board: () => null, notify: () => {} }
 let unwatch = () => {}
 
@@ -158,12 +159,13 @@ function showPanel() {
     if (!(e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key))) e.preventDefault()
     if (e.repeat || !plain) return
     if (e.key === 'Escape') return spotStore.get().pick ? patch({ pick: false }) : closeSpotPanel()
-    const l = spotLetter(e.code), dir = ARROWS[e.code]
+    const l = spotLetter(e.code), dir = ARROWS[e.code], nav = navKeyOf(e.code)
     if (l) {
       if (spotStore.get().pick) pickSpot(l)
       else if (!e.shiftKey && hasSpot(l)) goSpotBy(l)
       else saveSpotBy(l) // 없는 글자 = 등록, Shift+글자 = 덮어쓰기(PQ2)
     } else if (dir && !e.shiftKey) goSpotDir(dir)
+    else if (nav && !e.shiftKey) hooks.nav?.(nav)
     else if (!e.shiftKey && !spotStore.get().pick && /^Digit[1-9]$/.test(e.code)) hooks.card?.(Number(e.code.slice(5)))
   }
   const keyUp = (e: KeyboardEvent) => void (spotStore.get().shift !== e.shiftKey && patch({ shift: e.shiftKey }))

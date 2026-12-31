@@ -1,3 +1,4 @@
+import { kbStripNow } from '@/board/core/keyboard'
 import { createStore, type ReadStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 import { dropsKbFocus } from '../util/kbFocus'
@@ -7,7 +8,7 @@ import { dropsKbFocus } from '../util/kbFocus'
 export interface KbState {
   open: boolean
   top: number // 보이는 영역 위 끝(레이아웃 px, position: fixed와 같은 기준)
-  bottom: number // 보이는 영역 아래 끝 = 키보드 위 끝
+  bottom: number // 보이는 영역 아래 끝 = 키보드 위 끝(삼성 전체 화면은 남는 주소 줄 위, KB2)
   w: number
   termUid: string | null // 포커스가 들어 있는 터미널
 }
@@ -22,14 +23,14 @@ const patch = (p: Partial<KbState>) => {
   if ((Object.keys(p) as (keyof KbState)[]).some((k) => old[k] !== p[k])) store.set({ ...old, ...p })
 }
 
-export const setKbOpen = (open: boolean) => patch({ open })
-
-const measure = () => {
+const measure = (open = store.get().open) => {
   const vv = window.visualViewport
   const w = document.documentElement.clientWidth
-  if (!vv) return patch({ top: 0, bottom: document.documentElement.clientHeight, w })
-  patch({ top: Math.round(vv.offsetTop), bottom: Math.round(vv.offsetTop + vv.height), w })
+  if (!vv) return patch({ open, top: 0, bottom: document.documentElement.clientHeight, w })
+  patch({ open, top: Math.round(vv.offsetTop), bottom: Math.round(vv.offsetTop + vv.height - kbStripNow(open)), w })
 }
+const onSize = () => measure()
+export const setKbOpen = (open: boolean) => measure(open)
 const termOf = (el: EventTarget | null) => (el instanceof Element ? (el.closest('[data-term-uid]')?.getAttribute('data-term-uid') ?? null) : null)
 const onFocusIn = (e: FocusEvent) => patch({ termUid: termOf(e.target) })
 const onFocusOut = (e: FocusEvent) => {
@@ -45,16 +46,16 @@ export function watchKb() {
   measure()
   patch({ termUid: termOf(document.activeElement) })
   const vv = window.visualViewport
-  vv?.addEventListener('resize', measure)
-  vv?.addEventListener('scroll', measure)
-  window.addEventListener('resize', measure)
+  vv?.addEventListener('resize', onSize)
+  vv?.addEventListener('scroll', onSize)
+  window.addEventListener('resize', onSize)
   document.addEventListener('focusin', onFocusIn)
   document.addEventListener('focusout', onFocusOut)
   document.addEventListener('pointerdown', onDown, true) // capture: 보드·단추가 pointerdown을 막기 전에
   return () => {
-    vv?.removeEventListener('resize', measure)
-    vv?.removeEventListener('scroll', measure)
-    window.removeEventListener('resize', measure)
+    vv?.removeEventListener('resize', onSize)
+    vv?.removeEventListener('scroll', onSize)
+    window.removeEventListener('resize', onSize)
     document.removeEventListener('focusin', onFocusIn)
     document.removeEventListener('focusout', onFocusOut)
     document.removeEventListener('pointerdown', onDown, true)

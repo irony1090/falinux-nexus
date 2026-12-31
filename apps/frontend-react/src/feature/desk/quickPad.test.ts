@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAD_SIZE, centerOf, clampCenter, defaultCenter, pressEnd, pressMove, pressStart, toAt } from './quickPad'
+import { PAD_NAV, PAD_SIZE, centerOf, clampCenter, defaultCenter, pressEnd, pressMove, pressStart, toAt } from './quickPad'
 import { PILL_BAND } from './zone/zoneCam'
 
 describe('간이 이동 단추 누름 판정', () => {
@@ -32,5 +32,6 @@ describe('십자키 자리', () => {
     expect(c.x + half).toBeLessThanOrEqual(300)
     expect(c.y + half).toBeLessThanOrEqual(400 - PILL_BAND)
   })
+  it('이전·앞으로 줄이 있으면 그만큼 더 위로', () => expect(defaultCenter(W, H).y - defaultCenter(W, H, PAD_NAV).y).toBe(PAD_NAV))
   it('저장 없음 = 기본 자리', () => expect(centerOf(null, W, H)).toEqual(defaultCenter(W, H)))
 })

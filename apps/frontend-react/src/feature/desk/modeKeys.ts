@@ -53,9 +53,14 @@ export function judgeKey(code: string): { err: string } | { key: ModeKey; note: 
 
 // 간이 이동 모드의 화살표: 이동 모드 키 말고 다른 수식키 없이
 export const isMoveArrow = (move: ModeKey, e: Mods & Pick<KeyboardEvent, 'code'>) => move !== 'none' && onlyKey(move, e) && /^Arrow(Left|Right|Up|Down)$/.test(e.code)
+// KL4(이전·앞으로·루트·최근, vault REF-card-nav.md): 이동 모드 키를 누른 채(이동 모드 안에서는 그냥) PgUp·PgDn·Home·End
+export type NavKey = 'back' | 'fwd' | 'root' | 'last'
+const NAV_KEYS: Record<string, NavKey> = { PageUp: 'back', PageDown: 'fwd', Home: 'root', End: 'last' }
+export const navKeyOf = (code: string): NavKey | undefined => NAV_KEYS[code]
+export const moveNavKey = (move: ModeKey, e: Mods & Pick<KeyboardEvent, 'code'>) => (move !== 'none' && onlyKey(move, e) ? navKeyOf(e.code) : undefined)
 // 터미널 머리 띠 안내: 탁자가 가져가는 키들. 모두 사용 안 함 = 빈 글
 export const deskKeysText = (keys: ModeKeys) => {
   const move = keys.move
   const names = ROLES.filter((r) => keys[r] !== 'none' && !blockedBy(keys, r)).map((r) => keyName(keys[r]))
-  return names.length ? `${names.join('·')} 길게·두 번${move === 'none' ? '' : `, ${keyName(move)}+화살표`}` : ''
+  return names.length ? `${names.join('·')} 길게·두 번${move === 'none' ? '' : `, ${keyName(move)}+화살표·PgUp·PgDn·Home·End`}` : ''
 }

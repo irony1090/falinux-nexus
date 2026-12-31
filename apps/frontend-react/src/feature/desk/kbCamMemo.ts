@@ -4,12 +4,11 @@ import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
 // 작업J(키보드 카메라 카드별 기억, vault REF-kb-cam-memo.md): 키보드가 열린 동안 손으로 맞춘 카메라를 카드 기준 상대 위치로 기억(이 브라우저만)
 export interface KbCamMemo { s: number; ox: number; oy: number; w: number; h: number; vw: number; t: number } // ox·oy = 카드 왼쪽 위 끝의 화면 px(oy = 보이는 영역 위 끝 기준), w·h = 저장 때 카드 크기, vw = 화면 폭
 export interface KbArea { w: number; top: number; bottom: number } // 보드 화면 px: 가로 w, 세로 top ~ bottom(키보드·키 줄 위)
-interface CardRect { x: number; y: number; w: number; h: number }
+export interface CardRect { x: number; y: number; w: number; h: number }
 type Memos = Record<string, KbCamMemo>
 
 export const KB_MEMO_MAX = 100 // 최근 이만큼의 카드만
 export const KB_MEMO_SEE = 48 // 카드가 보이는 영역과 이만큼(카드가 더 작으면 카드 크기)은 겹쳐야 저장·적용
-const KEY = 'desk.kbCam'
 
 // 그 카메라에서 카드가 보이는 영역 안에 보이는지
 export function seen(r: CardRect, k: Cam, a: KbArea): boolean {
@@ -41,10 +40,6 @@ export function putMemo(all: Memos, id: string, m: KbCamMemo, max = KB_MEMO_MAX)
 }
 
 const valid = (m: unknown): m is KbCamMemo => !!m && typeof m === 'object' && (['s', 'ox', 'oy', 'w', 'h', 'vw', 't'] as const).every((k) => Number.isFinite((m as KbCamMemo)[k])) && (m as KbCamMemo).s > 0
-const load = (): Memos => {
-  const v = readUserPref<unknown>(KEY, null)
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Memos) : {}
-}
 
 // KQ2(접음·펼침 따로): 저장 키 = 카드 id@화면 폭. 예전 키(카드 id만)도 읽음 — 안의 vw가 맞을 때만 쓰임
 export const memoKey = (id: string, vw: number) => `${id}@${Math.round(vw)}`
@@ -52,29 +47,40 @@ export const memoKey = (id: string, vw: number) => `${id}@${Math.round(vw)}`
 const keysOf = (all: Memos, id: string, vw: number) =>
   [memoKey(id, vw - 1), memoKey(id, vw), memoKey(id, vw + 1), id].filter((k, i, a) => k in all && a.indexOf(k) === i && (k !== id || !(Math.abs(all[k]?.vw - vw) > 1)))
 
-export function saveKbCam(card: CardRect & { id: string }, k: Cam, a: KbArea) {
-  const m = toMemo(card, k, a, Date.now())
-  if (!m) return
-  const all = load()
-  for (const old of keysOf(all, card.id, a.w)) delete all[old] // 같은 폭의 예전 키·반올림 이웃은 새 것으로 대신
-  writeUserPref(KEY, putMemo(all, memoKey(card.id, a.w), m))
-}
-
-// vw를 주면 그 화면 폭 것만, 안 주면 그 카드의 모든 폭
-export function dropKbCam(id: string, vw?: number) {
-  const all = load()
-  const gone = vw === undefined ? Object.keys(all).filter((k) => k === id || k.startsWith(`${id}@`)) : keysOf(all, id, vw)
-  if (!gone.length) return
-  for (const k of gone) delete all[k]
-  writeUserPref(KEY, all)
-}
-
-export function kbCamOf(card: CardRect & { id: string }, a: KbArea): Cam | undefined {
-  const all = load()
-  for (const key of keysOf(all, card.id, a.w)) {
-    const m = all[key]
-    const k = valid(m) ? memoCam(m, card, a) : 'drop'
-    if (k === 'drop') return void dropKbCam(card.id) // 카드 크기가 바뀜 = 모든 폭의 기억이 어긋남
-    if (k) return k
+// 저장 이름마다 한 벌: 키보드가 열린 동안의 카메라(아래 kb) · 카드별 카메라(KL5, cardNav.ts)
+export function camMemo(key: string, max: number) {
+  const load = (): Memos => {
+    const v = readUserPref<unknown>(key, null)
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Memos) : {}
+  }
+  // vw를 주면 그 화면 폭 것만, 안 주면 그 카드의 모든 폭
+  const drop = (id: string, vw?: number) => {
+    const all = load()
+    const gone = vw === undefined ? Object.keys(all).filter((k) => k === id || k.startsWith(`${id}@`)) : keysOf(all, id, vw)
+    if (!gone.length) return
+    for (const k of gone) delete all[k]
+    writeUserPref(key, all)
+  }
+  return {
+    drop,
+    save(card: CardRect & { id: string }, k: Cam, a: KbArea) {
+      const m = toMemo(card, k, a, Date.now())
+      if (!m) return
+      const all = load()
+      for (const old of keysOf(all, card.id, a.w)) delete all[old] // 같은 폭의 예전 키·반올림 이웃은 새 것으로 대신
+      writeUserPref(key, putMemo(all, memoKey(card.id, a.w), m, max))
+    },
+    of(card: CardRect & { id: string }, a: KbArea): Cam | undefined {
+      const all = load()
+      for (const mk of keysOf(all, card.id, a.w)) {
+        const m = all[mk]
+        const k = valid(m) ? memoCam(m, card, a) : 'drop'
+        if (k === 'drop') return void drop(card.id) // 카드 크기가 바뀜 = 모든 폭의 기억이 어긋남
+        if (k) return k
+      }
+    },
   }
 }
+
+const kb = camMemo('desk.kbCam', KB_MEMO_MAX)
+export const saveKbCam = kb.save, dropKbCam = kb.drop, kbCamOf = kb.of
