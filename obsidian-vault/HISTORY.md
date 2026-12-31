@@ -8,10 +8,11 @@
 - CURRENT에서 내려보낸 옛 줄 원문(`history/current-archive*.md` 20개)을 찾을 때 → `INDEX-current-archive.md`
 
 ## 진행 중
-- 에이전트 자리 도구(12-30~: AI가 탁자 배치·보는 화면을 읽고 터미널 카드를 옮김) → `history/agent-place.md` ↔ `REF-agent-place.md`
 - 폰 정지 깜빡임(12-08 고침 `261208-layer`) + FD1 폴드 펼침 이동 깜빡임(12-09 FD1a 터치 기기 레이어 없음, `261209-label`) + 발열 조사 → `history/rest-flicker.md` ↔ `REF-rest-flicker.md`
 
 ## 마감 파트 (INDEX — 세션 시작 시 안 읽음)
+- **카드 라벨·포커스 기록(마감 12-31: 부모·자식 라벨 · 이전/앞으로 · 카드별 카메라 · 카드 맞춤 걸림 + 삼성 키 줄 · 전송 알약 자리, 빌드 `261231-cardnav`)** → `INDEX-card-nav.md` (card-nav)
+- **에이전트 자리 도구(마감 12-30: AI가 탁자 배치·보는 화면을 읽고 터미널 카드를 옮김·연결선 · PF6~PF8, 배포 `261230-agentplace`·`-termstretch`·`-termpinch`)** → `INDEX-agent-place.md` (agent-place)
 - **에이전트 간 통신(MCP) · 환경 변수 한 표(마감 12-30, 배포 `261230-agent`·`261230-envlist`)** → `INDEX-agent-1230.md` (agent-mcp·global-env)
 - **탁자 12-27~30 묶음(마감: 탭 포커스 · 장비 디렉토리 경로 북마크)** → `INDEX-desk-1230.md` (tap-focus·dir-marks)
 - **탁자 12-22~25 묶음(마감: SP1 영역 아래 띠 · 단축키·설정 창 · 알약 포커스·이동 모드 키 Shift)** → `INDEX-desk-1225.md` (fling-area·shortcuts·pill-focus)

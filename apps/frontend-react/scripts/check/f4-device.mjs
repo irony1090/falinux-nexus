@@ -205,6 +205,106 @@ export async function gDevice() {
     await goPath(cardA, WORK)
   })
 
+  // TP1(전송 버튼 겹침): 폭 600 이상 = 계정 알약 안 맨 왼쪽 칸, 미만 = 계정 알약 바로 위 작은 알약. 가장 넓은 모양(진행 1 + 실패 1)으로 잼
+  await step('전송 알약 자리(폭별)', async () => {
+    rmSync(w('big.bin'), { force: true })
+    let release
+    const held = new Promise((r) => (release = r))
+    await page.route('**/api/transfers/*/data*', async (route) => {
+      if (route.request().method() === 'PUT') await held
+      await route.continue().catch(() => {})
+    })
+    await A.locator('[data-upload-input]').setInputFiles(join(UP, 'big.bin'))
+    await A.locator('[data-card-transfers] [data-transfer-state=running]').waitFor()
+    const boxes = (pg) =>
+      pg.evaluate(() => {
+        const box = (e) => {
+          const r = e?.getBoundingClientRect()
+          return r ? { x: Math.round(r.x), y: Math.round(r.y), r: Math.round(r.right), b: Math.round(r.bottom) } : null
+        }
+        const q = (s) => document.querySelector(s)
+        const onTop = (e, s) => {
+          const r = e?.getBoundingClientRect()
+          return !!r && !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(s)
+        }
+        const pill = q('[data-transfer-pill]')
+        return {
+          pill: box(pill), acct: box(q('[data-corner-pill="r"]')), left: box(q('[data-corner-pill="l"]')), mid: box(q('[data-cam-pill]') ?? q('[data-desk-tools] [data-cam-toggle]')?.closest('[data-board-ui]')),
+          panel: box(q('[data-spot-panel]')), inAcct: !!pill?.closest('[data-corner-pill="r"]'), onTop: onTop(pill, '[data-transfer-pill]'), toggleTop: onTop(q('[data-desk-tools] [data-cam-toggle]'), '[data-cam-toggle]'),
+          W: innerWidth, H: innerHeight,
+        }
+      })
+    const hit = (a, b) => !!a && !!b && a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b
+    // 폰 폭의 계정 알약은 전송 칸을 안 품음 -> 가운데 알약과의 겹침은 전송과 무관(360 이동 모드 6px = TP1 전부터)이라 참고로만
+    const apart = (name, m) => {
+      check(`${name}: 전송 알약이 가운데 알약과 안 겹침`, !!m.mid && !!m.pill && !hit(m.pill, m.mid), m)
+      if (m.inAcct) check(`${name}: 전송 칸을 품은 계정 알약이 가운데 알약과 안 겹침`, !hit(m.acct, m.mid), m)
+      else if (hit(m.acct, m.mid)) info(`${name}: (전송과 무관) 계정 알약이 가운데 알약과 ${m.mid.r - m.acct.x}px 겹침`)
+      check(`${name}: 계정 알약·전송 알약이 왼쪽 알약과 안 겹치고 화면 안`, !hit(m.acct, m.left) && !hit(m.pill, m.left) && m.pill?.x >= 0 && m.pill.r <= m.W && m.pill.b <= m.H && m.acct.r <= m.W, m)
+    }
+    try {
+      for (const [width, height, checked] of [[900, 900, true], [704, 933, true], [412, 900, true], [390, 844, true], [360, 780, true], [600, 900, false]]) {
+        const pg = await newPage({ who: `device-pill-${width}`, viewport: { width, height }, touch: true })
+        await goBoard(pg, hash, '', [])
+        await waitFor(async () => (await pg.locator('[data-transfer-running="1"]').count()) === 1 && (await pg.locator('[data-transfer-failed="1"]').count()) === 1, 8000)
+        await sleep(300)
+        const m = await boxes(pg)
+        await look(pg, `device-pill-${width}`)
+        if (!checked) {
+          info(`참고 폭 ${width}: 전송·가운데 겹침 ${hit(m.pill, m.mid)}, 계정·가운데 겹침 ${hit(m.acct, m.mid)}, 가운데 오른쪽 끝 ${m.mid?.r} · 계정 왼쪽 끝 ${m.acct?.x}`)
+        } else {
+          const name = `폭 ${width}`
+          check(`${name}: 전송 알약 진행 1 · 실패 1`, (await pg.locator('[data-transfer-pill] [data-transfer-running="1"]').count()) === 1 && (await pg.locator('[data-transfer-pill] [data-transfer-failed="1"]').count()) === 1, await pg.locator('[data-transfer-pill]').innerText().catch(() => ''))
+          if (width >= 600) check(`${name}: 계정 알약 안 맨 왼쪽 칸`, m.inAcct && !!m.pill && m.pill.x - m.acct.x <= 2 && m.pill.r < m.acct.r && m.pill.y >= m.acct.y && m.pill.b <= m.acct.b, m)
+          else check(`${name}: 계정 알약 바로 위(안에 있지 않음)`, !m.inAcct && !!m.pill && m.pill.b <= m.acct.y && m.acct.y - m.pill.b <= 12 && !hit(m.pill, m.acct), m)
+          check(`${name}: 전송 알약 위를 덮는 것 없음`, m.onTop, m)
+          apart(name, m)
+          await pg.locator('[data-transfer-pill]').tap()
+          const list = pg.locator('[data-transfer-list]')
+          const opened = await list.waitFor({ timeout: 4000 }).then(() => true, () => false)
+          await sleep(400)
+          const lb = opened ? await list.boundingBox() : null
+          check(`${name}: 누르면 목록이 열림(진행·실패 줄, 화면 안)`, opened && (await list.locator('[data-transfer-state=running]').count()) === 1 && (await list.locator('[data-transfer-state=failed]').count()) >= 1 && lb.x >= 0 && lb.x + lb.width <= width && lb.y >= 0 && lb.y + lb.height <= height, { opened, lb })
+          await look(pg, `device-pill-${width}-list`)
+          await pg.keyboard.press('Escape')
+          await list.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})
+        }
+        // 이동 모드의 가운데 알약은 더 넓고 위치 판이 함께 뜸. 폭 900 미만은 이동·선택 모드 동안 전송 알약을 숨김(TP2)
+        await pg.locator('[data-desk-tools] [data-cam-toggle]').tap()
+        await pg.locator('[data-cam-pill]').waitFor()
+        await sleep(400)
+        const c = await boxes(pg)
+        await look(pg, `device-pill-${width}-cam`)
+        if (checked) {
+          check(`폭 ${width} 이동 모드: 끝내기 단추 가운데를 덮는 것 없음`, c.toggleTop, c)
+          if (width >= 900) {
+            apart(`폭 ${width} 이동 모드`, c)
+            check(`폭 ${width} 이동 모드: 전송 알약이 위치 판을 안 가림`, !!c.panel && !hit(c.pill, c.panel), c)
+          } else check(`폭 ${width} 이동 모드: 전송 알약 숨음(TP2), 위치 판 보임`, !c.pill && !!c.panel, c)
+          await pg.locator('[data-desk-tools] [data-cam-toggle]').tap()
+          await pg.locator('[data-cam-pill]').waitFor({ state: 'detached' })
+          const back = await waitFor(async () => (await pg.locator('[data-transfer-pill] [data-transfer-running="1"]').count()) === 1, 4000)
+          check(`폭 ${width} 이동 모드 끝: 전송 알약 다시 보임`, !!back)
+          // 선택 모드 = 왼쪽 Ctrl 길게(0.8초)
+          await pg.keyboard.down('Control')
+          await sleep(1100)
+          await pg.keyboard.up('Control')
+          await pg.locator('[data-sel-pill]').waitFor()
+          await sleep(400)
+          const s = await boxes(pg)
+          check(`폭 ${width} 선택 모드: 전송 알약 ${width >= 900 ? '그대로' : '숨음(TP2)'}`, !!s.pill === width >= 900, s)
+        } else info(`참고 폭 ${width} 이동 모드: 전송·가운데 겹침 ${hit(c.pill, c.mid)}, 계정·가운데 겹침 ${hit(c.acct, c.mid)}(가운데 오른쪽 끝 ${c.mid?.r} · 계정 왼쪽 끝 ${c.acct?.x}), 끝내기 단추를 누를 수 있음 ${c.toggleTop}`)
+        await pg.context().close()
+      }
+    } finally {
+      const left = await api('GET', '/transfers')
+      for (const t of left.body ?? []) if (t.state === 'running') await api('DELETE', `/transfers/${t.id}`)
+      release()
+      check('(정리) 붙잡은 올리기 중단', await waitFor(async () => (await A.locator('[data-card-transfers] [data-transfer-state=running]').count()) === 0, 8000))
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+    }
+  })
+
   await step('다른 장비 카드로 보내기', async () => {
     cardB = (await openCard(hash, { kind: 'device', nodeId, instance: T.inst, path: w('dest') }, { x: 736, y: 0, w: 448, h: 512 })).id
     await open()

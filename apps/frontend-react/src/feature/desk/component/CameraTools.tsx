@@ -12,7 +12,7 @@ import { termStore } from '@/feature/process/store/term.store'
 import { pillOf } from '@/feature/process/component/TermCard'
 import { deskKeysOffAt, isDeskKey } from '@/feature/process/util/keysOff'
 import { getSettings, settingsStore } from '@/feature/settings/settings.store'
-import { isMoveArrow, keyName, matchKey, type ModeKeys } from '../modeKeys'
+import { isMoveArrow, keyName, matchKey, moveNavKey, type ModeKeys } from '../modeKeys'
 import { HOLD_FIRE_MS, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from '../keyHold'
 import { camModeStore, clearPicks, deskMode, keyHoldStore, quickModeStore, selModeStore, setDeskMode, type CamMode, type DeskMode } from '../deskMode'
 import { FOOT_LAYER, footOn, leaveFoot, toggleFoot } from '../footFocus'
@@ -72,6 +72,8 @@ const altHeld = (k: KeyHold) => k.key === 'move' && k.held
 const modeKeys = (): ModeKeys => ({ move: getSettings().moveKey, sel: getSettings().selKey, foot: getSettings().footKey })
 // 간이 이동 모드의 화살표(이동 모드 키 + 화살표)
 export const isMoveChord = (e: KeyboardEvent) => isMoveArrow(modeKeys().move, e)
+// 이동 모드 키 + PgUp·PgDn·Home·End(KL4)
+export const navChord = (e: KeyboardEvent) => moveNavKey(modeKeys().move, e)
 // 보드의 Alt+끌기·Alt+휠 자리: 이동 모드 키를 누르는 중인가. Alt로 바꿔 쓰면 이벤트 표시 그대로
 export const panKeyHeld = (e: { altKey: boolean }) => (modeKeys().move === 'AltLeft' ? e.altKey : altHeld(keyHoldStore.get()))
 // 이동 모드 키가 Ctrl이어도 디렉토리 칸의 Ctrl+누름(여러 개 고르기)·Ctrl+끌기(복사)는 그대로

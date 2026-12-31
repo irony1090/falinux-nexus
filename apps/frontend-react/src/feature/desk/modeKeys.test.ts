@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { layered, pick } from '@/feature/settings/settings.util'
 import { HOLD_FIRE_MS, HOLD_IDLE, HOLD_SHOW_MS, watchKeyHold, type KeyHold } from './keyHold'
-import { assignKey, blockedBy, deskKeysText, isModeKey, isMoveArrow, judgeKey, MODE_KEYS_INIT, type ModeKeys } from './modeKeys'
+import { assignKey, blockedBy, deskKeysText, isModeKey, isMoveArrow, judgeKey, moveNavKey, MODE_KEYS_INIT, type ModeKeys } from './modeKeys'
 
 const NO = { altKey: false, ctrlKey: false, shiftKey: false, metaKey: false }
 
@@ -41,9 +41,14 @@ describe('모드 키 등록', () => {
     const e = (m = {}) => ({ code: 'ArrowUp', ...NO, ...m })
     expect([isMoveArrow('AltLeft', e({ altKey: true })), isMoveArrow('AltLeft', e({ altKey: true, ctrlKey: true })), isMoveArrow('F8', e()), isMoveArrow('F8', e({ altKey: true })), isMoveArrow('Control', e({ ctrlKey: true })), isMoveArrow('none', e())]).toEqual([true, false, true, false, true, false])
   })
+  it('이전·앞으로·루트·최근 = 이동 모드 키만 누른 채', () => {
+    const e = (code: string, m = {}) => ({ code, ...NO, ...m })
+    expect(['PageUp', 'PageDown', 'Home', 'End', 'KeyA'].map((c) => moveNavKey('ShiftLeft', e(c, { shiftKey: true })))).toEqual(['back', 'fwd', 'root', 'last', undefined])
+    expect([moveNavKey('ShiftLeft', e('Home', { shiftKey: true, ctrlKey: true })), moveNavKey('none', e('Home'))]).toEqual([undefined, undefined])
+  })
   it('터미널 머리 띠 안내', () => {
-    expect(deskKeysText(MODE_KEYS_INIT)).toBe('왼쪽 Shift·Ctrl·왼쪽 Alt 길게·두 번, 왼쪽 Shift+화살표')
-    expect(deskKeysText({ move: 'AltLeft', sel: 'Control', foot: 'AltLeft' })).toBe('왼쪽 Alt·Ctrl 길게·두 번, 왼쪽 Alt+화살표')
+    expect(deskKeysText(MODE_KEYS_INIT)).toBe('왼쪽 Shift·Ctrl·왼쪽 Alt 길게·두 번, 왼쪽 Shift+화살표·PgUp·PgDn·Home·End')
+    expect(deskKeysText({ move: 'AltLeft', sel: 'Control', foot: 'AltLeft' })).toBe('왼쪽 Alt·Ctrl 길게·두 번, 왼쪽 Alt+화살표·PgUp·PgDn·Home·End')
     expect(deskKeysText({ move: 'none', sel: 'F8', foot: 'none' })).toBe('F8 길게·두 번')
     expect(deskKeysText({ move: 'none', sel: 'none', foot: 'none' })).toBe('')
   })

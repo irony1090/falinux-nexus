@@ -1,6 +1,6 @@
 # REF — 에이전트 자리 도구: 탁자 배치 보기 · 터미널 카드 자리·크기 (12-30)
 
-> → 바탕 `REF-agent-mcp.md`(권한·쓰기 도구) · 이력 `history/agent-place.md` · 진행 `CURRENT.md`
+> → 바탕 `REF-agent-mcp.md`(권한·쓰기 도구) · 이력 `history/agent-place.md` · 색인 `INDEX-agent-place.md`(마감 12-30)
 
 ## 결정 (사용자 12-30)
 | 번호(이름) | 결정 |
@@ -57,7 +57,12 @@
 - 원인: 이 폰이 크기 주인이 아니면 터미널 상자 = `overflow: auto` + `touch-action: pan-x`. 사람 손은 둘이 동시에 안 닿음 -> 첫 손가락이 옆으로 약 60ms 먼저 움직이면 브라우저가 가로 스크롤로 가져가 `pointercancel` -> 보드 `takeTwo`가 둘을 못 모음. 안 고른 카드는 `guardDown`이 막아 줘서 괜찮았음. 키보드·기준 배율 걸림과 무관
 - **고침**: `TermView.tsx` `touchAction: 'none'` + 가로 쓸기도 `util/touchScroll.ts`가 함(`scrollSide`, 처음 방향으로 고정, 관성, 크기 고정 상자일 때만). **`pan-x`로 되돌리지 말 것**. updater 로그 상자(`runParts.tsx`)는 탁자 밖이라 `pan-x` 그대로
 - 시험: `f6-pinch.mjs`(`ONLY=pinch node scripts/check/f6-keyboard.mjs`, `PINCH=out,in,own,side`로 나눠 동시에). 옛 코드에서 10건 실패 -> 통과. 두 손가락 시험은 **첫 손가락을 먼저 움직여야** 이 끊김이 보임(동시에 대면 늘 통과)
+- 실기 확인(12-30 밤, `261230-termpinch` 집 서버 배포 뒤): 사용자 폰에서 축소 됨
 - 미확인: 실기에서 확대는 되고 축소만 안 된 까닭(재현은 둘 다 끊김)
+
+### PF9(폴더 목록 두 손가락 끊김) = 안 고침, `BACKLOG.md`로(12-30 사용자)
+- PF8과 같은 끊김이 폴더 카드의 목록 위에서도 남(12-30 headless: 첫 손가락 60ms 먼저, 세로·비스듬히·가로, 축소·확대 전부 `pointercancel`). 목록은 브라우저가 스크롤(`data-board-scroll` = `pan-x pan-y`)이라 터미널보다 고칠 범위가 큼(장비 디렉토리·모아 보기 등 스크롤 칸 전부, 다른 카드는 안 재 봄). 안 고른 상태로 잰 것도 끊겼으나 그때 정말 안 고른 상태였는지는 미확인. 사용자 신고 아님
+- 고칠 곳: `board/view/Board.tsx` 스크롤 칸 CSS + `gesture.ts`. 목록 스크롤을 앱이 직접 맡게 되어 스크롤 느낌이 바뀔 수 있음(그래서 폰에서 불편할 때만)
 
 ### 재현 스크립트(`~/.cache/nexus-claude/ct/agent-place/`)
 - `repro-gl-stretch-gen.py`(PF7)·`repro-size-owner-gen.py`(PF6): `apps/frontend-react/scripts/check`에서 실행하면 `f21-agent.mjs`를 바탕으로 `tmp-size.mjs`를 만듦(PF7은 브라우저 인자에 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` 추가 필요, 설정 `termGl: 'on'`). `ONLY=near,away`(PF7)·`ONLY=one,hid`(PF6) + `F4_DB`·`SUPERVISOR_PORT`·`WEB_PORT`를 따로. 끝나면 `tmp-size.mjs`를 지움. 약 30초

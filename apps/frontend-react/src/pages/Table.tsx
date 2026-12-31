@@ -1,5 +1,5 @@
-import { Box, Button, CircularProgress, Snackbar, Typography, useTheme } from '@mui/material'
-import { alpha } from '@mui/material/styles'
+import { Box, Button, CircularProgress, Snackbar, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { alpha, type Theme } from '@mui/material/styles'
 import { mdiCameraOutline, mdiCogOutline, mdiFitToScreenOutline, mdiSelectionMultiple, mdiShapeSquarePlus } from '@mdi/js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -12,8 +12,11 @@ import { InstancePick } from '../feature/desk/component/InstancePick'
 import { PresetPick } from '../feature/env/PresetPick'
 import { DragChip } from '../feature/desk/drag/DragChip'
 import { setDeskBoard } from '../feature/desk/drag/cellDrag'
-import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, isMoveChord, panKeyHeld, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
+import { camActive, CamFrame, camModeStore, camStore, centerOn, fitAllOn, fitArea, fitCardOn, MiniMap, NameTags, setCamMode, setSelMode, isMoveChord, navChord, panKeyHeld, watchModeKeys, ZoomPill } from '../feature/desk/component/CameraTools'
 import { SpotPanel } from '../feature/desk/component/SpotPanel'
+import { NavLabels } from '../feature/desk/component/NavLabels'
+import { cardCam, navAt, navStore, offScreen, peekLabels, recordNav, resetNav, visitNav } from '../feature/desk/cardNav'
+import type { NavKey } from '../feature/desk/modeKeys'
 import { bindDeskFocus } from '../feature/desk/deskFocus'
 import { addPicks, clearPicks, deskMode, keepPicks, keyHoldStore, quickModeStore, selModeStore, setDeskMode, togglePick } from '../feature/desk/deskMode'
 import { QuickPad } from '../feature/desk/component/QuickPad'
@@ -27,7 +30,7 @@ import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
 import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
 import { ARROW, nearestInDir, type Dir } from '../feature/desk/nav'
-import { blurOtherCard, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '../feature/desk/tapFocus'
+import { arriveCardCam, blurOtherCard, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '../feature/desk/tapFocus'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListPill, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
@@ -43,7 +46,7 @@ import { boardLooks, cardShape } from '../theme/boardLook'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { clearSnap, dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
-import { PILL_BAND } from '../feature/desk/zone/zoneCam'
+import { fitCam, PILL_BAND } from '../feature/desk/zone/zoneCam'
 import { watchDeskView } from '../feature/desk/viewReport'
 import { flingIntoZone } from '../feature/desk/zone/flingZone'
 import { flingIntoSpot, spotAreas } from '../feature/desk/spotSnap'
@@ -88,6 +91,11 @@ export function Table() {
   useEffect(watchKb, [])
   // 터미널에 입력 중(키보드 열림)이면 아래 알약 띠를 숨김 — 키보드 위로 따라 올라와 키 줄 자리를 덮는다(F6-2)
   const termKb = useStoreSel(kbStore, (k) => k.open && !!k.termUid)
+  const phone = useMediaQuery((t: Theme) => t.breakpoints.down('sm'), { noSsr: true })
+  // TP2: 이동·선택 모드는 가운데 알약이 넓어지고 위치 판이 떠 좁은 화면에서 전송 칸과 겹침 -> 그동안 숨김(전송은 계속됨)
+  const narrow = useMediaQuery((t: Theme) => t.breakpoints.down('md'), { noSsr: true })
+  const inMode = [useStoreSel(camModeStore, (m) => m.on), useStoreSel(selModeStore, (m) => m.on)].some(Boolean)
+  const pill = !(narrow && inMode)
   useEffect(() => view(hash), [hash])
   useEffect(() => () => view(null), [])
 
@@ -114,9 +122,9 @@ export function Table() {
       )}
       <Box data-desk-foot="" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: termKb ? 'none' : 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
         <BoardPill />
-        <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1 }}>
-          <TransferPill />
-          <AccountPill />
+        <Box style={{ pointerEvents: 'none' }} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', '& > *': { pointerEvents: 'auto' } }}>
+          {pill && phone && <TransferPill float />}
+          <AccountPill lead={pill && !phone && <TransferPill />} />
         </Box>
       </Box>
       <TermKeyBar />
@@ -144,6 +152,24 @@ function Desk() {
     return () => setDeskBoard(() => null)
   }, [])
   const [sel, setSel] = useState<string>()
+  const cardsRef = useRef(desk.cards)
+  cardsRef.current = desk.cards
+  // KL(포커스 기록 · 카드별 카메라, vault REF-card-nav.md): 고른 카드는 여기로만 바꿈. 떠나는 카드의 카메라를 저장하고 새 카드를 기록(at = 기록의 그 자리로, null = 루트처럼 안 남김)
+  // 순서 의존: 카메라를 옮기기 전에 불러야 떠나는 카드의 카메라가 남음
+  const selRef = useRef<string>(undefined)
+  const focusCard = useCallback((id: string | undefined, at?: number | null) => {
+    const old = selRef.current, h = board.current, k = h?.cam(), v = h?.view()
+    if (old === id) return
+    const c = old === undefined ? undefined : cardsRef.current.get(Number(old))
+    // 키보드가 열린 동안(kbCamMemo가 맡음)과 카메라가 어디로 가는 중에는 사람이 맞춘 카메라가 아니라 저장 안 함
+    if (c && h && k && v && h.still() && !kbStore.get().open) cardCam.save({ id: String(c.id), x: c.x, y: c.y, w: c.w, h: c.h }, k, { w: v.w * k.s, top: 0, bottom: v.h * k.s })
+    selRef.current = id
+    setSel(id)
+    if (id === undefined) return
+    if (at === undefined) recordNav(id)
+    else visitNav(id, at ?? undefined)
+  }, [])
+  useEffect(() => resetNav, [])
   // 카메라·선택 모드(12-05·12-06): 탁자를 떠나면 끔. Esc = 끔(들어갈 때 포커스를 풂(작업K) — 모드 안에서 다시 누른 입력칸의 Esc는 그 칸에)
   const camMode = useStore(camModeStore)
   const selMode = useStore(selModeStore)
@@ -152,7 +178,7 @@ function Desk() {
   const camAlt = hold.key === 'move' && hold.held // Alt 누르는 동안(REF-camera-mode, G2(누르는 동안 마우스))
   useEffect(() => () => setDeskMode('normal'), [])
   // MF2(탁자 포커스 규칙, deskFocus.ts): 모드·위치 판에 들어가면 포커스·고른 카드 해제, 나올 때 안 되돌림
-  useEffect(() => bindDeskFocus({ dropReveal: () => board.current?.dropFocusReveal(), kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => setSel(undefined) }), [])
+  useEffect(() => bindDeskFocus({ dropReveal: () => board.current?.dropFocusReveal(), kbOpen: () => kbStore.get().open, keepCam: () => board.current?.keepKeyboardCam(), dropPick: () => focusCard(undefined) }), [focusCard])
   useEffect(() => {
     if (!camMode.on && !selMode.on && !quick) return
     const onKey = (e: KeyboardEvent) => {
@@ -235,10 +261,10 @@ function Desk() {
   }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps -- 요청마다 한 번(그때의 카드 자리)
 
   useEffect(() => {
-    if (sel && !desk.cards.has(Number(sel))) setSel(undefined)
+    if (sel && !desk.cards.has(Number(sel))) focusCard(undefined)
     // 닫히거나 치웠거나 옮길 권한이 없어진 카드는 고름에서 뺌(Q4(고를 수 있는 카드))
     keepPicks((id) => { const c = desk.cards.get(Number(id)); return !!c && canOperate(c) && (!c.hidden || isSeat(c)) })
-  }, [desk.cards, sel])
+  }, [desk.cards, sel, focusCard])
   // 처음 맞춘 카메라는 onCamChange로 오지 않음 -> 보드가 화면 크기를 잴 때까지 프레임마다 읽어 도구에 알림(최대 1초)
   useEffect(() => {
     let raf = 0, n = 0
@@ -252,18 +278,16 @@ function Desk() {
   }, [])
 
   // 그 카드를 고르고, 잘려 있으면 다 보일 만큼만 카메라를 옮김(배율 유지, 결정-E · 화면보다 긴 카드 = tapFocus.ts)
-  const cardsRef = useRef(desk.cards)
-  cardsRef.current = desk.cards
   const [tapRev] = useState(tapReveal) // TF: 탭으로 고른 뒤의 카메라 옮기기 예약
   useEffect(() => tapRev.watch(), [tapRev])
   const pick = useCallback((id: number) => {
     const c = cardsRef.current.get(id)
     if (!c) return
     if (c.hidden) return void showCard(id) // 내가 치운 터미널 카드 = 다시 보기(모음-5)
-    setSel(String(id))
+    focusCard(String(id))
     tapRev.drop()
     revealCardCam(board.current, String(id), c)
-  }, [tapRev])
+  }, [tapRev, focusCard])
 
   // 카드 몸통이 연 카드·이미 있던 카드로 가기(cardActs.revealCard). 카드가 아직 안 왔으면 올 때까지 기다림
   const reveal = useStore(revealStore)
@@ -285,14 +309,47 @@ function Desk() {
 
   const navRef = useRef({ sel, shown, all })
   navRef.current = { sel, shown, all }
+  // KL5: 화살표·라벨·이전/앞으로·루트·최근으로 그 카드에 감 = 그 카드의 카메라 복원(없으면 기준 배율 + 최소 이동). at = focusCard와 같음. 이동 모드 안에서는 안 고르고 카메라만(KL4)
+  const go = useCallback((id: number, at?: number | null) => {
+    const c = cardsRef.current.get(id), h = board.current, key = String(id)
+    if (!c) return
+    if (c.hidden) return void showCard(id)
+    // KLF2: 고른 채 보고 있는 카드로 Home·End = 옮겨 가는 것이 아니라 손으로 맞춘 화면 그대로(화면 밖으로 밀어 뒀으면 돌아옴)
+    if (at !== undefined && selRef.current === key && deskMode() !== 'cam') {
+      const m = h?.cam(), w = h?.view()
+      if (m && w && !offScreen({ x: c.x * m.s + m.tx, y: c.y * m.s + m.ty, w: c.w * m.s, h: c.h * m.s }, w.w * m.s, w.h * m.s)) return
+    }
+    tapRev.drop()
+    if (deskMode() === 'cam') at === undefined ? recordNav(key) : visitNav(key, at ?? undefined)
+    else {
+      focusCard(key, at)
+      moveInput(id) // 순서 의존: 포커스 먼저 -> 긴 터미널은 커서 쪽으로 한 번만 옮김(tapFocus.ts)
+    }
+    const k = h?.cam(), v = h?.view()
+    arriveCardCam(h, key, c, k && v && cardCam.of({ id: key, x: c.x, y: c.y, w: c.w, h: c.h }, { w: v.w * k.s, top: 0, bottom: v.h * k.s }))
+  }, [tapRev, focusCard, moveInput])
+  const navIndex = useCallback((k: 'back' | 'fwd' | 'last') => {
+    const n = navStore.get()
+    return navAt(n, k, deskMode() === 'cam' ? n.last : selRef.current, (id) => { const c = cardsRef.current.get(Number(id)); return !!c && !c.hidden })
+  }, [])
+  // KL4: PgUp·PgDn·Home·End. 의존이 안 바뀌게(아래 두 effect가 키 감시를 다시 등록하면 순서가 뒤바뀜)
+  const navTo = useCallback((k: NavKey) => {
+    if (k === 'root') {
+      const root = navRef.current.shown.find((c) => c.kind === 'root')
+      return root && go(root.id, null)
+    }
+    const i = navIndex(k)
+    if (i >= 0) go(Number(navStore.get().hist[i]), i)
+    else notify(k === 'fwd' ? '앞으로 갈 카드가 없습니다' : '이전 카드가 없습니다')
+  }, [go, navIndex])
   // 작업O·작업Q(화면 위치 등록): 이 탁자의 등록 글자·위치 판. card = 이동 모드의 숫자(CM5): 모아 보기 목록 n번째 카드로 카메라만(안 고름, 배율 그대로)
   useEffect(() => {
     const card = (n: number) => {
       const c = listNumbers(navRef.current.all.filter((x) => x.kind !== 'root'))[n - 1]
       if (c) centerOn(board.current, c.x + c.w / 2, c.y + c.h / 2)
     }
-    return bindSpotDesk(desk.hash, { board: () => board.current, notify, card })
-  }, [desk.hash])
+    return bindSpotDesk(desk.hash, { board: () => board.current, notify, card, nav: navTo })
+  }, [desk.hash, navTo])
 
   // 그 방향 가장 가까운 카드를 고름(없으면 화면 가운데에서): Alt+화살표(CM4)와 십자키 화살표(QM3)가 같이 씀
   const stepDir = useCallback(
@@ -300,29 +357,27 @@ function Desk() {
       const { sel: s, shown: list } = navRef.current
       const from = (s ? list.find((c) => c.id === Number(s)) : undefined) ?? viewCenter(board.current)
       const to = from && nearestInDir(from, list.filter((c) => String(c.id) !== s), dir)?.id
-      if (to !== undefined) {
-        moveInput(to) // 순서 의존: 포커스 먼저 -> pick이 긴 터미널은 커서 쪽으로 한 번만 옮김(tapFocus.ts revealCardCam)
-        pick(to)
-      }
+      if (to !== undefined) go(to)
     },
-    [pick, moveInput],
+    [go],
   )
   // 간이 이동 모드(CM4, vault REF-move-mode.md): Alt를 누른 채(0.2초 뒤 또는 마우스를 쓴 뒤) 화살표 = stepDir. 받는 조건·순서는 keyHold.ts — 의존(stepDir)은 안 바뀜(바뀌면 위치 판보다 뒤에 등록됨)
   useEffect(
     () =>
       watchModeKeys((e) => {
-        const dir = isMoveChord(e) ? ARROW[e.code] : undefined
-        if (!dir) return false
+        const dir = isMoveChord(e) ? ARROW[e.code] : undefined, nav = navChord(e)
+        if (!dir && !nav) return false
         // 이동 모드 키가 Ctrl일 때: 고른 디렉토리 카드의 Ctrl+화살표(뒤로·상위 등)가 먼저
         if (e.ctrlKey && deskMode() === 'normal') {
           const c = cardsRef.current.get(Number(navRef.current.sel))
           if (c?.kind === 'folder' || c?.kind === 'device') return false
         }
         if (e.repeat) return true // 누르고 있는 동안의 자동 반복은 가져가기만(터미널로 안 샘)
-        stepDir(dir)
+        if (dir) stepDir(dir)
+        else if (nav) navTo(nav)
         return true
       }),
-    [stepDir],
+    [stepDir, navTo],
   )
 
   // ---- 모바일 키보드(F6, vault REF-react-rework-f6.md): 포커스 터미널을 카메라 맞춤 또는 띄우기 ----
@@ -395,7 +450,7 @@ function Desk() {
     }
   }
   const onSelect = (id?: string) => {
-    setSel(id)
+    focusCard(id)
     const c = id ? card(id) : undefined
     if (c && c.z < topZ && canOperate(c)) void frontCard(c.id)
   }
@@ -403,6 +458,7 @@ function Desk() {
   // 잘려 있으면 잠시 뒤 다 보이게(긴 축은 그대로). 폰 키보드가 열려 있거나 입력칸에 포커스가 가면 키보드 맞춤(N7)에 맡김
   const onTap = (t: TapInfo) => {
     const id = t.id
+    if (id && id === sel && inHead(t.target)) peekLabels() // KL12: 포커스 카드 머리 띠 누름 = 라벨을 잠깐
     if (!id || id === sel) return
     if (!inHead(t.target)) moveInput(Number(id))
     board.current?.dropFocusReveal()
@@ -540,6 +596,10 @@ function Desk() {
         zoom={DESK_ZOOM}
         baseZoom={baseZoom}
         focusOver
+        fitStop={(vp) => {
+          const it = sel ? items.find((x) => x.id === sel) : undefined
+          return it && { rect: it, cam: fitCam(it, vp.w, vp.h, 0, Infinity) } // KL9: 머리 띠 두 번 맞춤과 같은 칸, 상한은 보드가 봄
+        }}
         expanded={floatBox}
         onKeyboard={onKeyboard}
         keyboardFit={keyboardFit}
@@ -612,11 +672,12 @@ function Desk() {
       <CamFrame />
       <Box data-desk-tools="" sx={{ display: kb.open && kb.termUid ? 'none' : 'contents' }}>
         <MiniMap board={board} cards={shown} peek />
+        <NavLabels board={board} cards={shown} sel={sel} onGo={go} />
         <SpotPanel board={board} cards={shown} onFitAll={() => fitAllOn(board.current, shown)} />
         <Box sx={{ position: 'absolute', left: '50%', bottom: 0, transform: 'translateX(-50%)', width: 'max-content' }}>
           <ZoomPill board={board} cards={shown} camera />
         </Box>
-        <QuickPad onDir={stepDir} />
+        <QuickPad onDir={stepDir} nav={{ can: (k) => navIndex(k) >= 0, go: navTo }} />
       </Box>
     </>
   )

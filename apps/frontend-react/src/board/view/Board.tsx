@@ -9,6 +9,8 @@ import { RESIZE_ZONE } from '../core/place'
 import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } from '../core/gesture'
 import { towardMenu } from '../core/menu'
 import { closestIn, foreign, gripTarget, screenScale } from '../core/scale'
+import { detentPoints, detentStep } from '../core/detent'
+import { KB_SETTLE, kbJudge, kbSettle, kbStripNow, newKbJudge } from '../core/keyboard'
 import { dirOf, NO_INSET, tagAt, type Inset } from '../core/sizeTag'
 import { bounds, bringToFront, CORNERS, DEFAULT_SIZE, SIDES, inflate, nextZ, resizedFrom, snapResize, snapTo, type Corner, type ItemPatch, type SizeLimit } from '../core/layout'
 import {
@@ -51,6 +53,7 @@ export interface BoardHandle {
   nudge(dx: number, dy: number): void // 화면 px만큼 바로 옮김(애니메이션 없음) — 카드 안 칸을 끌다 가장자리에서 매 프레임
   view(): Rect | undefined // 지금 보이는 영역(보드 좌표). 탁자 위 창을 열 자리 고를 때(GT1)
   jump(k: Cam): void // 그 카메라로 바로(애니메이션 없음) — 배율 칸을 끄는 동안 매 움직임
+  still(): boolean // 카메라가 어디로 가는 중(애니메이션)이 아님 — 지금 카메라를 기억해도 되는지(Nexus KL5)
   fly(id: string): void // onDrop 안에서: 놓은 항목의 다음 자리 바뀜을 바로 대신 부드럽게(던지기 FL-3)
 }
 
@@ -71,6 +74,7 @@ export interface BoardProps {
   cam?: Cam // 없으면 처음에 맞춤(initialCam > 자석 = 지금 카드 > focusId 항목 > 전체). 값이 바뀔 때만 따라감(PF1: onCamChange마다 돌려줄 필요 없음)
   initialCam?(vp: Viewport): Cam // 처음 카메라를 사용처가 정함(예: 보드 (0,0) = 화면 가운데)
   baseZoom?: number // BZ(기준 배율, REF-base-zoom.md): DZ 걸림 지점 · 맞춤(처음·focusId·show) 배율 상한. 기본 1, 바뀌면 바로 따름
+  fitStop?(vp: Viewport): { rect: Rect; cam: Cam } | undefined // KL9(카드 맞춤 걸림, REF-card-nav.md): rect(보드 좌표) 안에서 확대·축소하면 cam의 배율에도 걸리고 cam 자리로 감(터치는 손을 뗄 때). 없으면 baseZoom에만 걸림
   resizeAnchor?: 'center' | 'topLeft' // 보드 화면 크기가 바뀔 때 고정할 곳(배율은 그대로). 기본 center
   onCamChange?(k: Cam): void
   selected?: string // 자석 모드에선 지금 카드(M4)
@@ -149,12 +153,11 @@ const MOVING_IDLE_MS = 250 // 카메라가 이만큼 멈추면 묶은 장식 배
 const GHOST_Z = PRESS_Z - 1 // 끄는 카드(document.body 위): 다른 보드·패널 위에서도 보이게, 고리 층(PRESS_Z)보다는 아래
 const FIT_PAD = 24, FOCUS_PAD = 12, REVEAL_MARGIN = 24 // 입력칸 포커스: 화면 가장자리에서 띄울 거리(px, 2026-11-14 사용자)
 const MAGNET_SNAP_MS = 400 // 자석: 휠 확대가 멈추고 이만큼 지나면 지금 카드로 돌아감
-// DZ(기준 배율 걸림, 12-18 사용자, REF-wheel-pan.md): 연속 확대가 기준 배율(BZ, 12-19 전엔 100%)을 지나면 멈추고, 같은 쪽으로 DZ_LOG 넘게 더 밀면 넘친 만큼 이어감. DZ_REST 쉬면 밀어 둔 양을 잊음
-const DZ_LOG = Math.log(1.2), DZ_REST = 400 // 12-18 "둘다 20%로 하자 걸림양"
+const FIT_KEEP = 24 // KL9: 카드 맞춤에 걸린 뒤 확대 없이 이만큼(화면 px) 옮기면 손을 떼도 가운데로 안 당김
 const WHEEL_NAV_GAP = 450 // 자석: 휠 한 묶음 = 카드 한 장
 const WHEEL_NAV_MIN = 4
 const KEY_SCROLL = 0.8 // 자석: 넘치는 카드에서 방향키 = 화면의 이만큼 이동
-const KB_GAP = 120, KB_WAIT = 1000 // N7: 기준 높이보다 이만큼 줄면 키보드 열림 / 포커스 뒤 이 안에 안 열리면 저장 버림
+const KB_WAIT = 1000 // N7: 포커스 뒤 이 안에 키보드가 안 열리면 저장 버림(열림 판정은 core/keyboard.ts)
 const FOCUS_INPUT = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
 const KEY_DIR: Record<string, Pt> = { ArrowRight: { x: 1, y: 0 }, ArrowLeft: { x: -1, y: 0 }, ArrowDown: { x: 0, y: 1 }, ArrowUp: { x: 0, y: -1 } }
 
@@ -232,9 +235,9 @@ export function Board(p: BoardProps) {
   const over = useRef({ target: undefined as string | undefined, armed: false, timer: 0 }) // 끄는 중 겹침 대상
   const boardCur = useRef<string | undefined>(undefined) // BU1: 보드가 마지막으로 맞춘 자석 카드(사용처가 바꾼 selected와 구별)
   const born = useRef<Map<string, number> | null>(null) // BU2: 항목 id -> 나타나기 시작한 시각(처음 그린 항목은 0)
-  // N7 키보드 맞춤: base = 키보드 없을 때 보이는 높이, saved = 키보드 열리기 직전 카메라, restoring = 닫혀서 돌아가는 중
+  // N7 키보드 맞춤: newKbJudge = 열림 판정(core/keyboard.ts), settle = 기준 다시 잡기 타이머, saved = 키보드 열리기 직전 카메라, restoring = 닫혀서 돌아가는 중
   // fit = 마지막으로 맞춘 입력칸과 그때 보이는 높이(열린 동안 높이가 더 바뀌면 다시 맞춤, 사용자가 움직이면 지움), from = 열리기 직전 화면 높이
-  const kb = useRef({ base: 0, w: 0, open: false, saved: undefined as Cam | undefined, wait: 0, restoring: false, fit: undefined as { el: Element; h: number } | undefined, from: 0, target: undefined as Element | undefined, moved: false, view: undefined as KeyboardView | undefined }) // target·moved·view = 이번 키보드의 입력칸·손으로 움직임·보이는 영역(onKeyboardCam)
+  const kb = useRef({ ...newKbJudge(), settle: 0, saved: undefined as Cam | undefined, wait: 0, restoring: false, fit: undefined as { el: Element; h: number } | undefined, from: 0, target: undefined as Element | undefined, moved: false, view: undefined as KeyboardView | undefined }) // target·moved·view = 이번 키보드의 입력칸·손으로 움직임·보이는 영역(onKeyboardCam)
   const prevVp = useRef<Viewport>(undefined) // 화면 크기 변화의 기준(지난 크기)
   const zoom = p.zoom ?? DEFAULT_ZOOM // 제스처 처리기는 처음 값을 씀 -> 사용처는 상수로 넘길 것
   const base = clamp(p.baseZoom ?? 1, zoom.min, zoom.max) // BZ: 렌더 때 값, 제스처 처리기는 baseNow()
@@ -536,17 +539,13 @@ export function Board(p: BoardProps) {
     return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }
   }
   const boardInput = (el: Element | null) => (el && el.matches(FOCUS_INPUT) && el.closest('[data-board-host]') === host.current && el.closest('[data-board-item]') ? el : null) // 안쪽 창 보드의 입력칸은 그 보드가
-  // 키보드 열림·닫힘 판정 = 기준 높이 방식(REF-mobile-viewport.md 2절). 기준은 닫힌 동안 올라가기만 한다(열리는 도중 줄어든 높이를 기준으로 삼지 않게)
-  const watchKeyboard = (vv: VisualViewport, view: KeyboardView) => {
-    const b = kb.current, full = vv.height * vv.scale, w = vv.width * vv.scale
-    if (Math.abs(w - b.w) > 1) {
-      b.w = w
-      if (!b.open) b.base = full
-    }
-    if (!b.open) {
-      if (full >= b.base - KB_GAP) return void (b.base = Math.max(b.base, full))
-      if (!S.current.coarse) return void (b.base = full) // 터치 기기가 아니면 키보드가 아니라 창 크기 변화
-      b.open = true
+  // viewOf는 판정 뒤에 부른다(열림이면 가려지는 주소 줄을 뺀 높이, KB2)
+  const watchKeyboard = (vv: VisualViewport, viewOf: () => KeyboardView) => {
+    const b = kb.current, full = vv.height * vv.scale
+    const turn = kbJudge(b, full, vv.width * vv.scale, !!document.fullscreenElement, S.current.coarse, performance.now()), view = viewOf()
+    clearTimeout(b.settle)
+    if (!b.open) b.settle = window.setTimeout(() => kbSettle(b, full), KB_SETTLE)
+    if (turn === 'open') {
       b.from = S.current.vp?.h ?? 0
       clearTimeout(b.wait)
       S.current.p.onKeyboard?.(true)
@@ -557,8 +556,7 @@ export function Board(p: BoardProps) {
       if (!el) return
       b.saved ??= S.current.cam // 포커스 때 못 저장했으면(이미 포커스된 입력칸을 다시 눌러 열림) 지금 카메라 = 열리기 직전
       fitInput(el, view)
-    } else if (full >= b.base - KB_GAP) {
-      b.open = false
+    } else if (turn === 'close') {
       b.fit = undefined
       tellKbCam()
       b.target = b.view = undefined
@@ -573,14 +571,15 @@ export function Board(p: BoardProps) {
       }
       animateTo(to, () => (kb.current.restoring = false))
       b.restoring = true // animateTo 안의 stopMotion이 지우므로 그 뒤에 켠다
-    } else {
+    } else if (b.open) {
       b.view = view
       if (b.fit && Math.abs(view.h - b.fit.h) > 1 && document.activeElement === b.fit.el) fitInput(b.fit.el, view) // 키보드가 여러 단계로 올라옴(Edge 자동 채우기 줄·아래 막대 변화) -> 문턱을 넘은 순간의 높이로만 맞추면 어긋남
     }
   }
 
   const timers = useRef({ snap: 0, wheelNav: 0, wheelScroll: 0 })
-  const dz = useRef({ acc: 0, t: 0 }) // DZ: 100%에서 밀어 둔 양(log)·마지막 확대 시각
+  const dz = useRef({ acc: 0, t: 0 }) // DZ 걸림 상태(core/detent.ts)
+  const fitHit = useRef<{ cam: Cam; pan: number } | null>(null) // KL9: 누른 채 카드 맞춤에 걸림 -> 손을 떼면 이 카메라로. pan = 그 뒤 확대 없이 옮긴 거리
 
   // 화면 크기: 모바일 키보드가 열리면 보이는 높이(visualViewport)로 줄여 잡는다(REF-mobile-viewport.md)
   useEffect(() => {
@@ -591,8 +590,9 @@ export function Board(p: BoardProps) {
       const W = q === 1 ? r.width : el.offsetWidth, H = q === 1 ? r.height : el.offsetHeight
       const vv = window.visualViewport
       // 탁자 위 창 안 보드는 화면 아래로 나가 있어도 줄이지 않음(창은 바깥 탁자를 따라 움직이고, 이 측정은 크기가 바뀔 때만 다시 함)
-      const h = vv && !nested ? Math.min(H, (vv.offsetTop + vv.height - r.top) / q) : H
-      if (vv) watchKeyboard(vv, { w: W, h, top: Math.max(0, (vv.offsetTop - r.top) / q) })
+      const heightNow = () => (vv && !nested ? Math.min(H, (vv.offsetTop + vv.height - kbStripNow(kb.current.open) - r.top) / q) : H)
+      if (vv) watchKeyboard(vv, () => ({ w: W, h: heightNow(), top: Math.max(0, (vv.offsetTop - r.top) / q) }))
+      const h = heightNow()
       setVp((o) => (o && o.w === W && o.h === h ? o : { w: W, h }))
     }
     measure()
@@ -603,6 +603,7 @@ export function Board(p: BoardProps) {
       ro.disconnect()
       window.visualViewport?.removeEventListener('resize', measure)
       clearTimeout(kb.current.wait)
+      clearTimeout(kb.current.settle)
     }
   }, [])
 
@@ -697,6 +698,7 @@ export function Board(p: BoardProps) {
       stopMotion()
       setCam(k)
     },
+    still: () => !anim.current.on,
     fly: (id) => void landed.current.delete(id),
     showLanding: (r) => {
       const n = !r ? [] : 'x' in r ? [r] : r
@@ -852,23 +854,6 @@ export function Board(p: BoardProps) {
       cancelAnimationFrame(edgeRaf)
       edgeRaf = 0
     }
-    // DZ: 배율 s0에서 f만큼 확대할 때 기준 배율 b 걸림을 넣은 f(1 = 그대로). log는 b 기준(b에 서 있음 = l0 0)
-    const detent = (s0: number, f: number, b: number) => {
-      const d = dz.current, now = performance.now(), l0 = Math.log(s0 / b), l1 = l0 + Math.log(f)
-      if (now - d.t > DZ_REST) d.acc = 0
-      d.t = now
-      if (Math.abs(l0) >= 1e-6) {
-        if (l0 * l1 > 0) return f // 100%를 안 지남
-        d.acc = 0 // 기준을 지남 = 넘친 양은 버리고 늘 기준에 멈춤(12-18 "걸리는 느낌이 거의 없어")
-        if (S.current.coarse) navigator.vibrate?.(10) // DZ3 폰 진동
-        return b / s0
-      }
-      d.acc += l1 - l0 // 기준에 서 있음 = 밀어 둔 양에 더함
-      if (Math.abs(d.acc) <= DZ_LOG + 1e-9) return b / s0 // Z1: 문턱과 딱 같으면 머묾(누적 유지) — 넘친 양 0으로 빠져나가며 누적을 지우면 영영 못 나감
-      const out = d.acc - Math.sign(d.acc) * DZ_LOG
-      d.acc = 0
-      return (b * Math.exp(out)) / s0
-    }
     const H: GestureHandlers = {
       down: (dbl) => {
         const s = S.current
@@ -883,6 +868,7 @@ export function Board(p: BoardProps) {
         clearTimeout(t.snap)
         s.pressed = true
         s.zoomed = false
+        fitHit.current = null
         s.axis = undefined
         s.moved = { x: 0, y: 0 }
         s.panStart = s.cam
@@ -894,6 +880,9 @@ export function Board(p: BoardProps) {
         sizeRect.current = null
         // 자석: 이동·관성이 시작되지 않았으면(핀치·두 번 탭 끌기·짧은 끌기 뒤) 지금 카드에 다시 맞춤
         if (snapping() && !anim.current.on && !fling.current.on) settle()
+        const hit = fitHit.current
+        fitHit.current = null
+        if (hit && s.cam?.s === hit.cam.s) animateTo(hit.cam) // 순서 의존: panEnd(관성 시작) 뒤에 불려 관성을 멈추고 가운데로
         if (pressing.current.zoom) (press.current?.release(), (pressing.current = { on: false }))
       },
       pressStart: (id, target, at, _touch, dbl, rect) => {
@@ -1018,6 +1007,7 @@ export function Board(p: BoardProps) {
         if (!k) return
         kb.current.fit = undefined // 사용자가 움직이면 키보드 다시 맞춤 안 함(N7)
         kb.current.moved = true
+        if (fitHit.current && (fitHit.current.pan += Math.hypot(dx, dy)) > FIT_KEEP) fitHit.current = null
         if (!s.pressed) stopMotion() // Z3: 누르지 않은 이동 = 휠(WP) -> 관성·이동 애니메이션을 멈춤
         if (!snapping() || s.zoomed) return void setCam({ ...k, tx: k.tx + dx, ty: k.ty + dy })
         // 자석: 처음 움직인 방향으로 축 고정, 끈 방향이 unlock도 넘게 벗어나면 그때부터 대각선(막혀 있던 양은 버림 -> 튀지 않음).
@@ -1049,16 +1039,28 @@ export function Board(p: BoardProps) {
       zoom: (f, at) => {
         const s = S.current, k = s.cam
         if (!k || f === 1) return
-        if (!snapping()) f = detent(k.s, f, baseNow()) // baseNow는 zoom 범위 안으로 자름
+        if (fitHit.current) fitHit.current.pan = 0 // 두 손가락이 같이 밀리는 것은 옮긴 것으로 안 침
+        const b = baseNow(), stop = snapping() || !s.vp || kb.current.open ? undefined : s.p.fitStop?.(s.vp), w = toWorld(k, at), r = stop?.rect // baseNow는 zoom 범위 안으로 자름
+        const own = stop && r && w.x >= r.x && w.x <= r.x + r.w && w.y >= r.y && w.y <= r.y + r.h && stop.cam.s >= zoom.min && stop.cam.s <= zoom.max ? stop.cam : undefined
+        const points = detentPoints(b, own?.s)
+        let hit: number | undefined
+        if (!snapping()) {
+          const d = detentStep(dz.current, k.s, f, points, performance.now())
+          f = d.f
+          hit = d.hit
+          if (hit !== undefined && s.coarse) navigator.vibrate?.(10) // DZ3 폰 진동
+        }
         if (f === 1) return
         stopMotion()
         kb.current.fit = undefined
         kb.current.moved = true
         if (s.pressed) s.zoomed = true
         if (pressing.current.zoom) press.current?.zoomMove(f)
-        const nk = zoomAt(k, f, at, zoom), b = baseNow()
-        // BZP1(12-19): 걸림 곱 s0 x (b/s0)가 0.49999…로 떨어져 이름표 경계(0.5) 아래로 판정됨 -> 기준에 닿았으면 정확히 b로
-        setCam(Math.abs(nk.s - b) < 1e-9 ? { ...nk, s: b } : nk)
+        const nk = zoomAt(k, f, at, zoom), on = points.find((p) => Math.abs(nk.s - p) < 1e-9)
+        // BZP1(12-19): 걸림 곱 s0 x (b/s0)가 0.49999…로 떨어져 이름표 경계(0.5) 아래로 판정됨 -> 지점에 닿았으면 정확히 그 값으로
+        setCam(on !== undefined ? { ...nk, s: on } : nk)
+        fitHit.current = own && hit === own.s && s.pressed ? { cam: own, pan: 0 } : null
+        if (own && hit === own.s && !s.pressed) animateTo(own) // 휠은 떼는 순간이 없어 바로. 걸린 동안의 휠은 f = 1이라 이 이동을 안 끊음
         // 자석: 휠 확대는 손을 떼는 순간이 없으니 멈춘 뒤 돌아감(터치는 release에서)
         if (snapping() && !s.pressed) {
           clearTimeout(t.snap)

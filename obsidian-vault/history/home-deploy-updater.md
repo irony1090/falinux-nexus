@@ -5,9 +5,7 @@
 
 - 12-22~12-25 묶음 이력 → `history/home-deploy-updater-1225.md`
 
-## 2026-12-27~ 묶음
-- 12-27 `261227-tapfocus` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · test3 교체 → REF "12-27"
-- 12-30 `261230-agent` 빌드(linux·win) + 집 서버 묶음(176개, `updstore.Check` 0) · 사용자 배포 끝 + curl 확인 · `261222-spotpad`·`261224-shortcuts` 두 벌씩 지움 → REF "12-30"
-- 12-30 `261230-envlist` 빌드(linux·win) + 집 서버 묶음(176개) · `261225-pillfocus` 두 벌 지움 · 사용자 배포 끝 + curl 확인 → REF "12-30 환경 변수 한 표"
-- 12-30 `261230-agentplace` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261230-agent` 두 벌 지움 · 배포 대기 → REF "12-30 자리 도구·연결선"
-- 12-30 `261230-termstretch` · 12-30 `261230-termpinch` 빌드 + 묶음(각 176개) · test3 링크만 교체 · `261230-envlist`·`261230-agentplace` 두 벌씩 지움 · termstretch는 배포 끝, termpinch는 배포 대기 → REF 같은 이름 절
+- 12-27~12-30 묶음 이력 → `history/home-deploy-updater-1230.md`(마지막 `261230-termpinch`의 REF 절은 `REF-home-deploy-updater.md`)
+
+## 2026-12-31~ 묶음
+- 12-31 `261231-cardnav` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261227-tapfocus` 두 벌 지움 → REF "12-31"

@@ -239,7 +239,8 @@ function DeleteBoard({ board, cards, zones, onClose }: { board: api.Board; cards
   )
 }
 
-export function AccountPill() {
+// lead = 종 왼쪽에 더 넣을 칸(탁자의 전송, TP1). 뒤 칸과의 선은 그 칸이 그림
+export function AccountPill({ lead }: { lead?: ReactNode }) {
   const { auth, guest, logout, loading } = useAuth()
   const [el, setEl] = useState<HTMLElement | null>(null)
   const navigate = useNavigate()
@@ -247,7 +248,7 @@ export function AccountPill() {
   useFootLayer(!!el, () => setEl(null))
   return (
     <>
-      <CornerPill side="r" label="계정" onClick={setEl} lead={<PushBell />}>
+      <CornerPill side="r" label="계정" onClick={setEl} lead={<>{lead}<PushBell /></>}>
         <MdiIcon path={mdiAccountOutline} />
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
           {auth?.nickname}

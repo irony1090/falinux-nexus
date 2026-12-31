@@ -34,3 +34,5 @@
 - 관련 시험(동시에 나눠): `pinch` 25 · `f6-keyboard` 나머지 묶음 · `f3-term` owner·scale·wheel·drag·resize · `f19` 396 · `f6-cardtouch` grab 81 · vitest 643 실패 0. `f6-gesture` D·G·P·DZ 실패 1 = 원래 있던 GB3(폭 360 이동 모드 알약)
 - `f6-cardtouch` 대조 2건이 처음 실패: 터미널은 이제 TD1 고침 없이도 안 끊김(전제가 바뀜), 끌린 터미널이 폴더 카드를 덮어 둘째도 실패 -> 기대를 고치고 자리를 되돌려 81/81
 - 폴더 목록도 같은 끊김 확인(PF9) -> 고치지 않고 보고. `agent.py`는 약 3분 = 제한 시간을 짧게 걸면 프로세스·임시 DB가 남음
+- 집 서버 배포(22:48 curl 확인) 뒤 사용자 폰 확인 "축소 잘 돼"
+- 12-30 밤 사용자 "PF9는 BACKLOG로 옮기고 파트 마감해줘" -> 마감, `INDEX-agent-place.md`로 접음
