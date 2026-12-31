@@ -1,4 +1,5 @@
-import type { BoardHandle, Rect } from '@/board'
+import type { BoardHandle, Cam, Rect } from '@/board'
+import { getBaseZoom } from './baseZoom'
 import { revealCam, revealShift } from './nav'
 import { CAM_PAD_BOTTOM } from './zone/zoneCam'
 
@@ -22,6 +23,18 @@ export function revealCardCam(h: BoardHandle | null, id: string, card: Rect) {
   const d = revealShift(card, v, { side: 0, top: 0, bottom: CAM_PAD_BOTTOM / k.s }, focusBox(h, id))
   h.dropFocusReveal()
   if (d.dx || d.dy) h.restoreCam(revealCam(k, d))
+}
+
+// KL5(카드별 카메라 기억, vault REF-card-nav.md): 화살표·라벨·이전/앞으로로 도착. 기억한 카메라, 없으면 기준 배율(화면 가운데 기준)로 바꾸고 카드가 보일 만큼만 옮김
+// 순서 의존: revealCardCam과 같이 포커스를 옮긴 뒤에
+export function arriveCardCam(h: BoardHandle | null, id: string, card: Rect, memo: Cam | undefined) {
+  const k = h?.cam(), v = h?.view()
+  if (!h || !k || !v) return
+  h.dropFocusReveal()
+  if (memo) return h.restoreCam(memo)
+  const s = getBaseZoom(), w = (v.w * k.s) / s, ht = (v.h * k.s) / s
+  const at = { x: v.x + (v.w - w) / 2, y: v.y + (v.h - ht) / 2, w, h: ht }
+  h.restoreCam(revealCam({ s, tx: -at.x * s, ty: -at.y * s }, revealShift(card, at, { side: 0, top: 0, bottom: CAM_PAD_BOTTOM / s }, focusBox(h, id))))
 }
 
 // 마우스 탭은 포커스를 안 옮김(보드가 pointerdown을 막음) -> 다른 카드 안에 남은 포커스를 풂(글자가 옛 카드로 가지 않게)
