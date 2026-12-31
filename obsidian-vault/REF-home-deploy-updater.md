@@ -18,7 +18,7 @@
 - 내용 = master 태그 `supervisor-261231-cardnav`: `INDEX-card-nav.md`. **web만 바뀜**, 마이그레이션·env·안내 페이지 변경 없음
 - 빌드 확인: 빌드된 실행 파일로 `f22-cardnav` 6묶음 146/146 · `f6-keyboard` `samsung` 81/81(화면은 vite) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CvgldSmy.js`(nexus·direct), 직전 `index-CuL48W_E.js` = `text/html` · `/api/mcp`·`/api/boards` 401
-- **결과**: 아직 배포 전(12-31)
+- **결과(12-31 15:07)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CvgldSmy.js`(nexus·direct) · html·js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401 · 이 PC worker 15:07:49 `direct`로 다시 붙음 — Claude가 curl·로그로 확인
 - test3 = **링크만**(supervisor 꺼진 채, worker 재시작 안 함) · `-win`·`261227-tapfocus` 두 벌 지움(쓰는 프로세스 0, 지금 worker·보관 터미널은 모두 `261230-termpinch/worker`)
 
 ## 12-30 두 손가락 끊김 묶음 `261230-termpinch` (Claude가 만듦, 업로드·배포 = 사용자)
