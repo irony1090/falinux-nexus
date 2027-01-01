@@ -9,7 +9,6 @@ export const FLING_TURN_DEG = 30 // 그 구간 앞·뒤 절반 방향 차가 이
 export const FLING_MIN_DRAG = 40 // 누른 곳 -> 놓은 곳 화면 px 이상
 export const FLING_CORNER = 0.2 // 꼭지점 범위(화면 그 변의 비율)
 export const FLING_TILT_DEG = 15 // 1/4 위아래(좌우)를 가르는 기울기
-export const FLING_EDGE_GAP = 8 // 카메라 끝과 카드 사이(화면 px)
 const CORNER_AXIS = 0.12 // 수직 성분(단위 벡터)이 이 이하면 꼭지점 판정 안 함
 const AXIS_EPS = 1e-3 // 이보다 작은 방향 성분 = 그 축으로 안 움직임
 const SPOT_RANK_PX = 0.5 // 같은 거리 판정 폭(화면 px): 이 안이면 구역 우선(FL-Q16)
@@ -20,7 +19,7 @@ export interface FlingArea { id: string; kind: 'zone' | 'spot'; rect: Rect }
 export interface FlingInput {
   card: Rect // 놓는 순간 카드(보드 좌표)
   dir: Pt // 단위 방향
-  view: Rect // 지금 화면이 보는 보드 영역
+  view: Rect // 지금 화면이 보는 보드 영역(아래 여백을 뺀 것). 끝에 딱 붙음
   s: number // 배율
   areas: readonly FlingArea[]
   grid: number
@@ -53,8 +52,7 @@ export function flingHit(i: FlingInput): FlingHit {
     return { kind: 'area', id: inA.id, areaKind: inA.kind, side, tilt: tiltOf(d, side), inside: true }
   }
   // 2. 밖에서 던짐 = 카메라 끝보다 먼저 닿는 영역(FL-Q5), 쪽 = 들어간 벽(FL-Q9)
-  const gap = FLING_EDGE_GAP / s
-  const loX = v.x + gap, hiX = v.x + v.w - gap - c.w, loY = v.y + gap, hiY = v.y + v.h - gap - c.h
+  const loX = v.x, hiX = v.x + v.w - c.w, loY = v.y, hiY = v.y + v.h - c.h
   const sx = d.x > AXIS_EPS ? (hiX - c.x) / d.x : d.x < -AXIS_EPS ? (loX - c.x) / d.x : Infinity
   const sy = d.y > AXIS_EPS ? (hiY - c.y) / d.y : d.y < -AXIS_EPS ? (loY - c.y) / d.y : Infinity
   const near = Math.min(sx, sy), sCam = Number.isFinite(near) ? Math.max(0, near) : 0 // 이미 끝 밖·화면보다 큼 = 0(뒤로 안 감)
@@ -91,7 +89,8 @@ export function flingHit(i: FlingInput): FlingHit {
 
 // 끝에 붙은 축 = 끝을 넘지 않는 쪽으로 올림·내림. 아닌 축 = 가까운 격자, 화면을 넘으면 안쪽으로
 function snapIn(p: number, dv: number, atEdge: boolean, lo: number, hi: number, g: number) {
-  const down = Math.floor(p / g) * g, up = Math.ceil(p / g) * g
+  const E = 1e-6 // 끝이 격자선 위일 때 소수 오차로 한 칸 안쪽으로 밀리지 않게
+  const down = Math.floor(p / g + E) * g, up = Math.ceil(p / g - E) * g + 0 // + 0 = -0을 0으로
   if (atEdge) return dv > 0 ? down : up
   const r = Math.round(p / g) * g
   if (lo > hi) return r // 카드가 화면보다 큼

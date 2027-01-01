@@ -31,6 +31,8 @@ export interface GestureHandlers {
   holdEnd(at: Pt, cancel: boolean, how?: 'stay' | 'rect'): void
   holdAim?(a: Pt, b: Pt): 'menu' | 'rect' | undefined // HP: a에서 b로 옮긴 첫 방향이 메뉴 쪽인지. undefined = 아직 모름(메뉴 자리를 못 잼) -> 다음 움직임에 다시 물음. 없으면 늘 메뉴
   rectReady?(id: string | undefined, target: Element | null, at: Pt): void // HP: 메뉴 없는 자리에서 N 지남 = 다음 움직임이 사각형(떼면 탭 그대로)
+  grabAt?(id: string, at: Pt, first: boolean): void // 바로 끌리는 자리를 누름(first) · 끌기 전에 움직임. 누르고만 있어도 시간을 재는 사용처용
+  grabLost?(): void // 그 누름이 두 손가락 동작이 됨
   lift(id: string, at: Pt, target: Element | null): void // 끌기 시작(carry 항목만)
   dragMove(at: Pt): void
   drop(m?: FlingMotion): void // m = 놓기 직전 움직임(던지기 판정은 사용처)
@@ -38,7 +40,7 @@ export interface GestureHandlers {
   dblTap?(id: string | undefined, target: Element | null, at: Pt, client: Pt): void // DE2: 두 번째 누름을 끌지 않고 뗌(client = 브라우저 화면 좌표)
   pan(dx: number, dy: number): void
   panEnd(v: Pt): void // 끌기를 뗄 때 속도(px/s), 멈췄다 떼면 0 (R2 관성)
-  zoom(factor: number, at: Pt): void
+  zoom(factor: number, at: Pt, px?: number): void // px = 터치로 만든 확대의 손가락 거리(걸림 세기를 px로 잼). 마우스·휠은 없음
   wheel?(d: Pt, ctrl: boolean, at: Pt): boolean // true = 처리함(기본 확대 안 함). 자석 모드 휠 이동(M5)
   resizeStart(id: string, corner: string | undefined, at: Pt): void // at = 누른 곳(GR2 잡기 표시 자리)
   resizeMove(dx: number, dy: number): void // 누른 곳부터 끈 거리(화면 px)
@@ -235,6 +237,10 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   // 브라우저의 쓸기 허용(touch-action)은 손가락 자리가 아니라 옮겨진 대상으로 정해진다 -> 그 대상이 쓸기 칸(목록 등)이면
   // 보드가 끄는 중 브라우저가 쓸기를 가져가 pointercancel로 끊긴다. 보드가 그 손가락을 쥔 동안 touchmove를 막아 쓸기를 못 하게 한다
   const shifted = new Set<number>()
+  // HK(머리 띠 키보드, vault REF-edge-snap.md): 손가락은 머리 띠(data-board-grip-to)에 있는데 브라우저가 대상을 그 밖(바로 아래 터미널·입력칸)으로 옮긴 터치.
+  // 그대로 두면 뗀 뒤의 mousedown이 그 칸에 포커스를 줘 가상 키보드가 뜸 -> 그 손가락의 touchend를 막아 마우스 사건을 안 만들게 함. 순서 의존: pointerup(end)이 같은 손가락의 touchend보다 먼저 옴
+  const strayHead = new Set<number>()
+  let strayUp = false
   const holdsShifted = () => {
     if (guardPid >= 0 && pts.has(guardPid)) return true // TF: 고르지 않은 항목 위 터치 = 그 항목의 쓸기(목록·터미널)가 아니라 화면 이동
     for (const id of shifted) if (pts.has(id)) return true
@@ -301,6 +307,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (mode === 'press') h.pressEnd(zoom)
   }
   const startPinch = () => {
+    h.grabLost?.()
     mode = 'pinch'
     pinch = two()
     pinchKind = 'wait'
@@ -391,8 +398,16 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     if (forwarding || foreign(el, e0.target)) return // 넘겨주는 누름(TF) · 안쪽 창 보드의 입력
     stamp(e0)
     const under = touchTarget(e0)
-    if (pts.size === 0 && spare.size === 0) shifted.clear()
-    if (under !== e0.target) shifted.add(e0.pointerId)
+    if (pts.size === 0 && spare.size === 0) {
+      shifted.clear()
+      strayHead.clear()
+    }
+    strayUp = false
+    if (under !== e0.target) {
+      shifted.add(e0.pointerId)
+      const head = closestIn(el, gripTarget(el, under), '[data-board-grip-to]')
+      if (head && !head.contains(e0.target as Node)) strayHead.add(e0.pointerId)
+    }
     if (e0.pointerType === 'touch' && dragTouch && (mode === 'drag' || mode === 'sized') && pts.size === 1 && pts.has(dragPid) && startSize(e0, local(e0))) return
     const e = { pointerId: e0.pointerId, pointerType: e0.pointerType, button: e0.button, clientX: e0.clientX, clientY: e0.clientY, target: gripTarget(el, under) }
     if (pts.size === 0 && spare.size === 0) stopTap = stopCoast()
@@ -460,6 +475,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     mode = 'press'
     if (ctl || stopTap) return
     h.pressStart(itemId, target, p, e.pointerType !== 'mouse', dtCandidate, !dtCandidate && rectOk())
+    if (itemId && liftable()) h.grabAt?.(itemId, p, true)
     armHold()
   }
   const liftable = () => !!itemId && !guardPress && !dtCandidate && !zone && (!fromControl || carryCtl) && !!opt.carry?.(itemId, target)
@@ -598,7 +614,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
         if (!full || Math.max(dd, dm) < DECIDE_PX) return
         pinchKind = dd > dm ? 'zoom' : 'pan'
       }
-      if (pinchKind === 'zoom') h.zoom(n.d / pinch.d, n.m)
+      if (pinchKind === 'zoom') h.zoom(n.d / pinch.d, n.m, n.d - pinch.d)
       else {
         h.pan(n.m.x - pinch.m.x, n.m.y - pinch.m.y)
         if (full) sample(n.m)
@@ -631,6 +647,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       last = p
       const far = Math.hypot(p.x - start.x, p.y - start.y)
       if (far < MOVE_TOL) return
+      if (itemId && liftable()) h.grabAt?.(itemId, p, false)
       const toRect = (pick: boolean) => {
         clearPress()
         mode = 'rect'
@@ -646,7 +663,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       if (fromControl || guardPress) el.setPointerCapture(e.pointerId)
       if (dtCandidate && !fromControl) {
         mode = 'dtzoom'
-        h.zoom(Math.exp((p.y - start.y) * DTZOOM_GAIN * dtSens()), start) // 아래 = 확대(첫 프레임도 아래 줄과 같은 부호, 옛 부호 반대 = 첫 프레임 축소·위 꺾쇠 번쩍)
+        h.zoom(Math.exp((p.y - start.y) * DTZOOM_GAIN * dtSens()), start, downType === 'mouse' ? undefined : p.y - start.y) // 아래 = 확대(첫 프레임도 아래 줄과 같은 부호, 옛 부호 반대 = 첫 프레임 축소·위 꺾쇠 번쩍)
         return
       }
       if (zone && !fromControl) {
@@ -685,7 +702,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
       }
       holdAim = 'menu'
     }
-    if (mode === 'dtzoom') h.zoom(Math.exp((p.y - last.y) * DTZOOM_GAIN * dtSens()), start) // 아래 = 확대, 위 = 축소(2026-11-13 사용자)
+    if (mode === 'dtzoom') h.zoom(Math.exp((p.y - last.y) * DTZOOM_GAIN * dtSens()), start, downType === 'mouse' ? undefined : p.y - last.y) // 아래 = 확대, 위 = 축소(2026-11-13 사용자)
     else if (mode === 'pan') {
       sample(p)
       panBy(p.x - last.x, p.y - last.y)
@@ -709,6 +726,7 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   const end = (e: PointerEvent, cancel: boolean) => {
     spare.delete(e.pointerId)
     shifted.delete(e.pointerId)
+    strayUp = strayHead.delete(e.pointerId) && !cancel
     if (!pts.has(e.pointerId)) return
     stamp(e)
     pts.delete(e.pointerId)
@@ -797,6 +815,11 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
     e.stopPropagation()
   }
 
+  const strayEnd = (e: TouchEvent) => {
+    if (strayUp && e.cancelable) e.preventDefault()
+    strayUp = false
+  }
+
   const accel = wheelAccel(), panAccel = wheelPanAccel()
   // WP: 이 휠이 카메라 이동인가 = Ctrl 없음 + 이동 켠 보드 + (Alt·카메라 모드 또는 카드 안으로 넘기지 않는 곳)
   const panWheel = (e: WheelEvent) => !e.ctrlKey && !!opt.wheelPan?.() && (panKey(e) || !!opt.camera?.() || !opt.wheelInto?.(e.target instanceof Element ? e.target : null))
@@ -852,11 +875,13 @@ export function attachGestures(el: HTMLElement, h: GestureHandlers, opt: Gesture
   win?.addEventListener('pointercancel', dropSpare, true)
   win?.addEventListener('touchstart', shiftStart, { passive: true, capture: true })
   win?.addEventListener('touchmove', shiftMove, { passive: false, capture: true })
+  win?.addEventListener('touchend', strayEnd, { passive: false, capture: true })
   return () => {
     win?.removeEventListener('pointerup', dropSpare, true)
     win?.removeEventListener('pointercancel', dropSpare, true)
     win?.removeEventListener('touchstart', shiftStart, { capture: true })
     win?.removeEventListener('touchmove', shiftMove, { capture: true })
+    win?.removeEventListener('touchend', strayEnd, { capture: true })
     clearPress()
     stopCoast()
     el.removeEventListener('pointerdown', onDown)

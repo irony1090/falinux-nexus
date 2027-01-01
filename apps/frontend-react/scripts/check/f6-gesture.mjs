@@ -12,6 +12,7 @@
 // BZ = 기준 배율(12-19, vault REF-base-zoom.md): 걸림·배율 알약 두 번·Home/0·맞춤 상한·HD1·설정 화면·터치 기기. 계정 설정을 바꾸므로 OWN=1에서만
 // 실행: node scripts/check/f6-gesture.mjs     환경변수: BASE(기본 http://localhost:8011) ONLY=A,B,C,D,E,F,G,H,I,J,K,P,W,WP,DZ,BZ
 //   OWN=1 = 떠 있는 서버 대신 격리 환경(임시 DB + supervisor 5051 + vite 5062 + 시험용 worker, f4-env.mjs)을 띄우고 끝나면 정리. SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1
+import { ZOOM_PX as HOLD_PX } from './hold.mjs' // 터치 확대 걸림 문턱(01-01): 두 손가락 간격 변화·두 번 탭 끌기 세로 px
 import { BZ, OUT, altKey, fitCenter, open, sleep } from './lib.mjs'
 
 const OWN = !!process.env.OWN
@@ -23,7 +24,7 @@ const NOTCH = 100 // 마우스 휠 한 칸(deltaY)
 const PAN = 0.32 // WP 휠 카메라 이동 기본 양(gesture.ts PAN_BASE): 휠 1px = 화면 0.32px(한 칸 32px), 가속 1 ~ 3배는 여기에 곱함
 // ---- 감각 숫자(조절되면 이 두 줄만) ----
 const SENS = 0.25 // PC 확대 감도(gesture.ts PC_ZOOM_SENS): 마우스 Ctrl+휠·터치패드 핀치·마우스 두 번 눌러 끌기의 log 배율에 곱함, 터치는 그대로
-const DZ_LOG = Math.log(1.2) // 기준 배율(BZ) 걸림 문턱(Board.tsx DZ_LOG, PC·폰 같음): 기준 배율에서 같은 쪽으로 이만큼(20%) 넘게 밀어야 빠져나감
+const DZ_LOG = Math.log(1.2) // 기준 배율(BZ) 걸림 문턱(PC만): 기준 배율에서 같은 쪽으로 이만큼(20%) 넘게 밀어야 빠져나감
 const SLOW = 1.08 ** SENS, FAST = 1.3 ** SENS // 한 칸만 / 빠르게 연달아 칸당 최대(WA1·WA2 x SENS)
 const x3 = (v) => v.toFixed(3)
 const REST = 320 // 250ms 넘게 쉬어야 가속이 처음부터(WA3)
@@ -2181,6 +2182,16 @@ async function gI() {
     const xs = await samples()
     const chip = await rectOfSel('[data-board-landing]')
     await check('I1 가장자리(10px 안)에서 잡기 시작해 그 띠 안에 머물면 1초 동안 안 밀림(끌기는 시작됨)', near(from.x, h.x + h.width - 10, 3) && !!chip && xs.every((v) => sameCam(k0, v.cam)), { fromRight: h.x + h.width - from.x, dragging: !!chip, ...brief(xs) })
+    // EA(01-01): 끝에서 시작해 안 밀리는 채 멈추면 가장자리 맞춤이 켜지고 그 끌기에선 안 밀림 -> 안쪽에 갔다 오는 것은 멈추지 않는 새 끌기로
+    await check('(추가) I1 가장자리에서 시작해 1초 멈춤 = 가장자리 맞춤 켜짐(EA)', (await page.locator('[data-edge-snap]').count()) === 1)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await sleep(500)
+    await resetDir()
+    await goBoard(page, `${tx},0,1`)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await slide(from, down)
     const inside = { x: from.x - 200, y: down.y }
     await slide(down, inside)
     await slide(inside, down)
@@ -2527,8 +2538,8 @@ async function gI() {
         await send('touchStart', head)
         await sleep(60)
         await line(head, inWall, 14)
-        await sleep(200)
-        const held = await read(700), heldSnap = await snapState()
+        await sleep(80) // EA(01-01): 후보에서 0.6초 멈추면 가장자리 맞춤이 켜져 안 밀리므로 그 전에 나감
+        const held = await read(300), heldSnap = await snapState()
         await line(inWall, outWall, 4)
         const out = await read(600), outSnap = await snapState()
         await shot(m, 'edge-wall-phone')
@@ -2706,7 +2717,7 @@ async function gJ() {
     }
   })
 
-  // J5b 간이 Alt+화살표: 고르면서 화면 밖일 때만 보이는 만큼(위 0·아래 24), 배율 그대로(작업H). 출발 카드를 눌러 두고 방향을 줌
+  // J5b 간이 Alt+화살표: 기억이 없는 카드로 감 = 화면 가운데를 두고 기준 배율(BZ)로 + 화면 밖일 때만 보이는 만큼(위 0·아래 32)(KL5, 12-31). 출발 카드를 눌러 두고 방향을 줌
   await sub('J5b', async () => {
     const sel = async () => fmt(await selectedItems())
     const from = async (click) => {
@@ -2716,6 +2727,7 @@ async function gJ() {
       await page.evaluate(() => document.activeElement?.blur())
       return { ...r, k0: await settleCam(page) }
     }
+    const mid = (k0, h) => ({ s: BZ, tx: h.width / 2 - ((h.width / 2 - k0.tx) * BZ) / k0.s, ty: h.height / 2 - ((h.height / 2 - k0.ty) * BZ) / k0.s })
     const go = async (key) => {
       await altKey(page, key)
       await sleep(350)
@@ -2725,19 +2737,19 @@ async function gJ() {
     let { h, k0 } = await from(termPoint)
     let k = await go('ArrowUp')
     let b = await box(page, item(J.up.id))
-    await check('J5b Alt+↑ = 위로 넘친 카드를 고름: 카드 위 화면 0px(2px)·배율 그대로', near(b.y - h.y, 0, 2) && near(k.s, k0.s, 0.001) && (await sel()) === fmt([String(J.up.id)]), { top: b.y - h.y, s: [k0.s, k.s], sel: await sel() })
-    await check('(추가) J5b 위로 넘친 카드: 가로는 그대로(이미 보임)', near(k.tx, k0.tx, 0.6), { tx: [k0.tx, k.tx] })
+    await check('J5b Alt+↑ = 위로 넘친 카드를 고름: 카드 위 화면 0px(2px)·기준 배율', near(b.y - h.y, 0, 2) && near(k.s, BZ, 0.001) && (await sel()) === fmt([String(J.up.id)]), { top: b.y - h.y, s: [k0.s, k.s], sel: await sel() })
+    await check('(추가) J5b 위로 넘친 카드: 가로는 화면 가운데를 둔 채(이미 보임)', near(k.tx, mid(k0, h).tx, 0.6), { tx: [k0.tx, k.tx], want: mid(k0, h).tx })
     // 아래로 넘친 카드: 터미널에서 아래
     ;({ h, k0 } = await from(termPoint))
     k = await go('ArrowDown')
     b = await box(page, item(J.down.id))
-    await check('J5b Alt+↓ = 아래로 넘친 카드를 고름: 카드 아래 = 화면 아래에서 24px(2px)·배율 그대로', near(h.y + h.height - (b.y + b.height), 24, 2) && near(k.s, k0.s, 0.001) && (await sel()) === fmt([String(J.down.id)]), { bottomGap: h.y + h.height - (b.y + b.height), s: [k0.s, k.s], sel: await sel() })
+    await check('J5b Alt+↓ = 아래로 넘친 카드를 고름: 카드 아래 = 화면 아래에서 32px(2px)·기준 배율', near(h.y + h.height - (b.y + b.height), 32, 2) && near(k.s, BZ, 0.001) && (await sel()) === fmt([String(J.down.id)]), { bottomGap: h.y + h.height - (b.y + b.height), s: [k0.s, k.s], sel: await sel() })
     // 이미 다 보이는 카드(위가 10px): 폴더 카드(아래쪽 빈 몸통)에서 오른쪽
     ;({ h, k0 } = await from(() => dirBody()))
     const bv0 = await box(page, item(J.vis.id))
     k = await go('ArrowRight')
     const bv1 = await box(page, item(J.vis.id))
-    await check('J5b Alt+→ = 이미 다 보이는 카드(위 10px, 0~24px 사이)를 고름: 카메라 그대로', sameCam(k0, k) && near(bv0.y, bv1.y, 0.5) && near(bv0.y - h.y, 10, 2) && (await sel()) === fmt([String(J.vis.id)]), { top: [bv0.y - h.y, bv1.y - h.y], cam: [k0, k], sel: await sel() })
+    await check('J5b Alt+→ = 이미 다 보이는 카드(위 10px)를 고름: 화면 가운데를 둔 기준 배율, 더 옮기지 않음', near(k.s, BZ, 0.001) && near(k.tx, mid(k0, h).tx, 0.6) && near(k.ty, mid(k0, h).ty, 0.6) && near(bv0.y - h.y, 10, 2) && (await sel()) === fmt([String(J.vis.id)]), { top: [bv0.y - h.y, bv1.y - h.y], cam: [k0, k], sel: await sel() })
   })
 
   // J6 전체 보기·위치 판 [전체](사용자 탁자 알약에는 [전체] 없음, 이동 모드 판 안에만) = 그전과 같음(사방 여백이 12px보다 큼)
@@ -3502,10 +3514,14 @@ async function gDZ() {
           await sleep(15)
           out.push((await camOf(tp)).s)
         }
+        // 마지막 값만 화면이 갱신된 뒤에 다시 읽음: 부하가 있으면 위 읽기가 한 걸음(2px) 앞의 값
+        await tp.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+        out[out.length - 1] = (await camOf(tp)).s
         return out
       }
-      // 터치는 감도 그대로: 0.4 x d/100. 50% = 간격 125, 걸림 = 그 뒤 DZ_LOG
-      const top = 2 * Math.ceil((62.5 * Math.exp(DZ_LOG)) + 12) // 걸림을 빠져나간 뒤 24px 남게
+      // 터치는 감도 그대로: 0.4 x d/100. 50% = 간격 125, 걸림 = 그 뒤 간격 HOLD_PX
+      const top = 2 * Math.ceil((125 + HOLD_PX) / 2 + 12) // 걸림을 빠져나간 뒤 24px 남게
+      const pass = (125 + HOLD_PX) / 125 // 빠져나간 뒤의 배율 = 손가락 비율 / 이 값
       const out = await spread(102, top)
       // 실패 때 가를 재료: 손가락 이벤트마다 [번호, x, 처리 전 배율, 앞 이벤트와 간격 ms]
       await tp.evaluate(() => {
@@ -3520,12 +3536,12 @@ async function gDZ() {
       const back = await spread(top - 2, 110)
       await sleep(220)
       await send('touchEnd')
-      const n = Math.floor((125 * (Math.exp(DZ_LOG) - 1)) / 2) - 2 // 50%에 머무는 읽기 수(2px마다)
+      const n = Math.floor(HOLD_PX / 2) - 2 // 50%에 머무는 읽기 수(2px마다)
       const zoomed = out.filter((v) => Math.abs(v - 0.8 * BZ) > 0.001) // 판정 전(16px 안) 값은 뺌
       const a = stuck(zoomed, 1.04), b = stuck([out.at(-1), ...back], 1.04) // 부하가 있으면 갱신 전 값을 읽어 2px 두 번(3.5%)이 한 번에 보임
-      const up = (0.8 * BZ * top) / 100 / Math.exp(DZ_LOG)
+      const up = (0.8 * BZ * top) / 100 / pass
       await check('DZ8 두 손가락 벌리기로 50% 지나기 = 50%에서 멈춤, 더 벌리면 넘어감, 튐 없음', a.ok(n) && near(out.at(-1), up, up * 0.02), { s: r3(out), held: a.held, jump: a.jump, want: up })
-      const down = ((out.at(-1) * 110) / top) * Math.exp(DZ_LOG)
+      const down = ((out.at(-1) * 110) / top) * pass
       const pm = await tp.evaluate(() => window.__pm)
       const ok = await check('DZ8 이어서 오므려 돌아올 때도 50%에서 멈췄다 넘어감', b.ok(n) && near(back.at(-1), down, down * 0.02), { s: r3(back), held: b.held, jump: b.jump, want: down, maxGap: Math.max(...pm.map((e) => e[3])) })
       if (!ok) info(`DZ8 손가락 이벤트(50% 앞뒤): ${fmt(pm.slice(20, 80))}`)

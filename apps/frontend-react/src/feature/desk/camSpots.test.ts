@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CAM_PAD_BOTTOM, fitCam } from './zone/zoneCam'
+import { CAM_PAD_BOTTOM } from './deskSpace'
+import { fitCam } from './zone/zoneCam'
 import { HALF, spotSlotRect } from './spotSlots'
 import { spotAreaRect, spotCam, spotInDir, spotLetter, spotRect, toSpot } from './camSpots'
 

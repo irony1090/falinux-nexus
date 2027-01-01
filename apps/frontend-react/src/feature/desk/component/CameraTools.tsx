@@ -20,6 +20,7 @@ import { endQuick, useQuickPress } from './QuickPad'
 import { KINDS } from '../kinds'
 import { spotRect, spotStore } from '../camSpots'
 import { getBaseZoom, useBaseZoom } from '../baseZoom'
+import { FIT_BOTTOM, FIT_SIDE } from '../deskSpace'
 import { DESK_ZOOM } from '../deskZoom'
 import { keepFocus } from '../deskFocus'
 import { useCardTitle } from '../useCardTitle'
@@ -36,9 +37,7 @@ const DRAG_PX = 150, DRAG_SLOP = 4 // 끌기: 150px = e배 / 4px 넘어야 끌�
 const AIM_MS = 400 // 단계 누름이 이어지면 움직이는 중 배율 말고 직전 목표에서 다음 단계
 const DBL_MS = 300
 export const stepZoom = (s: number, up: boolean) => (up ? PRESETS.find((p) => p > s + 0.005) : [...PRESETS].reverse().find((p) => p < s - 0.005)) ?? s
-const FAR = 0.5 // 이보다 작게 보면 이름표
-const FIT_SIDE = 12 // 가로 맞춤의 옆 여백(화면 px). 위는 0
-const FIT_BOTTOM = 12 // 영역 맞춤의 아래 여백(화면 px). 위·옆은 0
+export const FAR = 0.5 // 이보다 작게 보면 이름표
 
 // 축소 지도·배율 알약이 보는 카드(관리 탁자 카드도 같이 씀). 색 = 종류 색, 없는 종류면 color
 export type MapCard = { id: number | string; x: number; y: number; w: number; h: number; kind: string; color?: string }
@@ -506,7 +505,8 @@ export function MiniMap({ board, cards, peek = false }: { board: RefObject<Board
 // NL4(보이는 부분 오른쪽 위): 카드가 화면 밖으로 일부 나가면 이름표가 보이는 부분의 오른쪽 위로 들어옴. 자리 = 보드가 over 층에 주는
 // --board-vl·vt·vr(지금 보이는 영역, 이동마다 DOM에서 바뀜)을 CSS min()·max()로 — React를 다시 그리지 않고 따라감. 다 보이는 카드는 값이 예전과 같음.
 // 이름표는 카드 밖으로 안 나감(보이는 폭이 TAG_MIN보다 좁으면 카드와 같이 화면 끝에 잘림). 크기는 묶인 배율 s만(REF-pinch-flicker.md)
-const TAG_H = 26, TAG_MIN = 64 // 화면 px: 높이 · 좁아도 남기는 폭(아이콘 + 닫기)
+export const TAG_H = 26
+const TAG_MIN = 64 // 화면 px: 높이(TAG_H) · 좁아도 남기는 폭(아이콘 + 닫기)
 function tagPlace(c: { x: number; y: number; w: number; h: number }, s: number) {
   const r = c.x + c.w, m = Math.min(TAG_MIN / s, c.w), right = `min(${r}px, var(--board-vr, ${r}px))`
   return {

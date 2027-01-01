@@ -1,10 +1,10 @@
 import type { Card, SnapSlot, SplitDir, Zone } from '../api/desk.api'
+import { SNAP_GAP } from '../deskSpace'
 import { KINDS } from '../kinds'
 
 // 구역 안 맞춤(가장자리 스냅)의 계산 — 서버 internal/supervisor/board/snap.go와 식이 같아야 한다(약속 = vault REF-react-rework-f5.md "S5(서버 보강) 약속" · 위아래 나눔 = REF-fling.md FL-1(칸 구조 확장))
 // 맞춘 카드의 자리·크기는 저장한 값이 아니라 구역 자리 + 나눔 + 칸에서 나온다. 여기 값은 끄는 동안의 미리보기용이고 정답은 서버 응답
 
-export const SNAP_GAP = 8 // 구역 벽·경계선과 카드 사이
 export const SPLIT_SHARE = 0.15 // 경계선을 끌어도 한쪽 칸은 구역의 이만큼 이상
 export const ZONE_LABEL_H = 40 // 구역 위 변 바깥 라벨 띠(다른 구역이 못 덮음)
 export const ZONE_MIN = 208 // 구역 최소 한 변(서버 200을 16px 격자에 맞춰 올림)

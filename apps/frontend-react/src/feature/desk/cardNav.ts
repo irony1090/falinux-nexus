@@ -57,8 +57,10 @@ export const offScreen = (r: Rect, W: number, H: number) =>
 const flat = (l: LabelOut) => l.wall === 'l' || l.wall === 'r'
 const near = (a: LabelOut, b: LabelOut) => a.wall === b.wall && (flat(a) ? Math.abs(a.y - b.y) < LABEL_H + 6 : a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP)
 
-// blocks = 라벨이 피할 화면 조각(위치 판·십자키). 겹치면 그 위로 올림
-export function placeLabels(list: readonly LabelIn[], W: number, H: number, blocks: readonly Rect[] = []): LabelOut[] {
+const TOUCH = 12 // 라벨이 머리 띠에서 떨어질 거리: 누름 영역 6 + 브라우저가 터치 대상을 옮기는 몫(ES5에서 라벨 밖 9px까지 라벨로 감)
+
+// blocks = 라벨이 피할 화면 조각(위치 판·십자키). 겹치면 그 위로 올림. head = 포커스 카드의 머리 띠(EB, REF-edge-snap.md): 덮으면 가까운 위·아래로 비킴
+export function placeLabels(list: readonly LabelIn[], W: number, H: number, blocks: readonly Rect[] = [], head?: Rect): LabelOut[] {
   const bot = H - FOOT, hw = W / 2, hh = bot / 2
   const clampX = (x: number, w: number) => Math.max(SIDE, Math.min(W - w - SIDE, x))
   const avoid = (l: LabelOut): LabelOut => {
@@ -94,6 +96,21 @@ export function placeLabels(list: readonly LabelIn[], W: number, H: number, bloc
       else m.x = m.x < p.x && p.x - m.w - GAP >= SIDE ? p.x - m.w - GAP : clampX(p.x + p.w + GAP, m.w)
     }
     out.push(m)
+  }
+  return head ? offHead(out, W, H, blocks, head) : out
+}
+
+// 머리 띠에 닿은 라벨만 옮기고, 그 자리와 겹치게 된 다음 라벨도 비킴. 빈자리가 없으면 그대로
+function offHead(list: readonly LabelOut[], W: number, H: number, blocks: readonly Rect[], head: Rect): LabelOut[] {
+  const out: LabelOut[] = []
+  const band: Rect = { x: head.x, y: head.y - TOUCH, w: head.w, h: head.h + 2 * TOUCH }
+  for (const l of list.map((l) => ({ ...l, x: l.wall === 'l' ? 0 : l.wall === 'r' ? W - l.w : l.x }))) {
+    const no = [band, ...blocks, ...out.map((o) => ({ x: o.x - GAP, y: o.y - GAP + 1, w: o.w + 2 * GAP, h: LABEL_H + 2 * GAP - 2 }))]
+    const free = (y: number) => !no.some((b) => l.x < b.x + b.w && l.x + l.w > b.x && y < b.y + b.h && y + LABEL_H > b.y)
+    const moved = out.some((o, i) => o.y !== list[i]!.y)
+    const hit = l.x < band.x + band.w && l.x + l.w > band.x && l.y < band.y + band.h && l.y + LABEL_H > band.y
+    const ys = hit || (moved && !free(l.y)) ? no.flatMap((b) => [b.y - LABEL_H, b.y + b.h]).filter((y) => y >= 0 && y <= H - FOOT - LABEL_H && free(y)) : []
+    out.push(ys.length ? { ...l, y: ys.reduce((a, b) => (Math.abs(b - l.y) < Math.abs(a - l.y) ? b : a)) } : l)
   }
   return out
 }

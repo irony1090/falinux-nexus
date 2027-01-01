@@ -30,7 +30,7 @@ import { AccountPill, BoardPill } from '../feature/desk/component/DeskFooter'
 import { DeskMemberCard } from '../feature/desk/component/MemberCards'
 import { listNumbers, RootCardBody } from '../feature/desk/component/RootCardBody'
 import { ARROW, nearestInDir, type Dir } from '../feature/desk/nav'
-import { arriveCardCam, blurOtherCard, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '../feature/desk/tapFocus'
+import { arriveCardCam, blurOtherCard, dropInputOnHead, keyboardOwnsCam, listOpen, revealCardCam, tapReveal } from '../feature/desk/tapFocus'
 import { GRID, KINDS, LEVEL, sizeLimit } from '../feature/desk/kinds'
 import { boardsStore, closeCard, deskStore, frontCard, loadBoards, moveCard, moveCards, notify, showCard, startNaming, view } from '../feature/desk/store/desk.store'
 import { TermCard, TermListPill, TermListTitle, TermSeat } from '../feature/process/component/TermCard'
@@ -43,10 +43,14 @@ import { useBaseZoom } from '../feature/desk/baseZoom'
 import { DESK_ZOOM } from '../feature/desk/deskZoom'
 import { ensure, focusTerm, prune, termStore } from '../feature/process/store/term.store'
 import { boardLooks, cardShape } from '../theme/boardLook'
+import { EDGE_STILL_MS } from '../feature/desk/zone/edgeSnap'
+import { closeEdge, dropEdge, edgeLiveStore, moveEdge, openEdge } from '../feature/desk/zone/edgeSnap.store'
+import { EdgeMarks } from '../feature/desk/zone/EdgeMarks'
 import { ZoneSettings } from '../feature/desk/zone/ZoneSettings'
 import { ZoneDraw, ZoneOver, ZoneUnder } from '../feature/desk/zone/ZoneLayer'
 import { clearSnap, dropSnap, hoverSnap, setLifted, setOut, SNAP_KEEP, unsnapCard, zoneLiveStore } from '../feature/desk/zone/zone.store'
-import { fitCam, PILL_BAND } from '../feature/desk/zone/zoneCam'
+import { CAM_PAD_BOTTOM, PILL_BAND } from '../feature/desk/deskSpace'
+import { fitCam } from '../feature/desk/zone/zoneCam'
 import { watchDeskView } from '../feature/desk/viewReport'
 import { flingIntoZone } from '../feature/desk/zone/flingZone'
 import { flingIntoSpot, spotAreas } from '../feature/desk/spotSnap'
@@ -395,12 +399,13 @@ function Desk() {
   const itemsRef = useRef(items)
   itemsRef.current = items
   // 작업J(키보드 카메라 카드별 기억): 키보드가 뜬 기기면 화면 크기와 상관없이 손으로 맞춘 카메라가 먼저(KQ0, 카드 x 화면 폭마다 따로 KQ2). 띄우기 터미널은 기억 없음
+  const kbArea = (v: KeyboardView, uid?: string | null) => ({ w: v.w, top: v.top, bottom: v.h - (uid && keyBarOn(uid) ? KEY_BAR_H : 0) }) // 키보드와 키 줄 위의 보이는 칸. 맞춤·걸림·기억이 같이 씀
   const kbTarget = (el: Element, v: KeyboardView) => {
     const uid = el.closest('[data-term-uid]')?.getAttribute('data-term-uid') ?? undefined
     const id = el.closest('[data-board-item]')?.getAttribute('data-board-item')
     const it = itemsRef.current.find((x) => x.id === id)
     const memo = !!it && !(uid && kbModeStore.get() === 'float')
-    return { uid, it, memo, area: { w: v.w, top: v.top, bottom: v.h - (uid && keyBarOn(uid) ? KEY_BAR_H : 0) } }
+    return { uid, it, memo, area: kbArea(v, uid) }
   }
   const keyboardFit = useCallback((el: Element, v: KeyboardView) => {
     const t = kbTarget(el, v)
@@ -459,6 +464,7 @@ function Desk() {
   const onTap = (t: TapInfo) => {
     const id = t.id
     if (id && id === sel && inHead(t.target)) peekLabels() // KL12: 포커스 카드 머리 띠 누름 = 라벨을 잠깐
+    if (id && inHead(t.target)) dropInputOnHead(id, kbStore.get().open)
     if (!id || id === sel) return
     if (!inHead(t.target)) moveInput(Number(id))
     board.current?.dropFocusReveal()
@@ -487,6 +493,24 @@ function Desk() {
     const h = board.current, k = h?.cam(), c = card(d.id)
     if (c && k && canOperate(c) && !d.group.length) hoverSnap(c.id, h?.clientToWorld(d.client), k.s) // 같이 옮길 때는 구역 맞춤 없음(S3)
     setOut(zoneLiveStore.get().snap ? null : outOfZone(d))
+    const e = edgeView(), w = h?.clientToWorld(d.client)
+    if (e && w && k) moveEdge(Number(d.id), { x: w.x * k.s + k.tx, y: w.y * k.s + k.ty }, e) // 순서 의존: hoverSnap 뒤(구역·위치 영역이 먼저)
+  }
+  // ES(화면 가장자리 맞춤, vault REF-edge-snap.md): 머리 띠를 누른 채 0.6초 가만히 = 가장자리 칸이 켜짐
+  const edgeView = () => {
+    const h = board.current, k = h?.cam(), v = h?.view()
+    return k && v && { w: v.w * k.s, h: v.h * k.s, k }
+  }
+  const edgeStill = {
+    ms: EDGE_STILL_MS,
+    can: (id: string) => desk.owner && !!card(id) && canOperate(card(id)!) && !selMode.on && !camMode.on && !quick, // 서버가 탁자 주인만 허용(cards/area)
+    ready: (id: string, at: Pt, dragging: boolean) => {
+      const v = edgeView()
+      if (!v) return
+      openEdge(Number(id), at, v, dragging)
+      if (window.matchMedia('(pointer: coarse)').matches) navigator.vibrate?.(15)
+    },
+    end: closeEdge,
   }
   const onDrop = (d: DragInfo) => {
     setDragging(null)
@@ -499,7 +523,10 @@ function Desk() {
       else if (wasHeld) setLifted(Number(d.id)) // 풀린 카드는 unsnapCard가 지움(그 전에 지우면 한 프레임 칸 크기로 튐)
       return out // true = 자리 저장 안 함(제자리로) -> 크기 조절도 없음
     }
-    const done = dropSnap(Number(d.id))
+    const k = board.current?.cam()
+    const edged = !dropSnap(Number(d.id)) ? !!k && !d.group.length && dropEdge(Number(d.id), k) : undefined // undefined = 구역·위치 영역의 칸에 맞춤
+    if (edged && d.id !== sel) focusCard(d.id) // 맨 앞으로는 저장 요청이 같이 함
+    const done = edged !== false
     if (!done && flingDrop(d)) return setOut(null), true
     if (!done && zoneLiveStore.get().out) {
       setOut(null)
@@ -520,8 +547,8 @@ function Desk() {
     const zones = desk.zones.filter((z) => z.level >= 20 && (desk.owner || z.id === c.zoneId)) // hoverSnap과 같은 조건
     const spots = desk.owner ? spotAreas() : []
     const areas: FlingArea[] = [...zones.map((z) => ({ id: String(z.id), kind: 'zone' as const, rect: z })), ...spots.map((x) => ({ id: x.id, kind: 'spot' as const, rect: x.rect }))]
-    // 아래 끝 = 배율 알약 띠 위(띠 밑으로 들어가면 카드 아래쪽이 가려짐)
-    const hit = flingHit({ card: at, dir: d.motion.dir, view: { ...view, h: view.h - PILL_BAND / k.s }, s: k.s, areas, grid: GRID })
+    // 아래 끝 = 카드 맞춤과 같은 여백
+    const hit = flingHit({ card: at, dir: d.motion.dir, view: { ...view, h: view.h - CAM_PAD_BOTTOM / k.s }, s: k.s, areas, grid: GRID })
     if (hit.kind === 'area') {
       const spot = spots.find((x) => x.id === hit.id)
       const ok = hit.areaKind === 'zone' ? flingIntoZone(c.id, Number(hit.id), hit.side, hit.tilt) : !!spot && flingIntoSpot(c.id, spot, hit.side, hit.tilt)
@@ -596,9 +623,13 @@ function Desk() {
         zoom={DESK_ZOOM}
         baseZoom={baseZoom}
         focusOver
-        fitStop={(vp) => {
+        fitStop={(vp, kv) => {
           const it = sel ? items.find((x) => x.id === sel) : undefined
-          return it && { rect: it, cam: fitCam(it, vp.w, vp.h, 0, Infinity) } // KL9: 머리 띠 두 번 맞춤과 같은 칸, 상한은 보드가 봄
+          return it && { rect: it, cam: kv ? containCam(it, kbArea(kv, kbStore.get().termUid), 0, Infinity) : fitCam(it, vp.w, vp.h, 0, Infinity) } // KL9: 머리 띠 두 번(키보드가 열렸으면 KE 키보드 맞춤)과 같은 칸, 상한은 보드가 봄
+        }}
+        edgeStop={(kv) => {
+          const it = sel ? items.find((x) => x.id === sel) : undefined
+          return it && { rect: it, bottom: kv ? kv.h - kbArea(kv, kbStore.get().termUid).bottom : CAM_PAD_BOTTOM } // ED: 카드 맞춤(fitCam)과 같은 여백. KE: 키보드가 열렸으면 키 줄 바로 위
         }}
         expanded={floatBox}
         onKeyboard={onKeyboard}
@@ -620,12 +651,13 @@ function Desk() {
         onDoubleTap={onDoubleTap}
         canDrag={(id) => !!card(id) && canOperate(card(id)!)}
         canResize={(id) => !!card(id) && canOperate(card(id)!) && !card(id)!.snap} // 맞춘 카드의 크기 = 경계선 끌기(F5-Q10)
-        grabSlop={(id) => (held(id) ? SNAP_KEEP : undefined)}
+        grabSlop={(id) => (held(id) && !edgeLiveStore.get() ? SNAP_KEEP : undefined)} // ES가 켜졌으면 이미 일부러 누른 것 = 바로 끌림
         onLift={onLift}
         onDragOver={onDragOver}
+        still={edgeStill}
         edgeHold={() => !!zoneLiveStore.get().snap}
         onDrop={onDrop}
-        canLandAt={() => !zoneLiveStore.get().snap && !zoneLiveStore.get().out} // 맞춤 미리보기가 그림자를 대신함 / 구역 밖이면 놓아도 제자리
+        canLandAt={() => !zoneLiveStore.get().snap && !edgeLiveStore.get()?.hit && !zoneLiveStore.get().out} // 맞춤 미리보기가 그림자를 대신함 / 구역 밖이면 놓아도 제자리
         canGrab={(id, target) => inHead(target) && !!card(id) && canOperate(card(id)!)}
         edgeResize
         resizeMark
@@ -670,6 +702,7 @@ function Desk() {
       />
       <ZoneDraw board={board} />
       <CamFrame />
+      <EdgeMarks />
       <Box data-desk-tools="" sx={{ display: kb.open && kb.termUid ? 'none' : 'contents' }}>
         <MiniMap board={board} cards={shown} peek />
         <NavLabels board={board} cards={shown} sel={sel} onGo={go} />

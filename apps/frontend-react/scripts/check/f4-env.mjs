@@ -1,6 +1,6 @@
 // F4 시험 환경: f3-env와 같은 짜임(임시 DB + supervisor 5051 + 두 번째 vite 5062 + 시험용 worker 장비 f4-chk) + 장비 카드가 볼 파일 만들기.
 // 끝나면 자기가 띄운 프로세스와 임시 DB·작업 폴더만 정리한다. 개발 서버(8021·8022)·8012·8013·systemd 서비스는 안 건드림.
-// 환경변수: SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김)
+// 환경변수: SUPERVISOR_BIN·WORKER_BIN(빌드 건너뜀) KEEP=1(작업 폴더·로그 남김) F4_VITE_CACHE(vite 의존성 캐시 폴더)
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -98,7 +98,9 @@ export async function startEnv(log = console.log) {
     if (!existsSync(vbin)) throw new Error('vite가 없음: npm install 필요')
     const vlog = openSync(env.viteLog, 'a')
     // 개발 서버(8021)가 떠 있으면 vite의 command-lock이 두 번째 실행을 막는다 -> --bypass-lock(8021은 안 건드림)
-    const vite = spawn(vbin, ['--bypass-lock'], { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), SUPERVISOR_URL, TMPDIR: join(work, 't') }, stdio: ['ignore', vlog, vlog] })
+    // F4_VITE_CACHE(폴더) = 의존성 캐시를 따로 씀: 떠 있는 개발 vite와 node_modules/.vite를 같이 쓰면 서로의 화면이 다시 로드될 수 있음
+    const vargs = ['--bypass-lock', ...(process.env.F4_VITE_CACHE ? ['--config', join(FRONT, 'scripts/check/vite-cache.config.mjs')] : [])]
+    const vite = spawn(vbin, vargs, { cwd: FRONT, env: { ...cleanEnv(), PORT: String(WEB_PORT), SUPERVISOR_URL, TMPDIR: join(work, 't') }, stdio: ['ignore', vlog, vlog] })
     env.procs.push(vite)
     env.vitePid = vite.pid
     if (!(await waitHttp(WEB_URL + '/', 30000))) throw new Error('vite가 안 뜸: ' + readFileSync(env.viteLog, 'utf8').split('\n').slice(-6).join(' | '))
