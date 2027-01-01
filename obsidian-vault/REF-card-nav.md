@@ -53,7 +53,7 @@ KL11(라벨이 카드를 가림)은 KL12로 필요 없어짐.
 | 고른 카드 바꾸기 한 곳 | `Table.tsx` `focusCard`(떠나는 카드 저장 -> 기록). `setSel`을 직접 부르지 않는다. 카메라가 애니메이션 중(`BoardHandle.still()` false)이거나 키보드가 열렸으면 저장 안 함 |
 | 도착 | `Table.tsx` `go` -> `tapFocus.ts` `arriveCardCam`. 새 카드 열기·목록은 옛 `pick` 그대로(배율 유지, 기록만) |
 | 키 | `modeKeys.ts` `moveNavKey`, `CameraTools` `navChord`, 이동 모드 안 = `camSpots.ts` `hooks.nav` |
-| 라벨 | `component/NavLabels.tsx`(위치 판·십자키를 피함) |
+| 라벨 | `component/NavLabels.tsx`(위치 판·십자키·포커스 카드 머리 띠를 피함, EB → `REF-edge-snap.md`) |
 | 걸림 | `board/core/detent.ts`(지점 여럿), 보드 prop `fitStop`(없으면 예전과 같음) |
 | 폰 단추 | `QuickPad.tsx` `nav`(관리 탁자는 안 줌), `PAD_NAV` 52 |
 
