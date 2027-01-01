@@ -18,6 +18,7 @@
 - 내용 = master 태그 `supervisor-270101-edgesnap`: `INDEX-edge-snap.md`. **web만 바뀜**, 마이그레이션·env·안내 페이지 변경 없음
 - 빌드 확인: 빌드된 실행 파일로 `f24`(es-label·es-phone 빼고) 82 · `f23` fit·off 48 · `f22` label·keys 67 모두 통과(화면은 vite) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-HXhz96oJ.js`(nexus·direct), 직전 `index-CvgldSmy.js` = `text/html` · `/api/mcp`·`/api/boards` 401
+- **결과(01-01 16:41)**: 사용자 updater 배포 끝(d48). 공개 `index.html` = `index-HXhz96oJ.js`(nexus·direct) · js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401(nexus) · 이 PC worker 16:41:36 다시 붙음 — Claude가 curl·로그로 확인. 이 PC에서 접속이 가끔 1~15초 늦음 = github도 같음(이 PC 쪽 망으로 추정, 배포와 무관)
 - test3 = **링크만**(supervisor 꺼진 채, worker 재시작 안 함) · `-win`·`261230-termstretch` 두 벌 지움(쓰는 프로세스 0)
 - 함정: linux·Windows 빌드를 동시에 돌리면 vite 잠금 때문에 화면 빌드 하나가 실패함 -> 실행 파일만 동시에, `frontend-react`는 차례로
 

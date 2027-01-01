@@ -10,3 +10,4 @@
 ## 2026-12-31~ 묶음
 - 12-31 `261231-cardnav` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261227-tapfocus` 두 벌 지움 · 사용자 배포 끝 + curl 확인(15:07) → REF "12-31"
 - 2027-01-01 `270101-edgesnap` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261230-termstretch` 두 벌 지움 → REF "01-01"
+- 2027-01-01 `270101-edgesnap` 사용자 배포 끝 + curl 확인. `C:\Nexus` 정리: 빈 `test` 폴더·`supervisor.env.bak-d27` 지움(사용자 허락). `worker.exe.old-20270101-164130`은 쓰는 중이라 다음 배포 `prune`에 맡김
