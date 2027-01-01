@@ -14,7 +14,7 @@ mkdirSync(OUT6, { recursive: true })
 // ===== 약속 값 =====
 export const KB = 340 // 흉내 낼 키보드 높이
 export const BAR = 40 // 키 줄 높이
-export const PAD = 8 // 카메라 맞춤 여백
+export const PAD = 0 // 카메라 맞춤 여백(01-01 KE: 8 -> 0, 걸림 선과 같게)
 export const KEYS = ['Esc', 'Tab', 'Ctrl', 'Alt', '←', '↑', '↓', '→', '|', '~', '/', '-', 'PgUp', 'PgDn']
 export const PHONE = { w: 390, h: 844, touch: true }
 export const TABLET = { w: 820, h: 1100, touch: true }
@@ -330,7 +330,7 @@ export const around = (page, run) =>
     return { foot: disp('[data-desk-foot]'), tools: disp('[data-desk-tools]'), pg: document.querySelectorAll(`${it} [data-act="pgup"], ${it} [data-act="pgdn"]`).length }
   }, run?.id ?? -1)
 
-// ===== 약속 식: 카메라 맞춤 = 카드 전체가 [보이는 영역 - 키 줄] 안(여백 8, 가운데, 0.2 ~ 1.25배 = ZM1) =====
+// ===== 약속 식: 카메라 맞춤 = 카드 전체가 [보이는 영역 - 키 줄] 안(여백 0, 가운데, 0.2 ~ 1.25배 = ZM1) =====
 export function fitExpect(card, w, visH, { top = 0, bar = BAR } = {}) {
   const bottom = top + visH - bar
   const s = Math.max(0.2, Math.min(1.25, (w - 2 * PAD) / card.w, (bottom - top - 2 * PAD) / card.h))

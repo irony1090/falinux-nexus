@@ -1,7 +1,7 @@
 import type { BoardHandle, Cam, Rect } from '@/board'
 import { getBaseZoom } from './baseZoom'
 import { revealCam, revealShift } from './nav'
-import { CAM_PAD_BOTTOM } from './zone/zoneCam'
+import { CAM_PAD_BOTTOM } from './deskSpace'
 
 // 탭 포커스(TF, vault REF-tap-focus.md)의 탁자 쪽: 고른 카드가 잘려 있으면 다 보일 만큼만 카메라를 옮김(배율 유지). 사용자 탁자·관리 탁자가 같이 씀
 export const TAP_REVEAL_MS = 350 // 탭으로 고른 뒤 이만큼 지나 옮김(두 번 탭·두 번 클릭이 빗나가지 않게). 그 사이 다시 누르거나 휠을 굴리면 취소
@@ -41,6 +41,13 @@ export function arriveCardCam(h: BoardHandle | null, id: string, card: Rect, mem
 export function blurOtherCard(id: string) {
   const a = document.activeElement, at = a instanceof HTMLElement ? itemOf(a) : undefined
   if (at && at !== id) (a as HTMLElement).blur()
+}
+
+// HK(머리 띠 키보드, REF-edge-snap.md): 폰에서 머리 띠를 누름 = 남은 포커스를 풂(키보드가 안 뜨게, 열려 있던 다른 카드의 키보드는 닫힘). 지금 키보드로 쓰는 카드의 머리 띠는 그대로(작업J)
+export function dropInputOnHead(id: string, kbOpen: boolean) {
+  if (!window.matchMedia('(pointer: coarse)').matches) return
+  const a = document.activeElement, at = a instanceof HTMLElement ? itemOf(a) : undefined
+  if (at && !(at === id && kbOpen)) (a as HTMLElement).blur()
 }
 
 // 폰에서 입력칸·터미널에 포커스가 가면 키보드가 카메라를 맞춤(N7) -> 탭 뒤 옮기기는 건너뜀

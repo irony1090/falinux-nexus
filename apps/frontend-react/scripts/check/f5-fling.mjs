@@ -109,17 +109,17 @@ export async function gFling() {
       await pointer(page, await headPoint(page, c.id), path, { ms })
       await landed(page, name, c.id, { ...want, ...SIZE }, null)
     }
-    // 20ms 걸음: 28px = 1.4px/ms(던지기 아님, 112px 옮김 -> 격자 304), 32px = 1.6px/ms(던지기 -> 오른쪽 끝 1008)
+    // 20ms 걸음: 28px = 1.4px/ms(던지기 아님, 112px 옮김 -> 격자 304), 32px = 1.6px/ms(던지기 -> 오른쪽 끝 1024)
     await run('속도 1.4px/ms = 그냥 놓기', line(112, 0, 4), 20, { x: 304, y: 192 })
-    await run('속도 1.6px/ms = 던지기', line(128, 0, 4), 20, { x: 1008, y: 192 })
+    await run('속도 1.6px/ms = 던지기', line(128, 0, 4), 20, { x: 1024, y: 192 })
     // 끌기는 8px을 넘는 첫 걸음에서 시작 + 속도는 그 뒤 20ms 이상 있어야 재짐 -> 걸음 셋, 속도는 둘 다 1.5px/ms 이상
     await run('끈 거리 39px(속도는 넘음) = 그냥 놓기', [[9, 0], [24, 0], [39, 0]], 10, { x: 224, y: 192 })
-    await run('끈 거리 44px = 던지기', [[10, 0], [27, 0], [44, 0]], 10, { x: 1008, y: 192 })
+    await run('끈 거리 44px = 던지기', [[10, 0], [27, 0], [44, 0]], 10, { x: 1024, y: 192 })
     // 앞 절반 가로 -> 뒤 절반 45도: 꺾임 45도 / 20도
     await run('꺾임 45도 = 그냥 놓기', [[40, 0], [80, 0], [120, 0], [160, 40], [200, 80]], 10, { x: 400, y: 272 })
     await put(page, c.id, 192, 192)
     await pointer(page, await headPoint(page, c.id), [[40, 0], [80, 0], [120, 0], [160, 14], [200, 28]], { ms: 10 })
-    const got = await until(() => getCard(c.id), (v) => v.x === 1008)
+    const got = await until(() => getCard(c.id), (v) => v.x === 1024)
     check('꺾임 20도 = 던지기(오른쪽 끝)', got.ok && got.v.snap === null, pick(got.v))
   })
 
@@ -127,15 +127,15 @@ export async function gFling() {
     const { hash, cards: [c] } = await setup('edge', [], [[400, 304]])
     await goBoard(page, hash, '0,0,1', [c.id])
     const at = (x, y) => ({ x, y, ...SIZE })
-    // 오른쪽 끝 = floor16(1280-8-256) = 1008, 왼쪽 = 16, 위 = 16, 아래 = floor16(800-40-8-176) = 576(배율 띠 위)
+    // 오른쪽 끝 = 1280-256 = 1024, 왼쪽 = 0, 위 = 0, 아래 = 800-32-176 = 592(카드 맞춤과 같은 여백, SP2)
     for (const [name, from, d, want] of [
-      ['오른쪽', [400, 304], [240, 0], at(1008, 304)],
-      ['왼쪽', [400, 304], [-240, 0], at(16, 304)],
-      ['위', [400, 304], [0, -200], at(400, 16)],
-      ['아래(배율 띠 위)', [400, 304], [0, 200], at(400, 576)],
-      ['꼭지점(오른쪽 아래로 비스듬히)', [192, 192], [240, 120], at(1008, 576)],
-      ['비스듬하지만 옆 변이 멀면 꼭지점 아님', [192, 192], [320, 56], at(1008, 336)],
-      ['끝을 넘긴 채 던짐 = 끝 안쪽으로 되돌아옴', [912, 304], [160, 0], at(1008, 304)],
+      ['오른쪽', [400, 304], [240, 0], at(1024, 304)],
+      ['왼쪽', [400, 304], [-240, 0], at(0, 304)],
+      ['위', [400, 304], [0, -200], at(400, 0)],
+      ['아래(배율 띠 위)', [400, 304], [0, 200], at(400, 592)],
+      ['꼭지점(오른쪽 아래로 비스듬히)', [192, 192], [240, 120], at(1024, 592)],
+      ['비스듬하지만 옆 변이 멀면 꼭지점 아님', [192, 192], [320, 56], at(1024, 336)],
+      ['끝을 넘긴 채 던짐 = 끝 안쪽으로 되돌아옴', [912, 304], [160, 0], at(1024, 304)],
     ]) {
       await put(page, c.id, ...from)
       await flick(page, c.id, ...d)
@@ -145,13 +145,13 @@ export async function gFling() {
     await patchCard(c.id, { x: 800, y: 608 })
     await goBoard(page, hash, '0,0,0.5', [c.id])
     await flick(page, c.id, 240, 0)
-    let got = await until(() => getCard(c.id), (v) => v.x === 2288 && v.y === 608)
-    check('배율 0.5에서 오른쪽 = floor16(2560-16-256) = 2288 · 크기 그대로', got.ok && got.v.w === 256 && got.v.h === 176, pick(got.v))
+    let got = await until(() => getCard(c.id), (v) => v.x === 2304 && v.y === 608)
+    check('배율 0.5에서 오른쪽 = 2560-256 = 2304 · 크기 그대로', got.ok && got.v.w === 256 && got.v.h === 176, pick(got.v))
     await patchCard(c.id, { x: 800, y: 608 })
     await sleep(900)
     await flick(page, c.id, 0, 200)
-    got = await until(() => getCard(c.id), (v) => v.y === 1328)
-    check('배율 0.5에서 아래 = floor16((800-40)/0.5-16-176) = 1328', got.ok && got.v.x === 800, pick(got.v))
+    got = await until(() => getCard(c.id), (v) => v.y === 1360)
+    check('배율 0.5에서 아래 = (800-32)/0.5-176 = 1360', got.ok && got.v.x === 800, pick(got.v))
   })
 
   await step('구역 밖에서 던짐 = 들어간 벽 쪽 1/2 · 같은 쪽 = 1/4 둘(기울기) · 다 차면 맞바꿈', async () => {
@@ -191,8 +191,8 @@ export async function gFling() {
     await patchCard(c.id, { snap: { zoneId: z.id, slot: 'l' } })
     await goBoard(page, hash, '0,0,1', [c.id])
     await flick(page, c.id, -500, 0)
-    const got = await until(() => getCard(c.id), (v) => v.snap === null && v.x === 16)
-    check('맞춘 카드를 구역 밖으로 던짐 = 맞춤 풀림 · 원래 크기 256x176 · 왼쪽 끝 16', got.ok && got.v.w === 256 && got.v.h === 176 && got.v.zoneId === null, { ...pick(got.v), snap: got.v.snap, zoneId: got.v.zoneId })
+    const got = await until(() => getCard(c.id), (v) => v.snap === null && v.x === 0)
+    check('맞춘 카드를 구역 밖으로 던짐 = 맞춤 풀림 · 원래 크기 256x176 · 왼쪽 끝 0', got.ok && got.v.w === 256 && got.v.h === 176 && got.v.zoneId === null, { ...pick(got.v), snap: got.v.snap, zoneId: got.v.zoneId })
     check('  화면 = 서버', await screenIs(page, c.id, pick(got.v)), await cardRect(page, c.id))
     // 맞춤 유지 여유(분할-4, 48px)보다 짧으면 던지기 거리(40px)를 넘겨도 그대로
     await patchCard(c.id, { snap: { zoneId: z.id, slot: 'l' } })
@@ -301,7 +301,7 @@ export async function gFling() {
     const { hash, cards: [c] } = await setup('off', [OFF], [[400, 304]])
     await goBoard(page, hash, '0,0,1', [c.id])
     await flick(page, c.id, 240, 0)
-    await landed(page, '화면 밖 구역 쪽 = 카메라 끝', c.id, { x: 1008, y: 304, ...SIZE }, null)
+    await landed(page, '화면 밖 구역 쪽 = 카메라 끝', c.id, { x: 1024, y: 304, ...SIZE }, null)
     const PART = { x: 1100, y: 128, w: 576, h: 448 }
     const s2 = await setup('part', [PART], [[400, 304]])
     await goBoard(page, s2.hash, '0,0,1', [s2.cards[0].id])
@@ -314,11 +314,11 @@ export async function gFling() {
     await goBoard(page, hash, '0,0,1', [c.id])
     // 놓는 순간 (460,300) = 오른쪽 76px 걸침, 가운데 x 588 < 640
     await flick(page, c.id, -240, 0)
-    await landed(page, '걸친 채 반대쪽으로 던짐 = 지나가서 카메라 끝(왼쪽 16)', c.id, { x: 16, y: 304, ...SIZE }, null)
+    await landed(page, '걸친 채 반대쪽으로 던짐 = 지나가서 카메라 끝(왼쪽 0)', c.id, { x: 0, y: 304, ...SIZE }, null)
     check('  구역 소속 없음', (await getCard(c.id)).zoneId === null, (await getCard(c.id)).zoneId)
     await put(page, c.id, 460, 200)
     await flick(page, c.id, 0, 160)
-    await landed(page, '걸친 채 벽을 따라 아래로 = 카메라 끝', c.id, { x: 464, y: 576, ...SIZE }, null)
+    await landed(page, '걸친 채 벽을 따라 아래로 = 카메라 끝', c.id, { x: 464, y: 592, ...SIZE }, null)
     await put(page, c.id, 400, 300) // 놓는 순간 (496,300): 가운데 624 < 640, 오른쪽 112px 걸침(걸음 24px/10ms = 2.4px/ms)
     await flick(page, c.id, 96, 0)
     await landed(page, '걸친 채 가운데가 들어가는 쪽으로 = 그 구역 왼쪽 1/2', c.id, slotRect(Z, HALF, 'l'), 'l')
@@ -327,7 +327,7 @@ export async function gFling() {
 
   await step('FL-B3: 속도는 이벤트 시각으로 — 새 창의 첫 던지기 · 몰려 처리 · 늦게 처리', async () => {
     const { hash, cards: [c] } = await setup('stamp', [], [[400, 304]])
-    const edge = { x: 1008, y: 304, ...SIZE }
+    const edge = { x: 1024, y: 304, ...SIZE }
     for (let i = 1; i <= 4; i++) {
       const pg = await open({ state: a.state, who: 'fling-first' })
       await goBoard(pg, hash, '0,0,1', [c.id])
@@ -508,7 +508,7 @@ export async function gFling() {
     const pg = await withSpots(hash, { B: spotB })
     await goBoard(pg, hash, '0,0,1', [c.id])
     await flick(pg, c.id, 240, 0)
-    await landed(pg, '화면 밖 영역 쪽 = 카메라 끝', c.id, { x: 1008, y: 304, ...SIZE }, null)
+    await landed(pg, '화면 밖 영역 쪽 = 카메라 끝', c.id, { x: 1024, y: 304, ...SIZE }, null)
     await pg.close()
     const ZS = { x: 640, y: 200, w: 576, h: 400 }
     const s2 = await setup('spot-zone', [ZS], [[96, 256]])
@@ -550,17 +550,17 @@ export async function gFling() {
     await patchCard(e.id, { x: 16, y: 80 })
     await goBoard(tp, hash, '0,0,1', [c.id, e.id])
     await flick(tp, e.id, 150, 0, touch)
-    await landed(tp, '폰: 오른쪽으로 = 카메라 끝 floor16(390-8-256)=112', e.id, { x: 112, y: 80, ...SIZE }, null)
+    await landed(tp, '폰: 오른쪽으로 = 카메라 끝 floor16(390-256)=128', e.id, { x: 128, y: 80, ...SIZE }, null)
     await flick(tp, e.id, -100, 0, touch)
-    await landed(tp, '폰: 왼쪽으로 = 16', e.id, { x: 16, y: 80, ...SIZE }, null)
+    await landed(tp, '폰: 왼쪽으로 = 0', e.id, { x: 0, y: 80, ...SIZE }, null)
     await slow(tp, e.id, 48, 64, touch)
-    await landed(tp, '폰: 느리게 끌어 놓음 = 그 자리', e.id, { x: 64, y: 144, ...SIZE }, null)
+    await landed(tp, '폰: 느리게 끌어 놓음 = 그 자리', e.id, { x: 48, y: 144, ...SIZE }, null)
     const bare = await setup('phone-edge', [], [[64, 208]])
     await goBoard(tp, bare.hash, '0,0,1', [bare.cards[0].id])
     await flick(tp, bare.cards[0].id, 0, 150, touch)
-    await landed(tp, '폰: 아래로 = floor16(844-40-8-176)=608', bare.cards[0].id, { x: 64, y: 608, ...SIZE }, null)
+    await landed(tp, '폰: 아래로 = floor16(844-32-176)=624', bare.cards[0].id, { x: 64, y: 624, ...SIZE }, null)
     await flick(tp, bare.cards[0].id, 0, -200, touch)
-    await landed(tp, '폰: 위로 = 16', bare.cards[0].id, { x: 64, y: 16, ...SIZE }, null)
+    await landed(tp, '폰: 위로 = 0', bare.cards[0].id, { x: 64, y: 0, ...SIZE }, null)
     await tp.close()
     setFocus(page)
   })

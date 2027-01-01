@@ -41,7 +41,7 @@ export async function gCam() {
       await kbOpen(page)
       await checkFit(`${name}: 카드 전체(머리 띠 포함)가 키 줄 위, 가운데`, page, t, b.card, visH)
       const r = await rectOf(page, item(t.id))
-      if (key !== 'huge') check(`${name}: 가로·세로 모두 여백 8 안`, r.x >= PAD - 1 && r.x + r.w <= PHONE.w - PAD + 1 && r.y >= PAD - 1 && r.y + r.h <= visH - BAR - PAD + 1, round(r))
+      if (key !== 'huge') check(`${name}: 가로·세로 모두 보이는 칸 안`, r.x >= PAD - 1 && r.x + r.w <= PHONE.w - PAD + 1 && r.y >= PAD - 1 && r.y + r.h <= visH - BAR - PAD + 1, round(r))
       check(`${name}: (준비) 카메라가 실제로 움직임`, !sameCam(await camOf(page), b.k0), { k0: b.k0, now: await camOf(page) })
       await unchanged(`${name}: 열린 동안`, b)
       await look(page, `cam-${key}`)

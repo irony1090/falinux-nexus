@@ -1,4 +1,4 @@
-import { Box, ButtonBase, Fade } from '@mui/material'
+import { Box, ButtonBase, Fade, useTheme } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import { mdiChevronUp } from '@mdi/js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
@@ -14,7 +14,7 @@ import { camModeStore, keyHoldStore, quickModeStore } from '../deskMode'
 import { KINDS } from '../kinds'
 import { quickPadStore } from '../quickPad'
 import { useCardTitle } from '../useCardTitle'
-import { camStore } from './CameraTools'
+import { camStore, FAR, TAG_H } from './CameraTools'
 
 // 부모·자식 라벨(KL1·2·6·7·12, vault REF-card-nav.md): 포커스 카드의 부모·자식이 화면 밖이면 가장자리에 방향 라벨.
 // 보이는 때 = 포커스 직후·포커스 카드 머리 띠 누름(navStore.peek) 1.5초 / 이동 모드·이동 모드 키를 누르는 동안·간이 이동 = 늘. 카메라 움직임으로는 안 띄움
@@ -63,16 +63,16 @@ export function NavLabels({ board, cards, sel, onGo }: { board: RefObject<BoardH
   return (
     <Fade in={on && near.length > 0} timeout={FADE_MS} unmountOnExit>
       <Box data-nav-labels={anchor?.id} sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-        {anchor && <Labels board={board} near={near} parentId={anchor.parentId} onGo={onGo} onOver={setOver} list={list} setList={setList} />}
+        {anchor && <Labels board={board} near={near} parentId={anchor.parentId} focus={sel === undefined ? undefined : anchor} onGo={onGo} onOver={setOver} list={list} setList={setList} />}
       </Box>
     </Fade>
   )
 }
 
-type LabelsProps = { board: RefObject<BoardHandle | null>; near: readonly Card[]; parentId: number | null; onGo(id: number): void; onOver(v: boolean): void; list: LabelOut | null; setList(l: LabelOut | null): void }
+type LabelsProps = { board: RefObject<BoardHandle | null>; near: readonly Card[]; parentId: number | null; focus?: Card; onGo(id: number): void; onOver(v: boolean): void; list: LabelOut | null; setList(l: LabelOut | null): void }
 // 카메라(camStore)를 구독하는 것은 여기뿐: 라벨이 떠 있는 동안만 카메라를 따라 다시 그림
-function Labels({ board, near, parentId, onGo, onOver, list, setList }: LabelsProps) {
-  const cam = useStore(camStore)
+function Labels({ board, near, parentId, focus, onGo, onOver, list, setList }: LabelsProps) {
+  const cam = useStore(camStore), headH = useTheme().card.head
   const root = useRef<HTMLDivElement>(null)
   const [w, setW] = useState<Readonly<Record<string, number>>>({}) // 라벨마다 재어 둔 폭
   const v = cam ? board.current?.view() : undefined
@@ -101,7 +101,10 @@ function Labels({ board, near, parentId, onGo, onOver, list, setList }: LabelsPr
     return () => window.removeEventListener('pointerdown', off, true)
   }, [list, setList])
   const byId = new Map(near.map((c) => [String(c.id), c]))
-  const out = cam && W ? placeLabels(near.map((c) => ({ id: String(c.id), parent: c.id === parentId, r: { x: c.x * cam.s + cam.tx, y: c.y * cam.s + cam.ty, w: c.w * cam.s, h: c.h * cam.s }, w: w[c.id] ?? 120 })), W, H, blocks) : []
+  // 포커스 카드의 머리 띠(작게 볼 때는 보이는 부분 위쪽의 이름표까지): 라벨이 덮으면 탭 뒤 1.5초 동안 머리 띠를 못 끎(EB)
+  const fy = focus && cam ? focus.y * cam.s + cam.ty : 0
+  const head = focus && cam ? (cam.s < FAR ? { y: Math.max(0, fy), h: TAG_H } : { y: fy, h: headH * cam.s }) : undefined
+  const out = cam && W ? placeLabels(near.map((c) => ({ id: String(c.id), parent: c.id === parentId, r: { x: c.x * cam.s + cam.tx, y: c.y * cam.s + cam.ty, w: c.w * cam.s, h: c.h * cam.s }, w: w[c.id] ?? 120 })), W, H, blocks, head && focus && cam ? { x: focus.x * cam.s + cam.tx, w: focus.w * cam.s, ...head } : undefined) : []
   const hover = { onPointerEnter: (e: { pointerType: string }) => e.pointerType === 'mouse' && onOver(true), onPointerLeave: () => onOver(false) }
   return (
     <Box ref={root} sx={{ position: 'absolute', inset: 0 }}>

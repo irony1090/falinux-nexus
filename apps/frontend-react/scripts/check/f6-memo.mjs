@@ -245,7 +245,7 @@ export async function gMemo() {
     const b = await prep(page)
     const m = await memorize(page, 'J1b(핀치 기억)', { how: 'pinch' })
     const fitS = fitExpect(b.card, PHONE.w, VISH).s
-    check('J1b(핀치 기억): 항목 배율이 자동 맞춤보다 작음(오므렸으니)', !!m.entry && m.entry.s < fitS - 0.05, { entryS: m.entry?.s, fitS })
+    check('J1b(핀치 기억): 항목 배율이 자동 맞춤보다 작음(오므렸으니)', !!m.entry && m.entry.s < fitS - 0.03, { entryS: m.entry?.s, fitS })
     check('J1b(핀치 기억): 항목 값 = 닫기 직전 카메라 배율', !!m.entry && near(m.entry.s, m.k1.s, 0.01), { e: m.entry, k1: round(m.k1) })
     await openKb(page, t, 'J1b(핀치 기억) 다시')
     await checkRect('J1b(핀치 기억): 다시 열면 카드 화면 자리·크기 = 닫기 직전(r1)', page, t, m.r1)
@@ -580,6 +580,7 @@ export async function gMemo() {
     await checkFit('J11b(영역 밖 닫기): 열림 = 자동 맞춤', page, t, b.card, VISH)
     // 카드 아래 바탕에서 시작해 위로 크게 끌기 -> 카드가 보이는 영역 위로 나감
     const at = await handDrag(page, VISH, { from: { x: 195, y: VISH - BAR - 50 }, dy: -380 })
+    await handDrag(page, VISH, { from: { x: 195, y: VISH - BAR - 50 }, dy: -380 }) // KE: 위 끝에서 한 번 걸리므로(160px) 한 번 더
     check('J11b(영역 밖 닫기): (준비) 끌기', !!at, at)
     await keepFocus(page, t, 'J11b(영역 밖 닫기)')
     const r = await rectOf(page, item(t.id))

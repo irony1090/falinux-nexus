@@ -8,4 +8,5 @@
 - 12-27~12-30 묶음 이력 → `history/home-deploy-updater-1230.md`(마지막 `261230-termpinch`의 REF 절은 `REF-home-deploy-updater.md`)
 
 ## 2026-12-31~ 묶음
-- 12-31 `261231-cardnav` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261227-tapfocus` 두 벌 지움 → REF "12-31"
+- 12-31 `261231-cardnav` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261227-tapfocus` 두 벌 지움 · 사용자 배포 끝 + curl 확인(15:07) → REF "12-31"
+- 2027-01-01 `270101-edgesnap` 빌드(linux·win) + 집 서버 묶음(176개) · test3 링크만 교체 · `261230-termstretch` 두 벌 지움 → REF "01-01"

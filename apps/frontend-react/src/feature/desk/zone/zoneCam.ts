@@ -1,10 +1,9 @@
 import type { Cam } from '@/board/core/types'
+import { CAM_PAD_BOTTOM } from '../deskSpace'
 import { GRID } from '../kinds'
 import type { Rect } from './snap'
 
 // 구역·카드 카메라: 맞춤(HD1·HD2, vault REF-move-mode.md "다음 묶음")·카메라-2(변 두 번 누르기, REF-react-rework-f5.md)
-export const PILL_BAND = 40 // 화면 아래 배율 알약이 차지하는 높이(알약 30 + 띄움 8 + 여유) — 크기 라벨이 피함(작업M)
-export const CAM_PAD_BOTTOM = 32 // 아래 = 배율 알약 띠(알약 38px에 살짝 가려도 됨, 12-07 사용자). 옆·위 = 0
 export type Side = 't' | 'r' | 'b' | 'l'
 
 // 맞춤(HD1·HD2): max(BZ 기준 배율, 12-19 전엔 100%)로 다 들어가면 max, 아니면 다 들어가는 가장 큰 배율. 아래 띠를 뺀 화면 가운데(옆·위 여백 0)

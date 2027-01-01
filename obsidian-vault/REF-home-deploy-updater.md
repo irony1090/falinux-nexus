@@ -13,12 +13,20 @@
 - **Claude가 Chrome으로 대신 올리기는 안 됨**(12-11 밤 확인): Claude in Chrome의 파일 올리기 도구는 한 번에 10MB까지라 `supervisor.exe`(28MB)를 못 올리고, 폴더째 올리기도 어려움 + 사용자 크롬이 꺼져 있으면 연결 없음 -> 업로드·배포는 사용자, Claude는 배포 뒤 curl 확인
 
 
+## 01-01 가장자리 맞춤 묶음 `270101-edgesnap` (Claude가 만듦, 업로드·배포 = 사용자)
+- `build/home-update/270101-edgesnap/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-EDGESNAP-270101`) · `worker.exe`(`WORKER-EDGESNAP-270101`) = 둘 다 기능 변경 없음 · `web/`(`index-HXhz96oJ.js`·`index-jKPZ3RQU.css`) + `261231-cardnav`의 `steps.json`·`nexus-steps/`와 같음
+- 내용 = master 태그 `supervisor-270101-edgesnap`: `INDEX-edge-snap.md`. **web만 바뀜**, 마이그레이션·env·안내 페이지 변경 없음
+- 빌드 확인: 빌드된 실행 파일로 `f24`(es-label·es-phone 빼고) 82 · `f23` fit·off 48 · `f22` label·keys 67 모두 통과(화면은 vite) · 빌드된 web 로그인 화면·페이지 오류 0
+- 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-HXhz96oJ.js`(nexus·direct), 직전 `index-CvgldSmy.js` = `text/html` · `/api/mcp`·`/api/boards` 401
+- test3 = **링크만**(supervisor 꺼진 채, worker 재시작 안 함) · `-win`·`261230-termstretch` 두 벌 지움(쓰는 프로세스 0)
+- 함정: linux·Windows 빌드를 동시에 돌리면 vite 잠금 때문에 화면 빌드 하나가 실패함 -> 실행 파일만 동시에, `frontend-react`는 차례로
+
 ## 12-31 카드 라벨·포커스 기록 묶음 `261231-cardnav` (Claude가 만듦, 업로드·배포 = 사용자)
 - `build/home-update/261231-cardnav/`(파일 176개, 55M): `supervisor.exe`(`SUPERVISOR-CARDNAV-261231`) · `worker.exe`(`WORKER-CARDNAV-261231`) = 둘 다 기능 변경 없음 · `web/`(`index-CvgldSmy.js`·`index-jKPZ3RQU.css`) + `261230-termpinch`의 `steps.json`·`nexus-steps/`와 같음
 - 내용 = master 태그 `supervisor-261231-cardnav`: `INDEX-card-nav.md`. **web만 바뀜**, 마이그레이션·env·안내 페이지 변경 없음
 - 빌드 확인: 빌드된 실행 파일로 `f22-cardnav` 6묶음 146/146 · `f6-keyboard` `samsung` 81/81(화면은 vite) · 빌드된 web 로그인 화면·페이지 오류 0
 - 배포 뒤 확인할 것(Claude curl) = 공개 `index.html`이 `index-CvgldSmy.js`(nexus·direct), 직전 `index-CuL48W_E.js` = `text/html` · `/api/mcp`·`/api/boards` 401
-- **결과**: 아직 배포 전(12-31)
+- **결과(12-31 15:07)**: 사용자 updater 배포 끝. 공개 `index.html` = `index-CvgldSmy.js`(nexus·direct) · html·js·css 빌드본과 `cmp` 같음 · 직전 js = `text/html` · API 401 · 이 PC worker 15:07:49 `direct`로 다시 붙음 — Claude가 curl·로그로 확인
 - test3 = **링크만**(supervisor 꺼진 채, worker 재시작 안 함) · `-win`·`261227-tapfocus` 두 벌 지움(쓰는 프로세스 0, 지금 worker·보관 터미널은 모두 `261230-termpinch/worker`)
 
 ## 12-30 두 손가락 끊김 묶음 `261230-termpinch` (Claude가 만듦, 업로드·배포 = 사용자)

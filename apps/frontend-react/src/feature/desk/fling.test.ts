@@ -36,30 +36,36 @@ describe('isFling(던지기 판정)', () => {
 })
 
 describe('flingHit(닿는 곳)', () => {
-  it('카메라 끝: 8px 안쪽 + 격자 내림(넘지 않음), 다른 축은 가까운 격자', () => {
-    expect(hit({})).toEqual({ kind: 'edge', x: 784, y: 96, corner: false }) // 끝 = 1000-8-200 = 792 -> 784
+  it('카메라 끝에 딱 + 격자 내림(넘지 않음), 다른 축은 가까운 격자', () => {
+    expect(hit({})).toEqual({ kind: 'edge', x: 800, y: 96, corner: false }) // 끝 = 1000-200
+    expect(hit({ view: { ...VIEW, w: 990 } })).toMatchObject({ x: 784 }) // 790 -> 784
   })
   it('왼쪽 끝 = 격자 올림', () => {
-    expect(hit({ card: { ...CARD, x: 105 }, dir: { x: -1, y: 0 } })).toMatchObject({ kind: 'edge', x: 16 })
+    expect(hit({ card: { ...CARD, x: 105 }, dir: { x: -1, y: 0 } })).toMatchObject({ kind: 'edge', x: 0 })
+    expect(hit({ view: { ...VIEW, x: 5 }, dir: { x: -1, y: 0 } })).toMatchObject({ x: 16 })
   })
-  it('배율 2 = 간격 4(보드 좌표)', () => {
-    expect(hit({ s: 2, view: { x: 0, y: 0, w: 500, h: 400 } })).toMatchObject({ kind: 'edge', x: 288 }) // 500-4-200 = 296 -> 288
+  it('배율 2: 끝 = 화면이 보는 보드 영역의 끝', () => {
+    expect(hit({ s: 2, view: { x: 0, y: 0, w: 500, h: 400 } })).toMatchObject({ kind: 'edge', x: 288 }) // 500-200 = 300 -> 288
+  })
+  it('끝이 격자선 위면 소수 오차가 있어도 그 선에', () => {
+    expect(hit({ view: { ...VIEW, w: 1000 - 1e-9 } })).toMatchObject({ x: 800 })
+    expect(hit({ view: { ...VIEW, x: 1e-9 }, dir: { x: -1, y: 0 } })).toMatchObject({ x: 0 })
   })
   it('꼭지점: 옆 변까지 남은 거리가 그 변의 20% 이하', () => {
-    expect(hit({ card: { ...CARD, x: 600, y: 500 }, dir: unit(1, 0.3) })).toEqual({ kind: 'edge', x: 784, y: 624, corner: true }) // 아래 끝 632 -> 624
+    expect(hit({ card: { ...CARD, x: 600, y: 500 }, dir: unit(1, 0.3) })).toEqual({ kind: 'edge', x: 800, y: 640, corner: true })
   })
   it('꼭지점 아님: 옆 변이 멂', () => {
-    expect(hit({ card: { ...CARD, x: 600 }, dir: unit(1, 0.3) })).toEqual({ kind: 'edge', x: 784, y: 160, corner: false })
+    expect(hit({ card: { ...CARD, x: 600 }, dir: unit(1, 0.3) })).toEqual({ kind: 'edge', x: 800, y: 160, corner: false })
   })
   it('수직 성분 0.12 이하 = 꼭지점 판정 안 함', () => {
     expect(hit({ card: { ...CARD, x: 600, y: 600 }, dir: unit(1, 0.1) })).toMatchObject({ kind: 'edge', corner: false, y: 624 })
   })
   it('이미 끝을 넘은 카드 = 끝 안쪽으로 되돌림(다른 영역은 안 맞춤)', () => {
-    expect(hit({ card: { ...CARD, x: 900 } })).toMatchObject({ kind: 'edge', x: 784 }) // 끝에서 던진 것과 같은 자리
-    expect(hit({ card: { ...CARD, x: 900 }, areas: [zone('z', 1100, 100, 300, 300)] })).toMatchObject({ kind: 'edge', x: 784 })
+    expect(hit({ card: { ...CARD, x: 900 } })).toMatchObject({ kind: 'edge', x: 800 }) // 끝에서 던진 것과 같은 자리
+    expect(hit({ card: { ...CARD, x: 900 }, areas: [zone('z', 1100, 100, 300, 300)] })).toMatchObject({ kind: 'edge', x: 800 })
   })
   it('화면 밖 구역은 무시 = 카메라 끝', () => {
-    expect(hit({ areas: [zone('z', 1100, 100, 300, 300)] })).toMatchObject({ kind: 'edge', x: 784 })
+    expect(hit({ areas: [zone('z', 1100, 100, 300, 300)] })).toMatchObject({ kind: 'edge', x: 800 })
   })
   it('구역이 카메라 끝보다 먼저 닿음 = 그 구역, 들어간 벽 = 왼쪽', () => {
     expect(hit({ areas: [zone('z', 600, 50, 300, 300)] })).toEqual({ kind: 'area', id: 'z', areaKind: 'zone', side: 'l', tilt: 0, inside: false })
