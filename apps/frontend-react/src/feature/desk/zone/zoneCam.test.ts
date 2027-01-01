@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CAM_PAD_BOTTOM, fitCam, labelSpot, reachEdge, viewBox } from './zoneCam'
+import { CAM_PAD_BOTTOM } from '../deskSpace'
+import { fitCam, labelSpot, reachEdge, viewBox } from './zoneCam'
 
 const VW = 1280, VH = 800
 

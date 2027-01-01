@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PAD_NAV, PAD_SIZE, centerOf, clampCenter, defaultCenter, pressEnd, pressMove, pressStart, toAt } from './quickPad'
-import { PILL_BAND } from './zone/zoneCam'
+import { PILL_BAND } from './deskSpace'
 
 describe('간이 이동 단추 누름 판정', () => {
   it('안 움직이고 0.4초 전에 뗌 = tap', () => expect(pressEnd(pressStart(10, 10))).toBe('tap'))

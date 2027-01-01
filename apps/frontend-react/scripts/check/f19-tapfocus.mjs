@@ -452,6 +452,7 @@ async function gDrag() {
     check('(준비) 터미널 A 고르고 포커스', okA && (await onlySel(page, m().A.id)), { sel: await selected(page) })
     const k0 = await settleCam(page)
     const sc = await termState(page, m().B.uid)
+    const top0 = (await rect(page, item(m().A.id))).y
     const from = ctr(await rect(page, termSel(m().B)), 0.3, 0.3)
     let mid
     const k1 = await mdrag(page, from, { x: -100, y: -60 }, {
@@ -464,7 +465,9 @@ async function gDrag() {
     await page.keyboard.type('qzend')
     await sleep(700)
     const a = (await termText(page, m().A.uid)) ?? '', b = (await termText(page, m().B.uid)) ?? ''
-    check('안 고른 터미널 B 몸통 끌기 = 카메라 이동(-100,-60)', near(d.dx, -100, 3) && near(d.dy, -60, 3), d)
+    // 카드 끝 걸림(01-01): 고른 카드 A의 윗변(48)이 화면 끝에 닿으면 멈춤 -> 60 밀어도 세로는 48만
+    const topA = (await rect(page, item(m().A.id))).y
+    check('안 고른 터미널 B 몸통 끌기(-100,-60) = 카메라 이동(-100,-48), 고른 카드 A의 윗변이 화면 끝에서 걸림', near(d.dx, -100, 3) && near(d.dy, -48, 3) && near(top0, 48) && near(topA, 0), { ...d, top0, topA })
     check('B xterm 선택 없음·스크롤 그대로·DOM 글자 선택 없음', !mid.sel && !after.hasSel && after.vy === sc.vy && mid.text === '' && (await domSel(page)) === '', { mid, after, sc })
     check('고른 카드는 A 그대로', await onlySel(page, m().A.id), await selected(page))
     check('포커스는 A 그대로(끄는 중·뒤에 친 글자가 A로, B로 안 감)', mid.uid === m().A.uid && (await focusedUid(page)) === m().A.uid && a.includes('qzmidqzend') && !b.includes('qz'), { mid: mid.uid, A: a.slice(-60), B: b.slice(-60) })

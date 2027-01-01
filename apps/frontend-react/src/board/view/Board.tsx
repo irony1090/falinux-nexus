@@ -10,6 +10,7 @@ import { attachGestures, DBL_MS, HOLD_MS, WHEEL_GAIN, type GestureHandlers } fro
 import { towardMenu } from '../core/menu'
 import { closestIn, foreign, gripTarget, screenScale } from '../core/scale'
 import { detentPoints, detentStep } from '../core/detent'
+import { ED_PASS, edgeLines, edgePress, edgeStays, edgeStep, newEdge } from '../core/edgeDetent'
 import { KB_SETTLE, kbJudge, kbSettle, kbStripNow, newKbJudge } from '../core/keyboard'
 import { dirOf, NO_INSET, tagAt, type Inset } from '../core/sizeTag'
 import { bounds, bringToFront, CORNERS, DEFAULT_SIZE, SIDES, inflate, nextZ, resizedFrom, snapResize, snapTo, type Corner, type ItemPatch, type SizeLimit } from '../core/layout'
@@ -74,7 +75,8 @@ export interface BoardProps {
   cam?: Cam // 없으면 처음에 맞춤(initialCam > 자석 = 지금 카드 > focusId 항목 > 전체). 값이 바뀔 때만 따라감(PF1: onCamChange마다 돌려줄 필요 없음)
   initialCam?(vp: Viewport): Cam // 처음 카메라를 사용처가 정함(예: 보드 (0,0) = 화면 가운데)
   baseZoom?: number // BZ(기준 배율, REF-base-zoom.md): DZ 걸림 지점 · 맞춤(처음·focusId·show) 배율 상한. 기본 1, 바뀌면 바로 따름
-  fitStop?(vp: Viewport): { rect: Rect; cam: Cam } | undefined // KL9(카드 맞춤 걸림, REF-card-nav.md): rect(보드 좌표) 안에서 확대·축소하면 cam의 배율에도 걸리고 cam 자리로 감(터치는 손을 뗄 때). 없으면 baseZoom에만 걸림
+  fitStop?(vp: Viewport, kbView?: KeyboardView): { rect: Rect; cam: Cam } | undefined // KL9(카드 맞춤 걸림, REF-card-nav.md): rect(보드 좌표) 안에서 확대·축소하면 cam의 배율에도 걸리고 cam 자리로 감(터치는 손을 뗄 때). 없으면 baseZoom에만 걸림. kbView = 키보드가 열린 동안의 보이는 영역(KE)
+  edgeStop?(kbView?: KeyboardView): { rect: Rect; bottom: number } | undefined // ED(카드 끝 걸림, REF-edge-detent.md): 화면을 옮길 때 rect(보드 좌표)의 변이 화면 끝에 닿으면 걸림(아래만 bottom px 위). 키보드가 열렸으면 화면 = kbView(KE). 없으면 안 걸림
   resizeAnchor?: 'center' | 'topLeft' // 보드 화면 크기가 바뀔 때 고정할 곳(배율은 그대로). 기본 center
   onCamChange?(k: Cam): void
   selected?: string // 자석 모드에선 지금 카드(M4)
@@ -123,6 +125,8 @@ export interface BoardProps {
   edgeHold?(): boolean // true = 지금 손으로 온 자리에서는 가장자리 밀기 안 함(구역 맞춤 후보). onDragOver 뒤에 물음
   onDrop?(d: DragInfo): boolean // true = 사용처가 처리함(보드는 자리 patch를 보내지 않음)
   grid?: number // 위치·크기 최소 단위(보드 좌표). 끄는 사본은 자유, 놓일 자리 그림자만 이 단위로
+  // 잡는 자리를 누른 채(끌기 전·끄는 중) 8px 안에 ms 동안 머묾 = ready, 그 누름이 끝나면 end(onDrop 뒤, 둘째 손가락 크기 조절이면 앞). ready 뒤엔 가장자리 밀기 안 함. 밀고 있는 동안은 시간을 안 잼
+  still?: { ms: number; can(id: string): boolean; ready(id: string, at: Pt, dragging: boolean): void; end(): void } // at = 보드 기준 화면 px
   canLandAt?(client: Pt): boolean // false = 거기 놓으면 자리 저장이 아님(그림자 숨김). 보드 밖은 묻지 않고 숨김
   focusId?: string // U3: 링크로 열 때 처음 카메라를 이 항목에
   magnet?: boolean | Partial<MagnetOptions> // R6 자석 모드(N1~N6 옵션)
@@ -147,6 +151,7 @@ export interface BoardProps {
   style?: CSSProperties
 }
 
+const STILL_PX = 8 // still: 이 안에서 움직인 것은 머문 것으로 봄(손 떨림)
 const AREA_MIN = 16 // 영역 그리기: 가로·세로 중 큰 쪽이 이만큼(화면 px) 안 되면 취소(Q4(작은 끌기))
 const LANDED_MS = 600 // 놓기·크기 조절이 끝난 항목은 이 동안 미끄러짐·사라짐 없이 바로(사용처가 늦게 반영해도 튀지 않게)
 const MOVING_IDLE_MS = 250 // 카메라가 이만큼 멈추면 묶은 장식 배율을 풀고 배경 점을 다시 보임
@@ -361,6 +366,7 @@ export function Board(p: BoardProps) {
   const animateTo = (to: Cam, done?: () => void) => {
     stopMotion()
     kb.current.moved = false // 프로그램이 옮긴 카메라는 손으로 맞춘 것이 아님(onKeyboardCam)
+    edgeStop.current = { x: newEdge(), y: newEdge() } // ED-Q2: 이미 그 자리여서 카메라가 안 바뀌어도 맞춤·도착 뒤에는 바로 움직이게
     const from = S.current.cam
     if (!from) {
       setCam(to)
@@ -477,6 +483,25 @@ export function Board(p: BoardProps) {
     return true
   }
 
+  // KE: 걸림이 볼 키보드 위 보이는 영역. undefined = 키보드 닫힘(화면 전체), null = 열렸는데 아직 모름(안 걸림)
+  const kbStopView = (): KeyboardView | undefined | null => (kb.current.open ? kb.current.view ?? null : undefined)
+
+  // ED(카드 끝 걸림): 손·휠·관성으로 k에서 dx·dy 옮긴 카메라. v(관성 속도, px/s)를 주면 빠른 축은 지나감. hit = 이번에 멈춘 축
+  const edgePan = (k: Cam, dx: number, dy: number, v?: Pt) => {
+    const s = S.current, kv = kbStopView(), vp = kv ?? s.vp, stop = vp && !s.magnet && kv !== null && !s.p.expanded ? s.p.edgeStop?.(kv) : undefined
+    const l = stop && vp ? edgeLines(k, stop.rect, vp, stop.bottom) : {}, now = performance.now()
+    const x = edgeStep(edgeStop.current.x, k.tx, dx, l.x, now, !!v && Math.abs(v.x) >= ED_PASS), y = edgeStep(edgeStop.current.y, k.ty, dy, l.y, now, !!v && Math.abs(v.y) >= ED_PASS)
+    if ((x.hit || y.hit) && s.coarse) navigator.vibrate?.(10)
+    return { ...k, tx: k.tx + x.d, ty: k.ty + y.d }
+  }
+
+  // KL9 자리로: 손으로 확대해 걸린 것이라 animateTo가 지운 moved(키보드 카메라 기억)를 되살림
+  const arriveFit = (to: Cam) => {
+    const moved = kb.current.moved
+    animateTo(to)
+    kb.current.moved = moved
+  }
+
   // R2 관성. limit = 매 걸음 카메라를 범위 안으로(자석 긴 카드). 막힌 축은 바로 멈춤
   const startFling = (v0: Pt, limit?: (k: Cam) => Cam) => {
     const o = S.current.p.inertia ?? DEFAULT_INERTIA
@@ -490,8 +515,8 @@ export function Board(p: BoardProps) {
       const r = flingStep(v, (now - t0) / 1000, o)
       t0 = now
       const want = { ...k, tx: k.tx + r.d.x, ty: k.ty + r.d.y }
-      const got = setCam(limit ? limit(want) : want)
-      v = r.v && { x: Math.abs(got.tx - want.tx) > 0.5 ? 0 : r.v.x, y: Math.abs(got.ty - want.ty) > 0.5 ? 0 : r.v.y }
+      const got = setCam(limit ? limit(want) : edgePan(k, r.d.x, r.d.y, v))
+      v = r.v && { x: edgeStop.current.x.held || Math.abs(got.tx - want.tx) > 0.5 ? 0 : r.v.x, y: edgeStop.current.y.held || Math.abs(got.ty - want.ty) > 0.5 ? 0 : r.v.y }
       if (v && Math.hypot(v.x, v.y) > 0) fling.current.raf = requestAnimationFrame(step)
       else fling.current.on = false
     }
@@ -579,6 +604,7 @@ export function Board(p: BoardProps) {
 
   const timers = useRef({ snap: 0, wheelNav: 0, wheelScroll: 0 })
   const dz = useRef({ acc: 0, t: 0 }) // DZ 걸림 상태(core/detent.ts)
+  const edgeStop = useRef({ x: newEdge(), y: newEdge() }) // ED 걸림 상태(core/edgeDetent.ts)
   const fitHit = useRef<{ cam: Cam; pan: number } | null>(null) // KL9: 누른 채 카드 맞춤에 걸림 -> 손을 떼면 이 카메라로. pan = 그 뒤 확대 없이 옮긴 거리
 
   // 화면 크기: 모바일 키보드가 열리면 보이는 높이(visualViewport)로 줄여 잡는다(REF-mobile-viewport.md)
@@ -826,12 +852,39 @@ export function Board(p: BoardProps) {
     // edgeHeld = 포인터를 옮겨 온 자리가 edgeHold(구역 벽 맞춤 후보, 12-05 시험 f5 snap). 밀기가 쓸고 지나가며 생긴 후보(edgeSweep 중)는 무시 — 막으면 밀다가 구역마다 멈춤
     let edge: { at: Pt; again(): void } | null = null, edgeRaf = 0, edgeArmed = false, edgeHeld = false, edgeSweep = false, areaW: Pt | null = null
     const edgeBox = () => ({ left: 0, top: 0, right: el.offsetWidth, bottom: el.offsetHeight })
+    // still(Nexus ES, REF-edge-snap.md): 누름 하나에 하나. on = 이미 켜짐
+    let still: { id: string; at: Pt; now: Pt; t: number; on: boolean } | null = null
+    const stillArm = () => {
+      const s = still, o = S.current.p.still
+      if (!s || s.on || !o) return
+      clearTimeout(s.t)
+      s.t = window.setTimeout(() => {
+        if (still !== s) return
+        s.on = true
+        S.current.p.still?.ready(s.id, s.now, !!S.current.drag)
+      }, o.ms)
+    }
+    const stillMove = (at: Pt) => {
+      if (!still) return
+      still.now = at
+      if (Math.hypot(at.x - still.at.x, at.y - still.at.y) <= STILL_PX) return
+      still.at = at
+      stillArm()
+    }
+    const stillOff = () => {
+      const s = still
+      still = null
+      if (!s) return
+      clearTimeout(s.t)
+      if (s.on) S.current.p.still?.end()
+    }
     const edgeTick = () => {
       const e = edge, k = S.current.cam
       if (!e || !k) return void (edgeRaf = 0)
-      const d = edgeArmed && !edgeHeld ? edgePush(e.at, edgeBox()) : { x: 0, y: 0 }
+      const d = edgeArmed && !edgeHeld && !still?.on ? edgePush(e.at, edgeBox()) : { x: 0, y: 0 }
       if (d.x || d.y) {
         stopMotion()
+        stillArm() // 미는 동안은 머문 것이 아님
         setCam({ ...k, tx: k.tx + d.x, ty: k.ty + d.y })
         edgeSweep = true
         e.again()
@@ -869,20 +922,30 @@ export function Board(p: BoardProps) {
         s.pressed = true
         s.zoomed = false
         fitHit.current = null
+        edgeStop.current = { x: edgePress(edgeStop.current.x), y: edgePress(edgeStop.current.y) }
         s.axis = undefined
         s.moved = { x: 0, y: 0 }
         s.panStart = s.cam
         if (s.cam) s.raw = { tx: s.cam.tx, ty: s.cam.ty }
       },
+      grabAt: (id, at, first) => {
+        if (!first) return stillMove(at)
+        stillOff()
+        if (!S.current.p.still?.can(id)) return
+        still = { id, at, now: at, t: 0, on: false }
+        stillArm()
+      },
+      grabLost: stillOff,
       release: () => {
         const s = S.current
         s.pressed = false
+        stillOff()
         sizeRect.current = null
         // 자석: 이동·관성이 시작되지 않았으면(핀치·두 번 탭 끌기·짧은 끌기 뒤) 지금 카드에 다시 맞춤
         if (snapping() && !anim.current.on && !fling.current.on) settle()
         const hit = fitHit.current
         fitHit.current = null
-        if (hit && s.cam?.s === hit.cam.s) animateTo(hit.cam) // 순서 의존: panEnd(관성 시작) 뒤에 불려 관성을 멈추고 가운데로
+        if (hit && s.cam?.s === hit.cam.s) arriveFit(hit.cam) // 순서 의존: panEnd(관성 시작) 뒤에 불려 관성을 멈추고 가운데로
         if (pressing.current.zoom) (press.current?.release(), (pressing.current = { on: false }))
       },
       pressStart: (id, target, at, _touch, dbl, rect) => {
@@ -947,6 +1010,7 @@ export function Board(p: BoardProps) {
       dragMove: (at) => {
         const s = S.current
         if (!s.drag || !s.cam) return
+        if (!edgeSweep) stillMove(at)
         const w = toWorld(s.cam, at)
         trackOver({ ...s.drag, at, x: w.x - s.drag.off.x, y: w.y - s.drag.off.y }) // 사본은 자유, 저장할 때 grid에 맞춤
         press.current?.grabMove(at)
@@ -959,6 +1023,7 @@ export function Board(p: BoardProps) {
         s.drag = null
         setDrag(null)
         if (!d) return endOver()
+        queueMicrotask(stillOff) // onDrop이 켜진 상태를 본 뒤(다른 손가락이 남으면 release가 늦게 옴)
         const info = { ...dragInfo(d), motion }
         endOver()
         land([d.id, ...s.p.items.filter((x) => carriedBy(d, x)).map((x) => x.id)])
@@ -1009,7 +1074,7 @@ export function Board(p: BoardProps) {
         kb.current.moved = true
         if (fitHit.current && (fitHit.current.pan += Math.hypot(dx, dy)) > FIT_KEEP) fitHit.current = null
         if (!s.pressed) stopMotion() // Z3: 누르지 않은 이동 = 휠(WP) -> 관성·이동 애니메이션을 멈춤
-        if (!snapping() || s.zoomed) return void setCam({ ...k, tx: k.tx + dx, ty: k.ty + dy })
+        if (!snapping() || s.zoomed) return void setCam(edgePan(k, dx, dy))
         // 자석: 처음 움직인 방향으로 축 고정, 끈 방향이 unlock도 넘게 벗어나면 그때부터 대각선(막혀 있던 양은 버림 -> 튀지 않음).
         // 카드 범위 안 = 손가락 그대로, 끝 너머 = 저항(N2·N3)
         const m = s.magnet!
@@ -1024,7 +1089,7 @@ export function Board(p: BoardProps) {
       },
       panEnd: (v) => {
         const s = S.current
-        if (!snapping()) return startFling(v)
+        if (!snapping()) return startFling({ x: edgeStays(edgeStop.current.x, v.x) ? 0 : v.x, y: edgeStays(edgeStop.current.y, v.y) ? 0 : v.y })
         if (s.zoomed || !s.vp || !s.cam || !s.magnet) return // 핀치 뒤 = release에서 맞춤
         const r = curRange(s.cam.s)
         if (!r) return settle()
@@ -1036,16 +1101,16 @@ export function Board(p: BoardProps) {
         if (Math.abs(ok.tx - cur.x) > 0.5 || Math.abs(ok.ty - cur.y) > 0.5) return settle() // 끝 너머 = 되돌아감
         startFling(vel, inRange)
       },
-      zoom: (f, at) => {
+      zoom: (f, at, px) => {
         const s = S.current, k = s.cam
         if (!k || f === 1) return
         if (fitHit.current) fitHit.current.pan = 0 // 두 손가락이 같이 밀리는 것은 옮긴 것으로 안 침
-        const b = baseNow(), stop = snapping() || !s.vp || kb.current.open ? undefined : s.p.fitStop?.(s.vp), w = toWorld(k, at), r = stop?.rect // baseNow는 zoom 범위 안으로 자름
+        const b = baseNow(), kv = kbStopView(), stop = snapping() || !s.vp || kv === null || s.p.expanded ? undefined : s.p.fitStop?.(s.vp, kv), w = toWorld(k, at), r = stop?.rect // baseNow는 zoom 범위 안으로 자름
         const own = stop && r && w.x >= r.x && w.x <= r.x + r.w && w.y >= r.y && w.y <= r.y + r.h && stop.cam.s >= zoom.min && stop.cam.s <= zoom.max ? stop.cam : undefined
         const points = detentPoints(b, own?.s)
         let hit: number | undefined
         if (!snapping()) {
-          const d = detentStep(dz.current, k.s, f, points, performance.now())
+          const d = detentStep(dz.current, k.s, f, points, performance.now(), px)
           f = d.f
           hit = d.hit
           if (hit !== undefined && s.coarse) navigator.vibrate?.(10) // DZ3 폰 진동
@@ -1060,7 +1125,7 @@ export function Board(p: BoardProps) {
         // BZP1(12-19): 걸림 곱 s0 x (b/s0)가 0.49999…로 떨어져 이름표 경계(0.5) 아래로 판정됨 -> 지점에 닿았으면 정확히 그 값으로
         setCam(on !== undefined ? { ...nk, s: on } : nk)
         fitHit.current = own && hit === own.s && s.pressed ? { cam: own, pan: 0 } : null
-        if (own && hit === own.s && !s.pressed) animateTo(own) // 휠은 떼는 순간이 없어 바로. 걸린 동안의 휠은 f = 1이라 이 이동을 안 끊음
+        if (own && hit === own.s && !s.pressed) arriveFit(own) // 휠은 떼는 순간이 없어 바로. 걸린 동안의 휠은 f = 1이라 이 이동을 안 끊음
         // 자석: 휠 확대는 손을 떼는 순간이 없으니 멈춘 뒤 돌아감(터치는 release에서)
         if (snapping() && !s.pressed) {
           clearTimeout(t.snap)
@@ -1145,6 +1210,7 @@ export function Board(p: BoardProps) {
         const s = S.current, d = s.drag, id = d?.id ?? pressed, it = s.p.items.find((x) => x.id === id)
         if (!id || !it || !s.cam || s.p.mode !== 'edit' || s.p.selecting || s.p.camMode || d?.group.length) return undefined
         if (s.p.canDrag?.(id) === false || !s.p.canResize?.(id) || id === s.p.expanded?.id) return undefined
+        stillOff()
         let r0 = sizeRect.current?.id === id ? sizeRect.current.r : { x: it.x, y: it.y, w: it.w, h: it.h }
         if (d) {
           edgeOff()
@@ -1302,6 +1368,7 @@ export function Board(p: BoardProps) {
       el.removeEventListener('contextmenu', ctxMenu)
       ctxOff?.()
       detach()
+      stillOff()
       edgeOff()
       clearTimeout(focusTimer)
       clearTimeout(pendingTap.current?.timer)

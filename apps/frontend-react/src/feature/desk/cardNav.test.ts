@@ -60,4 +60,20 @@ describe('라벨 자리', () => {
     expect(k2!.x >= p2!.x + p2!.w || k2!.x + k2!.w <= p2!.x).toBe(true)
   })
   it('막는 조각이 있으면 그 위로', () => expect(placeLabels([c('a', 400, 3000)], W, H, [{ x: 280, y: 350, w: 440, h: 304 }])[0]!.y).toBe(350 - LABEL_H - 8))
+  it('포커스 카드의 머리 띠를 덮지 않음(EB)', () => {
+    const at = (list: LabelIn[], head: { x: number; y: number; w: number; h: number }) => placeLabels(list, W, H, [], head)
+    const clear = (l: { y: number }, h: { y: number; h: number }) => l.y + LABEL_H + 12 <= h.y || l.y >= h.y + h.h + 12
+    const side = c('p', -3000, 277, true), y0 = placeLabels([side], W, H)[0]!.y
+    for (const y of [y0 - 20, y0, y0 + 20]) {
+      const head = { x: 0, y, w: 240, h: 24 }, l = at([side], head)[0]!
+      expect(clear(l, head)).toBe(true)
+      expect(Math.abs(l.y - y0)).toBeLessThanOrEqual(LABEL_H + 24 + 12)
+    }
+    const top = { x: 300, y: 0, w: 400, h: 24 }
+    expect(clear(at([c('t', 400, -2000)], top)[0]!, top)).toBe(true) // 화면 위 끝에 붙은 카드: 아래로
+    const far = { x: 200, y: y0, w: 240, h: 24 }
+    expect(at([side], far)[0]!.y).toBe(y0) // 안 닿으면 그대로
+    const two = { x: 0, y: y0, w: 240, h: 24 }, [p, k] = at([side, c('k', -3000, 300)], two)
+    expect(clear(p!, two) && clear(k!, two) && Math.abs(p!.y - k!.y) >= LABEL_H).toBe(true)
+  })
 })

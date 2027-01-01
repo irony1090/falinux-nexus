@@ -5,7 +5,7 @@ import { camModeStore, deskMode, setDeskMode } from './deskMode'
 import { DESK_ZOOM } from './deskZoom'
 import { navKeyOf, type NavKey } from './modeKeys'
 import type { Split } from './zone/snap'
-import { CAM_PAD_BOTTOM } from './zone/zoneCam'
+import { CAM_PAD_BOTTOM } from './deskSpace'
 
 // 작업O·작업Q(화면 위치 등록, vault REF-cam-spots.md): 지금 화면(가운데 탁자 좌표 + 배율)을 글자 A~Z에 저장, 위치 판에서 이동. 이 브라우저·탁자별
 // id·sw·sh·split = FL-6b(위치 저장 확장, vault REF-fling.md "FL-6"): id = 카드가 "이 영역의 칸"임을 적는 값(다시 등록해도 같음),

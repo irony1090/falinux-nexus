@@ -1,7 +1,7 @@
 import type { BoardHandle } from '@/board/view/Board'
 import { appSocket } from '@/common/socket/appSocket'
 import { camStore } from './component/CameraTools'
-import { PILL_BAND } from './zone/zoneCam'
+import { PILL_BAND } from './deskSpace'
 
 // 이 탭이 비추는 탁자 영역을 서버에 알림(TAB:CAMERA) — 터미널의 AI가 "보는 화면 안"에 카드를 놓을 때 씀(vault REF-agent-mcp.md "자리 도구").
 // 움직이는 동안은 안 보냄: 카메라·창 크기가 멈췄을 때, 다시 붙었을 때, 한동안 만에 만졌을 때만

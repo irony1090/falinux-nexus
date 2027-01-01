@@ -17,11 +17,12 @@ import { spotStore } from '../camSpots'
 import { commitSpotDraft, draftSpotSplit, spotAreas, spotSlotsOf } from '../spotSnap'
 import { boardsStore, deskStore } from '../store/desk.store'
 import { presenceStore, presentIn } from './presence.store'
-import { SLOT_LABEL, SNAP_GAP, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
+import { SLOT_LABEL, splitOf, ZONE_LABEL_H, ZONE_MAX, ZONE_MIN, type Rect, type Split } from './snap'
 import { cancelDraft, commitDraft, commitDraw, draftSplit, draftZone, drawZone, setResizing, setSpotDraft, SNAP_MS, zoneLiveStore, type SnapPreview } from './zone.store'
 import { openZoneSettings, setZoneDrawing, zoneUiStore } from './zoneUi.store'
 import { getBaseZoom } from '../baseZoom'
-import { CAM_PAD_BOTTOM, fitCam, LABEL_HANG, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
+import { CAM_PAD_BOTTOM, SNAP_GAP } from '../deskSpace'
+import { fitCam, LABEL_HANG, labelSpot, reachEdge, viewBox, type Side } from './zoneCam'
 
 // 공유 구역 층(F5-2(구역 층)): 몸 = 카드 아래(under), 이름표 탭·크기 손잡이 = 카드 위(over). 약속 = vault REF-react-rework-f5.md
 // 이름표·손잡이는 data-board-ui라 보드가 누름을 안 가져가고, 여기서 포인터를 잡아 끈다(보드 좌표 = 화면 px / 배율)

@@ -1,6 +1,6 @@
 import { createStore } from '@/common/util/store'
 import { readUserPref, writeUserPref } from '@/common/util/userPrefs.util'
-import { PILL_BAND } from './zone/zoneCam'
+import { PILL_BAND } from './deskSpace'
 
 // 간이 이동 단추(12-09, vault REF-quick-move.md): [이동] 길게 누름·끌어 놓기 판정 + 십자키 자리(기기마다 기억, 보드 영역 안 비율)
 

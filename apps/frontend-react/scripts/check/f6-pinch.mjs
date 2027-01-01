@@ -28,7 +28,7 @@ const boxOf = (page, uid) =>
   }, termSel(uid))
 
 // 두 손가락: 첫 손가락이 lag(ms)만큼 먼저 닿아 움직이기 시작, 둘 다 가운데에서 r0 -> r1
-async function pinch(page, send, at, u, r0, r1, lag) {
+async function pinch(page, send, at, u, r0, r1, lag, span = 170) {
   const pos = (id, ms) => {
     const r = r0 + Math.sign(r1 - r0) * Math.min(Math.abs(r1 - r0), Math.max(0, ms) * SPEED), sg = id ? 1 : -1
     return { x: at.x + sg * u[0] * r, y: at.y + sg * u[1] * r, id }
@@ -40,7 +40,7 @@ async function pinch(page, send, at, u, r0, r1, lag) {
     await send('touchMove', [pos(0, ms + 10)])
   }
   await send('touchStart', [pos(0, ms), pos(1, 0)])
-  for (; ms < lag + 170; ms += 10) {
+  for (; ms < lag + span; ms += 10) {
     await sleep(8)
     await send('touchMove', [pos(0, ms + 10), pos(1, ms + 10 - lag)])
   }
@@ -57,7 +57,7 @@ async function setup(tag, own) {
   }
   const page = await openPage(PHONE, { who: tag })
   await goBoard(page, hash, CAM, [t])
-  await page.evaluate(() => localStorage.setItem('nexus.user.settings.baseZoomTouch', '65'))
+  await page.evaluate(() => localStorage.setItem('nexus.user.settings.baseZoomTouch', '50'))
   if (own) await takeOwner(page, t)
   return { hash, t, page, send: await touches(page) }
 }
@@ -83,9 +83,10 @@ async function ready({ page, hash, t }, kb) {
 async function pinches(s, list) {
   for (const [dir, an, lag, kb] of list) {
     const picked = await ready(s, kb)
-    const [r0, r1] = dir === '축소' ? [105, 45] : [45, 105]
+    // 키보드가 열리면 맞춤 배율(걸림 지점)에서 시작 = HOLD_PX를 넘겨야 풀림(KE). 닫힘은 걸림 지점이 아닌 0.65에서 시작
+    const [lo, hi] = kb ? [35, 155] : [45, 105], [r0, r1] = dir === '축소' ? [hi, lo] : [lo, hi]
     const b = await boxOf(s.page, s.t.uid), a = await camOf(s.page)
-    await pinch(s.page, s.send, b.at, ANGLE[an], r0, r1, lag)
+    await pinch(s.page, s.send, b.at, ANGLE[an], r0, r1, lag, kb ? 320 : 170)
     const c = await camOf(s.page), ev = await cancels(s.page)
     await s.send('touchEnd', [])
     await sleep(80)
